@@ -440,9 +440,106 @@
       "reviewed_by": null,
       "created_at": "2026-08-19T06:30:06.325Z",
       "updated_at": "2026-08-19T06:30:06.325Z"
+    },
+    {
+      "id": 13,
+      "job_no": "CD-KNND-26-007",
+      "branch": "maalur",
+      "customer_name": "KNND",
+      "customer_type": "knnd",
+      "project_name": "Test",
+      "place": "Bangalore",
+      "zone": "KA (Karnataka)",
+      "location": "2-FLR",
+      "po_quantity": 2,
+      "po_items": "[{\"product\":\"Spigot Damper Ø250\",\"qty\":123,\"unit\":\"sqft\",\"rate\":null},{\"product\":\"Box Duct with TDF\",\"qty\":12,\"unit\":\"nos\",\"rate\":null}]",
+      "drawing_path": "1787548437457_drawing.png",
+      "drawing_name": "drawing.png",
+      "status": "approved",
+      "revise_remark": null,
+      "billing_items": "[{\"product\":\"Box Duct with S&C\",\"qty\":123,\"unit\":\"sqmt\",\"rate\":null,\"material\":\"120gsm 18G\"}]",
+      "insulation_items": "[{\"product\":\"Insu Kflex Thermal 6mm\",\"qty\":12,\"unit\":\"rmt\",\"rate\":null}]",
+      "submitted_by": 5,
+      "reviewed_by": null,
+      "created_at": "2026-08-24T05:13:57.840Z",
+      "updated_at": "2026-08-24T05:14:52.909Z",
+      "area_list_path": "/uploads/1787548479961_Area_sheet.xlsx",
+      "area_list_name": "Area_sheet.xlsx",
+      "numbering_drawing_path": "/uploads/1787548480002_Commercial_Data_Sheet.xlsx",
+      "numbering_drawing_name": "Commercial Data Sheet.xlsx",
+      "conversion_status": "converted",
+      "po_file_path": "/uploads/1787548480021_OTF.xlsx",
+      "po_file_name": "OTF.xlsx",
+      "billing_qty": 123,
+      "billing_unit": "sqmt",
+      "billing_rate": null,
+      "insulation_qty": 12,
+      "insulation_unit": "rmt",
+      "insulation_rate": null
     }
   ],
-  "notifications": [],
+  "notifications": [
+    {
+      "id": 188,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "New project submitted: Job #CD-KNND-26-007 by Planning - Maalur (MAALUR)",
+      "project_id": 13,
+      "is_read": 0,
+      "created_at": "2026-08-24T05:13:57.876Z"
+    },
+    {
+      "id": 189,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "New project submitted: Job #CD-KNND-26-007 by Planning - Maalur (MAALUR)",
+      "project_id": 13,
+      "is_read": 0,
+      "created_at": "2026-08-24T05:13:57.881Z"
+    },
+    {
+      "id": 190,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-007 (MAALUR)",
+      "project_id": "13",
+      "is_read": 0,
+      "created_at": "2026-08-24T05:14:40.061Z"
+    },
+    {
+      "id": 191,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-007 (MAALUR)",
+      "project_id": "13",
+      "is_read": 0,
+      "created_at": "2026-08-24T05:14:40.062Z"
+    },
+    {
+      "id": 192,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-007 (MAALUR)",
+      "project_id": "13",
+      "is_read": 0,
+      "created_at": "2026-08-24T05:14:52.911Z"
+    },
+    {
+      "id": 193,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-007 (MAALUR)",
+      "project_id": "13",
+      "is_read": 0,
+      "created_at": "2026-08-24T05:14:52.911Z"
+    }
+  ],
   "power_grants": [
     {
       "id": 1,
@@ -463,8 +560,8 @@
   ],
   "autoInc": {
     "users": 17,
-    "projects": 13,
-    "notifications": 188,
+    "projects": 14,
+    "notifications": 194,
     "power_grants": 27,
     "purchase_igr": 4,
     "purchase_bpr": 1,

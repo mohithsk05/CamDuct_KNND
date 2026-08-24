@@ -2564,43 +2564,109 @@ function downloadProjectPDF(p) {
 // ─── Download: Single Project Excel / CSV ─────────────────────────────────────
 async function downloadProjectExcel(p) {
   const headers = [
-    'Job No', 'Branch', 'Customer', 'PO Quantity', 'Status', 'Created Date',
-    'Billing Product', 'Billing Qty', 'Billing Unit',
-    'Insulation Product', 'Insulation Qty', 'Insulation Unit',
-    'Submitted By', 'Revision Remark'
+    'Sl.No',
+    'Job.No',
+    'Date uploaded',
+    'Date bill qty was uploaded',
+    'Customer name',
+    'Project Name',
+    'Place',
+    'Location',
+    'Zone',
+    'Product name',
+    'material',
+    'unit',
+    'qty',
+    'status'
   ];
 
+  const poItems = safeParseItems(p.po_items, p.po_quantity, null, null, 'PO Item');
   const bi = safeParseItems(p.billing_items, p.billing_qty, p.billing_unit, p.billing_rate, 'Billing Item');
   const ii = safeParseItems(p.insulation_items, p.insulation_qty, p.insulation_unit, p.insulation_rate, 'Insulation Item');
-  const maxLen = Math.max(1, bi.length, ii.length);
 
-  const rows = [];
-  for (let i = 0; i < maxLen; i++) {
-    const b = bi[i] || {};
-    const ins = ii[i] || {};
-    rows.push([
-      `"${i === 0 ? p.job_no : ''}"`,
-      `"${i === 0 ? capitalize(p.branch) : ''}"`,
-      `"${i === 0 ? p.customer_name : ''}"`,
-      i === 0 ? p.po_quantity : '',
-      `"${i === 0 ? capitalize(p.status) : ''}"`,
-      `"${i === 0 ? formatDate(p.created_at) : ''}"`,
-      `"${b.product || '—'}"`,
-      b.qty ?? '—',
-      `"${b.unit || '—'}"`,
-      `"${ins.product || '—'}"`,
-      ins.qty ?? '—',
-      `"${ins.unit || '—'}"`,
-      `"${i === 0 ? (p.submitted_by_name || '—') : ''}"`,
-      `"${i === 0 ? (p.revise_remark || '—') : ''}"`
-    ]);
+  const allItems = [];
+
+  // PO Items
+  if (poItems && poItems.length > 0) {
+    poItems.forEach(it => {
+      if (it.product) {
+        allItems.push({
+          product: it.product,
+          material: '',
+          unit: it.unit || '',
+          qty: it.qty
+        });
+      }
+    });
   }
 
-  const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  // Billing Items
+  if (bi && bi.length > 0) {
+    bi.forEach(it => {
+      if (it.product) {
+        allItems.push({
+          product: it.product,
+          material: it.material || '',
+          unit: it.unit || '',
+          qty: it.qty
+        });
+      }
+    });
+  }
+
+  // Insulation Items
+  if (ii && ii.length > 0) {
+    ii.forEach(it => {
+      if (it.product) {
+        allItems.push({
+          product: it.product,
+          material: '',
+          unit: it.unit || '',
+          qty: it.qty
+        });
+      }
+    });
+  }
+
+  const hasBilling = Array.isArray(bi) && bi.length > 0;
+  const dateBillQtyUploaded = hasBilling ? formatDate(p.updated_at || p.created_at) : '';
+
+  const rows = [];
+  allItems.forEach((item, idx) => {
+    rows.push([
+      idx + 1, // Sl.No
+      p.job_no || '',
+      formatDate(p.created_at),
+      dateBillQtyUploaded,
+      p.customer_name || '',
+      p.project_name || '',
+      p.place || '',
+      p.location || '',
+      p.zone || '',
+      item.product || '',
+      item.material || '',
+      item.unit || '',
+      item.qty !== null && item.qty !== undefined ? item.qty : '',
+      capitalize(p.status || '')
+    ]);
+  });
+
+  // Helper to escape cells for CSV
+  const csvCell = (val) => {
+    if (val === null || val === undefined) return '""';
+    const clean = String(val).replace(/"/g, '""');
+    return `"${clean}"`;
+  };
+
+  const csvContent = [
+    headers.map(csvCell).join(','),
+    ...rows.map(row => row.map(csvCell).join(','))
+  ].join('\n');
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = `project_${p.job_no}_${p.branch}.csv`;
+  link.download = `project_${p.job_no || 'export'}_${p.branch || 'maalur'}.csv`;
   link.click();
   showToast('Project data downloaded', 'success');
 }
