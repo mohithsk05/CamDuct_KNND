@@ -14,6 +14,7 @@ let currentBifurcation = 'all';
 let currentStatusFilter = 'all';
 let currentConversionFilter = 'all';
 let currentMonthFilter = 'all';
+let currentYearFilter = 'all';
 let revisingProject = null; // target project object when revising
 
 const MONTH_NAMES = [
@@ -35,14 +36,75 @@ function getProjectMonthName(p) {
   return MONTH_NAMES[new Date().getMonth()];
 }
 
-function filterProjectsByMonth(projects, selectedMonth) {
-  if (!selectedMonth || selectedMonth.toLowerCase() === 'all') {
-    return projects;
+function getProjectYear(p) {
+  if (p.year) {
+    return String(p.year);
   }
-  return projects.filter(p => {
-    const m = getProjectMonthName(p);
-    return m.toLowerCase() === selectedMonth.toLowerCase();
+  const dateStr = p.created_at || p.date || p.updated_at;
+  if (dateStr) {
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      return String(d.getFullYear());
+    }
+  }
+  return String(new Date().getFullYear());
+}
+
+function filterProjectsByMonthAndYear(projects, selectedMonth, selectedYear) {
+  let filtered = projects;
+
+  if (selectedMonth && selectedMonth.toLowerCase() !== 'all') {
+    filtered = filtered.filter(p => {
+      const m = getProjectMonthName(p);
+      return m.toLowerCase() === selectedMonth.toLowerCase();
+    });
+  }
+
+  if (selectedYear && selectedYear.toLowerCase() !== 'all') {
+    filtered = filtered.filter(p => {
+      const y = getProjectYear(p);
+      return y === selectedYear;
+    });
+  }
+
+  return filtered;
+}
+
+function populateYearFilter(projects) {
+  const yearSelect = document.getElementById('year-filter-select');
+  if (!yearSelect) return;
+
+  const previousSelection = yearSelect.value || 'all';
+
+  const yearsSet = new Set();
+  // Include all years from 2024 to 2050
+  for (let y = 2024; y <= 2050; y++) {
+    yearsSet.add(y);
+  }
+
+  // Also include any other year found in the projects, just in case
+  projects.forEach(p => {
+    const yr = getProjectYear(p);
+    if (yr) {
+      yearsSet.add(Number(yr));
+    }
   });
+
+  const sortedYears = Array.from(yearsSet).sort((a, b) => b - a);
+
+  let optionsHtml = '<option value="all">All Years</option>';
+  sortedYears.forEach(yr => {
+    optionsHtml += `<option value="${yr}">${yr}</option>`;
+  });
+
+  yearSelect.innerHTML = optionsHtml;
+
+  if (Array.from(yearSelect.options).some(opt => opt.value === previousSelection)) {
+    yearSelect.value = previousSelection;
+  } else {
+    yearSelect.value = 'all';
+    currentYearFilter = 'all';
+  }
 }
 
 function getProjectConversionStatus(p) {
@@ -667,6 +729,18 @@ async function initPlanning() {
     });
   }
 
+  const yearSelect = document.getElementById('year-filter-select');
+  if (yearSelect) {
+    yearSelect.addEventListener('change', () => {
+      currentYearFilter = yearSelect.value;
+      updateStatusCounts();
+      updateConversionCounts();
+      renderFilteredList(currentBranchProjects);
+      const yearLabel = currentYearFilter === 'all' ? 'All Years' : currentYearFilter;
+      showToast(`Filtered projects by year ${yearLabel}`, 'info');
+    });
+  }
+
   await loadProjects();
 }
 
@@ -1042,6 +1116,9 @@ async function loadProjects() {
     let branchProjects = allProjects.filter(p => p.branch && p.branch.toLowerCase() === targetBranch);
     currentBranchProjects = branchProjects;
 
+    // Populate year filter dropdown options based on branch projects
+    populateYearFilter(currentBranchProjects);
+
     // Update bifurcation counts
     const cntAll = currentBranchProjects.length;
     const cntKnnd = currentBranchProjects.filter(p => (p.customer_type || 'others').toLowerCase() === 'knnd').length;
@@ -1128,7 +1205,7 @@ async function loadProjects() {
 }
 
 function updateStatusCounts() {
-  let catProjects = filterProjectsByMonth(currentBranchProjects, currentMonthFilter);
+  let catProjects = filterProjectsByMonthAndYear(currentBranchProjects, currentMonthFilter, currentYearFilter);
   if (currentBifurcation === 'knnd') {
     catProjects = catProjects.filter(p => (p.customer_type || 'others').toLowerCase() === 'knnd');
   } else if (currentBifurcation === 'others') {
@@ -1157,7 +1234,7 @@ function updateStatusCounts() {
 }
 
 function updateConversionCounts() {
-  let catProjects = filterProjectsByMonth(currentBranchProjects, currentMonthFilter);
+  let catProjects = filterProjectsByMonthAndYear(currentBranchProjects, currentMonthFilter, currentYearFilter);
   if (currentBifurcation === 'knnd') {
     catProjects = catProjects.filter(p => (p.customer_type || 'others').toLowerCase() === 'knnd');
   } else if (currentBifurcation === 'others') {
@@ -1194,11 +1271,11 @@ function renderFilteredList(branchProjects) {
   const listEl = document.getElementById('projects-list');
   if (!listEl) return;
 
-  let filtered = filterProjectsByMonth(branchProjects, currentMonthFilter);
+  let filtered = filterProjectsByMonthAndYear(branchProjects, currentMonthFilter, currentYearFilter);
   if (currentBifurcation === 'knnd') {
-    filtered = branchProjects.filter(p => (p.customer_type || 'others').toLowerCase() === 'knnd');
+    filtered = filtered.filter(p => (p.customer_type || 'others').toLowerCase() === 'knnd');
   } else if (currentBifurcation === 'others') {
-    filtered = branchProjects.filter(p => (p.customer_type || 'others').toLowerCase() === 'others');
+    filtered = filtered.filter(p => (p.customer_type || 'others').toLowerCase() === 'others');
   }
 
   if (currentStatusFilter === 'accepted') {
