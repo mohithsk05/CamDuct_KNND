@@ -2737,6 +2737,9 @@ function setupCalendarExportModal() {
       if (st && st !== 'all') queryParams.set('status', st);
       if (from) queryParams.set('from', from);
       if (to) queryParams.set('to', to);
+      if (currentConversionFilter && currentConversionFilter !== 'all') queryParams.set('conversion_status', currentConversionFilter);
+      if (currentMonthFilter && currentMonthFilter !== 'all') queryParams.set('month', currentMonthFilter);
+      if (currentYearFilter && currentYearFilter !== 'all') queryParams.set('year', currentYearFilter);
 
       try {
         confirmBtn.disabled = true;
@@ -2772,7 +2775,17 @@ function setupDownloadBar() {
     const to = document.getElementById('dl-to').value;
     const branchParam = new URLSearchParams(window.location.search).get('branch') || '';
 
-    apiFetch(`/planning/export?${from ? 'from=' + from + '&' : ''}${to ? 'to=' + to + '&' : ''}${branchParam ? 'branch=' + branchParam : ''}`)
+    const queryParams = new URLSearchParams();
+    if (from) queryParams.set('from', from);
+    if (to) queryParams.set('to', to);
+    if (branchParam) queryParams.set('branch', branchParam);
+    if (currentBifurcation && currentBifurcation !== 'all') queryParams.set('customer_type', currentBifurcation);
+    if (currentStatusFilter && currentStatusFilter !== 'all') queryParams.set('status', currentStatusFilter);
+    if (currentConversionFilter && currentConversionFilter !== 'all') queryParams.set('conversion_status', currentConversionFilter);
+    if (currentMonthFilter && currentMonthFilter !== 'all') queryParams.set('month', currentMonthFilter);
+    if (currentYearFilter && currentYearFilter !== 'all') queryParams.set('year', currentYearFilter);
+
+    apiFetch(`/planning/export?${queryParams.toString()}`)
       .then(r => r.blob())
       .then(blob => {
         const link = document.createElement('a');

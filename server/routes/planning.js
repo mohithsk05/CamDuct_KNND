@@ -400,7 +400,7 @@ router.get('/export', auth, (req, res) => {
   if (!['admin', 'manager', 'planning'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Access denied' });
   }
-  const { from, to, branch, customer_type, status } = req.query;
+  const { from, to, branch, customer_type, status, conversion_status, month, year } = req.query;
   let query = `SELECT p.*, u.full_name AS submitted_by_name FROM projects p LEFT JOIN users u ON p.submitted_by = u.id WHERE 1=1`;
   const params = [];
   if (from) { query += ' AND p.created_at >= ?'; params.push(from); }
@@ -471,10 +471,75 @@ router.get('/export', auth, (req, res) => {
     'status'
   ];
 
+  // Filter by month, year, and conversion status in memory
+  const MONTH_NAMES = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+
+  function getProjectMonthName(p) {
+    if (p.month && MONTH_NAMES.includes(p.month)) {
+      return p.month;
+    }
+    const dateStr = p.created_at || p.date || p.updated_at;
+    if (dateStr) {
+      const d = new Date(dateStr);
+      if (!isNaN(d.getTime())) {
+        return MONTH_NAMES[d.getMonth()];
+      }
+    }
+    return MONTH_NAMES[new Date().getMonth()];
+  }
+
+  function getProjectYear(p) {
+    if (p.year) {
+      return String(p.year);
+    }
+    const dateStr = p.created_at || p.date || p.updated_at;
+    if (dateStr) {
+      const d = new Date(dateStr);
+      if (!isNaN(d.getTime())) {
+        return String(d.getFullYear());
+      }
+    }
+    return String(new Date().getFullYear());
+  }
+
+  function getProjectConversionStatus(p) {
+    if (!p) return 'not_converted';
+    if (p.conversion_status === 'converted' && p.po_file_path) {
+      return 'converted';
+    }
+    return 'not_converted';
+  }
+
+  let filteredRows = rows;
+
+  if (month && month !== 'all') {
+    filteredRows = filteredRows.filter(p => {
+      const m = getProjectMonthName(p);
+      return m.toLowerCase() === month.toLowerCase();
+    });
+  }
+
+  if (year && year !== 'all') {
+    filteredRows = filteredRows.filter(p => {
+      const y = getProjectYear(p);
+      return y === year;
+    });
+  }
+
+  if (conversion_status && conversion_status !== 'all') {
+    filteredRows = filteredRows.filter(p => {
+      const s = getProjectConversionStatus(p);
+      return s === conversion_status;
+    });
+  }
+
   const dataRows = [];
   let slNo = 1;
 
-  rows.forEach(r => {
+  filteredRows.forEach(r => {
     const poItems = safeParseItems(r.po_items, r.po_quantity, null, null, 'PO Item');
     const bi = safeParseItems(r.billing_items, r.billing_qty, r.billing_unit, r.billing_rate, 'Billing Item');
     const ii = safeParseItems(r.insulation_items, r.insulation_qty, r.insulation_unit, r.insulation_rate, 'Insulation Item');
