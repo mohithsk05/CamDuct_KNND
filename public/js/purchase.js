@@ -619,6 +619,18 @@ function switchInventorySubTab(subtabKey) {
     targetSubpanel.classList.remove('hidden');
   }
 
+  // Toggle download-container visibility: show only on igr and bpr sub-tabs
+  const dlContainer = document.getElementById('inventory-download-container');
+  if (dlContainer) {
+    if (subtabKey === 'igr' || subtabKey === 'bpr') {
+      dlContainer.style.display = 'flex';
+      dlContainer.classList.remove('hidden');
+    } else {
+      dlContainer.style.display = 'none';
+      dlContainer.classList.add('hidden');
+    }
+  }
+
   updateMonthFilterVisibility();
 
   if (subtabKey === 'abstract') {
@@ -3726,15 +3738,15 @@ function downloadPOPDF(id, mode) {
       .terms-ol { font-size: 8.5px; line-height: 1.4; padding-left: 14px; margin: 6px 0; text-align: justify; color: #111; }
       .terms-ol li { margin-bottom: 4px; }
       .disclaimer-box { border: 1px solid #444; padding: 5px; text-align: center; font-size: 9px; font-weight: bold; margin: 12px 0; }
-      .wm-approved { position:fixed; top:0; left:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:9999; }
-      .wm-approved span { font-size:110px; font-weight:900; color:rgba(0,0,0,0.15); transform:rotate(-40deg); letter-spacing:6px; text-transform:uppercase; white-space:nowrap; font-family:Arial,sans-serif; }
-      .wm-rejected span { color:rgba(0,0,0,0.15); }
+      .wm-approved { position:absolute; left:0; width:100%; height:450px; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:9999; }
+      .wm-approved span { font-size:110px; font-weight:900; color:rgba(0,0,0,0.11); transform:rotate(-40deg); letter-spacing:6px; text-transform:uppercase; white-space:nowrap; font-family:Arial,sans-serif; }
+      .wm-rejected span { color:rgba(0,0,0,0.11); }
     </style>
 
     <div class="pdf-container" style="position:relative;">
-      <!-- WATERMARK -->
-      ${mode === 'approved' ? '<div class="wm-approved"><span>Approved</span></div>' : ''}
-      ${mode === 'rejected' ? '<div class="wm-approved wm-rejected"><span>NOT APPROVED</span></div>' : ''}
+      <!-- WATERMARK PAGE 1 -->
+      ${mode === 'approved' ? '<div class="wm-approved" style="top: 250px;"><span>Approved</span></div>' : ''}
+      ${mode === 'rejected' ? '<div class="wm-approved wm-rejected" style="top: 250px;"><span>NOT APPROVED</span></div>' : ''}
       <!-- PAGE 1 -->
       <table class="header-table">
         <tr>
@@ -3889,6 +3901,9 @@ function downloadPOPDF(id, mode) {
 
       <!-- PAGE 2 -->
       <div class="page-break-line"></div>
+      <!-- WATERMARK PAGE 2 -->
+      ${mode === 'approved' ? '<div class="wm-approved" style="top: 1250px;"><span>Approved</span></div>' : ''}
+      ${mode === 'rejected' ? '<div class="wm-approved wm-rejected" style="top: 1250px;"><span>NOT APPROVED</span></div>' : ''}
 
       <div style="border-bottom:1px solid #adb5bd; padding-bottom:6px; margin-bottom:10px; font-size:13px; font-weight:bold;">
         Purchase Order - ${escapeHtml(item.po_no || 'PO-001')}

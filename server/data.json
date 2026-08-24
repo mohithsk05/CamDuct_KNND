@@ -796,6 +796,28 @@
       "message": "✅ Approved: PO #PO-004/2026 (Aloukik Agencies) has been approved by Admin",
       "is_read": 1,
       "created_at": "2026-08-24T10:51:04.745Z"
+    },
+    {
+      "id": 217,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update] Purchase - Maalur updated consumable items item \"Drilling Bit (8MM)\": Qty = 100, UOM = Box",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-08-24T11:32:33.082Z"
+    },
+    {
+      "id": 218,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update] Purchase - Maalur updated consumable items item \"Drilling Bit (8MM)\": Qty = 100, UOM = Box",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-08-24T11:32:33.082Z"
     }
   ],
   "power_grants": [
@@ -819,7 +841,7 @@
   "autoInc": {
     "users": 17,
     "projects": 14,
-    "notifications": 217,
+    "notifications": 219,
     "power_grants": 27,
     "purchase_igr": 4,
     "purchase_bpr": 1,
@@ -2165,9 +2187,9 @@
         "id": 1,
         "name": "Drilling Bit (8MM)",
         "make": "",
-        "qty": 0,
+        "qty": 100,
         "uom": "Box",
-        "updated_at": "2026-08-19T18:54:51.954Z",
+        "updated_at": "2026-08-24T11:32:33.082Z",
         "updated_by": "Purchase - Maalur"
       },
       {
