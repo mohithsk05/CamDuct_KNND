@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const auth = require('../middleware/auth');
+// Updated DB state sync - purchase_po reset
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -1285,10 +1286,23 @@ router.post('/po', auth, (req, res) => {
       po_no,
       po_date,
       supplier,
+      supplier_address,
+      payment_terms,
+      warehouse,
+      kind_attn,
+      billing_address,
+      billing_name,
+      billing_mobile,
+      delivery_address,
+      delivery_name,
+      delivery_mobile,
+      delivery_date,
       make,
       inv_no,
       igr_no,
       raw_material,
+      item_description,
+      hsn_code,
       unit,
       qty,
       rate,
@@ -1296,6 +1310,8 @@ router.post('/po', auth, (req, res) => {
       sgst,
       igst,
       trans_as_invoice,
+      round_off,
+      remarks,
       branch
     } = req.body;
 
@@ -1307,15 +1323,18 @@ router.post('/po', auth, (req, res) => {
     const parsedSgst = parseFloat(sgst) || 0;
     const parsedIgst = parseFloat(igst) || 0;
     const parsedTrans = parseFloat(trans_as_invoice) || 0;
+    const parsedRoundOff = parseFloat(round_off) || 0;
 
     const computedUnit = unit || computeUnitForRawMaterial(raw_material);
     const transPerUnit = parsedQty > 0 ? (parsedTrans / parsedQty) : 0;
-    const total = parsedBasic + parsedCgst + parsedSgst + parsedIgst + parsedTrans;
+    const total = parsedBasic + parsedCgst + parsedSgst + parsedIgst + parsedTrans + parsedRoundOff;
 
     const newId = db.data.autoInc.purchase_po++;
     const targetBranch = (branch || req.user.branch || 'maalur').toLowerCase();
     const entryDate = date || new Date().toISOString().split('T')[0];
     const month = getMonthNameFromDate(entryDate);
+
+    const defaultMalurAddr = "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR,\nKarnataka, 563130\nIndia";
 
     const newEntry = {
       id: newId,
@@ -1325,10 +1344,23 @@ router.post('/po', auth, (req, res) => {
       po_no: po_no || '—',
       po_date: po_date || entryDate,
       supplier: supplier || '—',
+      supplier_address: supplier_address || '',
+      payment_terms: payment_terms || '90 to 105 days from the date of invoice submission',
+      warehouse: warehouse || 'Camduct Warehouse',
+      kind_attn: kind_attn || '',
+      billing_address: billing_address || defaultMalurAddr,
+      billing_name: billing_name || 'Deepak KV',
+      billing_mobile: billing_mobile || '9845013267',
+      delivery_address: delivery_address || defaultMalurAddr,
+      delivery_name: delivery_name || 'NAVEEN KUMAR S',
+      delivery_mobile: delivery_mobile || '9845595113',
+      delivery_date: delivery_date || po_date || entryDate,
       make: make || '—',
       inv_no: inv_no || '—',
       igr_no: igr_no || '—',
       raw_material: raw_material || '—',
+      item_description: item_description || '',
+      hsn_code: hsn_code || '-',
       unit: computedUnit,
       qty: parsedQty,
       rate: parsedRate,
@@ -1338,10 +1370,13 @@ router.post('/po', auth, (req, res) => {
       igst: parsedIgst,
       trans_as_invoice: parsedTrans,
       trans_per_unit: transPerUnit,
+      round_off: parsedRoundOff,
       total: total,
+      remarks: remarks || '',
       created_by: req.user.username || req.user.name,
       created_at: new Date().toISOString(),
-      is_unlocked: false
+      is_unlocked: false,
+      moderation_status: 'pending'
     };
 
     db.data.purchase_po.push(newEntry);
@@ -1374,17 +1409,32 @@ router.put('/po/:id', auth, (req, res) => {
       po_no,
       po_date,
       supplier,
+      supplier_address,
+      payment_terms,
+      warehouse,
+      kind_attn,
+      billing_address,
+      billing_name,
+      billing_mobile,
+      delivery_address,
+      delivery_name,
+      delivery_mobile,
+      delivery_date,
       make,
       inv_no,
       igr_no,
       raw_material,
+      item_description,
+      hsn_code,
       unit,
       qty,
       rate,
       cgst,
       sgst,
       igst,
-      trans_as_invoice
+      trans_as_invoice,
+      round_off,
+      remarks
     } = req.body;
 
     if (date !== undefined) entry.date = date;
@@ -1392,6 +1442,17 @@ router.put('/po/:id', auth, (req, res) => {
     if (po_no !== undefined) entry.po_no = po_no;
     if (po_date !== undefined) entry.po_date = po_date;
     if (supplier !== undefined) entry.supplier = supplier;
+    if (supplier_address !== undefined) entry.supplier_address = supplier_address;
+    if (payment_terms !== undefined) entry.payment_terms = payment_terms;
+    if (warehouse !== undefined) entry.warehouse = warehouse;
+    if (kind_attn !== undefined) entry.kind_attn = kind_attn;
+    if (billing_address !== undefined) entry.billing_address = billing_address;
+    if (billing_name !== undefined) entry.billing_name = billing_name;
+    if (billing_mobile !== undefined) entry.billing_mobile = billing_mobile;
+    if (delivery_address !== undefined) entry.delivery_address = delivery_address;
+    if (delivery_name !== undefined) entry.delivery_name = delivery_name;
+    if (delivery_mobile !== undefined) entry.delivery_mobile = delivery_mobile;
+    if (delivery_date !== undefined) entry.delivery_date = delivery_date;
     if (make !== undefined) entry.make = make;
     if (inv_no !== undefined) entry.inv_no = inv_no;
     if (igr_no !== undefined) entry.igr_no = igr_no;
@@ -1399,6 +1460,8 @@ router.put('/po/:id', auth, (req, res) => {
       entry.raw_material = raw_material;
       entry.unit = unit || computeUnitForRawMaterial(raw_material);
     }
+    if (item_description !== undefined) entry.item_description = item_description;
+    if (hsn_code !== undefined) entry.hsn_code = hsn_code;
     if (unit !== undefined) entry.unit = unit;
 
     if (qty !== undefined) entry.qty = parseFloat(qty) || 0;
@@ -1409,10 +1472,13 @@ router.put('/po/:id', auth, (req, res) => {
     if (sgst !== undefined) entry.sgst = parseFloat(sgst) || 0;
     if (igst !== undefined) entry.igst = parseFloat(igst) || 0;
     if (trans_as_invoice !== undefined) entry.trans_as_invoice = parseFloat(trans_as_invoice) || 0;
+    if (round_off !== undefined) entry.round_off = parseFloat(round_off) || 0;
+    if (remarks !== undefined) entry.remarks = remarks;
 
     entry.trans_per_unit = entry.qty > 0 ? (entry.trans_as_invoice / entry.qty) : 0;
-    entry.total = entry.basic + entry.cgst + entry.sgst + entry.igst + entry.trans_as_invoice;
+    entry.total = entry.basic + entry.cgst + entry.sgst + entry.igst + entry.trans_as_invoice + (entry.round_off || 0);
     entry.updated_at = new Date().toISOString();
+    entry.moderation_status = 'pending'; // reset status to pending on save/update
 
     db.saveData();
     res.json(entry);
@@ -1544,6 +1610,65 @@ router.post('/po/:id/lock-edit', auth, (req, res) => {
     res.status(500).json({ error: 'Failed to lock PO entry: ' + err.message });
   }
 });
+
+// PATCH /api/purchase/po/:id/moderate — Admin approves / rejects / sends for revision
+router.patch('/po/:id/moderate', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const isAdmin = req.user && (req.user.role === 'admin' || req.user.hasAdminPower);
+    if (!isAdmin) {
+      return res.status(403).json({ error: 'Only Admin can moderate PO entries' });
+    }
+
+    const id = req.params.id;
+    const entry = db.data.purchase_po.find(item => String(item.id) === String(id));
+    if (!entry) {
+      return res.status(404).json({ error: 'PO entry not found' });
+    }
+
+    const { status } = req.body;
+    if (!['approved', 'rejected', 'revise'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status. Must be approved, rejected, or revise.' });
+    }
+
+    entry.moderation_status = status;
+    entry.moderated_by = req.user.full_name || req.user.username;
+    entry.moderated_at = new Date().toISOString();
+
+    // If revising, unlock the entry so purchase dept can edit
+    if (status === 'revise') {
+      entry.is_unlocked = true;
+      entry.edit_requested = false;
+    }
+
+    // Send notification to purchase department
+    const notifId = db.data.autoInc.notifications++;
+    const statusLabel = status === 'approved' ? '✅ Approved' : status === 'rejected' ? '❌ Rejected' : '🔁 Sent for Revision';
+    db.data.notifications.push({
+      id: notifId,
+      sender_id: req.user.id,
+      sender_name: req.user.full_name,
+      target_user_id: null,
+      target_user_name: 'Purchase',
+      role: 'purchase',
+      dept: 'purchase',
+      branch: entry.branch || null,
+      type: 'po_moderation',
+      entry_type: 'po',
+      entry_id: entry.id,
+      message: `${statusLabel}: PO #${entry.po_no || entry.id} (${entry.supplier || 'N/A'}) has been ${status} by Admin`,
+      is_read: 0,
+      created_at: new Date().toISOString()
+    });
+
+    db.saveData();
+    res.json({ success: true, message: `PO entry ${status} successfully`, entry });
+  } catch (err) {
+    console.error('Error moderating PO entry:', err);
+    res.status(500).json({ error: 'Failed to moderate PO entry: ' + err.message });
+  }
+});
+
 // ─── MATERIALS ROUTES ────────────────────────────────────────────────────────
 
 // GET /api/purchase/materials — Fetch all materials dataset
@@ -1692,18 +1817,18 @@ router.get('/materials/enquiries', auth, (req, res) => {
 
     let list = db.data.rate_enquiries || [];
 
-    if (userRole === 'admin') {
-      if (targetRole === 'myself') {
-        list = list.filter(e => e.sent_by_role === 'admin');
-      } else if (targetRole === 'manager') {
+    if (targetRole === 'myself') {
+      list = list.filter(e => e.sent_by_role === userRole);
+    } else if (targetRole === 'manager') {
+      list = list.filter(e => e.sent_by_role === 'manager');
+    } else if (targetRole === 'purchase') {
+      list = list.filter(e => e.sent_by_role === 'purchase');
+    } else {
+      if (userRole === 'manager') {
         list = list.filter(e => e.sent_by_role === 'manager');
-      } else if (targetRole === 'purchase') {
+      } else if (userRole !== 'admin') {
         list = list.filter(e => e.sent_by_role === 'purchase');
       }
-    } else if (userRole === 'manager') {
-      list = list.filter(e => e.sent_by_role === 'manager');
-    } else {
-      list = list.filter(e => e.sent_by_role === 'purchase');
     }
 
     list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));

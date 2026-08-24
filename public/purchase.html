@@ -173,8 +173,22 @@
         </button>
       </div>
 
-      <!-- Calendar-based & Supplier Excel Download Group (Placed below New PO Entry) -->
-      <div style="display:flex; justify-content:flex-end; margin-top:12px; margin-bottom:16px;">
+      <!-- Calendar-based & Supplier Filters + Download Excel Group (Aligned horizontally) -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
+        <!-- Left: Terms Filter Dropdown -->
+        <div style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border); border-radius:8px; padding:6px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+          <label for="export-terms-select" style="font-weight:700; font-size:0.85rem; color:var(--text-primary); margin:0;">⏳ Terms:</label>
+          <select id="export-terms-select" title="Filter by Payment Terms" style="font-size:0.85rem; font-weight:600; padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:#fff; cursor:pointer;">
+            <option value="all">All Terms</option>
+            <option value="30 days">30 days</option>
+            <option value="45 days">45 days</option>
+            <option value="60 days">60 days</option>
+            <option value="90 days">90 days</option>
+            <option value="120 days">120 days</option>
+          </select>
+        </div>
+
+        <!-- Right: Dates, Supplier and Download Button -->
         <div class="inventory-subtabs-download-group" id="inventory-download-group" style="margin:0;">
           <div class="export-date-field">
             <label for="export-from-date">📅 From:</label>
@@ -224,11 +238,14 @@
         <table class="inventory-table">
           <thead>
             <tr>
+              <th style="width:110px; text-align:center;">ASSET</th>
+              <th style="width:130px; text-align:center;">MODERATION</th>
               <th>SI NO</th>
               <th>MONTH</th>
               <th>DATE</th>
               <th>PO NO</th>
               <th>PO DATE</th>
+              <th>PAYMENT TERMS</th>
               <th>SUPPLIER</th>
               <th>MAKE</th>
               <th>INV NO</th>
@@ -244,12 +261,11 @@
               <th>TRANS. AS INVOICE</th>
               <th>TRANS./UNIT</th>
               <th>TOTAL</th>
-              <th>Actions</th>
             </tr>
           </thead>
           <tbody id="po-tbody">
             <tr>
-              <td colspan="21" style="text-align:center; padding:24px; color:var(--text-muted);">
+              <td colspan="23" style="text-align:center; padding:24px; color:var(--text-muted);">
                 <span class="spinner"></span> Loading Purchase Order records...
               </td>
             </tr>
@@ -905,7 +921,7 @@
 
 <!-- ─── MODAL: Add / Edit PO Entry ────────────────────────────────────── -->
 <div class="modal-backdrop hidden" id="modal-add-po">
-  <div class="modal" style="max-width:840px;">
+  <div class="modal" style="max-width:920px;">
     <div class="modal-header">
       <div style="display:flex; align-items:center; gap:8px;">
         <span style="font-size:1.3rem;">📋</span>
@@ -913,118 +929,252 @@
       </div>
       <button class="modal-close" id="close-add-po-modal">✕</button>
     </div>
-    <div class="modal-body" style="max-height:75vh; overflow-y:auto;">
+    <div class="modal-body" style="max-height:78vh; overflow-y:auto; padding: 18px 24px;">
       <p style="font-size:0.83rem; color:var(--text-muted); margin-bottom:16px;">
-        Production Sheet PO Format — Enter purchase order details below. Basic Amount, Unit, and Totals are calculated automatically.
+        Official Purchase Order Format — Enter complete order details below. Generated PDF documents will use all information entered here.
       </p>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">SL NO</label>
-          <input class="form-input" type="text" id="po-sl-no-preview" readonly value="#Auto" style="font-weight:700;">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Date</label>
-          <input class="form-input" type="date" id="po-date">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Month</label>
-          <input class="form-input" type="text" id="po-month-preview" readonly placeholder="Auto Month" style="font-weight:700;">
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">PO NO</label>
-          <input class="form-input" type="text" id="po-no" placeholder="e.g. PO-001/24-25">
-        </div>
-        <div class="form-group">
-          <label class="form-label">PO Date</label>
-          <input class="form-input" type="date" id="po-date-input">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Supplier</label>
-          <select class="form-select" id="po-supplier-select" style="font-weight:600;">
-            <option value="all">Select Supplier...</option>
-            <option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Supplier...</option>
-          </select>
+      <!-- Section 1: Basic PO Meta -->
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+        <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">📌 1. Basic Order Information</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">SL NO</label>
+            <input class="form-input" type="text" id="po-sl-no-preview" readonly value="#Auto" style="font-weight:700;">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date *</label>
+            <input class="form-input" type="date" id="po-date">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Month</label>
+            <input class="form-input" type="text" id="po-month-preview" readonly placeholder="Auto Month" style="font-weight:700;">
+          </div>
+          <div class="form-group">
+            <label class="form-label">PO NO *</label>
+            <input class="form-input" type="text" id="po-no" placeholder="e.g. PO-0028/2026-27-">
+          </div>
+          <div class="form-group">
+            <label class="form-label">PO Date *</label>
+            <input class="form-input" type="date" id="po-date-input">
+          </div>
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Make Brand</label>
-          <select class="form-select" id="po-make-select" style="font-weight:600;">
-            <option value="">Select Make...</option>
-            <option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Make...</option>
-          </select>
+      <!-- Section 2: Order To (Supplier Details) -->
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+        <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">🏢 2. Order To (Supplier Information)</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px;">
+          <div class="form-group">
+            <label class="form-label">Supplier Name *</label>
+            <select class="form-select" id="po-supplier-select" style="font-weight:600;">
+              <option value="">Select Supplier...</option>
+              <option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Supplier...</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Kind Attn</label>
+            <input class="form-input" type="text" id="po-kind-attn" placeholder="e.g. Mr. Ankush / 9066861960">
+          </div>
         </div>
-        <div class="form-group">
-          <label class="form-label">INV NO</label>
-          <input class="form-input" type="text" id="po-inv-no" placeholder="Invoice No">
-        </div>
-        <div class="form-group">
-          <label class="form-label">IGR NO</label>
-          <input class="form-input" type="text" id="po-igr-no" placeholder="IGR No">
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:2fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Raw Material</label>
-          <select class="form-select" id="po-raw-material-select" style="font-weight:600;">
-            <option value="">Select Raw Material...</option>
-            <option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Raw Material...</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label class="form-label">Unit</label>
-          <input class="form-input" type="text" id="po-unit-preview" readonly placeholder="" style="font-weight:700;">
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Quantity</label>
-          <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-qty" placeholder="0.00">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Rate (₹)</label>
-          <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-rate" placeholder="0.00">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Basic Amount (₹)</label>
-          <input class="form-input" type="number" step="0.01" id="po-basic-preview" readonly placeholder="0.00" style="font-weight:700;">
+        <div style="display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Supplier Address</label>
+            <input class="form-input" type="text" id="po-supplier-address" placeholder="e.g. Omkar House, No 8/1, 4th Cross Kalasipalyam, Bangalore">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Payment Terms *</label>
+            <div style="display: flex; gap: 6px;">
+              <select class="form-select" id="po-payment-terms-days" style="flex: 1.2; font-weight: 600;">
+                <option value="">Select Days...</option>
+                <option value="30 days">30 days</option>
+                <option value="45 days">45 days</option>
+                <option value="60 days">60 days</option>
+                <option value="90 days">90 days</option>
+                <option value="120 days">120 days</option>
+              </select>
+              <input class="form-input" type="text" id="po-payment-terms-text" placeholder="e.g. from invoice submission" style="flex: 1.8; font-size: 0.85rem;">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Warehouse</label>
+            <input class="form-input" type="text" id="po-warehouse" value="Camduct Warehouse" placeholder="e.g. Camduct Warehouse">
+          </div>
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">CGST (₹)</label>
-          <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-cgst" placeholder="0.00">
-        </div>
-        <div class="form-group">
-          <label class="form-label">SGST (₹)</label>
-          <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-sgst" placeholder="0.00">
-        </div>
-        <div class="form-group">
-          <label class="form-label">IGST (₹)</label>
-          <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-igst" placeholder="0.00">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Trans. As Invoice (₹)</label>
-          <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-trans-as-invoice" placeholder="0.00">
+      <!-- Section 3: Billing & Delivery Details -->
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+        <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">📍 3. Billing & Delivery Details</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+          <!-- Billing Column -->
+          <div style="background:#fff; border:1px solid #cbd5e1; padding:10px; border-radius:6px;">
+            <div style="font-size:0.75rem; font-weight:700; color:#334155; margin-bottom:8px;">BILLING DETAILS</div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label class="form-label" style="font-size:0.75rem;">Billing Address</label>
+              <textarea class="form-input" id="po-billing-address" rows="2" style="font-size:0.8rem; resize:vertical;">Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR, Karnataka, 563130, India</textarea>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <div class="form-group">
+                <label class="form-label" style="font-size:0.75rem;">Contact Name</label>
+                <input class="form-input" type="text" id="po-billing-name" value="Deepak KV" style="font-size:0.8rem;">
+              </div>
+              <div class="form-group">
+                <label class="form-label" style="font-size:0.75rem;">Mobile</label>
+                <input class="form-input" type="text" id="po-billing-mobile" value="9845013267" style="font-size:0.8rem;">
+              </div>
+            </div>
+          </div>
+          <!-- Delivery Column -->
+          <div style="background:#fff; border:1px solid #cbd5e1; padding:10px; border-radius:6px;">
+            <div style="font-size:0.75rem; font-weight:700; color:#334155; margin-bottom:8px;">DELIVERY DETAILS</div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label class="form-label" style="font-size:0.75rem;">Delivery Address</label>
+              <textarea class="form-input" id="po-delivery-address" rows="2" style="font-size:0.8rem; resize:vertical;">Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR, Karnataka, 563130, India</textarea>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+              <div class="form-group">
+                <label class="form-label" style="font-size:0.75rem;">Contact Name</label>
+                <input class="form-input" type="text" id="po-delivery-name" value="NAVEEN KUMAR S" style="font-size:0.8rem;">
+              </div>
+              <div class="form-group">
+                <label class="form-label" style="font-size:0.75rem;">Mobile</label>
+                <input class="form-input" type="text" id="po-delivery-mobile" value="9845595113" style="font-size:0.8rem;">
+              </div>
+              <div class="form-group">
+                <label class="form-label" style="font-size:0.75rem;">Delivery Date</label>
+                <input class="form-input" type="date" id="po-delivery-date" style="font-size:0.8rem;">
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Trans. / Unit (₹)</label>
-          <input class="form-input" type="number" step="0.0001" id="po-trans-unit-preview" readonly placeholder="0.00" style="font-weight:700;">
+      <!-- Section 4: Item Details -->
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+        <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">📦 4. Item Details & Specifications</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:10px;">
+          <div class="form-group">
+            <label class="form-label">Make Brand *</label>
+            <select class="form-select" id="po-make-select" style="font-weight:600;">
+              <option value="">Select Make...</option>
+              <option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Make...</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Raw Material Category *</label>
+            <select class="form-select" id="po-raw-material-select" style="font-weight:600;">
+              <option value="">Select Raw Material...</option>
+              <option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Raw Material...</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">HSN Code</label>
+            <input class="form-input" type="text" id="po-hsn-code" placeholder="e.g. 7210 or -">
+          </div>
         </div>
-        <div class="form-group">
-          <label class="form-label">Total Amount (₹)</label>
-          <input class="form-input" type="number" step="0.01" id="po-total-preview" readonly placeholder="0.00" style="font-weight:700; color:var(--accent); font-size:1.05rem;">
+
+        <div class="form-group" style="margin-bottom:10px;">
+          <label class="form-label">Item Full Description / Specification *</label>
+          <input class="form-input" type="text" id="po-item-description" placeholder="e.g. 0.6mm Thick x 1220mm with IS 277 -120GSM (24G) Make: SAIL (5 MT x 2 nos)">
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Quantity *</label>
+            <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-qty" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Unit (UOM) *</label>
+            <select class="form-select" id="po-unit-select" style="font-weight:600;">
+              <option value="Kgs">Kgs</option>
+              <option value="Kg's">Kg's</option>
+              <option value="Kg">Kg</option>
+              <option value="NOS">NOS</option>
+              <option value="No's">No's</option>
+              <option value="Pcs">Pcs</option>
+              <option value="Mtr">Mtr</option>
+              <option value="Meter">Meter</option>
+              <option value="Sqmt">Sqmt</option>
+              <option value="Sqm">Sqm</option>
+              <option value="Rmt">Rmt</option>
+              <option value="Box">Box</option>
+              <option value="Set">Set</option>
+              <option value="Ltr">Ltr</option>
+              <option value="Pair">Pair</option>
+              <option value="Pocket">Pocket</option>
+              <option value="Can">Can</option>
+              <option value="Tin">Tin</option>
+              <option value="Roll">Roll</option>
+              <option value="MT">MT</option>
+              <option value="Lumpsum">Lumpsum</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Rate (₹) *</label>
+            <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-rate" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Basic Amount (₹)</label>
+            <input class="form-input" type="number" step="0.01" id="po-basic-preview" readonly placeholder="0.00" style="font-weight:700; background:#f1f5f9;">
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 5: Taxes, Charges & Total -->
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+        <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">💰 5. Tax, Freight & Invoicing Breakdown</div>
+        
+        <!-- Row 1: Taxes & Transport (Exact Image 1 Order) -->
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div class="form-group">
+            <label class="form-label">CGST (₹)</label>
+            <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-cgst" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">SGST (₹)</label>
+            <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-sgst" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">IGST (₹)</label>
+            <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-igst" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">TRANS. AS INVOICE (₹)</label>
+            <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-trans-as-invoice" placeholder="0.00">
+          </div>
+        </div>
+
+        <!-- Row 2: Invoicing, Round Off, Trans/Unit & Total Amount -->
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1.2fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">INV NO</label>
+            <input class="form-input" type="text" id="po-inv-no" placeholder="Invoice No">
+          </div>
+          <div class="form-group">
+            <label class="form-label">IGR NO</label>
+            <input class="form-input" type="text" id="po-igr-no" placeholder="IGR No">
+          </div>
+          <div class="form-group">
+            <label class="form-label">ROUND OFF (₹)</label>
+            <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-round-off" placeholder="0.00" value="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">TRANS. / UNIT (₹)</label>
+            <input class="form-input" type="number" step="0.0001" id="po-trans-unit-preview" readonly placeholder="0.00" style="font-weight:700; background:#f1f5f9;">
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="color:var(--accent); font-weight:800;">TOTAL AMOUNT (₹)</label>
+            <input class="form-input" type="number" step="0.01" id="po-total-preview" readonly placeholder="0.00" style="font-weight:800; color:var(--accent); font-size:1.1rem; background:#f0fdf4; border:1.5px solid #86efac;">
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 6: Remarks / Notes -->
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+        <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:8px;">📝 6. Notes & Special Remarks</div>
+        <div class="form-group" style="margin:0;">
+          <textarea class="form-input" id="po-remarks" rows="2" placeholder="Additional notes or remarks for this purchase order..."></textarea>
         </div>
       </div>
 
@@ -1145,16 +1295,16 @@
     </div>
     <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; min-height:280px;">
 
-      <!-- Role Subtabs Bar (Visible only for Admin) -->
-      <div class="materials-subtabs-bar hidden" id="enquiries-role-tabs-bar" style="margin:0 0 10px 0; background:#f1f5f9; padding:6px 10px; border-radius:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <!-- Role Subtabs Bar -->
+      <div class="materials-subtabs-bar" id="enquiries-role-tabs-bar" style="margin:0 0 10px 0; background:#f1f5f9; padding:6px 10px; border-radius:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-right:4px;">FILTER BY ROLE:</span>
-        <button class="materials-subtab-btn active" data-enquiry-role="myself" id="enquiry-tab-myself">
+        <button class="enquiry-role-tab-btn active" data-enquiry-role="myself" id="enquiry-tab-myself">
           <span>👤 Myself</span>
         </button>
-        <button class="materials-subtab-btn" data-enquiry-role="manager" id="enquiry-tab-manager">
+        <button class="enquiry-role-tab-btn" data-enquiry-role="manager" id="enquiry-tab-manager">
           <span>👔 Manager</span>
         </button>
-        <button class="materials-subtab-btn" data-enquiry-role="purchase" id="enquiry-tab-purchase">
+        <button class="enquiry-role-tab-btn" data-enquiry-role="purchase" id="enquiry-tab-purchase">
           <span>🛍️ Purchase Department</span>
         </button>
       </div>
@@ -1188,6 +1338,7 @@
 <div class="toast-container" id="toast-container"></div>
 
 <script src="/vendor/xlsx/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="/js/auth.js"></script>
 <script src="/js/purchase.js"></script>
 </body>

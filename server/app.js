@@ -37,14 +37,14 @@ app.use((err, req, res, next) => {
 function killProcessOnPort(port) {
   try {
     if (process.platform === 'win32') {
-      const out = execSync(`netstat -ano | findstr :${port}`).toString();
+      const out = execSync('netstat -ano').toString();
       const lines = out.split('\n');
       const pids = new Set();
       lines.forEach(line => {
-        const parts = line.trim().split(/\s+/);
-        if (parts.length >= 5 && parts[1].endsWith(`:${port}`)) {
+        if (line.includes(`:${port}`) && (line.includes('LISTENING') || line.includes('ESTABLISHED'))) {
+          const parts = line.trim().split(/\s+/);
           const pid = parts[parts.length - 1];
-          if (pid && pid !== '0' && pid !== String(process.pid)) {
+          if (pid && !isNaN(pid) && pid !== '0' && pid !== String(process.pid)) {
             pids.add(pid);
           }
         }
@@ -63,7 +63,8 @@ function killProcessOnPort(port) {
   }
 }
 
-let retried = false;
+let retryCount = 0;
+const MAX_RETRIES = 5;
 
 function startServer(port) {
   const server = app.listen(port, () => {
@@ -72,15 +73,15 @@ function startServer(port) {
 
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
-      if (!retried) {
-        retried = true;
-        console.log(`\n⚠️ Port ${port} is currently occupied. Automatically clearing existing process...`);
+      if (retryCount < MAX_RETRIES) {
+        retryCount++;
+        console.log(`\n⚠️ Port ${port} is currently occupied (Attempt ${retryCount}/${MAX_RETRIES}). Clearing process...`);
         killProcessOnPort(port);
         setTimeout(() => {
           startServer(port);
-        }, 800);
+        }, 2000);
       } else {
-        console.error(`\n❌ Could not bind to port ${port}. Please check process permissions.\n`);
+        console.error(`\n❌ Could not bind to port ${port} after ${MAX_RETRIES} attempts.\n`);
         process.exit(1);
       }
     } else {

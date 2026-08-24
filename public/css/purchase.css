@@ -409,7 +409,7 @@
 }
 
 /* ─── Materials Subtab Buttons & Badges ───────────────────────────────────── */
-.purchase-subtab-btn, .materials-subtab-btn {
+.purchase-subtab-btn, .materials-subtab-btn, .enquiry-role-tab-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -425,12 +425,12 @@
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.purchase-subtab-btn:hover, .materials-subtab-btn:hover {
+.purchase-subtab-btn:hover, .materials-subtab-btn:hover, .enquiry-role-tab-btn:hover {
   background: #e2e8f0;
   color: var(--text-primary);
 }
 
-.purchase-subtab-btn.active, .materials-subtab-btn.active {
+.purchase-subtab-btn.active, .materials-subtab-btn.active, .enquiry-role-tab-btn.active {
   background: var(--accent);
   color: var(--white);
   border-color: var(--accent);

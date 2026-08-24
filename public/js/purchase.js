@@ -523,6 +523,15 @@ function setupTopNavigation() {
     });
   }
 
+  const exportTermsSelect = document.getElementById('export-terms-select');
+  if (exportTermsSelect) {
+    exportTermsSelect.addEventListener('change', () => {
+      if (activeMainTab === 'po') {
+        loadPOEntries(true);
+      }
+    });
+  }
+
   const subpanelSupplierSelect = document.getElementById('supplier-subpanel-select');
   if (subpanelSupplierSelect) {
     subpanelSupplierSelect.addEventListener('change', () => {
@@ -661,7 +670,7 @@ function setupModalsAndCalculations() {
           poRMSelect.value = '';
         }
       }
-      const unitPreview = document.getElementById('po-unit-preview');
+      const unitPreview = document.getElementById('po-unit-select');
       if (unitPreview) {
         unitPreview.value = poRMSelect.value ? getUnitForRawMaterial(poRMSelect.value) : '';
       }
@@ -930,6 +939,20 @@ function calculateBPRTotalOnly() {
 
 // ─── PO (PURCHASE ORDER) DATA MODULE ─────────────────────────────────────────
 
+function getPaymentTermsDays(paymentTerms) {
+  if (!paymentTerms) return '—';
+  const match = paymentTerms.toString().match(/^(30|45|60|90|120)\s*days\b/i);
+  if (match) {
+    return `${match[1]} days`;
+  }
+  const numMatch = paymentTerms.toString().match(/(30|45|60|90|120)/);
+  if (numMatch) {
+    return `${numMatch[1]} days`;
+  }
+  return '—';
+}
+window.getPaymentTermsDays = getPaymentTermsDays;
+
 async function loadPOEntries(silent = false) {
   const tbody = document.getElementById('po-tbody');
   if (!tbody) return;
@@ -952,6 +975,7 @@ async function loadPOEntries(silent = false) {
     const selectedSupplier = document.getElementById('export-supplier-select')?.value || 'all';
     const fromDate = document.getElementById('export-from-date')?.value;
     const toDate = document.getElementById('export-to-date')?.value;
+    const selectedTerms = document.getElementById('export-terms-select')?.value || 'all';
     let filteredEntries = [...currentPOEntries];
 
     if (fromDate || toDate) {
@@ -967,6 +991,20 @@ async function loadPOEntries(silent = false) {
     if (selectedSupplier !== 'all') {
       const sLower = selectedSupplier.toLowerCase();
       filteredEntries = filteredEntries.filter(item => item.supplier && item.supplier.toLowerCase().includes(sLower));
+    }
+
+    if (selectedTerms !== 'all') {
+      const tLower = selectedTerms.toLowerCase();
+      const numMatch = selectedTerms.match(/\d+/);
+      const daysNum = numMatch ? numMatch[0] : null;
+
+      filteredEntries = filteredEntries.filter(item => {
+        const terms = (item.payment_terms || '').toLowerCase();
+        // Match either the full string e.g. "90 days", or if it has legacy e.g. "90 to 105 days", match "90"
+        if (terms.includes(tLower)) return true;
+        if (daysNum && terms.includes(daysNum)) return true;
+        return false;
+      });
     }
 
     // Update Stat Cards
@@ -988,19 +1026,20 @@ async function loadPOEntries(silent = false) {
     if (totalEl) totalEl.textContent = `₹${totGrand.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 
     if (filteredEntries.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="21" style="text-align:center; padding:24px; color:var(--text-muted);">No PO entries found for ${capitalize(currentBranch)} (${selectedMonth})</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="23" style="text-align:center; padding:24px; color:var(--text-muted);">No PO entries found for ${capitalize(currentBranch)} (${selectedMonth})</td></tr>`;
       return;
     }
 
-    const showActions = currentUser && (currentUser.role === 'purchase' || currentUser.role === 'admin');
-
     tbody.innerHTML = filteredEntries.map((item, idx) => `
       <tr>
+        <td style="text-align:center;">${renderAssetHtml(item)}</td>
+        <td style="text-align:center;">${renderModerationHtml(item)}</td>
         <td style="font-weight:700; color:var(--text-primary); text-align:center;">${idx + 1}</td>
         <td style="font-weight:600;">${escapeHtml(item.month || getRealTimeMonth(item.date))}</td>
         <td>${formatDate(item.date)}</td>
         <td style="font-weight:600; color:var(--accent);">${escapeHtml(item.po_no || '—')}</td>
         <td>${formatDate(item.po_date)}</td>
+        <td style="font-weight:600; color:#475569;">${escapeHtml(getPaymentTermsDays(item.payment_terms))}</td>
         <td><strong>${escapeHtml(item.supplier || '—')}</strong></td>
         <td>${escapeHtml(item.make || '—')}</td>
         <td>${escapeHtml(item.inv_no || '—')}</td>
@@ -1016,7 +1055,6 @@ async function loadPOEntries(silent = false) {
         <td style="text-align:right;">₹${(item.trans_as_invoice || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         <td style="text-align:right; font-weight:600;">₹${(item.trans_per_unit || 0).toLocaleString('en-IN', { minimumFractionDigits: 4 })}</td>
         <td style="text-align:right; font-weight:700; color:var(--text-primary);">₹${(item.total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        ${showActions ? `<td>${renderPOActionsHtml(item)}</td>` : '<td>—</td>'}
       </tr>
     `).join('');
   } catch (err) {
@@ -1024,94 +1062,80 @@ async function loadPOEntries(silent = false) {
   }
 }
 
-function renderPOActionsHtml(item) {
-  const isPurchaseUser = currentUser && currentUser.role === 'purchase';
+// ─── ASSET COLUMN: role-based download/view button ───────────────────────────
+function renderAssetHtml(item) {
+  const status = item.moderation_status || 'approved'; // legacy entries default to approved
   const isAdminUser = currentUser && (currentUser.role === 'admin' || currentUser.hasAdminPower);
-  const isManagerUser = currentUser && currentUser.role === 'manager';
 
-  if (!isPurchaseUser && !isAdminUser && !isManagerUser) return '—';
-
-  const createdTime = new Date(item.created_at || item.date).getTime();
-  const now = Date.now();
-  const ageMs = now - createdTime;
-  const isWithin48h = !isNaN(createdTime) && ageMs <= EDIT_WINDOW_MS;
-  const hoursLeft = isWithin48h ? Math.ceil((EDIT_WINDOW_MS - ageMs) / (1000 * 60 * 60)) : 0;
-
-  // Manager View: Action column shows ONLY real-time status badge (no edit/delete)
-  if (isManagerUser) {
-    if (item.is_unlocked) {
-      return `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#dcfce7; color:#15803d; font-size:0.75rem; font-weight:600; white-space:nowrap;">🔓 Unlocked</span>`;
-    }
-    if (item.edit_requested) {
-      return `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#fef3c7; color:#b45309; font-size:0.75rem; font-weight:600; white-space:nowrap;">⏳ Requested</span>`;
-    }
-    if (isWithin48h) {
-      return `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#e0e7ff; color:#3730a3; font-size:0.75rem; font-weight:600; white-space:nowrap;">⏱️ ${hoursLeft}h left</span>`;
-    }
-    return `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#f3f4f6; color:#4b5563; font-size:0.75rem; font-weight:600; white-space:nowrap;">🔒 Locked</span>`;
+  if (status === 'approved') {
+    return `<button class="btn btn-outline btn-sm" onclick="downloadPOPDF(${item.id}, 'approved')" style="padding:2px 8px; font-size:0.75rem; white-space:nowrap; color:#15803d; border-color:#15803d;" title="Download Approved PO">📥 Download</button>`;
   }
-
-  // Admin View: NO Edit or Delete buttons! Admin only sees status or Approve Edit button if requested by Purchase.
-  if (isAdminUser) {
-    if (item.edit_requested) {
-      return `
-        <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">
-          <span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#fef3c7; color:#b45309; font-size:0.75rem; font-weight:600; white-space:nowrap;">⏳ Edit Requested</span>
-          <button class="btn btn-warning btn-sm" onclick="approveUnlockEntry('po', ${item.id})" style="padding:3px 10px; font-size:0.75rem; background:#f59e0b; color:#fff; border:none; border-radius:6px; white-space:nowrap; cursor:pointer;">Approve Edit</button>
-        </div>
-      `;
-    }
-    if (item.is_unlocked) {
-      return `
-        <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">
-          <span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#dcfce7; color:#15803d; font-size:0.75rem; font-weight:600; white-space:nowrap;">🔓 Unlocked</span>
-          <button class="btn btn-outline btn-sm" onclick="lockEntry('po', ${item.id})" style="padding:3px 8px; font-size:0.75rem; white-space:nowrap; cursor:pointer;">Lock</button>
-        </div>
-      `;
-    }
-    return `
-      <div style="display:flex; align-items:center; justify-content:flex-start;">
-        <span style="display:inline-block; padding:4px 10px; border-radius:12px; background:${isWithin48h ? '#e0e7ff' : '#f3f4f6'}; color:${isWithin48h ? '#3730a3' : '#4b5563'}; font-size:0.75rem; font-weight:600; white-space:nowrap;">${isWithin48h ? `⏱️ ${hoursLeft}h left` : '🔒 Locked'}</span>
-      </div>
-    `;
+  if (status === 'rejected') {
+    return `<button class="btn btn-outline btn-sm" onclick="downloadPOPDF(${item.id}, 'rejected')" style="padding:2px 8px; font-size:0.75rem; white-space:nowrap; color:#dc2626; border-color:#dc2626;" title="Download Rejected PO">📥 Download</button>`;
   }
-
-  // Purchase Department User View: Text Edit/Delete options when within 48h or unlocked
-  if (item.is_unlocked) {
-    return `
-      <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">
-        <span style="display:inline-block; padding:4px 8px; border-radius:12px; background:#dcfce7; color:#15803d; font-size:0.75rem; font-weight:600; white-space:nowrap;">🔓 Unlocked</span>
-        <button class="btn btn-primary btn-sm" onclick="openEditPOModal(${item.id})" style="padding:3px 8px; font-size:0.75rem; white-space:nowrap;">Edit</button>
-        <button class="btn btn-danger btn-sm" onclick="deletePOEntry(${item.id})" style="padding:3px 8px; font-size:0.75rem; white-space:nowrap;">Delete</button>
-      </div>
-    `;
-  }
-
-  if (isWithin48h) {
-    return `
-      <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">
-        <span style="display:inline-block; padding:4px 8px; border-radius:12px; background:#e0e7ff; color:#3730a3; font-size:0.75rem; font-weight:600; white-space:nowrap;" title="Editable within 48h of creation">⏱️ ${hoursLeft}h left</span>
-        <button class="btn btn-primary btn-sm" onclick="openEditPOModal(${item.id})" style="padding:3px 8px; font-size:0.75rem; white-space:nowrap;">Edit</button>
-        <button class="btn btn-danger btn-sm" onclick="deletePOEntry(${item.id})" style="padding:3px 8px; font-size:0.75rem; white-space:nowrap;">Delete</button>
-      </div>
-    `;
-  }
-
-  if (item.edit_requested) {
-    return `
-      <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">
-        <span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#fef3c7; color:#b45309; font-size:0.75rem; font-weight:600; white-space:nowrap;">⏳ Requested (Pending Admin)</span>
-      </div>
-    `;
-  }
-
-  return `
-    <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">
-      <span style="display:inline-block; padding:4px 8px; border-radius:12px; background:#fee2e2; color:#991b1b; font-size:0.75rem; font-weight:600; white-space:nowrap;">🔒 Locked</span>
-      <button class="btn btn-warning btn-sm" onclick="requestEditAccess('po', ${item.id})" style="padding:3px 10px; font-size:0.75rem; background:#f59e0b; color:#fff; border:none; border-radius:6px; white-space:nowrap; cursor:pointer;">Request Edit</button>
-    </div>
-  `;
+  // pending or revise — view only
+  return `<button class="btn btn-outline btn-sm" onclick="downloadPOPDF(${item.id}, 'view')" style="padding:2px 8px; font-size:0.75rem; white-space:nowrap; color:#6b7280; border-color:#9ca3af;" title="Preview PO (Pending Approval)">👁 View</button>`;
 }
+
+// ─── MODERATION COLUMN: admin buttons / purchase status badge ─────────────────
+function renderModerationHtml(item) {
+  const status = item.moderation_status || 'approved'; // legacy entries are considered approved
+  const isAdminUser = currentUser && (currentUser.role === 'admin' || currentUser.hasAdminPower);
+
+  const badgeApproved = `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#dcfce7; color:#15803d; font-size:0.75rem; font-weight:600; white-space:nowrap;">✅ Approved</span>`;
+  const badgeRejected = `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#fee2e2; color:#991b1b; font-size:0.75rem; font-weight:600; white-space:nowrap;">❌ Rejected</span>`;
+  const badgePending  = `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#fef3c7; color:#b45309; font-size:0.75rem; font-weight:600; white-space:nowrap;">🕐 Pending</span>`;
+  const badgeRevise   = `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#e0e7ff; color:#3730a3; font-size:0.75rem; font-weight:600; white-space:nowrap;">🔁 Needs Revision</span>`;
+
+  if (isAdminUser) {
+    // Admin sees action buttons when status is pending or revise; badge only when decided
+    if (status === 'approved') return badgeApproved;
+    if (status === 'rejected') return badgeRejected;
+    // pending or revise → show 3 buttons
+    return `
+      <div style="display:flex; flex-direction:column; gap:4px; align-items:center;">
+        <button onclick="moderatePO(${item.id}, 'approved')" style="width:100%; padding:3px 0; font-size:0.72rem; font-weight:600; background:#15803d; color:#fff; border:none; border-radius:5px; cursor:pointer; white-space:nowrap;">✅ Approve</button>
+        <button onclick="moderatePO(${item.id}, 'rejected')" style="width:100%; padding:3px 0; font-size:0.72rem; font-weight:600; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer; white-space:nowrap;">❌ Reject</button>
+        <button onclick="moderatePO(${item.id}, 'revise')"   style="width:100%; padding:3px 0; font-size:0.72rem; font-weight:600; background:#7c3aed; color:#fff; border:none; border-radius:5px; cursor:pointer; white-space:nowrap;">🔁 Revise</button>
+      </div>
+    `;
+  }
+
+  // Purchase / Manager / others → status badge only
+  if (status === 'approved') return badgeApproved;
+  if (status === 'rejected') return badgeRejected;
+  if (status === 'revise') {
+    const isPurchaseUser = currentUser && currentUser.role === 'purchase';
+    if (isPurchaseUser) {
+      return `<button class="btn btn-sm" onclick="openEditPOModal(${item.id})" style="padding:4px 10px; border-radius:12px; background:#e0e7ff; color:#3730a3; border:1px solid #c7d2fe; font-size:0.75rem; font-weight:600; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Click to Edit/Revise PO">🔁 Needs Revision</button>`;
+    }
+    return badgeRevise;
+  }
+  return badgePending;
+}
+
+// ─── MODERATE PO: admin calls approve / reject / revise ──────────────────────
+window.moderatePO = async function(id, status) {
+  const labels = { approved: 'Approve', rejected: 'Reject', revise: 'Send for Revision' };
+  if (!confirm(`Are you sure you want to ${labels[status] || status} this PO?`)) return;
+  try {
+    const res = await apiFetch(`/purchase/po/${id}/moderate`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status })
+    });
+    if (!res || !res.ok) {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      throw new Error(err.error || 'Server error');
+    }
+    const statusLabels = { approved: '✅ PO Approved', rejected: '❌ PO Rejected', revise: '🔁 Sent for Revision' };
+    showToast(statusLabels[status] || 'PO moderated', 'success');
+    await loadPOEntries();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+};
+window.renderAssetHtml = renderAssetHtml;
+window.renderModerationHtml = renderModerationHtml;
 
 function openAddPOModal() {
   editingPOId = null;
@@ -1146,7 +1170,7 @@ function openAddPOModal() {
 
 function resetPOForm() {
   editingPOId = null;
-  ['po-no', 'po-inv-no', 'po-igr-no', 'po-qty', 'po-rate', 'po-basic-preview', 'po-cgst', 'po-sgst', 'po-igst', 'po-trans-as-invoice', 'po-trans-unit-preview', 'po-total-preview'].forEach(id => {
+  ['po-no', 'po-inv-no', 'po-igr-no', 'po-qty', 'po-rate', 'po-basic-preview', 'po-cgst', 'po-sgst', 'po-igst', 'po-trans-as-invoice', 'po-trans-unit-preview', 'po-total-preview', 'po-payment-terms-days', 'po-payment-terms-text', 'po-supplier-address', 'po-kind-attn', 'po-hsn-code', 'po-item-description', 'po-round-off', 'po-remarks', 'po-delivery-date'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -1154,8 +1178,24 @@ function resetPOForm() {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
-  const unitEl = document.getElementById('po-unit-preview');
+  const unitEl = document.getElementById('po-unit-select');
   if (unitEl) unitEl.value = '';
+
+  const defaultAddr = "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR, Karnataka, 563130, India";
+  const warehouseEl = document.getElementById('po-warehouse');
+  if (warehouseEl) warehouseEl.value = 'Camduct Warehouse';
+  const bNameEl = document.getElementById('po-billing-name');
+  if (bNameEl) bNameEl.value = 'Deepak KV';
+  const bMobEl = document.getElementById('po-billing-mobile');
+  if (bMobEl) bMobEl.value = '9845013267';
+  const bAddrEl = document.getElementById('po-billing-address');
+  if (bAddrEl) bAddrEl.value = defaultAddr;
+  const dNameEl = document.getElementById('po-delivery-name');
+  if (dNameEl) dNameEl.value = 'NAVEEN KUMAR S';
+  const dMobEl = document.getElementById('po-delivery-mobile');
+  if (dMobEl) dMobEl.value = '9845595113';
+  const dAddrEl = document.getElementById('po-delivery-address');
+  if (dAddrEl) dAddrEl.value = defaultAddr;
 }
 
 function recalculatePOModalFields() {
@@ -1200,18 +1240,53 @@ async function submitPOEntry() {
     showToast('Please select a Date', 'error');
     return;
   }
+  if (!supplier) {
+    showToast('Please select a Supplier Name', 'error');
+    return;
+  }
+  if (!make) {
+    showToast('Please select a Make Brand', 'error');
+    return;
+  }
+  if (!raw_material) {
+    showToast('Please select a Raw Material Category', 'error');
+    return;
+  }
 
-  const unit = document.getElementById('po-unit-preview').value || getUnitForRawMaterial(raw_material);
+  const unit = document.getElementById('po-unit-select').value || getUnitForRawMaterial(raw_material);
+
+  const paymentTermsDays = document.getElementById('po-payment-terms-days').value;
+  const paymentTermsText = document.getElementById('po-payment-terms-text').value.trim();
+
+  if (!paymentTermsDays) {
+    showToast('Please select Payment Terms days', 'error');
+    return;
+  }
+
+  const payment_terms = paymentTermsText ? `${paymentTermsDays} ${paymentTermsText}` : paymentTermsDays;
 
   const payload = {
     date,
     po_no: po_no || '—',
     po_date: document.getElementById('po-date-input').value || date,
     supplier: supplier || '—',
+    supplier_address: document.getElementById('po-supplier-address').value.trim(),
+    payment_terms,
+    warehouse: document.getElementById('po-warehouse').value.trim(),
+    kind_attn: document.getElementById('po-kind-attn').value.trim(),
+    billing_address: document.getElementById('po-billing-address').value.trim(),
+    billing_name: document.getElementById('po-billing-name').value.trim(),
+    billing_mobile: document.getElementById('po-billing-mobile').value.trim(),
+    delivery_address: document.getElementById('po-delivery-address').value.trim(),
+    delivery_name: document.getElementById('po-delivery-name').value.trim(),
+    delivery_mobile: document.getElementById('po-delivery-mobile').value.trim(),
+    delivery_date: document.getElementById('po-delivery-date').value || date,
     make: make || '—',
     inv_no: document.getElementById('po-inv-no').value.trim(),
     igr_no: document.getElementById('po-igr-no').value.trim(),
     raw_material: raw_material || '—',
+    item_description: document.getElementById('po-item-description').value.trim(),
+    hsn_code: document.getElementById('po-hsn-code').value.trim(),
     unit,
     qty: parseFloat(document.getElementById('po-qty').value) || 0,
     rate: parseFloat(document.getElementById('po-rate').value) || 0,
@@ -1219,6 +1294,8 @@ async function submitPOEntry() {
     sgst: parseFloat(document.getElementById('po-sgst').value) || 0,
     igst: parseFloat(document.getElementById('po-igst').value) || 0,
     trans_as_invoice: parseFloat(document.getElementById('po-trans-as-invoice').value) || 0,
+    round_off: parseFloat(document.getElementById('po-round-off').value) || 0,
+    remarks: document.getElementById('po-remarks').value.trim(),
     branch: currentBranch
   };
 
@@ -1284,7 +1361,7 @@ function openEditPOModal(id) {
   document.getElementById('po-inv-no').value = item.inv_no || '';
   document.getElementById('po-igr-no').value = item.igr_no || '';
   document.getElementById('po-raw-material-select').value = item.raw_material || '';
-  document.getElementById('po-unit-preview').value = item.unit || getUnitForRawMaterial(item.raw_material);
+  document.getElementById('po-unit-select').value = item.unit || getUnitForRawMaterial(item.raw_material);
   document.getElementById('po-qty').value = item.qty || '';
   document.getElementById('po-rate').value = item.rate || '';
   document.getElementById('po-basic-preview').value = (item.basic || 0).toFixed(2);
@@ -1294,6 +1371,38 @@ function openEditPOModal(id) {
   document.getElementById('po-trans-as-invoice').value = item.trans_as_invoice || '';
   document.getElementById('po-trans-unit-preview').value = (item.trans_per_unit || 0).toFixed(4);
   document.getElementById('po-total-preview').value = (item.total || 0).toFixed(2);
+
+  document.getElementById('po-supplier-address').value = item.supplier_address || '';
+  document.getElementById('po-warehouse').value = item.warehouse || 'Camduct Warehouse';
+  document.getElementById('po-kind-attn').value = item.kind_attn || '';
+  document.getElementById('po-billing-address').value = item.billing_address || '';
+  document.getElementById('po-billing-name').value = item.billing_name || 'Deepak KV';
+  document.getElementById('po-billing-mobile').value = item.billing_mobile || '9845013267';
+  document.getElementById('po-delivery-address').value = item.delivery_address || '';
+  document.getElementById('po-delivery-name').value = item.delivery_name || 'NAVEEN KUMAR S';
+  document.getElementById('po-delivery-mobile').value = item.delivery_mobile || '9845595113';
+  document.getElementById('po-delivery-date').value = item.delivery_date ? item.delivery_date.split('T')[0] : '';
+  document.getElementById('po-hsn-code').value = item.hsn_code || '-';
+  document.getElementById('po-item-description').value = item.item_description || '';
+  document.getElementById('po-round-off').value = item.round_off || '';
+  document.getElementById('po-remarks').value = item.remarks || '';
+
+  const terms = item.payment_terms || '';
+  const match = terms.match(/^(30|45|60|90|120)\s*days\b(.*)/i);
+  if (match) {
+    document.getElementById('po-payment-terms-days').value = `${match[1]} days`;
+    document.getElementById('po-payment-terms-text').value = match[2].trim();
+  } else {
+    const numMatch = terms.match(/(30|45|60|90|120)/);
+    if (numMatch) {
+      const detectedDays = `${numMatch[1]} days`;
+      document.getElementById('po-payment-terms-days').value = detectedDays;
+      document.getElementById('po-payment-terms-text').value = terms.replace(detectedDays, '').trim();
+    } else {
+      document.getElementById('po-payment-terms-days').value = '';
+      document.getElementById('po-payment-terms-text').value = terms;
+    }
+  }
 
   modal && modal.classList.remove('hidden');
 }
@@ -3501,6 +3610,372 @@ function exportMaterialSubTabToExcel(category) {
   showToast(`Downloaded ${categoryNames[category] || 'Materials'} Excel (.xlsx) data (${list.length} items)`, 'success');
 }
 
+function numberToIndianWords(amount) {
+  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  function convertHundreds(n) {
+    let str = '';
+    if (n >= 100) {
+      str += ones[Math.floor(n / 100)] + ' Hundred ';
+      n %= 100;
+    }
+    if (n >= 20) {
+      str += tens[Math.floor(n / 10)] + ' ';
+      n %= 10;
+    }
+    if (n > 0) {
+      str += ones[n] + ' ';
+    }
+    return str;
+  }
+
+  if (!amount || isNaN(amount)) return 'Zero';
+  const rupees = Math.floor(amount);
+  const paise = Math.round((amount - rupees) * 100);
+
+  let result = '';
+  if (rupees >= 10000000) {
+    result += convertHundreds(Math.floor(rupees / 10000000)) + 'Crore ';
+  }
+  if (rupees % 10000000 >= 100000) {
+    result += convertHundreds(Math.floor((rupees % 10000000) / 100000)) + 'Lakh ';
+  }
+  if (rupees % 100000 >= 1000) {
+    result += convertHundreds(Math.floor((rupees % 100000) / 1000)) + 'Thousand ';
+  }
+  if (rupees % 1000 > 0) {
+    result += convertHundreds(rupees % 1000);
+  }
+  if (rupees === 0) result = 'Zero ';
+
+  result = result.trim() + ' Rupees';
+  if (paise > 0) {
+    result += ' and ' + convertHundreds(paise).trim() + ' Paise';
+  }
+  return result + ' Only';
+}
+
+function downloadPOPDF(id, mode) {
+  // mode: 'approved' | 'rejected' | 'view' (default: no watermark)
+  mode = mode || 'view';
+  const item = currentPOEntries.find(x => String(x.id) === String(id));
+  if (!item) {
+    showToast('PO entry not found', 'error');
+    return;
+  }
+
+  showToast('Generating Purchase Order PDF...', 'info');
+
+  const poDateFormatted = item.po_date ? formatDate(item.po_date) : formatDate(item.date);
+  const deliveryDateFormatted = item.delivery_date ? formatDate(item.delivery_date) : poDateFormatted;
+  
+  const basicAmt = Number(item.basic || 0);
+  const transAmt = Number(item.trans_as_invoice || 0);
+  const taxableVal = basicAmt + transAmt;
+  const cgstAmt = Number(item.cgst || 0);
+  const sgstAmt = Number(item.sgst || 0);
+  const igstAmt = Number(item.igst || 0);
+  const roundOffAmt = Number(item.round_off || 0);
+  const grandTotal = Number(item.total || (taxableVal + cgstAmt + sgstAmt + igstAmt + roundOffAmt));
+  const words = numberToIndianWords(grandTotal);
+
+  const itemDesc = item.item_description || (item.raw_material + (item.make && item.make !== '—' ? ' Make: ' + item.make : ''));
+  const logoSrc = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChkZXNjAAAAAAAAABdzUkdCIElFQzYxOTY2LTItMQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAAYeddAAC54AAAF6BNWFlaIAAAAAAAAC2gAAAE4AAB2z5YWVogAAAAAAAAb6AAAD21AAADULnNjdXIAAAAAAAACAAAAAAZ2aWV3AAAAAAACAAAAACBtdWStructureAAAAAACAAAAAAAAAAA";
+
+  const formatINR = (val) => Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const element = document.createElement('div');
+  element.style.width = '700px';
+  element.style.padding = '0';
+  element.style.fontFamily = "Arial, Helvetica, sans-serif";
+  element.style.color = "#000000";
+  element.style.background = "#ffffff";
+  element.style.boxSizing = "border-box";
+  element.style.overflow = "hidden";
+
+  element.innerHTML = `
+    <style>
+      .pdf-container { font-family: Arial, Helvetica, sans-serif; font-size: 9.5px; color: #000; line-height: 1.35; padding: 12px; box-sizing: border-box; width: 100%; overflow: hidden; }
+      .header-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 10px; }
+      .po-title-text { font-size: 20px; font-weight: bold; color: #000; margin: 0 0 5px 0; }
+      .po-no-box { background: #e9ecef; padding: 5px 10px; font-size: 12px; font-weight: bold; color: #000; border-radius: 2px; display: inline-block; }
+      .company-info { font-size: 7.5px; color: #333; text-align: right; line-height: 1.4; word-break: break-word; }
+      .cards-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 10px; }
+      .cards-table td { vertical-align: top; padding: 0 4px; }
+      .cards-table td:first-child { padding-left: 0; }
+      .cards-table td:last-child { padding-right: 0; }
+      .card-box { border: 1px solid #adb5bd; border-radius: 2px; overflow: hidden; }
+      .card-header-bar { background: #e9ecef; padding: 5px 7px; font-weight: bold; font-size: 10px; color: #111; border-bottom: 1px solid #adb5bd; }
+      .card-body-content { padding: 6px 7px; font-size: 8.5px; line-height: 1.4; color: #222; word-break: break-word; }
+      .attn-row { font-size: 10px; font-weight: bold; margin: 8px 0; color: #000; }
+      .po-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; table-layout: fixed; }
+      .po-table th { background: #e9ecef; border: 1px solid #adb5bd; padding: 5px 4px; font-size: 9px; font-weight: bold; color: #000; word-break: break-word; }
+      .po-table td { border: 1px solid #ced4da; padding: 5px 4px; font-size: 9px; vertical-align: top; word-break: break-word; }
+      .summary-outer { width: 100%; margin-bottom: 10px; overflow: hidden; }
+      .summary-table { width: 340px; float: right; border-collapse: collapse; font-size: 9px; }
+      .summary-table td { padding: 3px 5px; }
+      .summary-label { font-weight: normal; color: #222; width: 65%; text-align: left; }
+      .summary-val { font-weight: bold; color: #000; width: 35%; text-align: right; white-space: nowrap; }
+      .grand-total-banner { background: #e9ecef; font-size: 10px; font-weight: bold; }
+      .words-banner { background: #e9ecef; padding: 5px 8px; font-size: 9px; font-weight: bold; clear: both; margin-top: 8px; margin-bottom: 6px; border-radius: 2px; word-break: break-word; }
+      .notes-line { font-size: 9px; margin-bottom: 16px; }
+      .pdf-footer { width: 100%; text-align: center; font-size: 7.5px; color: #444; line-height: 1.4; margin-top: 16px; padding-top: 5px; border-top: 1px solid #dee2e6; word-break: break-word; }
+      .page-break-line { page-break-before: always; margin-top: 16px; }
+      .terms-ol { font-size: 8.5px; line-height: 1.4; padding-left: 14px; margin: 6px 0; text-align: justify; color: #111; }
+      .terms-ol li { margin-bottom: 4px; }
+      .disclaimer-box { border: 1px solid #444; padding: 5px; text-align: center; font-size: 9px; font-weight: bold; margin: 12px 0; }
+      .wm-approved { position:fixed; top:0; left:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:9999; }
+      .wm-approved span { font-size:110px; font-weight:900; color:rgba(0,0,0,0.15); transform:rotate(-40deg); letter-spacing:6px; text-transform:uppercase; white-space:nowrap; font-family:Arial,sans-serif; }
+      .wm-rejected span { color:rgba(0,0,0,0.15); }
+    </style>
+
+    <div class="pdf-container" style="position:relative;">
+      <!-- WATERMARK -->
+      ${mode === 'approved' ? '<div class="wm-approved"><span>Approved</span></div>' : ''}
+      ${mode === 'rejected' ? '<div class="wm-approved wm-rejected"><span>NOT APPROVED</span></div>' : ''}
+      <!-- PAGE 1 -->
+      <table class="header-table">
+        <tr>
+          <td style="vertical-align:top; width:45%;">
+            <div class="po-title-text">Purchase Order</div>
+            <div class="po-no-box">
+              ${escapeHtml(item.po_no || 'PO-001')}<br>
+              <span style="font-size:10px; font-weight:normal;">Date: ${poDateFormatted}</span>
+            </div>
+          </td>
+          <td style="vertical-align:top; text-align:right; width:55%;">
+            <img src="/images/camduct_logo_official.jpg" style="height:40px; display:inline-block; margin-bottom:3px; max-width:100%;" />
+            <div class="company-info">
+              <strong>Regd. Office:</strong> KNND House, No.153-166/1, Ground Floor,<br>
+              East End Main Road, J.P. Nagar, Bangalore - 560078<br>
+              Phone: 080-2658 8870 | Email: gm@camduct.in<br>
+              <strong>GSTIN:</strong> 29AACCC6025E2ZW | <strong>CIN:</strong> U28999KA2005PTC036503<br>
+              <strong>IEC:</strong> 0705023117 | <strong>MSME:</strong> KR03B0025358
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <!-- 3 Box Details -->
+      <table class="cards-table">
+        <tr>
+          <td style="width:33%;">
+            <div class="card-box">
+              <div class="card-header-bar">Order To</div>
+              <div class="card-body-content">
+                <strong style="font-size:9.5px; color:#000;">${escapeHtml(item.supplier || '—')}</strong><br>
+                ${escapeHtml(item.supplier_address || 'Omkar House, No 8/1, 4th Cross\nKalasipalyam New Extension,\nBangalore, Karnataka 560002')}<br><br>
+                <strong>Payment Terms:</strong><br>${escapeHtml(item.payment_terms || '90 to 105 days from invoice submission')}<br>
+                <strong>Warehouse:</strong> ${escapeHtml(item.warehouse || 'Camduct Warehouse')}
+              </div>
+            </div>
+          </td>
+          <td style="width:33%;">
+            <div class="card-box">
+              <div class="card-header-bar">Billing Details</div>
+              <div class="card-body-content">
+                <strong>Address:</strong><br>${escapeHtml(item.billing_address || 'Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli, MALUR, Karnataka, 563130, India')}<br><br>
+                <strong>Name:</strong> ${escapeHtml(item.billing_name || 'Deepak KV')}<br>
+                <strong>Mobile:</strong> ${escapeHtml(item.billing_mobile || '9845013267')}
+              </div>
+            </div>
+          </td>
+          <td style="width:33%;">
+            <div class="card-box">
+              <div class="card-header-bar">Delivery Details</div>
+              <div class="card-body-content">
+                <strong>Address:</strong><br>${escapeHtml(item.delivery_address || 'Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli, MALUR, Karnataka, 563130, India')}<br><br>
+                <strong>Contact:</strong> ${escapeHtml(item.delivery_name || 'NAVEEN KUMAR S')}<br>
+                <strong>Mobile:</strong> ${escapeHtml(item.delivery_mobile || '9845595113')}<br>
+                <strong>Delivery Date:</strong> ${deliveryDateFormatted}
+              </div>
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <!-- Kind Attn -->
+      <div class="attn-row">
+        Kind Attn : ${escapeHtml(item.kind_attn || 'Mr. Ankush / 9066861960')}
+      </div>
+
+      <!-- Line Items Table -->
+      <table class="po-table">
+        <thead>
+          <tr>
+            <th style="width:7%; text-align:center;">Item Code</th>
+            <th style="width:43%; text-align:left;">Description</th>
+            <th style="width:10%; text-align:center;">HSN Code</th>
+            <th style="width:10%; text-align:center;">Qty</th>
+            <th style="width:10%; text-align:right;">Rate</th>
+            <th style="width:10%; text-align:center;">Tax</th>
+            <th style="width:10%; text-align:right;">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="text-align:center; font-weight:bold;">1</td>
+            <td>
+              <div>${escapeHtml(itemDesc)}</div>
+              ${item.make && item.make !== '—' ? `<div style="color:#555; font-size:9px; margin-top:2px;">Make: ${escapeHtml(item.make)}</div>` : ''}
+            </td>
+            <td style="text-align:center;">${escapeHtml(item.hsn_code || '-')}</td>
+            <td style="text-align:center;">
+              <div>${(item.qty || 0).toLocaleString('en-IN')}</div>
+              <div style="color:#444; font-size:9px;">${escapeHtml(item.unit || 'Kgs')}</div>
+            </td>
+            <td style="text-align:right;">₹ ${formatINR(item.rate || 0)}</td>
+            <td style="text-align:center;">GST @ 18%</td>
+            <td style="text-align:right; font-weight:bold;">₹ ${formatINR(basicAmt)}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- Summary Table -->
+      <div class="summary-outer">
+        <table class="summary-table">
+          <tr>
+            <td class="summary-label">Total Amount</td>
+            <td class="summary-val">₹ ${formatINR(basicAmt)}</td>
+          </tr>
+          <tr>
+            <td class="summary-label">Transportation charges - Extra at actuals</td>
+            <td class="summary-val">₹ ${formatINR(transAmt)}</td>
+          </tr>
+          ${sgstAmt > 0 ? `
+          <tr>
+            <td class="summary-label">Input State Tax @ 9% on ₹ ${formatINR(taxableVal)}</td>
+            <td class="summary-val">₹ ${formatINR(sgstAmt)}</td>
+          </tr>` : ''}
+          ${cgstAmt > 0 ? `
+          <tr>
+            <td class="summary-label">Input Central Tax @ 9% on ₹ ${formatINR(taxableVal)}</td>
+            <td class="summary-val">₹ ${formatINR(cgstAmt)}</td>
+          </tr>` : ''}
+          ${igstAmt > 0 ? `
+          <tr>
+            <td class="summary-label">Input Integrated Tax @ 18% on ₹ ${formatINR(taxableVal)}</td>
+            <td class="summary-val">₹ ${formatINR(igstAmt)}</td>
+          </tr>` : ''}
+          <tr>
+            <td class="summary-label">Round off</td>
+            <td class="summary-val">₹ ${formatINR(roundOffAmt)}</td>
+          </tr>
+          <tr class="grand-total-banner">
+            <td style="background:#e9ecef; font-weight:bold; font-size:10.5px; padding:5px 6px; text-align:right;">GRAND TOTAL</td>
+            <td style="background:#e9ecef; font-weight:bold; font-size:11.5px; padding:5px 6px; text-align:right;">₹ ${formatINR(grandTotal)}</td>
+          </tr>
+        </table>
+        <div style="clear:both;"></div>
+      </div>
+
+      <!-- Total in Words -->
+      <div class="words-banner">
+        Final Total in words : <span style="font-weight:bold;">${words}</span>
+      </div>
+
+      <div class="notes-line">
+        Notes: ${escapeHtml(item.remarks || '')}
+      </div>
+
+      <!-- Page 1 Footer -->
+      <div class="pdf-footer" style="margin-top:30px;">
+        <div style="margin-bottom:2px;">🌐 www.camduct.in</div>
+        Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR, Karnataka, 563130.<br>
+        GSTIN: 29AACCC6025E2ZW, CIN No: U28999KA2005PTC036503 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Page 1 of 2
+      </div>
+
+      <!-- PAGE 2 -->
+      <div class="page-break-line"></div>
+
+      <div style="border-bottom:1px solid #adb5bd; padding-bottom:6px; margin-bottom:10px; font-size:13px; font-weight:bold;">
+        Purchase Order - ${escapeHtml(item.po_no || 'PO-001')}
+      </div>
+
+      <div style="margin-bottom:12px; font-size:10px;">
+        <strong>Remarks:</strong>
+        <ol style="margin:4px 0 10px 16px; padding:0; line-height:1.4;">
+          <li>Please submit 3 Copies of Invoice to our office. ( 1 Original + 2 Copy)</li>
+          <li>Please provide Test Certificate 1 Copy to site along with material and 1 Copy to office with invoice.</li>
+        </ol>
+      </div>
+
+      <div style="background:#e9ecef; padding:5px 8px; font-weight:bold; font-size:10.5px; border-radius:2px; margin-bottom:8px;">
+        Terms and Conditions
+      </div>
+
+      <ol class="terms-ol">
+        <li>This order should be acknowledged immediately and the delivery period should be confirmed. Our order reference No. and date should be mentioned in all future correspondence pertaining to this case.</li>
+        <li>While dispatching material ordered our Purchase Order Number Prefix letter must be visibly marked on packages.</li>
+        <li>All dispatch advices must be sent with packing particulars giving full details of the material and our order reference etc., IN TRIPLICATE copies of which one is to be kept in the packing case and the other two copies to us with your bill etc., This is very essential to connect the order and to check-up contents for acceptance of the supplies.</li>
+        <li>All consignment by rail or by lorry should be addressed to our company and not to self unless otherwise stated by our order in writing. Any dispatches made contrary to this, resulting in incurring extra charges in taking delivery of the consignment at actuals, will be debited to your account.</li>
+        <li>While dispatching the consignment by lorry you have to give a delivery challan and invoice mentioning Your as well as our CIN, GSTIN & IEC No. to avoid detention of the consignment and imposing of penalty by Sales Tax Authorities at check posts for want of such information.</li>
+        <li>Part supplies are not accepted by our customers and hence please see that the supplies are effected in full as per order within the accepted delivery period. Otherwise payment cannot be obtained by us from our customers till receipt of balance materials and in turn we cannot effect payment of your bills.</li>
+        <li>Price at which order has been placed with you should be firm throughout the contract period as no enhancement or revision in the price will be acceptable by us. Terms are F.O.R. destination or as per our instruction given in writing.</li>
+        <li>Your bill duly signed should be sent in triplicate along with dispatch documents direct to us for effecting payment within 30 days from the date of receipt of the material in full and should condition. Drafts drawn on us will not be honored nor V.P.P. accepted unless otherwise agreed to by us in writing in advance.</li>
+        <li>Consignment shall be insured by you unless otherwise agreed to by us in writing if so, immediately after dispatch you have to send us a brief telegram/fax with all particulars R.R./PWD or L.R. to enable us to insure the consignment with our underwriters or with our customer's insurance companies. If this is not followed or overlooked it will be considered as the goods have dispatched at your risk and responsibility and loss if any will be debited to your account.</li>
+        <li>Goods should be dispatched within the time stipulated by us in our order and /or in your order. Acceptance, otherwise we are at liberty to cancel the order and Purchase the material in the open market at your risk and responsibility.</li>
+        <li>In the case of Government orders the actual penalty and or liquidated damages as applicable shall be debited to your account. Disputes if any will be Bangalore Jurisdiction.</li>
+        <li>INSPECTION: All goods have to be tested and inspected by your responsible officer and test chart/certificate should be sent to us giving full particulars and the accuracy up to which tested in the case of graded matchings. All machines/materials have to be tested separately and a test chart issued by the A.I.O., of D.G.S. & D. Inspection Department, New Delhi (wherever applicable) should be sent to us with your Bill, without which the machine or the goods will not be accepted by our customers. All the supplied is/are to be guaranteed for 12 months from the date of supply by you for the satisfactory performance of the same.</li>
+      </ol>
+
+      <div class="disclaimer-box">
+        This is system generated document, signature not required
+      </div>
+
+      <!-- Page 2 Footer -->
+      <div class="pdf-footer" style="margin-top:25px;">
+        <div style="margin-bottom:2px;">🌐 www.camduct.in</div>
+        Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR, Karnataka, 563130.<br>
+        GSTIN: 29AACCC6025E2ZW, CIN No: U28999KA2005PTC036503 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Page 2 of 2
+      </div>
+    </div>
+  `;
+
+  if (window.html2pdf) {
+    const opt = {
+      margin:       [8, 10, 8, 10],
+      filename:     `PO_${item.po_no || item.id}${mode === 'rejected' ? '_NOT_APPROVED' : ''}.pdf`,
+      image:        { type: 'jpeg', quality: 0.98 },
+      html2canvas:  { scale: 2, useCORS: true, logging: false },
+      jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+
+    const pdfWorker = window.html2pdf().set(opt).from(element);
+
+    if (mode === 'view') {
+      // Open as blob preview in new tab — no download
+      pdfWorker.outputPdf('bloburl').then(blobUrl => {
+        window.open(blobUrl, '_blank');
+        showToast('PO preview opened in new tab', 'info');
+      }).catch(err => {
+        console.error('html2pdf preview error:', err);
+        fallbackPrintPO(element, item.po_no);
+      });
+    } else {
+      pdfWorker.save().then(() => {
+        showToast(mode === 'approved' ? '✅ Approved PO downloaded!' : '📄 PO downloaded!', 'success');
+      }).catch(err => {
+        console.error('html2pdf error:', err);
+        fallbackPrintPO(element, item.po_no);
+      });
+    }
+  } else {
+    fallbackPrintPO(element, item.po_no);
+  }
+}
+
+function fallbackPrintPO(element, poNo) {
+  const win = window.open('', '_blank');
+  win.document.write('<html><head><title>PO ' + (poNo || '') + '</title></head><body>' + element.innerHTML + '</body></html>');
+  win.document.close();
+  win.focus();
+  setTimeout(() => { win.print(); }, 500);
+}
+
+window.downloadPOPDF = downloadPOPDF;
 window.handleKnowRate = handleKnowRate;
 window.openKnowRateModal = openKnowRateModal;
 window.openUpdateMaterialModal = openUpdateMaterialModal;
