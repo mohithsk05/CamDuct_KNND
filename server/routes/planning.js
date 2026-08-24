@@ -423,51 +423,127 @@ router.get('/export', auth, (req, res) => {
 
   const rows = db.prepare(query).all(params);
 
-  // Helper to parse JSON items
-  function parseItems(raw) {
-    if (!raw) return [];
-    try { const r = typeof raw === 'string' ? JSON.parse(raw) : raw; return Array.isArray(r) ? r : []; } catch { return []; }
+  // Helper to format date
+  function formatDate(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return '';
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const year = d.getFullYear();
+    return `${day}/${month}/${year}`;
+  }
+
+  // Helper to capitalize
+  function capitalize(str) {
+    if (!str) return '';
+    return str.charAt(0).toUpperCase() + str.slice(1);
+  }
+
+  // Helper to parse JSON items safely supporting legacy formats
+  function safeParseItems(raw, legacyQty, legacyUnit, legacyRate, defaultLabel = 'Quantity') {
+    if (raw) {
+      try {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch { }
+    }
+    if (legacyQty != null && legacyQty !== '') {
+      return [{ product: defaultLabel, qty: Number(legacyQty), unit: legacyUnit || '', rate: legacyRate ? Number(legacyRate) : null }];
+    }
+    return [];
   }
 
   const headers = [
-    'Job No', 'Branch', 'Customer', 'PO Quantity', 'Status', 'Created Date',
-    'Billing Product', 'Billing Qty', 'Billing Unit', 'Billing Rate (₹)', 'Billing Total (₹)',
-    'Insulation Product', 'Insulation Qty', 'Insulation Unit', 'Insulation Rate (₹)', 'Insulation Total (₹)',
-    'Submitted By', 'Revision Remark'
+    'Sl.No',
+    'Job.No',
+    'Date uploaded',
+    'Date bill qty was uploaded',
+    'Customer name',
+    'Project Name',
+    'Place',
+    'Location',
+    'Zone',
+    'Product name',
+    'material',
+    'unit',
+    'qty',
+    'status'
   ];
 
   const dataRows = [];
-  rows.forEach(r => {
-    const bi = parseItems(r.billing_items);
-    const ii = parseItems(r.insulation_items);
-    const maxLen = Math.max(1, bi.length, ii.length);
+  let slNo = 1;
 
-    for (let i = 0; i < maxLen; i++) {
-      const b = bi[i] || {};
-      const ins = ii[i] || {};
-      const bTotal = b.qty && b.rate ? Number((b.qty * b.rate).toFixed(2)) : (b.qty ? b.qty : '—');
-      const iTotal = ins.qty && ins.rate ? Number((ins.qty * ins.rate).toFixed(2)) : (ins.qty ? ins.qty : '—');
-      dataRows.push([
-        i === 0 ? r.job_no : '',
-        i === 0 ? (r.branch || '').toUpperCase() : '',
-        i === 0 ? r.customer_name : '',
-        i === 0 ? r.po_quantity : '',
-        i === 0 ? (r.status || '').toUpperCase() : '',
-        i === 0 ? (r.created_at ? r.created_at.split('T')[0] : '—') : '',
-        b.product || '—',
-        b.qty ?? '—',
-        b.unit || '—',
-        b.rate ?? '—',
-        bTotal,
-        ins.product || '—',
-        ins.qty ?? '—',
-        ins.unit || '—',
-        ins.rate ?? '—',
-        iTotal,
-        i === 0 ? (r.submitted_by_name || '—') : '',
-        i === 0 ? (r.revise_remark || '—') : ''
-      ]);
+  rows.forEach(r => {
+    const poItems = safeParseItems(r.po_items, r.po_quantity, null, null, 'PO Item');
+    const bi = safeParseItems(r.billing_items, r.billing_qty, r.billing_unit, r.billing_rate, 'Billing Item');
+    const ii = safeParseItems(r.insulation_items, r.insulation_qty, r.insulation_unit, r.insulation_rate, 'Insulation Item');
+
+    const projectItems = [];
+
+    // PO Items
+    if (poItems && poItems.length > 0) {
+      poItems.forEach(it => {
+        if (it.product) {
+          projectItems.push({
+            product: it.product,
+            material: '',
+            unit: it.unit || '',
+            qty: it.qty
+          });
+        }
+      });
     }
+
+    // Billing Items
+    if (bi && bi.length > 0) {
+      bi.forEach(it => {
+        if (it.product) {
+          projectItems.push({
+            product: it.product,
+            material: it.material || '',
+            unit: it.unit || '',
+            qty: it.qty
+          });
+        }
+      });
+    }
+
+    // Insulation Items
+    if (ii && ii.length > 0) {
+      ii.forEach(it => {
+        if (it.product) {
+          projectItems.push({
+            product: it.product,
+            material: '',
+            unit: it.unit || '',
+            qty: it.qty
+          });
+        }
+      });
+    }
+
+    const hasBilling = Array.isArray(bi) && bi.length > 0;
+    const dateBillQtyUploaded = hasBilling ? formatDate(r.updated_at || r.created_at) : '';
+
+    projectItems.forEach(item => {
+      dataRows.push([
+        slNo++, // continuous running counter
+        r.job_no || '',
+        formatDate(r.created_at),
+        dateBillQtyUploaded,
+        r.customer_name || '',
+        r.project_name || '',
+        r.place || '',
+        r.location || '',
+        r.zone || '',
+        item.product || '',
+        item.material || '',
+        item.unit || '',
+        item.qty !== null && item.qty !== undefined ? item.qty : '',
+        capitalize(r.status || '')
+      ]);
+    });
   });
 
   const wsData = [headers, ...dataRows];
@@ -477,24 +553,20 @@ router.get('/export', auth, (req, res) => {
 
   // Set column widths
   ws['!cols'] = [
-    { wch: 14 }, // Job No
-    { wch: 12 }, // Branch
-    { wch: 22 }, // Customer
-    { wch: 13 }, // PO Qty
-    { wch: 13 }, // Status
-    { wch: 14 }, // Created Date
-    { wch: 24 }, // Billing Product
-    { wch: 12 }, // Billing Qty
-    { wch: 12 }, // Billing Unit
-    { wch: 14 }, // Billing Rate
-    { wch: 16 }, // Billing Total
-    { wch: 24 }, // Insulation Product
-    { wch: 14 }, // Insulation Qty
-    { wch: 14 }, // Insulation Unit
-    { wch: 16 }, // Insulation Rate
-    { wch: 18 }, // Insulation Total
-    { wch: 20 }, // Submitted By
-    { wch: 24 }  // Revision Remark
+    { wch: 8 },  // Sl.No
+    { wch: 14 }, // Job.No
+    { wch: 14 }, // Date uploaded
+    { wch: 22 }, // Date bill qty was uploaded
+    { wch: 22 }, // Customer name
+    { wch: 22 }, // Project Name
+    { wch: 16 }, // Place
+    { wch: 16 }, // Location
+    { wch: 16 }, // Zone
+    { wch: 24 }, // Product name
+    { wch: 16 }, // material
+    { wch: 10 }, // unit
+    { wch: 10 }, // qty
+    { wch: 12 }  // status
   ];
 
   XLSX.utils.book_append_sheet(wb, ws, 'Planning Summary');
