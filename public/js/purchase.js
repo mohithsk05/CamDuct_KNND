@@ -263,7 +263,8 @@ function populateSupplierDropdowns() {
     datalistEl.innerHTML = sortedSuppliers.map(s => `<option value="${escapeHtml(s)}"></option>`).join('');
   }
 
-  [exportSelect, subpanelSelect, poSupplierSelect].forEach(selectEl => {
+  const poExportSelect = document.getElementById('po-export-supplier-select');
+  [exportSelect, poExportSelect, subpanelSelect, poSupplierSelect].forEach(selectEl => {
     if (!selectEl) return;
     const currVal = selectEl.value;
 
@@ -456,6 +457,11 @@ function setupTopNavigation() {
     });
   }
 
+  const downloadAbstractBtn = document.getElementById('download-abstract-excel-btn');
+  if (downloadAbstractBtn) {
+    downloadAbstractBtn.addEventListener('click', downloadAbstractExcel);
+  }
+
   const monthSelect = document.getElementById('month-filter-select');
   if (monthSelect) {
     monthSelect.addEventListener('change', async () => {
@@ -530,6 +536,42 @@ function setupTopNavigation() {
         loadPOEntries(true);
       }
     });
+  }
+
+  // PO-specific Calendar & Supplier Export Controls
+  const poExportFromDate = document.getElementById('po-export-from-date');
+  const poExportToDate = document.getElementById('po-export-to-date');
+  const poExportSupplierSelect = document.getElementById('po-export-supplier-select');
+  const poExportBtn = document.getElementById('po-export-excel-btn');
+
+  [poExportFromDate, poExportToDate].forEach(el => {
+    if (el) {
+      el.addEventListener('change', () => {
+        loadPOEntries(true);
+      });
+    }
+  });
+
+  if (poExportSupplierSelect) {
+    poExportSupplierSelect.addEventListener('change', () => {
+      if (poExportSupplierSelect.value === '__add_new__') {
+        const newSupplier = prompt('Enter new Supplier Name to add to the system:');
+        if (newSupplier && newSupplier.trim()) {
+          const cleanName = newSupplier.trim();
+          saveCustomSupplier(cleanName);
+          populateSupplierDropdowns();
+          poExportSupplierSelect.value = cleanName;
+          showToast(`Added new supplier "${cleanName}"`, 'success');
+        } else {
+          poExportSupplierSelect.value = 'all';
+        }
+      }
+      loadPOEntries(true);
+    });
+  }
+
+  if (poExportBtn) {
+    poExportBtn.addEventListener('click', exportInventoryToExcel);
   }
 
   const subpanelSupplierSelect = document.getElementById('supplier-subpanel-select');
@@ -984,9 +1026,9 @@ async function loadPOEntries(silent = false) {
     populateRawMaterialDropdowns();
     populateSupplierDropdowns();
 
-    const selectedSupplier = document.getElementById('export-supplier-select')?.value || 'all';
-    const fromDate = document.getElementById('export-from-date')?.value;
-    const toDate = document.getElementById('export-to-date')?.value;
+    const selectedSupplier = document.getElementById('po-export-supplier-select')?.value || document.getElementById('export-supplier-select')?.value || 'all';
+    const fromDate = document.getElementById('po-export-from-date')?.value || document.getElementById('export-from-date')?.value;
+    const toDate = document.getElementById('po-export-to-date')?.value || document.getElementById('export-to-date')?.value;
     const selectedTerms = document.getElementById('export-terms-select')?.value || 'all';
     let filteredEntries = [...currentPOEntries];
 
@@ -2235,6 +2277,173 @@ async function loadAbstractSummary() {
   }
 }
 
+async function downloadAbstractExcel() {
+  showToast(`Preparing ${currentAbstractYear} Inventory Abstract Excel report...`, 'info');
+  try {
+    const res = await apiFetch(`/purchase/abstract?branch=${currentBranch}&year=${currentAbstractYear}&_t=${Date.now()}`);
+    if (!res || !res.ok) throw new Error('Failed to fetch Abstract data');
+    const data = await res.json();
+    const { igr_summary, igr_grand_total, bpr_summary, bpr_grand_total } = data;
+
+    // Load ExcelJS if not already available
+    if (typeof ExcelJS === 'undefined') {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    const workbook = new ExcelJS.Workbook();
+    const ws1 = workbook.addWorksheet(`Abstract ${currentAbstractYear}`, {
+      views: [{ showGridLines: true }]
+    });
+
+    const thinBorder = {
+      top: { style: 'thin', color: { argb: 'FFD3D3D3' } },
+      bottom: { style: 'thin', color: { argb: 'FFD3D3D3' } },
+      left: { style: 'thin', color: { argb: 'FFD3D3D3' } },
+      right: { style: 'thin', color: { argb: 'FFD3D3D3' } }
+    };
+
+    const headerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } };
+    const bannerFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE6E6E6' } };
+    const boldFont = { bold: true, size: 10, color: { argb: 'FF000000' } };
+    const bannerFont = { bold: true, size: 10, color: { argb: 'FF000000' } };
+    const titleFont = { bold: true, size: 12, color: { argb: 'FF000000' } };
+
+    // 1. Title
+    const r1 = ws1.addRow([`INVENTORY ABSTRACT SUMMARY - ${currentAbstractYear} (${currentBranch.toUpperCase()} BRANCH)`]);
+    r1.height = 24;
+    ws1.mergeCells(r1.number, 1, r1.number, 7);
+    r1.getCell(1).font = titleFont;
+    r1.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+    ws1.addRow([]);
+
+    // 2. Section Banners (IGR & BPR Side by Side)
+    const bannerRow = ws1.addRow(['IGR MONTHLY ABSTRACT', '', '', '', 'BPR MONTHLY ABSTRACT', '', '']);
+    bannerRow.height = 22;
+    ws1.mergeCells(bannerRow.number, 1, bannerRow.number, 3);
+    ws1.mergeCells(bannerRow.number, 5, bannerRow.number, 7);
+
+    [1, 5].forEach(c => {
+      const cell = bannerRow.getCell(c);
+      cell.font = bannerFont;
+      cell.fill = bannerFill;
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      cell.border = thinBorder;
+    });
+
+    // 3. Column Headers
+    const colRow = ws1.addRow([
+      'SL NO', 'MONTH', 'TOTAL INVOICE VALUE (Rs)',
+      '',
+      'SL NO', 'MONTH', 'TOTAL INVOICE VALUE (Rs)'
+    ]);
+    colRow.height = 20;
+
+    [1, 2, 3, 5, 6, 7].forEach(c => {
+      const cell = colRow.getCell(c);
+      cell.fill = headerFill;
+      cell.font = boldFont;
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      cell.border = thinBorder;
+    });
+
+    // 4. Data Rows (12 Months)
+    const calendarMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    calendarMonths.forEach((monthName, idx) => {
+      const igrItem = (igr_summary || []).find(r => r.month.toLowerCase() === monthName.toLowerCase());
+      const bprItem = (bpr_summary || []).find(r => r.month.toLowerCase() === monthName.toLowerCase());
+
+      const igrVal = igrItem ? (igrItem.total_value || 0) : 0;
+      const bprVal = bprItem ? (bprItem.total_value || 0) : 0;
+
+      const dRow = ws1.addRow([
+        idx + 1,
+        monthName,
+        igrVal,
+        '',
+        idx + 1,
+        monthName,
+        bprVal
+      ]);
+      dRow.height = 19;
+
+      [1, 2, 3, 5, 6, 7].forEach(c => {
+        dRow.getCell(c).border = thinBorder;
+        dRow.getCell(c).font = { size: 10, color: { argb: 'FF000000' } };
+      });
+
+      dRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+      dRow.getCell(2).alignment = { horizontal: 'left', vertical: 'middle' };
+      dRow.getCell(3).alignment = { horizontal: 'right', vertical: 'middle' };
+      dRow.getCell(3).numFmt = '#,##0.00';
+
+      dRow.getCell(5).alignment = { horizontal: 'center', vertical: 'middle' };
+      dRow.getCell(6).alignment = { horizontal: 'left', vertical: 'middle' };
+      dRow.getCell(7).alignment = { horizontal: 'right', vertical: 'middle' };
+      dRow.getCell(7).numFmt = '#,##0.00';
+    });
+
+    // 5. Grand Total Row
+    const totRow = ws1.addRow([
+      '', 'GRAND TOTAL', igr_grand_total || 0,
+      '',
+      '', 'GRAND TOTAL', bpr_grand_total || 0
+    ]);
+    totRow.height = 22;
+
+    [1, 2, 3, 5, 6, 7].forEach(c => {
+      const cell = totRow.getCell(c);
+      cell.fill = headerFill;
+      cell.font = boldFont;
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FF000000' } },
+        bottom: { style: 'double', color: { argb: 'FF000000' } },
+        left: { style: 'thin', color: { argb: 'FFD3D3D3' } },
+        right: { style: 'thin', color: { argb: 'FFD3D3D3' } }
+      };
+    });
+
+    totRow.getCell(2).alignment = { horizontal: 'left', vertical: 'middle' };
+    totRow.getCell(3).alignment = { horizontal: 'right', vertical: 'middle' };
+    totRow.getCell(3).numFmt = '#,##0.00';
+
+    totRow.getCell(6).alignment = { horizontal: 'left', vertical: 'middle' };
+    totRow.getCell(7).alignment = { horizontal: 'right', vertical: 'middle' };
+    totRow.getCell(7).numFmt = '#,##0.00';
+
+    // Set Column Widths
+    ws1.getColumn(1).width = 10;
+    ws1.getColumn(2).width = 16;
+    ws1.getColumn(3).width = 24;
+    ws1.getColumn(4).width = 6;  // Spacer
+    ws1.getColumn(5).width = 10;
+    ws1.getColumn(6).width = 16;
+    ws1.getColumn(7).width = 24;
+
+    // Trigger Download
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Inventory_Abstract_${capitalize(currentBranch)}_${currentAbstractYear}_${new Date().toISOString().split('T')[0]}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showToast(`Inventory Abstract Excel (${currentAbstractYear}) downloaded successfully!`, 'success');
+  } catch (err) {
+    console.error('Error downloading abstract excel:', err);
+    showToast('Failed to download Abstract Excel: ' + err.message, 'error');
+  }
+}
+
 // ─── SUPPLIER VIEW MODULE ───────────────────────────────────────────────────
 
 function loadSupplierView() {
@@ -2327,24 +2536,37 @@ async function exportInventoryToExcel() {
     return;
   }
 
-  const fromDateInput = document.getElementById('export-from-date');
-  const toDateInput = document.getElementById('export-to-date');
-  const supplierSelect = document.getElementById('export-supplier-select');
-
-  const fromDate = fromDateInput ? fromDateInput.value.trim() : '';
-  const toDate = toDateInput ? toDateInput.value.trim() : '';
-  const selectedSupplier = supplierSelect ? supplierSelect.value.trim() : 'all';
+  let fromDate = '', toDate = '', selectedSupplier = 'all', selectedTerms = 'all';
+  if (activeMainTab === 'po') {
+    const fromInput = document.getElementById('po-export-from-date') || document.getElementById('export-from-date');
+    const toInput = document.getElementById('po-export-to-date') || document.getElementById('export-to-date');
+    const supSelect = document.getElementById('po-export-supplier-select') || document.getElementById('export-supplier-select');
+    const termsSelect = document.getElementById('export-terms-select');
+    fromDate = fromInput ? fromInput.value.trim() : '';
+    toDate = toInput ? toInput.value.trim() : '';
+    selectedSupplier = supSelect ? supSelect.value.trim() : 'all';
+    selectedTerms = termsSelect ? termsSelect.value.trim() : 'all';
+  } else {
+    const fromDateInput = document.getElementById('export-from-date');
+    const toDateInput = document.getElementById('export-to-date');
+    const supplierSelect = document.getElementById('export-supplier-select');
+    fromDate = fromDateInput ? fromDateInput.value.trim() : '';
+    toDate = toDateInput ? toDateInput.value.trim() : '';
+    selectedSupplier = supplierSelect ? supplierSelect.value.trim() : 'all';
+  }
 
   const wb = XLSX.utils.book_new();
 
   const parts = [];
   if (selectedSupplier !== 'all') parts.push(selectedSupplier.replace(/[^a-zA-Z0-9]/g, '_'));
+  if (activeMainTab === 'po' && selectedTerms !== 'all') parts.push(selectedTerms.replace(/[^a-zA-Z0-9]/g, '_'));
   if (fromDate || toDate) parts.push(`${fromDate || 'Start'}_to_${toDate || 'End'}`);
   const filterTag = parts.length > 0 ? parts.join('_') : 'All_Records';
 
   if (activeMainTab === 'po') {
     let entries = [...currentPOEntries];
 
+    // 1. Filter by Date Range (or Month if no dates picked)
     if (fromDate || toDate) {
       entries = entries.filter(item => {
         const d = item.date ? item.date.split('T')[0] : '';
@@ -2360,19 +2582,36 @@ async function exportInventoryToExcel() {
       }
     }
 
+    // 2. Filter by Supplier
     if (selectedSupplier !== 'all') {
       const sLower = selectedSupplier.toLowerCase();
       entries = entries.filter(item => item.supplier && item.supplier.toLowerCase().includes(sLower));
     }
 
+    // 3. Filter by Payment Terms
+    if (selectedTerms !== 'all') {
+      const tLower = selectedTerms.toLowerCase();
+      const numMatch = selectedTerms.match(/\d+/);
+      const daysNum = numMatch ? numMatch[0] : null;
+
+      entries = entries.filter(item => {
+        const terms = (item.payment_terms || '').toLowerCase();
+        if (terms.includes(tLower)) return true;
+        if (daysNum && terms.includes(daysNum)) return true;
+        return false;
+      });
+    }
+
     if (!entries || entries.length === 0) {
       const suppText = selectedSupplier !== 'all' ? ` for supplier "${selectedSupplier}"` : '';
-      showToast(`No PO entries found${suppText}.`, 'warning');
+      const termsText = selectedTerms !== 'all' ? ` with terms "${selectedTerms}"` : '';
+      const dateText = (fromDate || toDate) ? ` within ${fromDate || 'Start'} to ${toDate || 'End'}` : '';
+      showToast(`No PO entries found${suppText}${termsText}${dateText}.`, 'warning');
       return;
     }
 
     const headers = [
-      'SI NO', 'MONTH', 'DATE', 'PO NO', 'PO DATE', 'SUPPLIER ', 'MAKE', 'INV NO', 'IGR NO',
+      'SI NO', 'MONTH', 'DATE', 'PO NO', 'PO DATE', 'SUPPLIER ', 'MAKE', 'PAYMENT TERMS', 'INV NO', 'IGR NO',
       'RAW MATERIAL', 'UNIT', 'QTY', 'Rate', 'BASIC', 'CGST ', 'SGST', 'IGST',
       'TRANS. AS INVOICE', 'TRANS./UNIT', 'TOTAL'
     ];
@@ -2403,6 +2642,7 @@ async function exportInventoryToExcel() {
         item.po_date ? item.po_date.split('T')[0] : '—',
         item.supplier || '—',
         item.make || '—',
+        item.payment_terms || '—',
         item.inv_no || '—',
         item.igr_no || '—',
         item.raw_material || '—',
@@ -2420,16 +2660,17 @@ async function exportInventoryToExcel() {
     });
 
     rows.push([
-      'TOTAL', '', '', '', '', '', '', '', '', '', '', '', '',
+      'TOTAL', '', '', '', '', '', '', '', '', '', '', '', '', '',
       totBasic, totCgst, totSgst, totIgst, totTrans, '', totGrand
     ]);
 
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws['!cols'] = [
       { wch: 8 },  { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 12 },
-      { wch: 24 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 28 },
-      { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 14 },
-      { wch: 14 }, { wch: 14 }, { wch: 20 }, { wch: 16 }, { wch: 20 }
+      { wch: 24 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 },
+      { wch: 28 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 16 },
+      { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 20 }, { wch: 16 },
+      { wch: 20 }
     ];
 
     XLSX.utils.book_append_sheet(wb, ws, 'PO Production Sheet');
@@ -2900,6 +3141,21 @@ function setupMaterialsSubTabs() {
       }
     });
   }
+
+  // Setup Enquiry Role Tabs click listeners
+  document.querySelectorAll('#enquiries-role-tabs-bar .enquiry-role-tab-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const role = btn.dataset.enquiryRole;
+      if (role) {
+        // Toggle active class on all buttons
+        document.querySelectorAll('#enquiries-role-tabs-bar .enquiry-role-tab-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.enquiryRole === role);
+        });
+        activeEnquiryRoleTab = role;
+        await loadEnquiriesData(role);
+      }
+    });
+  });
 
   // Setup Excel Download listeners for Materials subtabs
   document.getElementById('export-raw-materials-excel-btn')?.addEventListener('click', () => exportMaterialSubTabToExcel('raw_materials'));
@@ -3453,17 +3709,11 @@ async function openEnquiriesModal(roleTab = 'myself') {
   activeEnquiryRoleTab = roleTab;
   const modal = document.getElementById('modal-view-enquiries');
   const tabsBar = document.getElementById('enquiries-role-tabs-bar');
-  const u = currentUser || (typeof getAuthUser === 'function' ? getAuthUser() : null);
-  const userRole = u ? (u.role || 'purchase').toLowerCase() : 'purchase';
 
-  if (userRole === 'admin') {
-    if (tabsBar) tabsBar.classList.remove('hidden');
-    document.querySelectorAll('#enquiries-role-tabs-bar .materials-subtab-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.enquiryRole === roleTab);
-    });
-  } else {
-    if (tabsBar) tabsBar.classList.add('hidden');
-  }
+  if (tabsBar) tabsBar.classList.remove('hidden');
+  document.querySelectorAll('#enquiries-role-tabs-bar .enquiry-role-tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.enquiryRole === roleTab);
+  });
 
   if (modal) modal.classList.remove('hidden');
   await loadEnquiriesData(activeEnquiryRoleTab);
@@ -3482,9 +3732,7 @@ async function loadEnquiriesData(roleFilter = 'myself') {
 
   let serverList = [];
   try {
-    const u = currentUser || (typeof getAuthUser === 'function' ? getAuthUser() : null);
-    const userRole = u ? (u.role || 'purchase').toLowerCase() : 'purchase';
-    const queryParam = userRole === 'admin' ? `?role=${roleFilter}` : '';
+    const queryParam = `?role=${roleFilter}`;
     const res = await fetchWithAuth(`/api/purchase/materials/enquiries${queryParam}`);
 
     if (res && res.ok) {

@@ -693,50 +693,419 @@ async function renderOverviewPanel(container, role, user) {
   await loadDeptOverview('planning');
 }
 
+async function downloadAllPlanningDataExcel(overviewBranch, fromDate = '', toDate = '') {
+  const dateMsg = (fromDate || toDate) ? ` for ${fromDate || 'Start'} to ${toDate || 'Present'}` : '';
+  showToast(`Preparing planning Excel report${dateMsg}...`, 'info');
+
+  try {
+    // 1. Load ExcelJS
+    if (typeof ExcelJS === 'undefined') {
+      showToast('Loading Excel engine...', 'info');
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Failed to load ExcelJS'));
+        document.head.appendChild(s);
+      });
+    }
+
+    // 2. Load Chart.js
+    if (typeof Chart === 'undefined') {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Failed to load Chart.js'));
+        document.head.appendChild(s);
+      });
+    }
+
+    // 3. Fetch Planning Projects
+    const res = await apiFetch(`/planning/projects?branch=${overviewBranch}`);
+    const rawProjects = (res && res.ok) ? await res.json() : [];
+
+    // Filter by calendar dates against project created_at
+    function isDateInRange(dateStr) {
+      if (!fromDate && !toDate) return true;
+      if (!dateStr) return true;
+      const d = dateStr.split('T')[0];
+      if (fromDate && d < fromDate) return false;
+      if (toDate && d > toDate) return false;
+      return true;
+    }
+
+    const projects = rawProjects.filter(p => isDateInRange(p.created_at));
+
+    const totalProjects = projects.length;
+    const approvedCount = projects.filter(p => p.status === 'approved').length;
+    const pendingCount = projects.filter(p => p.status === 'pending').length;
+    const rejectedCount = projects.filter(p => p.status === 'rejected').length;
+    const revisedCount = projects.filter(p => p.status === 'revised').length;
+    const totalPoQty = projects.reduce((acc, p) => acc + (parseFloat(p.po_quantity) || 0), 0);
+
+    // 4. Style definitions for ExcelJS
+    const headingFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E79' } };
+    const headingFont = { bold: true, size: 12, color: { argb: 'FFFFFFFF' } };
+    const subHeadFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E75B6' } };
+    const subHeadFont = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } };
+    const colHdrFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD6E4F0' } };
+    const colHdrFont = { bold: true, size: 10, color: { argb: 'FF1F4E79' } };
+    const colHdrBorder = { 
+      top: { style: 'thin', color: { argb: 'FFB0C4DE' } },
+      bottom: { style: 'medium', color: { argb: 'FF1F4E79' } },
+      left: { style: 'thin', color: { argb: 'FFE0E8F0' } },
+      right: { style: 'thin', color: { argb: 'FFE0E8F0' } }
+    };
+    const titleFont = { bold: true, size: 15, color: { argb: 'FF1F4E79' } };
+    const dateFont = { italic: true, size: 10, color: { argb: 'FF666666' } };
+
+    const bannerRows = new Set();
+    const workbook = new ExcelJS.Workbook();
+
+    // ═══════════════════════════════════════════════════
+    // SHEET 1: ALL DATA
+    // ═══════════════════════════════════════════════════
+    const ws1 = workbook.addWorksheet('All Data', {
+      views: [{ showGridLines: true }]
+    });
+
+    function addSectionBanner(title, colSpan = 13) {
+      const row = ws1.addRow([title]);
+      row.height = 28;
+      const rowNum = row.number;
+      bannerRows.add(rowNum);
+      ws1.mergeCells(rowNum, 1, rowNum, colSpan);
+      const cell = row.getCell(1);
+      cell.font = headingFont;
+      cell.fill = headingFill;
+      cell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+      return row;
+    }
+
+    function styleColHeaderRow(row) {
+      row.height = 24;
+      row.eachCell({ includeEmpty: false }, cell => {
+        cell.font = colHdrFont;
+        cell.fill = colHdrFill;
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.border = colHdrBorder;
+      });
+    }
+
+    function styleDataRow(row) {
+      row.height = 20;
+      row.eachCell({ includeEmpty: false }, cell => {
+        cell.alignment = { vertical: 'middle' };
+      });
+    }
+
+    // Title
+    const r1 = ws1.addRow([`PLANNING DEPARTMENT MASTER SUMMARY - ${overviewBranch.toUpperCase()} BRANCH`]);
+    r1.height = 30;
+    bannerRows.add(r1.number);
+    ws1.mergeCells(r1.number, 1, r1.number, 13);
+    r1.getCell(1).font = titleFont;
+    r1.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+
+    let genText = `Generated on: ${new Date().toLocaleDateString('en-IN')} ${new Date().toLocaleTimeString('en-IN')}`;
+    if (fromDate || toDate) {
+      genText += `  |  Filtered Date Range: ${fromDate || 'Beginning'} to ${toDate || 'Present'}`;
+    }
+    const r2 = ws1.addRow([genText]);
+    r2.height = 18;
+    bannerRows.add(r2.number);
+    r2.getCell(1).font = dateFont;
+    ws1.addRow([]);
+
+    // --- SECTION 1: PROJECTS REGISTRY ---
+    addSectionBanner('PROJECTS REGISTRY & DRAWING SUBMISSIONS', 13);
+    const projHdrs = ['SL NO', 'DATE', 'JOB NO', 'CUSTOMER CATEGORY', 'CUSTOMER NAME', 'PROJECT NAME', 'PLACE', 'ZONE', 'LOCATION', 'PO QUANTITY', 'DRAWING FILE', 'STATUS', 'SUBMITTED BY'];
+    styleColHeaderRow(ws1.addRow(projHdrs));
+
+    if (projects.length > 0) {
+      projects.forEach((p, idx) => {
+        const row = ws1.addRow([
+          idx + 1,
+          p.created_at ? p.created_at.split('T')[0] : '',
+          p.job_no || '',
+          (p.customer_type || '').toUpperCase(),
+          p.customer_name || '',
+          p.project_name || '',
+          p.place || '',
+          p.zone || '',
+          p.location || '',
+          p.po_quantity || 0,
+          p.drawing_name || 'No Drawing',
+          (p.status || 'PENDING').toUpperCase(),
+          p.submitted_by_name || 'System'
+        ]);
+        styleDataRow(row);
+      });
+    } else {
+      const emptyRow = ws1.addRow(['No planning project records found for this period.']);
+      emptyRow.height = 20;
+    }
+    ws1.addRow([]); ws1.addRow([]);
+
+    // --- SECTION 2: STATUS SUMMARY TABLE ---
+    addSectionBanner('PROJECT STATUS KPI SUMMARY', 6);
+    styleColHeaderRow(ws1.addRow(['STATUS CATEGORY', 'PROJECT COUNT', 'PERCENTAGE (%)', 'TOTAL PO QTY', 'MODULE', 'BRANCH']));
+    
+    const statuses = [
+      ['APPROVED', approvedCount, totalProjects > 0 ? parseFloat(((approvedCount / totalProjects) * 100).toFixed(1)) : 0],
+      ['PENDING', pendingCount, totalProjects > 0 ? parseFloat(((pendingCount / totalProjects) * 100).toFixed(1)) : 0],
+      ['REVISED', revisedCount, totalProjects > 0 ? parseFloat(((revisedCount / totalProjects) * 100).toFixed(1)) : 0],
+      ['REJECTED', rejectedCount, totalProjects > 0 ? parseFloat(((rejectedCount / totalProjects) * 100).toFixed(1)) : 0]
+    ];
+
+    statuses.forEach(([st, cnt, pct]) => {
+      const row = ws1.addRow([st, cnt, pct + '%', cnt === approvedCount ? totalPoQty : '-', 'Planning', capitalize(overviewBranch)]);
+      styleDataRow(row);
+    });
+
+    const totalRow = ws1.addRow(['TOTAL PROJECTS', totalProjects, '100%', totalPoQty, 'Planning', capitalize(overviewBranch)]);
+    totalRow.height = 22;
+    totalRow.eachCell({ includeEmpty: false }, cell => {
+      cell.font = { bold: true, size: 10, color: { argb: 'FF1F4E79' } };
+      cell.fill = colHdrFill;
+      cell.alignment = { vertical: 'middle' };
+    });
+
+    // Dynamic Auto-fit Column Widths across All Data Columns
+    for (let c = 1; c <= 13; c++) {
+      const col = ws1.getColumn(c);
+      let maxLen = 0;
+      col.eachCell({ includeEmpty: false }, (cell) => {
+        if (!bannerRows.has(cell.row)) {
+          const valStr = (cell.value !== undefined && cell.value !== null) ? cell.value.toString() : '';
+          if (valStr.length > maxLen) {
+            maxLen = valStr.length;
+          }
+        }
+      });
+      col.width = Math.max(maxLen + 5, 14);
+    }
+
+    // ═══════════════════════════════════════════════════
+    // SHEET 2: CHARTS (visual chart images)
+    // ═══════════════════════════════════════════════════
+    const ws2 = workbook.addWorksheet('Charts', {
+      views: [{ showGridLines: true }]
+    });
+
+    const bgPlugin = {
+      id: 'bgWhite',
+      beforeDraw: (chart) => {
+        const ctx = chart.canvas.getContext('2d');
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, chart.width, chart.height);
+        ctx.restore();
+      }
+    };
+
+    const chartBox = document.createElement('div');
+    chartBox.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
+    document.body.appendChild(chartBox);
+
+    function renderChart(config, width = 800, height = 420) {
+      return new Promise(resolve => {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        chartBox.appendChild(canvas);
+        const ctx = canvas.getContext('2d');
+        const chart = new Chart(ctx, {
+          ...config,
+          plugins: [bgPlugin, ...(config.plugins || [])],
+          options: {
+            ...config.options,
+            animation: false,
+            responsive: false,
+            maintainAspectRatio: false
+          }
+        });
+        const base64 = canvas.toDataURL('image/png').split(',')[1];
+        chart.destroy();
+        chartBox.removeChild(canvas);
+        resolve(base64);
+      });
+    }
+
+    // Chart 1: Project Status Distribution (Doughnut)
+    const chart1 = await renderChart({
+      type: 'doughnut',
+      data: {
+        labels: ['Approved', 'Pending', 'Revision Pending', 'Rejected'],
+        datasets: [{
+          data: [approvedCount, pendingCount, revisedCount, rejectedCount],
+          backgroundColor: ['#4EA72E', '#FFC000', '#7030A0', '#C00000']
+        }]
+      },
+      options: { plugins: { title: { display: true, text: 'PROJECT STATUS DISTRIBUTION', font: { size: 16, weight: 'bold' } }, legend: { position: 'right' } } }
+    });
+
+    // Chart 2: Top Customers by Projects (Horizontal Bar)
+    const clientMap = {};
+    projects.forEach(p => { const c = p.customer_name || 'Unknown'; clientMap[c] = (clientMap[c] || 0) + 1; });
+    const topClients = Object.entries(clientMap).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const chart2 = await renderChart({
+      type: 'bar',
+      data: {
+        labels: topClients.length > 0 ? topClients.map(([c]) => c.length > 25 ? c.substring(0, 25) + '...' : c) : ['No Data'],
+        datasets: [{ label: 'Number of Projects', data: topClients.length > 0 ? topClients.map(([, v]) => v) : [0], backgroundColor: '#1F4E79' }]
+      },
+      options: { indexAxis: 'y', plugins: { title: { display: true, text: 'TOP CUSTOMERS BY PROJECT VOLUME', font: { size: 16, weight: 'bold' } } }, scales: { x: { beginAtZero: true } } }
+    });
+
+    // Chart 3: Customer Category Breakdown (Pie)
+    const knndCount = projects.filter(p => p.customer_type === 'knnd').length;
+    const othersCount = projects.filter(p => p.customer_type !== 'knnd').length;
+    const chart3 = await renderChart({
+      type: 'pie',
+      data: {
+        labels: ['KNND Internal', 'External / Others'],
+        datasets: [{ data: [knndCount, othersCount], backgroundColor: ['#1F4E79', '#ED7D31'] }]
+      },
+      options: { plugins: { title: { display: true, text: 'CUSTOMER CATEGORY BREAKDOWN', font: { size: 16, weight: 'bold' } }, legend: { position: 'right' } } }
+    });
+
+    // Chart 4: Monthly Submission Volume (Line)
+    const monthMap = {};
+    projects.forEach(p => {
+      const m = p.created_at ? new Date(p.created_at).toLocaleString('en-IN', { month: 'short', year: 'numeric' }) : 'Unknown';
+      monthMap[m] = (monthMap[m] || 0) + 1;
+    });
+    const months = Object.keys(monthMap);
+    const chart4 = await renderChart({
+      type: 'line',
+      data: {
+        labels: months.length > 0 ? months : ['No Data'],
+        datasets: [{
+          label: 'Projects Submitted',
+          data: months.length > 0 ? months.map(m => monthMap[m]) : [0],
+          borderColor: '#1F4E79',
+          backgroundColor: 'rgba(31,78,121,0.15)',
+          fill: true,
+          tension: 0.3
+        }]
+      },
+      options: { plugins: { title: { display: true, text: 'MONTHLY PROJECT INFLOW TRAJECTORY', font: { size: 16, weight: 'bold' } } }, scales: { y: { beginAtZero: true } } }
+    });
+
+    document.body.removeChild(chartBox);
+
+    // Populate Sheet 2 with merged banners + chart images
+    const t1 = ws2.addRow([`PLANNING DEPARTMENT CHARTS - ${overviewBranch.toUpperCase()} BRANCH`]);
+    t1.height = 30;
+    ws2.mergeCells(t1.number, 1, t1.number, 12);
+    t1.getCell(1).font = titleFont;
+    t1.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+
+    const t2 = ws2.addRow([`Generated on: ${new Date().toLocaleDateString('en-IN')} ${new Date().toLocaleTimeString('en-IN')}`]);
+    t2.height = 18;
+    t2.getCell(1).font = dateFont;
+    ws2.addRow([]);
+
+    const allCharts = [
+      { title: 'PROJECT STATUS DISTRIBUTION', base64: chart1 },
+      { title: 'TOP CUSTOMERS BY PROJECT VOLUME', base64: chart2 },
+      { title: 'CUSTOMER CATEGORY BREAKDOWN', base64: chart3 },
+      { title: 'MONTHLY PROJECT INFLOW TRAJECTORY', base64: chart4 }
+    ];
+
+    let curRow = 4;
+    for (const ch of allCharts) {
+      const headRow = ws2.getRow(curRow);
+      headRow.height = 28;
+      ws2.mergeCells(curRow, 1, curRow, 12);
+      const hCell = headRow.getCell(1);
+      hCell.value = ch.title;
+      hCell.font = headingFont;
+      hCell.fill = headingFill;
+      hCell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+      headRow.commit();
+      curRow++;
+
+      const imgId = workbook.addImage({ base64: ch.base64, extension: 'png' });
+      ws2.addImage(imgId, {
+        tl: { col: 0, row: curRow - 1 },
+        ext: { width: 780, height: 410 }
+      });
+      curRow += 23;
+    }
+
+    for (let c = 1; c <= 12; c++) ws2.getColumn(c).width = 16;
+
+    // 6. Generate file and trigger download
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateSuffix = (fromDate || toDate) ? `_${fromDate || 'start'}_to_${toDate || 'present'}` : '';
+    const filename = `planning_summary_${overviewBranch}${dateSuffix}_${new Date().toISOString().split('T')[0]}.xlsx`;
+    document.body.appendChild(a);
+    a.href = url;
+    a.download = filename;
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showToast('Planning Summary downloaded successfully!', 'success');
+  } catch (err) {
+    console.error('Error generating planning Excel summary:', err);
+    showToast('Failed to export planning Excel report: ' + err.message, 'error');
+  }
+}
+
 async function renderPlanningOverview(container, overviewBranch) {
   container.innerHTML = `
     <!-- Date Range Export -->
     <div class="card" style="margin-bottom:24px;">
       <div class="card-header"><h4>📥 Export Planning Data — ${capitalize(overviewBranch)} Branch</h4></div>
       <div class="card-body">
-        <div class="download-controls">
-          <div class="form-group">
-            <label class="form-label">From Date</label>
-            <input type="date" id="export-from" class="form-input" style="width:auto;">
+        <div class="download-controls" style="display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 From Date</label>
+            <input type="date" id="planning-export-from" class="form-input" style="width:auto; min-width:160px; padding:6px 10px; font-size:0.85rem;">
           </div>
-          <div class="form-group">
-            <label class="form-label">To Date</label>
-            <input type="date" id="export-to" class="form-input" style="width:auto;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 To Date</label>
+            <input type="date" id="planning-export-to" class="form-input" style="width:auto; min-width:160px; padding:6px 10px; font-size:0.85rem;">
           </div>
-          <div class="form-group" style="justify-content:flex-end; padding-top:18px;">
-            <button class="btn btn-primary" id="export-xlsx-btn">
-              <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-              Download Excel
+          <div class="form-group" style="margin-bottom:0; display:flex; gap:8px;">
+            <button class="btn btn-primary" id="planning-export-excel-btn" style="display:flex; align-items:center; gap:8px; padding:7px 16px;">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Download Planning Summary (.xlsx)
+            </button>
+            <button class="btn btn-outline" id="planning-export-reset-btn" type="button" title="Reset date filters" style="padding:7px 12px; font-size:0.82rem;">
+              Reset Dates
             </button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Stats -->
-    <div class="overview-stats" id="overview-stats">
-      <div style="text-align:center; padding:24px; grid-column: 1/-1;"><span class="spinner"></span></div>
+    <!-- Stats & Live Charts Container -->
+    <div id="planning-overview-content-container" style="display:flex; flex-direction:column; gap:24px;">
+      <div style="text-align:center; padding:24px;"><span class="spinner"></span> Loading planning overview...</div>
     </div>
   `;
 
-  document.getElementById('export-xlsx-btn').addEventListener('click', () => {
-    const from = document.getElementById('export-from').value;
-    const to = document.getElementById('export-to').value;
-    apiFetch(`/planning/export?${from ? 'from=' + from + '&' : ''}${to ? 'to=' + to + '&' : ''}branch=${overviewBranch}`)
-      .then(r => r.blob())
-      .then(blob => {
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `planning_report_${overviewBranch}_${new Date().toISOString().split('T')[0]}.xlsx`;
-        link.click();
-        URL.revokeObjectURL(link.href);
-        showToast('Export downloaded', 'success');
-      });
+  document.getElementById('planning-export-excel-btn').addEventListener('click', () => {
+    const fromDate = document.getElementById('planning-export-from')?.value || '';
+    const toDate = document.getElementById('planning-export-to')?.value || '';
+    downloadAllPlanningDataExcel(overviewBranch, fromDate, toDate);
+  });
+
+  document.getElementById('planning-export-reset-btn')?.addEventListener('click', () => {
+    const fromInput = document.getElementById('planning-export-from');
+    const toInput = document.getElementById('planning-export-to');
+    if (fromInput) fromInput.value = '';
+    if (toInput) toInput.value = '';
+    showToast('Date filters reset to All-Time', 'info');
   });
 
   try {
@@ -748,15 +1117,695 @@ async function renderPlanningOverview(container, overviewBranch) {
     const approved = projects.filter(p => p.status === 'approved').length;
     const rejected = projects.filter(p => p.status === 'rejected').length;
     const revised = projects.filter(p => p.status === 'revised').length;
+    const totalPoQty = projects.reduce((acc, p) => acc + (parseFloat(p.po_quantity) || 0), 0);
 
-    document.getElementById('overview-stats').innerHTML = `
-      <div class="stat-card"><div class="stat-card-label">TOTAL PROJECTS</div><div class="stat-card-value">${projects.length}</div></div>
-      <div class="stat-card"><div class="stat-card-label">PENDING</div><div class="stat-card-value" style="color:var(--warning);">${pending}</div></div>
-      <div class="stat-card"><div class="stat-card-label">APPROVED</div><div class="stat-card-value" style="color:var(--success);">${approved}</div></div>
-      <div class="stat-card"><div class="stat-card-label">REJECTED</div><div class="stat-card-value" style="color:var(--danger);">${rejected}</div></div>
-      <div class="stat-card"><div class="stat-card-label">REVISION PENDING</div><div class="stat-card-value" style="color:var(--revise);">${revised}</div></div>
+    document.getElementById('planning-overview-content-container').innerHTML = `
+      <!-- Section 1: KPI Stats -->
+      <div class="overview-group">
+        <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+          <span>📐</span> Project Pipeline KPIs
+        </h4>
+        <div class="overview-stats">
+          <div class="stat-card">
+            <div class="stat-card-label">TOTAL PROJECTS</div>
+            <div class="stat-card-value">${projects.length}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">APPROVED</div>
+            <div class="stat-card-value" style="color:var(--success);">${approved}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">PENDING REVIEW</div>
+            <div class="stat-card-value" style="color:var(--warning);">${pending}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">REVISION PENDING</div>
+            <div class="stat-card-value" style="color:var(--revise);">${revised}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">REJECTED</div>
+            <div class="stat-card-value" style="color:var(--danger);">${rejected}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">TOTAL PO QUANTITY</div>
+            <div class="stat-card-value" style="color:var(--primary); font-size:1.15rem;">${totalPoQty.toLocaleString('en-IN')}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 2: Real-time Live Charts -->
+      <div class="overview-group" style="margin-top:8px;">
+        <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 16px 0; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+          <span style="display:flex; align-items:center; gap:8px;">📊 Real-time Visual Charts</span>
+          <span style="font-size:0.75rem; color:var(--success); font-weight:600; background:rgba(34,197,94,0.1); padding:2px 8px; border-radius:12px;">● Live Synced</span>
+        </h4>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:20px;">
+          <div class="card" style="padding:16px; min-height:280px;">
+            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🎯 Project Status Distribution</h5>
+            <div style="position:relative; height:220px;"><canvas id="planning-chart-status"></canvas></div>
+          </div>
+          <div class="card" style="padding:16px; min-height:280px;">
+            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🏢 Top Customers by Project Volume</h5>
+            <div style="position:relative; height:220px;"><canvas id="planning-chart-customers"></canvas></div>
+          </div>
+          <div class="card" style="padding:16px; min-height:280px;">
+            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🏷️ Customer Category Breakdown</h5>
+            <div style="position:relative; height:220px;"><canvas id="planning-chart-category"></canvas></div>
+          </div>
+          <div class="card" style="padding:16px; min-height:280px;">
+            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">📈 Monthly Inflow Trajectory</h5>
+            <div style="position:relative; height:220px;"><canvas id="planning-chart-monthly"></canvas></div>
+          </div>
+        </div>
+      </div>
     `;
-  } catch (e) { }
+
+    // Ensure Chart.js is loaded
+    if (typeof Chart === 'undefined') {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    // 1. Chart: Status Distribution
+    const ctxStatus = document.getElementById('planning-chart-status')?.getContext('2d');
+    if (ctxStatus) {
+      new Chart(ctxStatus, {
+        type: 'doughnut',
+        data: {
+          labels: ['Approved', 'Pending', 'Revision Pending', 'Rejected'],
+          datasets: [{
+            data: [approved, pending, revised, rejected],
+            backgroundColor: ['#4EA72E', '#FFC000', '#7030A0', '#C00000']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'right' } }
+        }
+      });
+    }
+
+    // 2. Chart: Top Customers
+    const ctxCust = document.getElementById('planning-chart-customers')?.getContext('2d');
+    if (ctxCust) {
+      const clientMap = {};
+      projects.forEach(p => { const c = p.customer_name || 'Unknown'; clientMap[c] = (clientMap[c] || 0) + 1; });
+      const topClients = Object.entries(clientMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      new Chart(ctxCust, {
+        type: 'bar',
+        data: {
+          labels: topClients.length > 0 ? topClients.map(([c]) => c.length > 15 ? c.substring(0, 15) + '...' : c) : ['No Data'],
+          datasets: [{
+            label: 'Projects',
+            data: topClients.length > 0 ? topClients.map(([, v]) => v) : [0],
+            backgroundColor: '#1F4E79',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true } }
+        }
+      });
+    }
+
+    // 3. Chart: Customer Category
+    const ctxCat = document.getElementById('planning-chart-category')?.getContext('2d');
+    if (ctxCat) {
+      const knndCount = projects.filter(p => p.customer_type === 'knnd').length;
+      const othersCount = projects.filter(p => p.customer_type !== 'knnd').length;
+      new Chart(ctxCat, {
+        type: 'pie',
+        data: {
+          labels: ['KNND Internal', 'External / Others'],
+          datasets: [{
+            data: [knndCount, othersCount],
+            backgroundColor: ['#1F4E79', '#ED7D31']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'right' } }
+        }
+      });
+    }
+
+    // 4. Chart: Monthly Trajectory
+    const ctxMon = document.getElementById('planning-chart-monthly')?.getContext('2d');
+    if (ctxMon) {
+      const monthMap = {};
+      projects.forEach(p => {
+        const m = p.created_at ? new Date(p.created_at).toLocaleString('en-IN', { month: 'short', year: 'numeric' }) : 'Unknown';
+        monthMap[m] = (monthMap[m] || 0) + 1;
+      });
+      const months = Object.keys(monthMap);
+      new Chart(ctxMon, {
+        type: 'line',
+        data: {
+          labels: months.length > 0 ? months : ['No Data'],
+          datasets: [{
+            label: 'Submissions',
+            data: months.length > 0 ? months.map(m => monthMap[m]) : [0],
+            borderColor: '#1F4E79',
+            backgroundColor: 'rgba(31,78,121,0.15)',
+            fill: true,
+            tension: 0.3
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+  } catch (e) {
+    console.error('Error rendering planning overview:', e);
+  }
+}
+
+async function downloadAllPurchaseDataExcel(overviewBranch, fromDate = '', toDate = '') {
+  const dateMsg = (fromDate || toDate) ? ` for ${fromDate || 'Start'} to ${toDate || 'Present'}` : '';
+  showToast(`Preparing purchase Excel report${dateMsg}...`, 'info');
+
+  try {
+    // 1. Load ExcelJS (image embedding + styling support)
+    if (typeof ExcelJS === 'undefined') {
+      showToast('Loading Excel engine...', 'info');
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Failed to load ExcelJS'));
+        document.head.appendChild(s);
+      });
+    }
+
+    // 2. Load Chart.js (renders charts on canvas for image export)
+    if (typeof Chart === 'undefined') {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Failed to load Chart.js'));
+        document.head.appendChild(s);
+      });
+    }
+
+    // 3. Fetch all tab data
+    const [resPo, resIgr, resBpr, resMat] = await Promise.all([
+      apiFetch(`/purchase/po?branch=${overviewBranch}`),
+      apiFetch(`/purchase/igr?branch=${overviewBranch}`),
+      apiFetch(`/purchase/bpr?branch=${overviewBranch}`),
+      apiFetch('/purchase/materials')
+    ]);
+
+    const rawPoList = (resPo && resPo.ok) ? await resPo.json() : [];
+    const rawIgrList = (resIgr && resIgr.ok) ? await resIgr.json() : [];
+    const rawBprList = (resBpr && resBpr.ok) ? await resBpr.json() : [];
+    const matData = (resMat && resMat.ok) ? await resMat.json() : { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
+
+    // Helper: Filter records by selected calendar date range
+    function isDateInRange(dateStr) {
+      if (!fromDate && !toDate) return true;
+      if (!dateStr) return true;
+      const d = dateStr.split('T')[0];
+      if (fromDate && d < fromDate) return false;
+      if (toDate && d > toDate) return false;
+      return true;
+    }
+
+    const poList = rawPoList.filter(x => isDateInRange(x.date || x.po_date));
+    const igrList = rawIgrList.filter(x => isDateInRange(x.date));
+    const bprList = rawBprList.filter(x => isDateInRange(x.date));
+
+    const rawMats = matData.raw_materials || [];
+    const consumables = matData.consumable_items || [];
+    const electricMats = matData.electric_materials || [];
+    const toolsMats = matData.tools || [];
+
+    const totalPoVal = poList.reduce((a, x) => a + (parseFloat(x.total) || 0), 0);
+    const totalIgrVal = igrList.reduce((a, x) => a + (parseFloat(x.invoice_value) || 0), 0);
+    const totalBprVal = bprList.reduce((a, x) => a + (parseFloat(x.invoice_value) || 0), 0);
+    const totalMaterials = rawMats.length + consumables.length + electricMats.length + toolsMats.length;
+
+    // 4. Style definitions for ExcelJS
+    const headingFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E79' } };
+    const headingFont = { bold: true, size: 12, color: { argb: 'FFFFFFFF' } };
+    const subHeadFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E75B6' } };
+    const subHeadFont = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } };
+    const colHdrFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD6E4F0' } };
+    const colHdrFont = { bold: true, size: 10, color: { argb: 'FF1F4E79' } };
+    const colHdrBorder = { 
+      top: { style: 'thin', color: { argb: 'FFB0C4DE' } },
+      bottom: { style: 'medium', color: { argb: 'FF1F4E79' } },
+      left: { style: 'thin', color: { argb: 'FFE0E8F0' } },
+      right: { style: 'thin', color: { argb: 'FFE0E8F0' } }
+    };
+    const titleFont = { bold: true, size: 15, color: { argb: 'FF1F4E79' } };
+    const dateFont = { italic: true, size: 10, color: { argb: 'FF666666' } };
+
+    // Set of row indices that are full-width banners (to exclude from column auto-fit)
+    const bannerRows = new Set();
+
+    // 5. Create Workbook
+    const workbook = new ExcelJS.Workbook();
+
+    // ═══════════════════════════════════════════════════
+    // SHEET 1: ALL DATA
+    // ═══════════════════════════════════════════════════
+    const ws1 = workbook.addWorksheet('All Data', {
+      views: [{ showGridLines: true }]
+    });
+
+    function addSectionBanner(title, colSpan = 21) {
+      const row = ws1.addRow([title]);
+      row.height = 28;
+      const rowNum = row.number;
+      bannerRows.add(rowNum);
+      ws1.mergeCells(rowNum, 1, rowNum, colSpan);
+      const cell = row.getCell(1);
+      cell.font = headingFont;
+      cell.fill = headingFill;
+      cell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+      return row;
+    }
+
+    function styleColHeaderRow(row) {
+      row.height = 24;
+      row.eachCell({ includeEmpty: false }, cell => {
+        cell.font = colHdrFont;
+        cell.fill = colHdrFill;
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.border = colHdrBorder;
+      });
+    }
+
+    function styleDataRow(row) {
+      row.height = 20;
+      row.eachCell({ includeEmpty: false }, cell => {
+        cell.alignment = { vertical: 'middle' };
+      });
+    }
+
+    // Title
+    const r1 = ws1.addRow([`PURCHASE DEPARTMENT MASTER SUMMARY - ${overviewBranch.toUpperCase()} BRANCH`]);
+    r1.height = 30;
+    bannerRows.add(r1.number);
+    ws1.mergeCells(r1.number, 1, r1.number, 21);
+    r1.getCell(1).font = titleFont;
+    r1.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+
+    let genText = `Generated on: ${new Date().toLocaleDateString('en-IN')} ${new Date().toLocaleTimeString('en-IN')}`;
+    if (fromDate || toDate) {
+      genText += `  |  Filtered Date Range: ${fromDate || 'Beginning'} to ${toDate || 'Present'}`;
+    }
+    const r2 = ws1.addRow([genText]);
+    r2.height = 18;
+    bannerRows.add(r2.number);
+    r2.getCell(1).font = dateFont;
+    ws1.addRow([]);
+
+    // --- SECTION 1: PO ---
+    addSectionBanner('PURCHASE ORDER (PO) WORKSPACE DATA', 21);
+    const poHdrs = ['SL NO','MONTH','DATE','PO NO','PO DATE','PAYMENT TERMS','SUPPLIER','MAKE','INV NO','IGR NO','RAW MATERIAL','UNIT','QTY','RATE','BASIC (Rs)','CGST (Rs)','SGST (Rs)','IGST (Rs)','TRANS. AS INVOICE (Rs)','TRANS./UNIT (Rs)','TOTAL (Rs)'];
+    styleColHeaderRow(ws1.addRow(poHdrs));
+    if (poList.length > 0) {
+      poList.forEach((item, idx) => {
+        const row = ws1.addRow([
+          idx+1, item.month||'', item.date?item.date.split('T')[0]:'', item.po_no||'', item.po_date?item.po_date.split('T')[0]:'', item.payment_terms||'', item.supplier||'', item.make||'', item.inv_no||'', item.igr_no||'', item.raw_material||'', item.unit||'', item.qty||0, item.rate||0, item.basic||0, item.cgst||0, item.sgst||0, item.igst||0, item.trans_as_invoice||0, item.trans_per_unit||0, item.total||0
+        ]);
+        styleDataRow(row);
+      });
+    } else { 
+      const emptyRow = ws1.addRow(['No PO records found.']);
+      emptyRow.height = 20;
+    }
+    ws1.addRow([]); ws1.addRow([]);
+
+    // --- SECTION 2: WO ---
+    addSectionBanner('WORK ORDER (WO) WORKSPACE DATA', 21);
+    styleColHeaderRow(ws1.addRow(['SL NO','WORK ORDER NO','DATE','VENDOR NAME','JOB DESCRIPTION','STATUS']));
+    const woEmpty = ws1.addRow(['No WO records found. (WO Module Placeholder)']);
+    woEmpty.height = 20;
+    ws1.addRow([]); ws1.addRow([]);
+
+    // --- SECTION 3: IGR ---
+    addSectionBanner('INWARD GOODS RECEIPT (IGR) WORKSPACE DATA', 21);
+    const igrHdrs = ['SL NO','MONTH','DATE','IGR NO','INVOICE NO & DATE','SUPPLIER NAME','DESCRIPTION','MATERIAL VALUE (Rs)','TRANSPORT (Rs)','LABOUR CHARGES (Rs)','TAXABLE VALUE (Rs)','TAX RATE (%)','IGST (Rs)','CGST (Rs)','SGST (Rs)','INVOICE VALUE (Rs)'];
+    styleColHeaderRow(ws1.addRow(igrHdrs));
+    if (igrList.length > 0) {
+      igrList.forEach((item, idx) => {
+        const row = ws1.addRow([
+          idx+1, item.month||'', item.date?item.date.split('T')[0]:'', item.igr_no||'', item.invoice_no_date||'', item.supplier_name||'', item.description||'', item.material_value||0, item.transport||0, item.labour_charges||0, item.taxable_value||0, ((item.taxable_rate||0)*100).toFixed(0)+'%', item.igst||0, item.cgst||0, item.sgst||0, item.invoice_value||0
+        ]);
+        styleDataRow(row);
+      });
+    } else { 
+      const emptyRow = ws1.addRow(['No IGR records found.']);
+      emptyRow.height = 20;
+    }
+    ws1.addRow([]); ws1.addRow([]);
+
+    // --- SECTION 4: BPR ---
+    addSectionBanner('BILL / PURCHASE RETURN (BPR) WORKSPACE DATA', 21);
+    const bprHdrs = ['SL NO','MONTH','DATE','BPR NO','CONTRACTOR NAME','JOB WORK','SUPPLIER','INVOICE NO & DATE','PARTICULARS','DESCRIPTION','TAXABLE VALUE (Rs)','TAX RATE (%)','IGST (Rs)','CGST (Rs)','SGST (Rs)','INVOICE VALUE (Rs)','REMARKS'];
+    styleColHeaderRow(ws1.addRow(bprHdrs));
+    if (bprList.length > 0) {
+      bprList.forEach((item, idx) => {
+        const row = ws1.addRow([
+          idx+1, item.month||'', item.date?item.date.split('T')[0]:'', item.bpr_no||'', item.contractor_name||'', item.job_work||'', item.supplier||'', item.invoice_no_date||'', item.particulars||'', item.description||'', item.taxable_value||0, ((item.taxable_rate||0)*100).toFixed(0)+'%', item.igst||0, item.cgst||0, item.sgst||0, item.invoice_value||0, item.remarks||''
+        ]);
+        styleDataRow(row);
+      });
+    } else { 
+      const emptyRow = ws1.addRow(['No BPR records found.']);
+      emptyRow.height = 20;
+    }
+    ws1.addRow([]); ws1.addRow([]);
+
+    // --- SECTION 5: MATERIALS (side-by-side) ---
+    addSectionBanner('MATERIALS REGISTRY WORKSPACE DATA', 21);
+    
+    // Sub-headings with proper merged banners
+    const matSubRow = ws1.addRow([]);
+    matSubRow.height = 25;
+    const subRowNum = matSubRow.number;
+    bannerRows.add(subRowNum);
+
+    // Merge & format each category banner
+    function formatSubBanner(startCol, endCol, text) {
+      ws1.mergeCells(subRowNum, startCol, subRowNum, endCol);
+      const cell = matSubRow.getCell(startCol);
+      cell.value = text;
+      cell.font = subHeadFont;
+      cell.fill = subHeadFill;
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    }
+    formatSubBanner(1, 5, 'Raw Materials');
+    formatSubBanner(6, 9, 'Consumable Items');
+    formatSubBanner(10, 13, 'Electric Materials');
+    formatSubBanner(14, 17, 'Tools');
+
+    // Column headers
+    const matHdrRow = ws1.addRow([]);
+    // Raw Materials (Cols 1-5)
+    matHdrRow.getCell(1).value='SL NO'; 
+    matHdrRow.getCell(2).value='NAME'; 
+    matHdrRow.getCell(3).value='PURCHASED UNIT'; 
+    matHdrRow.getCell(4).value='CONSUMED UNIT'; 
+    matHdrRow.getCell(5).value='DISPLAYED UNIT';
+    // Consumables (Cols 6-9)
+    matHdrRow.getCell(6).value='SL NO'; 
+    matHdrRow.getCell(7).value='NAME'; 
+    matHdrRow.getCell(8).value='QTY'; 
+    matHdrRow.getCell(9).value='UOM';
+    // Electric Materials (Cols 10-13)
+    matHdrRow.getCell(10).value='SL NO'; 
+    matHdrRow.getCell(11).value='NAME'; 
+    matHdrRow.getCell(12).value='QTY'; 
+    matHdrRow.getCell(13).value='UOM';
+    // Tools (Cols 14-17)
+    matHdrRow.getCell(14).value='SL NO'; 
+    matHdrRow.getCell(15).value='NAME'; 
+    matHdrRow.getCell(16).value='QTY'; 
+    matHdrRow.getCell(17).value='UOM';
+    styleColHeaderRow(matHdrRow);
+
+    // Data rows
+    const maxMatRows = Math.max(rawMats.length, consumables.length, electricMats.length, toolsMats.length, 1);
+    for (let i = 0; i < maxMatRows; i++) {
+      const row = ws1.addRow([]);
+      // Raw Materials (1-5)
+      if (i < rawMats.length) { 
+        row.getCell(1).value = i + 1; 
+        row.getCell(2).value = rawMats[i].name || ''; 
+        row.getCell(3).value = rawMats[i].purchased_unit || ''; 
+        row.getCell(4).value = rawMats[i].consumed_unit || ''; 
+        row.getCell(5).value = rawMats[i].displayed_unit || ''; 
+      }
+      // Consumables (6-9)
+      if (i < consumables.length) { 
+        row.getCell(6).value = i + 1; 
+        row.getCell(7).value = consumables[i].name || ''; 
+        row.getCell(8).value = consumables[i].qty !== undefined ? consumables[i].qty : 0; 
+        row.getCell(9).value = consumables[i].uom || ''; 
+      }
+      // Electric Materials (10-13)
+      if (i < electricMats.length) { 
+        row.getCell(10).value = i + 1; 
+        row.getCell(11).value = electricMats[i].name || ''; 
+        row.getCell(12).value = electricMats[i].qty !== undefined ? electricMats[i].qty : 0; 
+        row.getCell(13).value = electricMats[i].uom || ''; 
+      }
+      // Tools (14-17)
+      if (i < toolsMats.length) { 
+        row.getCell(14).value = i + 1; 
+        row.getCell(15).value = toolsMats[i].name || ''; 
+        row.getCell(16).value = toolsMats[i].qty !== undefined ? toolsMats[i].qty : 0; 
+        row.getCell(17).value = toolsMats[i].uom || ''; 
+      }
+      styleDataRow(row);
+    }
+    ws1.addRow([]); ws1.addRow([]);
+
+    // --- SECTION 6: LOW STOCK ---
+    addSectionBanner('LOW STOCK WORKSPACE DATA', 21);
+    styleColHeaderRow(ws1.addRow(['SL NO','MATERIAL NAME','CURRENT QTY','ALERT LEVEL']));
+    const lsEmpty = ws1.addRow(['No Low Stock alerts active. (Low Stock Tab Placeholder)']);
+    lsEmpty.height = 20;
+    ws1.addRow([]); ws1.addRow([]);
+
+    // --- SECTION 7: ATTENDANCE ---
+    addSectionBanner('ATTENDANCE WORKSPACE DATA', 21);
+    styleColHeaderRow(ws1.addRow(['SL NO','STAFF NAME','DATE','CHECK-IN TIME','CHECK-OUT TIME','STATUS']));
+    const attEmpty = ws1.addRow(['No attendance records found. (Attendance Tab Placeholder)']);
+    attEmpty.height = 20;
+
+    // Dynamic Auto-fit Column Widths across All Data Columns
+    for (let c = 1; c <= 21; c++) {
+      const col = ws1.getColumn(c);
+      let maxLen = 0;
+      col.eachCell({ includeEmpty: false }, (cell) => {
+        if (!bannerRows.has(cell.row)) {
+          const valStr = (cell.value !== undefined && cell.value !== null) ? cell.value.toString() : '';
+          if (valStr.length > maxLen) {
+            maxLen = valStr.length;
+          }
+        }
+      });
+      // Safety padding +5 characters, minimum column width of 14
+      col.width = Math.max(maxLen + 5, 14);
+    }
+
+    // ═══════════════════════════════════════════════════
+    // SHEET 2: CHARTS (actual chart images)
+    // ═══════════════════════════════════════════════════
+    const ws2 = workbook.addWorksheet('Charts', {
+      views: [{ showGridLines: true }]
+    });
+
+    // Chart.js white background plugin
+    const bgPlugin = {
+      id: 'bgWhite',
+      beforeDraw: (chart) => {
+        const ctx = chart.canvas.getContext('2d');
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, chart.width, chart.height);
+        ctx.restore();
+      }
+    };
+
+    // Hidden container for rendering charts
+    const chartBox = document.createElement('div');
+    chartBox.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
+    document.body.appendChild(chartBox);
+
+    // Helper: render a chart and return base64 PNG
+    function renderChart(config, width = 800, height = 420) {
+      return new Promise(resolve => {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        chartBox.appendChild(canvas);
+        const ctx = canvas.getContext('2d');
+        const chart = new Chart(ctx, {
+          ...config,
+          plugins: [bgPlugin, ...(config.plugins || [])],
+          options: {
+            ...config.options,
+            animation: false,
+            responsive: false,
+            maintainAspectRatio: false
+          }
+        });
+        const base64 = canvas.toDataURL('image/png').split(',')[1];
+        chart.destroy();
+        chartBox.removeChild(canvas);
+        resolve(base64);
+      });
+    }
+
+    // Build charts for each section heading
+    // Chart 1: OVERALL SUMMARY — Bar chart
+    const chart1 = await renderChart({
+      type: 'bar',
+      data: {
+        labels: ['Purchase Orders (PO)', 'Work Orders (WO)', 'Inward Goods (IGR)', 'Bill/Purchase Return (BPR)'],
+        datasets: [
+          { label: 'Total Value (Rs)', data: [totalPoVal, 0, totalIgrVal, totalBprVal], backgroundColor: ['#1F4E79','#2E75B6','#4EA72E','#ED7D31'] },
+          { label: 'Total Entries', data: [poList.length, 0, igrList.length, bprList.length], backgroundColor: ['#5B9BD5','#A5C8E1','#A5D68F','#F4B183'] }
+        ]
+      },
+      options: { plugins: { title: { display: true, text: 'OVERALL DEPARTMENT SUMMARY', font: { size: 16, weight: 'bold' } } }, scales: { y: { beginAtZero: true } } }
+    });
+
+    // Chart 2: VALUE COMPARISON — Bar chart
+    const chart2 = await renderChart({
+      type: 'bar',
+      data: {
+        labels: ['PO Total', 'IGR Total', 'BPR Total', 'Combined Inventory'],
+        datasets: [{ label: 'Value (Rs)', data: [totalPoVal, totalIgrVal, totalBprVal, totalIgrVal + totalBprVal], backgroundColor: ['#1F4E79','#4EA72E','#ED7D31','#2E75B6'] }]
+      },
+      options: { plugins: { title: { display: true, text: 'VALUE COMPARISON ACROSS SECTIONS', font: { size: 16, weight: 'bold' } } }, scales: { y: { beginAtZero: true } } }
+    });
+
+    // Chart 3: MATERIALS BREAKDOWN — Pie chart
+    const chart3 = await renderChart({
+      type: 'pie',
+      data: {
+        labels: ['Raw Materials', 'Consumable Items', 'Electric Materials', 'Tools'],
+        datasets: [{ data: [rawMats.length, consumables.length, electricMats.length, toolsMats.length], backgroundColor: ['#1F4E79','#2E75B6','#4EA72E','#ED7D31'] }]
+      },
+      options: { plugins: { title: { display: true, text: 'MATERIALS REGISTRY BREAKDOWN', font: { size: 16, weight: 'bold' } }, legend: { position: 'right' } } }
+    });
+
+    // Chart 4: PO BY SUPPLIER — Horizontal bar chart
+    const supplierMap = {};
+    poList.forEach(po => { const s = po.supplier || 'Unknown'; supplierMap[s] = (supplierMap[s] || 0) + (parseFloat(po.total) || 0); });
+    const topSuppliers = Object.entries(supplierMap).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const chart4 = await renderChart({
+      type: 'bar',
+      data: {
+        labels: topSuppliers.length > 0 ? topSuppliers.map(([s]) => s.length > 25 ? s.substring(0, 25) + '...' : s) : ['No Data'],
+        datasets: [{ label: 'PO Value (Rs)', data: topSuppliers.length > 0 ? topSuppliers.map(([, v]) => v) : [0], backgroundColor: '#1F4E79' }]
+      },
+      options: { indexAxis: 'y', plugins: { title: { display: true, text: 'PURCHASE ORDER VALUE BY SUPPLIER', font: { size: 16, weight: 'bold' } } } }
+    });
+
+    // Chart 5: IGR BY SUPPLIER — Horizontal bar chart
+    const igrSupMap = {};
+    igrList.forEach(igr => { const s = igr.supplier_name || 'Unknown'; igrSupMap[s] = (igrSupMap[s] || 0) + (parseFloat(igr.invoice_value) || 0); });
+    const topIgrSup = Object.entries(igrSupMap).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const chart5 = await renderChart({
+      type: 'bar',
+      data: {
+        labels: topIgrSup.length > 0 ? topIgrSup.map(([s]) => s.length > 25 ? s.substring(0, 25) + '...' : s) : ['No Data'],
+        datasets: [{ label: 'IGR Invoice Value (Rs)', data: topIgrSup.length > 0 ? topIgrSup.map(([, v]) => v) : [0], backgroundColor: '#4EA72E' }]
+      },
+      options: { indexAxis: 'y', plugins: { title: { display: true, text: 'IGR VALUE BY SUPPLIER', font: { size: 16, weight: 'bold' } } } }
+    });
+
+    // Chart 6: MONTHLY TREND — Line chart
+    const monthMap = {};
+    poList.forEach(po => { const m = po.month || 'Unknown'; if (!monthMap[m]) monthMap[m] = { po: 0, igr: 0, bpr: 0 }; monthMap[m].po += parseFloat(po.total) || 0; });
+    igrList.forEach(igr => { const m = igr.month || 'Unknown'; if (!monthMap[m]) monthMap[m] = { po: 0, igr: 0, bpr: 0 }; monthMap[m].igr += parseFloat(igr.invoice_value) || 0; });
+    bprList.forEach(bpr => { const m = bpr.month || 'Unknown'; if (!monthMap[m]) monthMap[m] = { po: 0, igr: 0, bpr: 0 }; monthMap[m].bpr += parseFloat(bpr.invoice_value) || 0; });
+    const months = Object.keys(monthMap);
+    const chart6 = await renderChart({
+      type: 'line',
+      data: {
+        labels: months.length > 0 ? months : ['No Data'],
+        datasets: [
+          { label: 'PO Value (Rs)', data: months.length > 0 ? months.map(m => monthMap[m].po) : [0], borderColor: '#1F4E79', backgroundColor: '#1F4E7933', fill: true, tension: 0.3 },
+          { label: 'IGR Value (Rs)', data: months.length > 0 ? months.map(m => monthMap[m].igr) : [0], borderColor: '#4EA72E', backgroundColor: '#4EA72E33', fill: true, tension: 0.3 },
+          { label: 'BPR Value (Rs)', data: months.length > 0 ? months.map(m => monthMap[m].bpr) : [0], borderColor: '#ED7D31', backgroundColor: '#ED7D3133', fill: true, tension: 0.3 }
+        ]
+      },
+      options: { plugins: { title: { display: true, text: 'MONTHLY VALUE TREND', font: { size: 16, weight: 'bold' } } }, scales: { y: { beginAtZero: true } } }
+    });
+
+    // Clean up hidden container
+    document.body.removeChild(chartBox);
+
+    // Populate Sheet 2 with merged banners + chart images
+    const t1 = ws2.addRow([`PURCHASE DEPARTMENT CHARTS - ${overviewBranch.toUpperCase()} BRANCH`]);
+    t1.height = 30;
+    ws2.mergeCells(t1.number, 1, t1.number, 12);
+    t1.getCell(1).font = titleFont;
+    t1.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+
+    const t2 = ws2.addRow([`Generated on: ${new Date().toLocaleDateString('en-IN')} ${new Date().toLocaleTimeString('en-IN')}`]);
+    t2.height = 18;
+    t2.getCell(1).font = dateFont;
+    ws2.addRow([]);
+
+    const allCharts = [
+      { title: 'OVERALL DEPARTMENT SUMMARY', base64: chart1 },
+      { title: 'VALUE COMPARISON ACROSS SECTIONS', base64: chart2 },
+      { title: 'MATERIALS REGISTRY BREAKDOWN', base64: chart3 },
+      { title: 'PURCHASE ORDER VALUE BY SUPPLIER', base64: chart4 },
+      { title: 'IGR VALUE BY SUPPLIER', base64: chart5 },
+      { title: 'MONTHLY VALUE TREND', base64: chart6 }
+    ];
+
+    let curRow = 4;
+    for (const ch of allCharts) {
+      // Add merged highlighted heading banner
+      const headRow = ws2.getRow(curRow);
+      headRow.height = 28;
+      ws2.mergeCells(curRow, 1, curRow, 12);
+      const hCell = headRow.getCell(1);
+      hCell.value = ch.title;
+      hCell.font = headingFont;
+      hCell.fill = headingFill;
+      hCell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+      headRow.commit();
+      curRow++;
+
+      // Embed chart image
+      const imgId = workbook.addImage({ base64: ch.base64, extension: 'png' });
+      ws2.addImage(imgId, {
+        tl: { col: 0, row: curRow - 1 },
+        ext: { width: 780, height: 410 }
+      });
+      curRow += 23; // Skip rows to space out next chart
+    }
+
+    // Set Sheet 2 column widths
+    for (let c = 1; c <= 12; c++) ws2.getColumn(c).width = 16;
+
+    // 6. Generate file and trigger download
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateSuffix = (fromDate || toDate) ? `_${fromDate || 'start'}_to_${toDate || 'present'}` : '';
+    const filename = `purchase_summary_${overviewBranch}${dateSuffix}_${new Date().toISOString().split('T')[0]}.xlsx`;
+    document.body.appendChild(a);
+    a.href = url;
+    a.download = filename;
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showToast('Summary downloaded successfully!', 'success');
+  } catch (err) {
+    console.error('Error generating Excel summary:', err);
+    showToast('Failed to export purchase Excel report: ' + err.message, 'error');
+  }
 }
 
 async function renderPurchaseOverview(container, overviewBranch) {
@@ -765,48 +1814,291 @@ async function renderPurchaseOverview(container, overviewBranch) {
     <div class="card" style="margin-bottom:24px;">
       <div class="card-header"><h4>📥 Export Purchase Data — ${capitalize(overviewBranch)} Branch</h4></div>
       <div class="card-body">
-        <div class="download-controls">
-          <div class="form-group" style="justify-content:flex-end; padding-top:4px;">
-            <button class="btn btn-primary" id="purchase-export-csv-btn">
-              <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-              Export Purchase CSV
+        <div class="download-controls" style="display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 From Date</label>
+            <input type="date" id="purchase-export-from" class="form-input" style="width:auto; min-width:160px; padding:6px 10px; font-size:0.85rem;">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 To Date</label>
+            <input type="date" id="purchase-export-to" class="form-input" style="width:auto; min-width:160px; padding:6px 10px; font-size:0.85rem;">
+          </div>
+          <div class="form-group" style="margin-bottom:0; display:flex; gap:8px;">
+            <button class="btn btn-primary" id="purchase-export-excel-btn" style="display:flex; align-items:center; gap:8px; padding:7px 16px;">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Download Purchase Summary (.xlsx)
+            </button>
+            <button class="btn btn-outline" id="purchase-export-reset-btn" type="button" title="Reset date filters" style="padding:7px 12px; font-size:0.82rem;">
+              Reset Dates
             </button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Stats -->
-    <div class="overview-stats" id="purchase-overview-stats">
-      <div style="text-align:center; padding:24px; grid-column: 1/-1;"><span class="spinner"></span></div>
+    <!-- Stats Container -->
+    <div id="purchase-overview-stats-container" style="display:flex; flex-direction:column; gap:24px;">
+      <div style="text-align:center; padding:24px;"><span class="spinner"></span> Loading all tabs stats...</div>
     </div>
   `;
 
-  document.getElementById('purchase-export-csv-btn').addEventListener('click', () => {
-    window.location.href = `/api/purchase/export?branch=${overviewBranch}`;
-    showToast('Exporting purchase report...', 'info');
+  document.getElementById('purchase-export-excel-btn').addEventListener('click', () => {
+    const fromDate = document.getElementById('purchase-export-from')?.value || '';
+    const toDate = document.getElementById('purchase-export-to')?.value || '';
+    downloadAllPurchaseDataExcel(overviewBranch, fromDate, toDate);
+  });
+
+  document.getElementById('purchase-export-reset-btn')?.addEventListener('click', () => {
+    const fromInput = document.getElementById('purchase-export-from');
+    const toInput = document.getElementById('purchase-export-to');
+    if (fromInput) fromInput.value = '';
+    if (toInput) toInput.value = '';
+    showToast('Date filters reset to All-Time', 'info');
   });
 
   try {
-    const [resIgr, resBpr] = await Promise.all([
+    const [resPo, resIgr, resBpr, resMat] = await Promise.all([
+      apiFetch(`/purchase/po?branch=${overviewBranch}`),
       apiFetch(`/purchase/igr?branch=${overviewBranch}`),
-      apiFetch(`/purchase/bpr?branch=${overviewBranch}`)
+      apiFetch(`/purchase/bpr?branch=${overviewBranch}`),
+      apiFetch('/purchase/materials')
     ]);
 
+    const poData = (resPo && resPo.ok) ? await resPo.json() : [];
     const igrData = (resIgr && resIgr.ok) ? await resIgr.json() : [];
     const bprData = (resBpr && resBpr.ok) ? await resBpr.json() : [];
+    const matData = (resMat && resMat.ok) ? await resMat.json() : { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
 
+    const totalPoVal = poData.reduce((acc, x) => acc + (parseFloat(x.total) || 0), 0);
     const totalIgrVal = igrData.reduce((acc, x) => acc + (parseFloat(x.invoice_value) || 0), 0);
     const totalBprVal = bprData.reduce((acc, x) => acc + (parseFloat(x.invoice_value) || 0), 0);
 
-    document.getElementById('purchase-overview-stats').innerHTML = `
-      <div class="stat-card"><div class="stat-card-label">TOTAL IGR ENTRIES</div><div class="stat-card-value">${igrData.length}</div></div>
-      <div class="stat-card"><div class="stat-card-label">TOTAL BPR ENTRIES</div><div class="stat-card-value">${bprData.length}</div></div>
-      <div class="stat-card"><div class="stat-card-label">TOTAL IGR VALUE</div><div class="stat-card-value" style="color:var(--primary); font-size:1.2rem;">₹${totalIgrVal.toLocaleString('en-IN', {minimumFractionDigits: 2})}</div></div>
-      <div class="stat-card"><div class="stat-card-label">TOTAL BPR VALUE</div><div class="stat-card-value" style="color:var(--accent); font-size:1.2rem;">₹${totalBprVal.toLocaleString('en-IN', {minimumFractionDigits: 2})}</div></div>
-      <div class="stat-card"><div class="stat-card-label">COMBINED TOTAL</div><div class="stat-card-value" style="color:var(--success); font-size:1.2rem;">₹${(totalIgrVal + totalBprVal).toLocaleString('en-IN', {minimumFractionDigits: 2})}</div></div>
+    const totalMaterials = 
+      (matData.raw_materials ? matData.raw_materials.length : 0) +
+      (matData.consumable_items ? matData.consumable_items.length : 0) +
+      (matData.electric_materials ? matData.electric_materials.length : 0) +
+      (matData.tools ? matData.tools.length : 0);
+
+    document.getElementById('purchase-overview-stats-container').innerHTML = `
+      <!-- Section 1: Orders (PO & WO) -->
+      <div class="overview-group">
+        <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+          <span>📑</span> Orders (PO &amp; WO)
+        </h4>
+        <div class="overview-stats">
+          <div class="stat-card">
+            <div class="stat-card-label">📑 PO Total Entries</div>
+            <div class="stat-card-value">${poData.length}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">📑 PO Total Value</div>
+            <div class="stat-card-value" style="color:var(--primary); font-size:1.15rem;">₹${totalPoVal.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">🛠️ WO Total Entries</div>
+            <div class="stat-card-value" style="color:var(--text-muted);">0</div>
+            <div class="stat-card-sub">(WO Tab Placeholder)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 2: Inventory Workspace (IGR & BPR) -->
+      <div class="overview-group" style="margin-top:8px;">
+        <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+          <span>📦</span> Inventory Workspace (IGR &amp; BPR)
+        </h4>
+        <div class="overview-stats">
+          <div class="stat-card">
+            <div class="stat-card-label">📥 IGR Total Entries</div>
+            <div class="stat-card-value">${igrData.length}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">📥 IGR Total Value</div>
+            <div class="stat-card-value" style="color:var(--primary); font-size:1.15rem;">₹${totalIgrVal.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">🔄 BPR Total Entries</div>
+            <div class="stat-card-value">${bprData.length}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">🔄 BPR Total Value</div>
+            <div class="stat-card-value" style="color:var(--accent); font-size:1.15rem;">₹${totalBprVal.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">📦 Combined Total</div>
+            <div class="stat-card-value" style="color:var(--success); font-size:1.15rem;">₹${(totalIgrVal + totalBprVal).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 3: Operations & Registries -->
+      <div class="overview-group" style="margin-top:8px;">
+        <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+          <span>⚙️</span> Operations &amp; Registries
+        </h4>
+        <div class="overview-stats">
+          <div class="stat-card">
+            <div class="stat-card-label">🧱 Materials Registered</div>
+            <div class="stat-card-value">${totalMaterials}</div>
+            <div class="stat-card-sub">(Total Seeded Items)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">⚠️ Low Stock Alerts</div>
+            <div class="stat-card-value" style="color:var(--text-muted);">0</div>
+            <div class="stat-card-sub">(Low Stock Placeholder)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">🕒 Attendance Check-Ins</div>
+            <div class="stat-card-value" style="color:var(--text-muted);">0</div>
+            <div class="stat-card-sub">(Attendance Placeholder)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 4: Live Interactive Charts -->
+      <div class="overview-group" style="margin-top:16px;">
+        <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 16px 0; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+          <span style="display:flex; align-items:center; gap:8px;">📊 Real-time Visual Charts</span>
+          <span style="font-size:0.75rem; color:var(--success); font-weight:600; background:rgba(34,197,94,0.1); padding:2px 8px; border-radius:12px;">● Live Synced</span>
+        </h4>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:20px;">
+          <div class="card" style="padding:16px; min-height:280px;">
+            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">💰 Module Value Distribution</h5>
+            <div style="position:relative; height:220px;"><canvas id="live-chart-values"></canvas></div>
+          </div>
+          <div class="card" style="padding:16px; min-height:280px;">
+            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🧱 Materials Category Breakdown</h5>
+            <div style="position:relative; height:220px;"><canvas id="live-chart-materials"></canvas></div>
+          </div>
+          <div class="card" style="padding:16px; min-height:280px;">
+            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🏢 PO Value by Top Suppliers</h5>
+            <div style="position:relative; height:220px;"><canvas id="live-chart-suppliers"></canvas></div>
+          </div>
+          <div class="card" style="padding:16px; min-height:280px;">
+            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">📈 Monthly Value Trajectory</h5>
+            <div style="position:relative; height:220px;"><canvas id="live-chart-monthly"></canvas></div>
+          </div>
+        </div>
+      </div>
     `;
-  } catch (e) { }
+
+    // Ensure Chart.js is loaded for real-time web rendering
+    if (typeof Chart === 'undefined') {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    // 1. Live Chart: Values Bar
+    const ctxVal = document.getElementById('live-chart-values')?.getContext('2d');
+    if (ctxVal) {
+      new Chart(ctxVal, {
+        type: 'bar',
+        data: {
+          labels: ['PO Total', 'IGR Total', 'BPR Total', 'Combined Inv'],
+          datasets: [{
+            label: 'Total Value (₹)',
+            data: [totalPoVal, totalIgrVal, totalBprVal, totalIgrVal + totalBprVal],
+            backgroundColor: ['#1F4E79', '#4EA72E', '#ED7D31', '#2E75B6'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { callback: v => '₹' + v.toLocaleString('en-IN') } } }
+        }
+      });
+    }
+
+    // 2. Live Chart: Materials Pie
+    const ctxMat = document.getElementById('live-chart-materials')?.getContext('2d');
+    if (ctxMat) {
+      new Chart(ctxMat, {
+        type: 'doughnut',
+        data: {
+          labels: ['Raw Materials', 'Consumables', 'Electric', 'Tools'],
+          datasets: [{
+            data: [
+              matData.raw_materials ? matData.raw_materials.length : 0,
+              matData.consumable_items ? matData.consumable_items.length : 0,
+              matData.electric_materials ? matData.electric_materials.length : 0,
+              matData.tools ? matData.tools.length : 0
+            ],
+            backgroundColor: ['#1F4E79', '#2E75B6', '#4EA72E', '#ED7D31']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'right' } }
+        }
+      });
+    }
+
+    // 3. Live Chart: Top Suppliers
+    const ctxSup = document.getElementById('live-chart-suppliers')?.getContext('2d');
+    if (ctxSup) {
+      const supplierMap = {};
+      poData.forEach(po => {
+        const s = po.supplier || 'Unknown';
+        supplierMap[s] = (supplierMap[s] || 0) + (parseFloat(po.total) || 0);
+      });
+      const topSups = Object.entries(supplierMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      new Chart(ctxSup, {
+        type: 'bar',
+        data: {
+          labels: topSups.length > 0 ? topSups.map(([s]) => s.length > 15 ? s.substring(0, 15) + '...' : s) : ['No Data'],
+          datasets: [{
+            label: 'PO Value (₹)',
+            data: topSups.length > 0 ? topSups.map(([, v]) => v) : [0],
+            backgroundColor: '#1F4E79',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, ticks: { callback: v => '₹' + v.toLocaleString('en-IN') } } }
+        }
+      });
+    }
+
+    // 4. Live Chart: Monthly Trajectory
+    const ctxMon = document.getElementById('live-chart-monthly')?.getContext('2d');
+    if (ctxMon) {
+      const monthMap = {};
+      poData.forEach(po => { const m = po.month || 'Unknown'; if (!monthMap[m]) monthMap[m] = { po: 0, igr: 0, bpr: 0 }; monthMap[m].po += parseFloat(po.total) || 0; });
+      igrData.forEach(igr => { const m = igr.month || 'Unknown'; if (!monthMap[m]) monthMap[m] = { po: 0, igr: 0, bpr: 0 }; monthMap[m].igr += parseFloat(igr.invoice_value) || 0; });
+      bprData.forEach(bpr => { const m = bpr.month || 'Unknown'; if (!monthMap[m]) monthMap[m] = { po: 0, igr: 0, bpr: 0 }; monthMap[m].bpr += parseFloat(bpr.invoice_value) || 0; });
+      const months = Object.keys(monthMap);
+      new Chart(ctxMon, {
+        type: 'line',
+        data: {
+          labels: months.length > 0 ? months : ['No Data'],
+          datasets: [
+            { label: 'PO Value', data: months.length > 0 ? months.map(m => monthMap[m].po) : [0], borderColor: '#1F4E79', backgroundColor: 'rgba(31,78,121,0.1)', fill: true, tension: 0.3 },
+            { label: 'IGR Value', data: months.length > 0 ? months.map(m => monthMap[m].igr) : [0], borderColor: '#4EA72E', backgroundColor: 'rgba(78,167,46,0.1)', fill: true, tension: 0.3 },
+            { label: 'BPR Value', data: months.length > 0 ? months.map(m => monthMap[m].bpr) : [0], borderColor: '#ED7D31', backgroundColor: 'rgba(237,125,49,0.1)', fill: true, tension: 0.3 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true, ticks: { callback: v => '₹' + v.toLocaleString('en-IN') } } }
+        }
+      });
+    }
+  } catch (e) {
+    console.error('Error rendering purchase overview stats:', e);
+  }
 }
 
 function renderGenericDeptOverview(container, dept, overviewBranch) {
