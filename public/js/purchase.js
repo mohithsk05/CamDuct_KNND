@@ -362,7 +362,7 @@ async function initPurchase() {
 
   const urlBranch = new URLSearchParams(window.location.search).get('branch');
   const storedBranch = sessionStorage.getItem('active_branch');
-  currentBranch = (urlBranch || storedBranch || currentUser.branch || 'maalur').toLowerCase();
+  currentBranch = (urlBranch || storedBranch || (currentUser && currentUser.branch) || 'maalur').toLowerCase();
 
   sessionStorage.setItem('active_branch', currentBranch);
 
@@ -2994,7 +2994,7 @@ async function fetchWithAuth(url, options = {}) {
 
 async function loadMaterialsData(silent = false) {
   try {
-    const res = await fetchWithAuth('/api/purchase/materials');
+    const res = await apiFetch(`/purchase/materials?branch=${currentBranch}&_t=${Date.now()}`);
     if (res && res.ok) {
       const data = await res.json();
       if (data && typeof data === 'object') {
@@ -3004,6 +3004,17 @@ async function loadMaterialsData(silent = false) {
           electric_materials: data.electric_materials || [],
           tools: data.tools || []
         };
+
+        // Guarantee all Haryana quantities are 0 unless explicitly updated
+        if (currentBranch === 'haryana') {
+          ['consumable_items', 'electric_materials', 'tools'].forEach(cat => {
+            if (Array.isArray(materialsData[cat])) {
+              materialsData[cat].forEach(item => {
+                if (!item.updated_at) item.qty = 0;
+              });
+            }
+          });
+        }
       }
     }
   } catch (err) {
@@ -3517,10 +3528,9 @@ async function saveMaterialUpdate() {
   }
 
   try {
-    const res = await fetchWithAuth(`/api/purchase/materials/${category}/${id}`, {
+    const res = await apiFetch(`/purchase/materials/${category}/${id}?branch=${currentBranch}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ qty, uom })
+      body: JSON.stringify({ qty, uom, branch: currentBranch })
     });
 
     if (res && res.ok) {
@@ -3666,14 +3676,14 @@ async function sendKnowRateEnquiry() {
   }
 
   try {
-    const res = await fetchWithAuth('/api/purchase/materials/enquiry', {
+    const res = await apiFetch(`/purchase/materials/enquiry?branch=${currentBranch}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         material_name: materialName,
         supplier_name: supplierName,
         supplier_email: supplierEmail,
-        message: message
+        message: message,
+        branch: currentBranch
       })
     });
 
@@ -3730,10 +3740,10 @@ async function loadEnquiriesData(roleFilter = 'myself') {
       </td>
     </tr>`;
 
-  let serverList = [];
+  let serverList = null;
   try {
-    const queryParam = `?role=${roleFilter}`;
-    const res = await fetchWithAuth(`/api/purchase/materials/enquiries${queryParam}`);
+    const queryParam = `?branch=${currentBranch}&role=${roleFilter}&_t=${Date.now()}`;
+    const res = await apiFetch(`/purchase/materials/enquiries${queryParam}`);
 
     if (res && res.ok) {
       serverList = await res.json();
@@ -3742,40 +3752,34 @@ async function loadEnquiriesData(roleFilter = 'myself') {
     console.warn('Backend endpoint unavailable, falling back to local data:', err);
   }
 
-  // Clear temporary local storage entries if server entries are returned to prevent duplicate display
-  if (Array.isArray(serverList) && serverList.length > 0) {
-    try { localStorage.removeItem('local_rate_enquiries'); } catch(e) {}
-  }
-
-  const u = currentUser || (typeof getAuthUser === 'function' ? getAuthUser() : null);
-  const userRole = u ? (u.role || 'purchase').toLowerCase() : 'purchase';
-  const localList = (Array.isArray(serverList) && serverList.length > 0) ? [] : JSON.parse(localStorage.getItem('local_rate_enquiries') || '[]');
-  
-  let filteredLocal = localList;
-  if (userRole === 'admin') {
-    if (roleFilter === 'myself') {
-      filteredLocal = localList.filter(e => e.sent_by_role === 'admin');
-    } else if (roleFilter === 'manager') {
-      filteredLocal = localList.filter(e => e.sent_by_role === 'manager');
-    } else if (roleFilter === 'purchase') {
-      filteredLocal = localList.filter(e => e.sent_by_role === 'purchase');
-    }
-  } else if (userRole === 'manager') {
-    filteredLocal = localList.filter(e => e.sent_by_role === 'manager');
-  } else {
-    filteredLocal = localList.filter(e => e.sent_by_role === 'purchase');
-  }
-
-  const combinedMap = new Map();
+  let listToDisplay = [];
   if (Array.isArray(serverList)) {
-    serverList.forEach(e => combinedMap.set(String(e.id), e));
-  }
-  if (Array.isArray(filteredLocal)) {
-    filteredLocal.forEach(e => combinedMap.set(String(e.id), e));
+    listToDisplay = serverList;
+  } else {
+    const u = currentUser || (typeof getAuthUser === 'function' ? getAuthUser() : null);
+    const userRole = u ? (u.role || 'purchase').toLowerCase() : 'purchase';
+    const localList = JSON.parse(localStorage.getItem('local_rate_enquiries') || '[]');
+    const branchLocal = localList.filter(e => (e.branch || 'maalur').toLowerCase() === currentBranch.toLowerCase());
+
+    if (userRole === 'admin') {
+      if (roleFilter === 'myself') {
+        listToDisplay = branchLocal.filter(e => e.sent_by_role === 'admin');
+      } else if (roleFilter === 'manager') {
+        listToDisplay = branchLocal.filter(e => e.sent_by_role === 'manager');
+      } else if (roleFilter === 'purchase') {
+        listToDisplay = branchLocal.filter(e => e.sent_by_role === 'purchase');
+      } else {
+        listToDisplay = branchLocal;
+      }
+    } else if (userRole === 'manager') {
+      listToDisplay = branchLocal.filter(e => e.sent_by_role === 'manager');
+    } else {
+      listToDisplay = branchLocal.filter(e => e.sent_by_role === 'purchase');
+    }
   }
 
-  const combinedList = Array.from(combinedMap.values()).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  renderEnquiriesTable(combinedList);
+  listToDisplay.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  renderEnquiriesTable(listToDisplay);
 }
 
 function renderEnquiriesTable(list = []) {

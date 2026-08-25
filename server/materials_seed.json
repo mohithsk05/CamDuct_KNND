@@ -1112,546 +1112,546 @@
       "id": 1,
       "name": "Drilling Bit (8MM)",
       "make": "",
-      "qty": 40,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 2,
       "name": "Drilling Bit (8.2MM)",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 3,
       "name": "Drilling Bit (10MM)",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 4,
       "name": "Drilling Bit (12MM)",
       "make": "",
-      "qty": 5,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 5,
       "name": "Drilling Bit (3.5MM)",
       "make": "",
-      "qty": 150,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 6,
       "name": "Drilling Bit (05MM)",
       "make": "",
-      "qty": 50,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 7,
       "name": "Drilling Bit (06MM)",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 8,
       "name": "Drilling Bit (18MM)",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 9,
       "name": "Drilling Bit (20MM)",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 10,
       "name": "Tapping Bit",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "Set"
     },
     {
       "id": 11,
       "name": "Grainding Stone Bit 22mm",
       "make": "",
-      "qty": 90,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 12,
       "name": "Axa Blade",
       "make": "",
-      "qty": 10,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 13,
       "name": "Self Tapping Bit 8mm",
       "make": "",
-      "qty": 10,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 14,
       "name": "Self Tapping Bit 10mm",
       "make": "",
-      "qty": 10,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 15,
       "name": "Cutting Wheel 4\" inch",
       "make": "",
-      "qty": 100,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 16,
       "name": "Cutting Wheel (14 Inches)",
       "make": "",
-      "qty": 15,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 17,
       "name": "Welding Black Glass",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 18,
       "name": "Grinding Wheel (4 Inches)",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 19,
       "name": "Saftey Goggle White",
       "make": "",
-      "qty": 10,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 20,
       "name": "Saftey Goggle Black",
       "make": "",
-      "qty": 10,
+      "qty": 0,
       "uom": "BOX"
     },
     {
       "id": 21,
       "name": "Eletrode",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 22,
       "name": "Bearing 6206",
       "make": "",
-      "qty": 4,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 23,
       "name": "Bearing 151801",
       "make": "",
-      "qty": 6,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 24,
       "name": "Bearing 205 G",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 25,
       "name": "Vulcan Bearing",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 26,
       "name": "Bearing NJ203Y",
       "make": "",
-      "qty": 4,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 27,
       "name": "Bearing 6203Z",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 28,
       "name": "Bearing (CF18B)",
       "make": "",
-      "qty": 4,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 29,
       "name": "Bearing 6203",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 30,
       "name": "Emery Sheet",
       "make": "",
-      "qty": 50,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 31,
       "name": "Aluminium Cutting Blade",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 32,
       "name": "Hand Gloves (80 Gram)",
       "make": "",
-      "qty": 200,
+      "qty": 0,
       "uom": "Pair"
     },
     {
       "id": 33,
       "name": "Ear plug",
       "make": "",
-      "qty": 1500,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 34,
       "name": "Cutting Wheel (4 Inches)",
       "make": "",
-      "qty": 120,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 35,
       "name": "Crane Belt 2 ton (2 Mtr)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 36,
       "name": "Coil Belt 3 ton ( 2 Mtr)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 37,
       "name": "Coil Belt 3 ton ( 3 Mtr)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 38,
       "name": "Cleaner Spray (WD 40)",
       "make": "",
-      "qty": 25,
+      "qty": 0,
       "uom": "Nos"
     },
     {
       "id": 39,
       "name": "Welding Spray",
       "make": "",
-      "qty": 25,
+      "qty": 0,
       "uom": "Nos"
     },
     {
       "id": 40,
       "name": "Castrol White Grease 1 kg",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "KG"
     },
     {
       "id": 41,
       "name": "Alluminum Paint 4ltr",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "Can"
     },
     {
       "id": 42,
       "name": "Paint Brush 1\"",
       "make": "",
-      "qty": 10,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 43,
       "name": "Paint Brush 4\"",
       "make": "",
-      "qty": 12,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 44,
       "name": "PopRivit (4.8x12mm)",
       "make": "",
-      "qty": 30,
+      "qty": 0,
       "uom": "BOX"
     },
     {
       "id": 45,
       "name": "PopRivit (3.5x12mm)",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "BOX"
     },
     {
       "id": 46,
       "name": "Multi Meter",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 47,
       "name": "Welding Rod",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "Box"
     },
     {
       "id": 48,
       "name": "Welding Gas Meter",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 49,
       "name": "Greese Gun",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 50,
       "name": "Stanley Tester",
       "make": "",
-      "qty": 10,
+      "qty": 0,
       "uom": "BOX"
     },
     {
       "id": 51,
       "name": "Air Hose Pipe6mmx4mm",
       "make": "",
-      "qty": 100,
+      "qty": 0,
       "uom": "Mtr"
     },
     {
       "id": 52,
       "name": "Air Hose Pipe8mmx5mm",
       "make": "",
-      "qty": 50,
+      "qty": 0,
       "uom": "Mtr"
     },
     {
       "id": 53,
       "name": "Paint Gun",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 54,
       "name": "Measurement Tape 10mm",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 55,
       "name": "Measurement Tape 5mm",
       "make": "",
-      "qty": 40,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 56,
       "name": "Measurement Tape 7.5mm",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 57,
       "name": "Teflon Tape",
       "make": "",
-      "qty": 30,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 58,
       "name": "Wire Tag",
       "make": "",
-      "qty": 10,
+      "qty": 0,
       "uom": "Pkt"
     },
     {
       "id": 59,
       "name": "Welding Nozzle",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 60,
       "name": "Gear Oil",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "LTR"
     },
     {
       "id": 61,
       "name": "Co2 Welding Coil",
       "make": "",
-      "qty": 15,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 62,
       "name": "Insulation Tape",
       "make": "",
-      "qty": 15,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 63,
       "name": "Electronic Digital Vernier",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 64,
       "name": "Copper Rod 22",
       "make": "",
-      "qty": 25,
+      "qty": 0,
       "uom": "KG"
     },
     {
       "id": 65,
       "name": "Mask V44",
       "make": "",
-      "qty": 200,
+      "qty": 0,
       "uom": "KG"
     },
     {
       "id": 66,
       "name": "Thinner Make - Sheenlac",
       "make": "",
-      "qty": 60,
+      "qty": 0,
       "uom": "LTR"
     },
     {
       "id": 67,
       "name": "Marker",
       "make": "",
-      "qty": 150,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 68,
       "name": "Washer 6\"",
       "make": "",
-      "qty": 25,
+      "qty": 0,
       "uom": "KG"
     },
     {
       "id": 69,
       "name": "Washer 8\"",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "KG"
     },
     {
       "id": 70,
       "name": "Washer 10\"",
       "make": "",
-      "qty": 15,
+      "qty": 0,
       "uom": "KG"
     },
     {
       "id": 71,
       "name": "Bolt 8\"",
       "make": "",
-      "qty": 50,
+      "qty": 0,
       "uom": "KG"
     },
     {
       "id": 72,
       "name": "Nut 8\"",
       "make": "",
-      "qty": 25,
+      "qty": 0,
       "uom": "KG"
     },
     {
       "id": 73,
       "name": "6mm 2\" Screw Bolt",
       "make": "",
-      "qty": 30,
+      "qty": 0,
       "uom": "KG"
     },
     {
       "id": 74,
       "name": "Paint Roller",
       "make": "",
-      "qty": 15,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 75,
       "name": "Berger Enamel Paint Yellow 4ltrs",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "Ltr"
     },
     {
       "id": 76,
       "name": "Yellow Primer paint",
       "make": "",
-      "qty": 125,
+      "qty": 0,
       "uom": "Ltr"
     },
     {
       "id": 77,
       "name": "Colour Cloth Waste",
       "make": "",
-      "qty": 40,
+      "qty": 0,
       "uom": "KG"
     },
     {
       "id": 78,
       "name": "Hijack Super Chemical",
       "make": "",
-      "qty": 50,
+      "qty": 0,
       "uom": "LTR"
     }
   ],
@@ -1660,70 +1660,70 @@
       "id": 1,
       "name": "Sarterline Safety Relay",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "nos"
     },
     {
       "id": 2,
       "name": "MCB C25",
       "make": "",
-      "qty": 4,
+      "qty": 0,
       "uom": "nos"
     },
     {
       "id": 3,
       "name": "MCB C32",
       "make": "",
-      "qty": 7,
+      "qty": 0,
       "uom": "nos"
     },
     {
       "id": 4,
       "name": "MCB C16",
       "make": "",
-      "qty": 5,
+      "qty": 0,
       "uom": "nos"
     },
     {
       "id": 5,
       "name": "MCB C10",
       "make": "",
-      "qty": 5,
+      "qty": 0,
       "uom": "nos"
     },
     {
       "id": 6,
       "name": "MCB C6",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "nos"
     },
     {
       "id": 7,
       "name": "Polycab Cable 2Core x 1.5 Sq.mm",
       "make": "",
-      "qty": 100,
+      "qty": 0,
       "uom": "mtr"
     },
     {
       "id": 8,
       "name": "Polycab Cable 4Core x 2.5 Sq.mm",
       "make": "",
-      "qty": 100,
+      "qty": 0,
       "uom": "mtr"
     },
     {
       "id": 9,
       "name": "2 Core Wire 2.5 mm",
       "make": "",
-      "qty": 50,
+      "qty": 0,
       "uom": "mtr"
     },
     {
       "id": 10,
       "name": "3 Core Wire 1.5 mm",
       "make": "",
-      "qty": 50,
+      "qty": 0,
       "uom": "mtr"
     }
   ],
@@ -1732,595 +1732,595 @@
       "id": 1,
       "name": "Open Type Spaner (30/32)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 2,
       "name": "Open Type Spaner (28/25)",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 3,
       "name": "Open Type Spaner (24/27)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 4,
       "name": "Open Type Spaner (21/23)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 5,
       "name": "Open Type Spaner (20/22)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 6,
       "name": "Open Type Spaner (14/15)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 7,
       "name": "Open Type Spaner (10/11)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 8,
       "name": "Open Type Spaner (6/7)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 9,
       "name": "Ring Type Spaner (25/28)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 10,
       "name": "Ring Type Spaner (30/32)",
       "make": "",
-      "qty": 4,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 11,
       "name": "Ring Type Spaner (21/23)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 12,
       "name": "Ring Type Spaner (18/19)",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 13,
       "name": "Ring Type Spaner (16/17)",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 14,
       "name": "Ring Type Spaner (14/15)",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 15,
       "name": "Ring Type Spaner (6/7)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 16,
       "name": "Ring Type Spaner (8/9)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 17,
       "name": "T Spaner (7MM)",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 18,
       "name": "T Spaner (8MM)",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 19,
       "name": "T Spaner (9MM)",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 20,
       "name": "T Spaner (10MM)",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 21,
       "name": "T Spaner (11MM)",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 22,
       "name": "T Spaner (12MM)",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 23,
       "name": "T Spaner (14MM)",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 24,
       "name": "Spanner Kit",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "set"
     },
     {
       "id": 25,
       "name": "Cutting Plier",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 26,
       "name": "Screwdriver Set",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "BOX"
     },
     {
       "id": 27,
       "name": "Wire Cutter",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 28,
       "name": "Taparia Wire cutter",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 29,
       "name": "Taparia Adjustable Spanner 300mm Lgth",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 30,
       "name": "Bosch Star Screw Bit",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 31,
       "name": "Rinch Big",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 32,
       "name": "Rinch",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 33,
       "name": "Adjustable Spaners",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 34,
       "name": "Hammaring Drilling Machine",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 35,
       "name": "Drilling Machine 16mm",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 36,
       "name": "Drilling Machine 10mm",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 37,
       "name": "Grinding Machine 5\"",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 38,
       "name": "Grinding Machine 4\"",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 39,
       "name": "Welding Sheald",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 40,
       "name": "Hammer 300 Grams",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 41,
       "name": "Hammer 350 Grams",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 42,
       "name": "Hammer 75 LB",
       "make": "",
-      "qty": 5,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 43,
       "name": "Hydraulic Rivit Gun",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 44,
       "name": "C Clamp",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 45,
       "name": "Sheet Cutter",
       "make": "",
-      "qty": 5,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 46,
       "name": "Grip Player 12\"",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 47,
       "name": "Grip Player 10\"",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 48,
       "name": "Grip Player 8\"",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 49,
       "name": "Allankey(12MM)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 50,
       "name": "Allankey(14MM)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 51,
       "name": "Allankey(16MM)",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "set"
     },
     {
       "id": 52,
       "name": "Allankey",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 53,
       "name": "Air blower",
       "make": "",
-      "qty": 10,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 54,
       "name": "Screwdriver (Minus)",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 55,
       "name": "PIR Sheet Cuter(V)",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 56,
       "name": "PIR Sheet Cuter(Left)",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 57,
       "name": "PIR Sheet Cuter(Right)",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 58,
       "name": "PIR Sheet Cuter(Straight)",
       "make": "",
-      "qty": 4,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 59,
       "name": "TRALLY WHEEL Big",
       "make": "",
-      "qty": 4,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 60,
       "name": "TRALLY WHEEL Small",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 61,
       "name": "Yuken Pump ( Hydraulic)",
       "make": "",
-      "qty": 100,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 62,
       "name": "Buffling Wheel 4\"",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 63,
       "name": "Yamato Regulator Heater",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 64,
       "name": "Heat Gun",
       "make": "",
-      "qty": 4,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 65,
       "name": "Sealant Gun",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 66,
       "name": "Taparia / Stanley Allen Key Set MM",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 67,
       "name": "Taparia / Stanley Allen Key Set Inches",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 68,
       "name": "Oil Gun",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "Set"
     },
     {
       "id": 69,
       "name": "Leather Hand Gloves",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "Set"
     },
     {
       "id": 70,
       "name": "Soldring Gun",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 71,
       "name": "Nose plier",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 72,
       "name": "Wood Hammer",
       "make": "",
-      "qty": 30,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 73,
       "name": "Wood Hammer Stick",
       "make": "",
-      "qty": 50,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 74,
       "name": "Soldring Gun",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 75,
       "name": "Polyhose Hose Pipe Pu8",
       "make": "",
-      "qty": 100,
+      "qty": 0,
       "uom": "Rmt"
     },
     {
       "id": 76,
       "name": "Polyhose Hose Pipe Pu10",
       "make": "",
-      "qty": 100,
+      "qty": 0,
       "uom": "Rmt"
     },
     {
       "id": 77,
       "name": "Aluminium Cutting Machine",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 78,
       "name": "Makita Grainding machine (M9509B) 4\"",
       "make": "",
-      "qty": 6,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 79,
       "name": "Cutting Machine (Big) 14\"",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 80,
       "name": "Pressure Guage",
       "make": "",
-      "qty": 1,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 81,
       "name": "Directional Valve ( Oval Machine)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 82,
       "name": "Makita Heat Gun (HG6530V-HG6531C)",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 83,
       "name": "Solenoid Controlled Relieg Valve",
       "make": "",
-      "qty": 2,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 84,
       "name": "Tin Sheet Cutter",
       "make": "",
-      "qty": 20,
+      "qty": 0,
       "uom": "NOS"
     },
     {
       "id": 85,
       "name": "Axcel Frame",
       "make": "",
-      "qty": 3,
+      "qty": 0,
       "uom": "NOS"
     }
   ]

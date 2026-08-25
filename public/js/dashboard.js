@@ -1327,7 +1327,7 @@ async function downloadAllPurchaseDataExcel(overviewBranch, fromDate = '', toDat
       apiFetch(`/purchase/po?branch=${overviewBranch}`),
       apiFetch(`/purchase/igr?branch=${overviewBranch}`),
       apiFetch(`/purchase/bpr?branch=${overviewBranch}`),
-      apiFetch('/purchase/materials')
+      apiFetch(`/purchase/materials?branch=${overviewBranch}`)
     ]);
 
     const rawPoList = (resPo && resPo.ok) ? await resPo.json() : [];
@@ -1861,7 +1861,7 @@ async function renderPurchaseOverview(container, overviewBranch) {
       apiFetch(`/purchase/po?branch=${overviewBranch}`),
       apiFetch(`/purchase/igr?branch=${overviewBranch}`),
       apiFetch(`/purchase/bpr?branch=${overviewBranch}`),
-      apiFetch('/purchase/materials')
+      apiFetch(`/purchase/materials?branch=${overviewBranch}`)
     ]);
 
     const poData = (resPo && resPo.ok) ? await resPo.json() : [];

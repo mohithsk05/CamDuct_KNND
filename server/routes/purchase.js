@@ -52,22 +52,101 @@ function ensureDbCollections() {
   if (!db.data.autoInc.rate_enquiries) db.data.autoInc.rate_enquiries = 1;
   if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
 
-  if (!db.data.purchase_materials || !db.data.purchase_materials.raw_materials || db.data.purchase_materials.raw_materials.length < 158 || !db.data.purchase_materials.tools || db.data.purchase_materials.tools.length < 85) {
+  const fs = require('fs');
+  const path = require('path');
+  const seedPath = path.join(__dirname, '../materials_seed.json');
+  let seedData = { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
+  if (fs.existsSync(seedPath)) {
     try {
-      const fs = require('fs');
-      const path = require('path');
-      const seedPath = path.join(__dirname, '../materials_seed.json');
-      if (fs.existsSync(seedPath)) {
-        db.data.purchase_materials = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
-        db.saveData();
-      } else {
-        db.data.purchase_materials = { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
-      }
+      seedData = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
     } catch (e) {
-      console.error('Failed to load materials seed:', e);
-      db.data.purchase_materials = { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
+      console.error('Failed to parse materials seed:', e);
     }
   }
+
+  if (!db.data.purchase_materials || Array.isArray(db.data.purchase_materials)) {
+    db.data.purchase_materials = {};
+  }
+
+  // If old structure had raw_materials at root level instead of branch-scoped:
+  if (db.data.purchase_materials.raw_materials) {
+    const oldMaterials = JSON.parse(JSON.stringify(db.data.purchase_materials));
+    db.data.purchase_materials = {
+      maalur: oldMaterials,
+      haryana: JSON.parse(JSON.stringify(seedData))
+    };
+    db.saveData();
+  }
+
+  function makeFreshBranch(seed) {
+    const clone = JSON.parse(JSON.stringify(seed));
+    ['raw_materials', 'consumable_items', 'electric_materials', 'tools'].forEach(cat => {
+      if (Array.isArray(clone[cat])) {
+        clone[cat].forEach(item => { item.qty = 0; });
+      }
+    });
+    return clone;
+  }
+
+  ['maalur', 'haryana'].forEach(b => {
+    if (!db.data.purchase_materials[b] || !db.data.purchase_materials[b].raw_materials || db.data.purchase_materials[b].raw_materials.length < 158 || !db.data.purchase_materials[b].tools || db.data.purchase_materials[b].tools.length < 85) {
+      db.data.purchase_materials[b] = b === 'haryana' ? makeFreshBranch(seedData) : JSON.parse(JSON.stringify(seedData));
+      db.saveData();
+    }
+  });
+
+  // Explicitly guarantee that all quantities in Haryana are 0 unless actively updated
+  if (db.data.purchase_materials && db.data.purchase_materials.haryana) {
+    const h = db.data.purchase_materials.haryana;
+    ['consumable_items', 'electric_materials', 'tools'].forEach(cat => {
+      if (Array.isArray(h[cat])) {
+        h[cat].forEach(item => {
+          if (!item.updated_at) {
+            item.qty = 0;
+          }
+        });
+      }
+    });
+  }
+}
+
+function getBranchMaterials(branch) {
+  ensureDbCollections();
+  const b = (branch || 'maalur').toLowerCase();
+  if (!db.data.purchase_materials[b] || !db.data.purchase_materials[b].raw_materials) {
+    const fs = require('fs');
+    const path = require('path');
+    const seedPath = path.join(__dirname, '../materials_seed.json');
+    let seedData = { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
+    if (fs.existsSync(seedPath)) {
+      try {
+        seedData = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
+      } catch (e) {}
+    }
+    const clone = JSON.parse(JSON.stringify(seedData));
+    if (b === 'haryana') {
+      ['raw_materials', 'consumable_items', 'electric_materials', 'tools'].forEach(cat => {
+        if (Array.isArray(clone[cat])) {
+          clone[cat].forEach(item => { item.qty = 0; });
+        }
+      });
+    }
+    db.data.purchase_materials[b] = clone;
+    db.saveData();
+  }
+
+  // Double check Haryana branch items are strictly 0 if unedited
+  if (b === 'haryana' && db.data.purchase_materials.haryana) {
+    ['consumable_items', 'electric_materials', 'tools'].forEach(cat => {
+      if (Array.isArray(db.data.purchase_materials.haryana[cat])) {
+        db.data.purchase_materials.haryana[cat].forEach(item => {
+          if (!item.updated_at) item.qty = 0;
+        });
+      }
+    });
+  }
+
+  return db.data.purchase_materials[b];
 }
 
 // ─── IGR ROUTES ─────────────────────────────────────────────────────────────
@@ -1671,45 +1750,46 @@ router.patch('/po/:id/moderate', auth, (req, res) => {
 
 // ─── MATERIALS ROUTES ────────────────────────────────────────────────────────
 
-// GET /api/purchase/materials — Fetch all materials dataset
+// GET /api/purchase/materials — Fetch branch-scoped materials dataset
 router.get('/materials', auth, (req, res) => {
   try {
-    const fs = require('fs');
-    const path = require('path');
-    const seedPath = path.join(__dirname, '../materials_seed.json');
-    
-    if (fs.existsSync(seedPath)) {
-      const seed = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
-      if (!db.data.purchase_materials || 
-          !db.data.purchase_materials.raw_materials || 
-          db.data.purchase_materials.raw_materials.length === 0) {
-        db.data.purchase_materials = seed;
-        db.saveData();
-      }
+    ensureDbCollections();
+    const branch = (req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
+    const branchMaterials = getBranchMaterials(branch);
+    if (branch === 'haryana' && branchMaterials) {
+      ['consumable_items', 'electric_materials', 'tools'].forEach(cat => {
+        if (Array.isArray(branchMaterials[cat])) {
+          branchMaterials[cat].forEach(item => {
+            if (!item.updated_at) item.qty = 0;
+          });
+        }
+      });
     }
-    res.json(db.data.purchase_materials || { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] });
+    res.json(branchMaterials);
   } catch (err) {
     console.error('Error fetching materials:', err);
     res.status(500).json({ error: 'Failed to fetch materials: ' + err.message });
   }
 });
 
-// PUT /api/purchase/materials/:category/:id — Update quantity and UOM for material item
+// PUT /api/purchase/materials/:category/:id — Update quantity and UOM for branch material item
 router.put('/materials/:category/:id', auth, (req, res) => {
   try {
     ensureDbCollections();
+    const branch = (req.query.branch || req.body.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
     const { category, id } = req.params;
     const { qty, uom } = req.body;
 
-    if (!db.data.purchase_materials || !db.data.purchase_materials[category]) {
-      return res.status(404).json({ error: 'Invalid materials category: ' + category });
+    const branchMaterials = getBranchMaterials(branch);
+    if (!branchMaterials || !branchMaterials[category]) {
+      return res.status(404).json({ error: `Invalid materials category ${category} for branch ${branch}` });
     }
 
-    const items = db.data.purchase_materials[category];
+    const items = branchMaterials[category];
     const item = items.find(i => String(i.id) === String(id));
 
     if (!item) {
-      return res.status(404).json({ error: 'Material item not found' });
+      return res.status(404).json({ error: `Material item not found in ${branch} branch` });
     }
 
     if (qty !== undefined) {
@@ -1726,10 +1806,11 @@ router.put('/materials/:category/:id', auth, (req, res) => {
 
     item.updated_at = new Date().toISOString();
     item.updated_by = req.user ? (req.user.full_name || req.user.username || 'Purchase Dept') : 'Purchase Dept';
+    db.saveData();
 
-    // Create notifications for Admin and Manager
+    // Create notifications for Admin and Manager with branch info
     const categoryName = category.replace('_', ' ');
-    const notifMsg = `[Materials Update] ${item.updated_by} updated ${categoryName} item "${item.name}": Qty = ${item.qty}, UOM = ${item.uom}`;
+    const notifMsg = `[Materials Update (${branch.toUpperCase()})] ${item.updated_by} updated ${categoryName} item "${item.name}": Qty = ${item.qty}, UOM = ${item.uom}`;
 
     if (!db.data.notifications) db.data.notifications = [];
     if (!db.data.autoInc) db.data.autoInc = {};
@@ -1750,11 +1831,11 @@ router.put('/materials/:category/:id', auth, (req, res) => {
       created_at: new Date().toISOString()
     });
 
-    // 2. Notify Manager
+    // 2. Notify Branch Manager
     db.data.notifications.push({
       id: db.data.autoInc.notifications++,
       role: 'manager',
-      branch: req.user && req.user.branch ? req.user.branch.toLowerCase() : 'maalur',
+      branch: branch,
       type: 'materials_update',
       message: notifMsg,
       sender_id: senderId,
@@ -1764,7 +1845,7 @@ router.put('/materials/:category/:id', auth, (req, res) => {
     });
 
     db.saveData();
-    res.json({ success: true, message: 'Material updated successfully', item });
+    res.json({ success: true, message: 'Material updated successfully', item, branch });
   } catch (err) {
     console.error('Error updating material:', err);
     res.status(500).json({ error: 'Failed to update material: ' + err.message });
@@ -1776,6 +1857,7 @@ router.post('/materials/enquiry', auth, (req, res) => {
   try {
     ensureDbCollections();
     const { material_name, supplier_name, supplier_email, message } = req.body;
+    const branch = (req.query.branch || req.body.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
 
     if (!material_name || !supplier_name || !message) {
       return res.status(400).json({ error: 'Material name, supplier name, and message are required' });
@@ -1794,7 +1876,7 @@ router.post('/materials/enquiry', auth, (req, res) => {
       sent_by_role: role,
       sent_by_user_id: userId,
       sent_by_user_name: userName,
-      branch: req.user && req.user.branch ? req.user.branch.toLowerCase() : 'maalur',
+      branch: branch,
       created_at: new Date().toISOString()
     };
 
@@ -1808,14 +1890,15 @@ router.post('/materials/enquiry', auth, (req, res) => {
   }
 });
 
-// GET /api/purchase/materials/enquiries — Fetch sent rate enquiries with role filters
+// GET /api/purchase/materials/enquiries — Fetch sent rate enquiries with role and branch filters
 router.get('/materials/enquiries', auth, (req, res) => {
   try {
     ensureDbCollections();
+    const branch = (req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
     const userRole = (req.user ? (req.user.role || 'purchase') : 'purchase').toLowerCase();
     const targetRole = req.query.role ? req.query.role.toLowerCase() : null;
 
-    let list = db.data.rate_enquiries || [];
+    let list = (db.data.rate_enquiries || []).filter(e => (e.branch || 'maalur').toLowerCase() === branch);
 
     if (targetRole === 'myself') {
       list = list.filter(e => e.sent_by_role === userRole);

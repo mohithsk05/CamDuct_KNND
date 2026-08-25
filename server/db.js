@@ -47,6 +47,47 @@ if (fs.existsSync(DATA_FILE)) {
       if (item.edit_requested === undefined) item.edit_requested = false;
     });
 
+    // Ensure purchase_materials is separated by branch
+    const seedPath = path.join(__dirname, 'materials_seed.json');
+    let seedData = { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
+    if (fs.existsSync(seedPath)) {
+      try {
+        seedData = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
+      } catch (e) {
+        console.error('Error reading materials seed:', e);
+      }
+    }
+
+    function makeFreshBranch(seed) {
+      const clone = JSON.parse(JSON.stringify(seed));
+      ['raw_materials', 'consumable_items', 'electric_materials', 'tools'].forEach(cat => {
+        if (Array.isArray(clone[cat])) {
+          clone[cat].forEach(item => { item.qty = 0; });
+        }
+      });
+      return clone;
+    }
+
+    if (!data.purchase_materials || Array.isArray(data.purchase_materials)) {
+      data.purchase_materials = {
+        maalur: JSON.parse(JSON.stringify(seedData)),
+        haryana: makeFreshBranch(seedData)
+      };
+    } else if (data.purchase_materials.raw_materials) {
+      const oldMat = JSON.parse(JSON.stringify(data.purchase_materials));
+      data.purchase_materials = {
+        maalur: oldMat,
+        haryana: makeFreshBranch(seedData)
+      };
+    }
+
+    if (!data.purchase_materials.maalur || !data.purchase_materials.maalur.raw_materials) {
+      data.purchase_materials.maalur = JSON.parse(JSON.stringify(seedData));
+    }
+    if (!data.purchase_materials.haryana || !data.purchase_materials.haryana.raw_materials) {
+      data.purchase_materials.haryana = makeFreshBranch(seedData);
+    }
+
     // Always clear admin_authority on server start — must be granted fresh each session
     data.admin_authority = null;
     saveData();
