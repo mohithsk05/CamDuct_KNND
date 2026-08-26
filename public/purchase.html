@@ -264,8 +264,6 @@
         <table class="inventory-table">
           <thead>
             <tr>
-              <th style="width:110px; text-align:center;">ASSET</th>
-              <th style="width:130px; text-align:center;">MODERATION</th>
               <th>SI NO</th>
               <th>MONTH</th>
               <th>DATE</th>
@@ -287,6 +285,8 @@
               <th>TRANS. AS INVOICE</th>
               <th>TRANS./UNIT</th>
               <th>TOTAL</th>
+              <th class="sticky-col-right sticky-col-right-2" style="width:165px; min-width:165px; text-align:center;">ASSET</th>
+              <th class="sticky-col-right sticky-col-right-1" style="width:140px; min-width:140px; text-align:center;">MODERATION</th>
             </tr>
           </thead>
           <tbody id="po-tbody">
@@ -1103,8 +1103,8 @@
       <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:14px 16px; border-radius:8px; margin-bottom:16px;">
         <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:12px;">💰 5. Tax, Freight & Invoicing Breakdown</div>
         
-        <!-- Row 1: Inputs (Tax %, Transportation, Round Off, IGR No) -->
-        <div style="display:grid; grid-template-columns:1.3fr 1.1fr 0.8fr 0.8fr; gap:12px; margin-bottom:12px;">
+        <!-- Row 1: Inputs (Tax %, Transportation, Round Off) -->
+        <div style="display:grid; grid-template-columns:1.5fr 1fr 1fr; gap:12px; margin-bottom:12px;">
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-weight:700; color:#334155;">TAX PERCENTAGE (GST %) *</label>
             <select class="form-select po-calc-trigger" id="po-tax-rate" style="font-weight:600;">
@@ -1128,10 +1128,6 @@
           <div class="form-group" style="margin:0;">
             <label class="form-label" style="font-weight:700; color:#334155;">ROUND OFF (₹)</label>
             <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-round-off" placeholder="0.00" value="0.00">
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-weight:700; color:#334155;">IGR NO</label>
-            <input class="form-input" type="text" id="po-igr-no" placeholder="IGR No">
           </div>
         </div>
 

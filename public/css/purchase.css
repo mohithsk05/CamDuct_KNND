@@ -264,7 +264,8 @@
 
 .inventory-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.82rem;
   white-space: nowrap;
 }
@@ -291,6 +292,52 @@
 .inventory-table tbody tr:last-child td {
   border-bottom: none;
 }
+
+/* ─── Sticky Right Columns (ASSET + MODERATION) ─────────────────────────── */
+.table-responsive {
+  overflow-x: auto;
+  position: relative;
+}
+
+.inventory-table th.sticky-col-right,
+.inventory-table td.sticky-col-right {
+  position: sticky;
+  z-index: 2;
+  background-color: #ffffff !important;
+}
+
+.inventory-table th.sticky-col-right-1,
+.inventory-table td.sticky-col-right-1 {
+  right: 0;
+  width: 140px;
+  min-width: 140px;
+  max-width: 140px;
+  box-sizing: border-box;
+  border-left: 2px solid #e2e8f0;
+}
+
+/* ASSET — second from right; sits at right: 140px to match MODERATION width */
+.inventory-table th.sticky-col-right-2,
+.inventory-table td.sticky-col-right-2 {
+  right: 140px;
+  width: 165px;
+  min-width: 165px;
+  max-width: 165px;
+  box-sizing: border-box;
+  border-left: 2px solid #e2e8f0;
+}
+
+/* Header sticky cells sit above body cells during vertical scroll */
+.inventory-table thead th.sticky-col-right {
+  z-index: 3;
+  background-color: #f8fafc !important;
+}
+
+/* Row hover: keep sticky cells' background in sync */
+.inventory-table tbody tr:hover td.sticky-col-right {
+  background-color: #f8fafc !important;
+}
+
 
 /* ─── Abstract View Grid ─────────────────────────────────────────────────── */
 .abstract-grid {
