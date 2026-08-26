@@ -11,6 +11,7 @@ let activeSubTab = 'igr';
 let currentPOEntries = [];
 let currentIGREntries = [];
 let currentBPREntries = [];
+let currentPOStatusFilter = 'all'; // all, approved, rejected
 let editingPOId = null;
 let editingIGRId = null;
 let editingBPRId = null;
@@ -835,6 +836,28 @@ function setupTopNavigation() {
     });
   }
 
+  const poStatusBtns = document.querySelectorAll('.po-status-btn');
+  poStatusBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      poStatusBtns.forEach(b => b.classList.remove('active', 'btn-primary'));
+      btn.classList.add('active');
+      
+      // Update styling based on active state
+      poStatusBtns.forEach(b => {
+        if (b.classList.contains('active')) {
+          b.style.background = '#4f46e5';
+          b.style.color = '#fff';
+        } else {
+          b.style.background = 'transparent';
+          b.style.color = '#475569';
+        }
+      });
+
+      currentPOStatusFilter = btn.getAttribute('data-status') || 'all';
+      loadPOEntries(true);
+    });
+  });
+
   if (poExportBtn) {
     poExportBtn.addEventListener('click', exportInventoryToExcel);
   }
@@ -1308,6 +1331,13 @@ async function loadPOEntries(silent = false) {
       });
     }
 
+    if (currentPOStatusFilter !== 'all') {
+      filteredEntries = filteredEntries.filter(item => {
+        const s = item.moderation_status || 'approved'; // legacy entries are approved by default
+        return s === currentPOStatusFilter;
+      });
+    }
+
     // Update Stat Cards
     const countEl = document.getElementById('po-stat-count');
     const basicEl = document.getElementById('po-stat-basic-val');
@@ -1449,10 +1479,10 @@ function renderModerationHtml(item) {
   const badgeRevise   = `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#e0e7ff; color:#3730a3; font-size:0.75rem; font-weight:600; white-space:nowrap;">🔁 Needs Revision</span>`;
 
   if (isAdminUser) {
-    // Admin sees action buttons when status is pending or revise; badge only when decided
     if (status === 'approved') return badgeApproved;
     if (status === 'rejected') return badgeRejected;
-    // pending or revise → show 3 buttons
+    if (status === 'revise') return `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#ede9fe; color:#6d28d9; font-size:0.75rem; font-weight:600; white-space:nowrap;">🔁 Asked Revise</span>`;
+    // pending → show 3 buttons
     return `
       <div style="display:flex; flex-direction:column; gap:4px; align-items:center;">
         <button onclick="moderatePO(${item.id}, 'approved')" style="width:100%; padding:3px 0; font-size:0.72rem; font-weight:600; background:#15803d; color:#fff; border:none; border-radius:5px; cursor:pointer; white-space:nowrap;">✅ Approve</button>
@@ -3005,6 +3035,13 @@ async function exportInventoryToExcel() {
 
   if (activeMainTab === 'po') {
     let entries = [...currentPOEntries];
+
+    if (currentPOStatusFilter !== 'all') {
+      entries = entries.filter(item => {
+        const s = item.moderation_status || 'approved';
+        return s === currentPOStatusFilter;
+      });
+    }
 
     // 1. Filter by Date Range (or Month if no dates picked)
     if (fromDate || toDate) {

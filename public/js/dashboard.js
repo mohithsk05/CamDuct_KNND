@@ -379,6 +379,9 @@ function openDeptPanel(dept, role, user) {
     case 'purchase':
       renderPurchasePanel(contentEl, role, user);
       break;
+    case 'accounts':
+      renderAccountsPanel(contentEl, role, user);
+      break;
     case 'users':
       renderUsersPanel(contentEl, role, user);
       break;
@@ -402,6 +405,13 @@ function renderPurchasePanel(container, role, user) {
   // STRICT BRANCH ISOLATION: always use currentBranch (admin-selected branch), never user.branch
   const br = (currentBranch || (user && user.branch) || 'maalur').toLowerCase();
   window.location.href = `/purchase.html?branch=${br}`;
+}
+
+// ─── Accounts Panel (inside dashboard) ─────────────────────────────────────────────
+function renderAccountsPanel(container, role, user) {
+  // STRICT BRANCH ISOLATION: always use currentBranch (admin-selected branch), never user.branch
+  const br = (currentBranch || (user && user.branch) || 'maalur').toLowerCase();
+  window.location.href = `/accounts.html?branch=${br}`;
 }
 
 // ─── Users Panel ──────────────────────────────────────────────────
@@ -1038,6 +1048,278 @@ async function downloadAllPlanningDataExcel(overviewBranch, fromDate = '', toDat
     }
 
     for (let c = 1; c <= 12; c++) ws2.getColumn(c).width = 16;
+
+    // ═══════════════════════════════════════════════════
+    // SHEET 3: SCORE (Planning Scorecard & Volume Analytics)
+    // ═══════════════════════════════════════════════════
+    const ws3 = workbook.addWorksheet('Score', {
+      views: [{ showGridLines: true }]
+    });
+
+    const scoreBannerRows = new Set();
+
+    function addScoreBanner(title, colSpan = 8) {
+      const row = ws3.addRow([title]);
+      row.height = 28;
+      const rowNum = row.number;
+      scoreBannerRows.add(rowNum);
+      ws3.mergeCells(rowNum, 1, rowNum, colSpan);
+      const cell = row.getCell(1);
+      cell.font = headingFont;
+      cell.fill = headingFill;
+      cell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+      return row;
+    }
+
+    function styleScoreHeaderRow(row) {
+      row.height = 24;
+      row.eachCell({ includeEmpty: false }, cell => {
+        cell.font = colHdrFont;
+        cell.fill = colHdrFill;
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.border = colHdrBorder;
+      });
+    }
+
+    function styleScoreDataRow(row, isTotal = false, bgColor = null, fontColor = null) {
+      row.height = 22;
+      row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+        cell.alignment = { 
+          vertical: 'middle', 
+          horizontal: colNumber === 1 ? 'left' : (colNumber === 2 || colNumber === 7 ? 'center' : 'right') 
+        };
+        if (isTotal) {
+          cell.font = { bold: true, size: 10.5, color: fontColor ? { argb: fontColor } : { argb: 'FF1F4E79' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor || 'FFD9E1F2' } };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FF1F4E79' } },
+            bottom: { style: 'double', color: { argb: 'FF1F4E79' } },
+            left: { style: 'thin', color: { argb: 'FFE0E8F0' } },
+            right: { style: 'thin', color: { argb: 'FFE0E8F0' } }
+          };
+        } else if (bgColor) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } };
+          cell.font = { bold: isTotal, size: 10, color: fontColor ? { argb: fontColor } : { argb: 'FF000000' } };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFE0E8F0' } },
+            bottom: { style: 'thin', color: { argb: 'FFE0E8F0' } },
+            left: { style: 'thin', color: { argb: 'FFE0E8F0' } },
+            right: { style: 'thin', color: { argb: 'FFE0E8F0' } }
+          };
+        } else {
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFE8EEF3' } },
+            bottom: { style: 'thin', color: { argb: 'FFE8EEF3' } },
+            left: { style: 'thin', color: { argb: 'FFE8EEF3' } },
+            right: { style: 'thin', color: { argb: 'FFE8EEF3' } }
+          };
+        }
+      });
+    }
+
+    // Title
+    const s1 = ws3.addRow([`PLANNING DEPARTMENT PERFORMANCE & VOLUME SCORECARD - ${overviewBranch.toUpperCase()} BRANCH`]);
+    s1.height = 30;
+    scoreBannerRows.add(s1.number);
+    ws3.mergeCells(s1.number, 1, s1.number, 8);
+    s1.getCell(1).font = titleFont;
+    s1.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+
+    const s2 = ws3.addRow([genText]);
+    s2.height = 18;
+    scoreBannerRows.add(s2.number);
+    s2.getCell(1).font = dateFont;
+    ws3.addRow([]);
+
+    // Planning Metrics Calculations
+    let appPoQty = 0, rejPoQty = 0, penPoQty = 0, revPoQty = 0;
+    projects.forEach(p => {
+      const q = parseFloat(p.po_quantity) || 0;
+      const st = (p.status || 'pending').toLowerCase();
+      if (st === 'approved') appPoQty += q;
+      else if (st === 'rejected') rejPoQty += q;
+      else if (st === 'revised' || st === 'revise') revPoQty += q;
+      else penPoQty += q;
+    });
+
+    const fmtNum = (v) => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtPct = (v, tot) => tot > 0 ? ((v / tot) * 100).toFixed(1) + '%' : '0.0%';
+
+    // ─── 1. PLANNING PROJECTS STATUS & VOLUME COMPARISON ───
+    addScoreBanner('1. PLANNING PROJECTS VOLUME SCORECARD & STATUS COMPARISON', 8);
+    const scoreHdrs1 = ['PROJECT STATUS CATEGORY', 'PROJECT COUNT', 'PROJECT SHARE (%)', 'TOTAL PO QUANTITY', 'QUANTITY SHARE (%)', 'AVG QTY / PROJECT', 'EXECUTION STATUS', 'REMARKS'];
+    styleScoreHeaderRow(ws3.addRow(scoreHdrs1));
+
+    // Accepted / Approved
+    const rPlanApp = ws3.addRow([
+      'ACCEPTED / APPROVED PROJECTS',
+      approvedCount,
+      fmtPct(approvedCount, totalProjects),
+      fmtNum(appPoQty),
+      fmtPct(appPoQty, totalPoQty),
+      fmtNum(approvedCount > 0 ? appPoQty / approvedCount : 0),
+      'APPROVED',
+      'Cleared for production sheet & fabrication'
+    ]);
+    styleScoreDataRow(rPlanApp, false, 'FFE2EFDA', 'FF276A3C');
+
+    // Rejected
+    const rPlanRej = ws3.addRow([
+      'REJECTED PROJECTS',
+      rejectedCount,
+      fmtPct(rejectedCount, totalProjects),
+      fmtNum(rejPoQty),
+      fmtPct(rejPoQty, totalPoQty),
+      fmtNum(rejectedCount > 0 ? rejPoQty / rejectedCount : 0),
+      'REJECTED',
+      'Disapproved or cancelled drawings'
+    ]);
+    styleScoreDataRow(rPlanRej, false, 'FFFCE4D6', 'FFC65911');
+
+    // Pending
+    const rPlanPen = ws3.addRow([
+      'PENDING REVIEW PROJECTS',
+      pendingCount,
+      fmtPct(pendingCount, totalProjects),
+      fmtNum(penPoQty),
+      fmtPct(penPoQty, totalPoQty),
+      fmtNum(pendingCount > 0 ? penPoQty / pendingCount : 0),
+      'PENDING',
+      'Awaiting drawing moderation and clearance'
+    ]);
+    styleScoreDataRow(rPlanPen, false, 'FFFFF2CC', 'FF806000');
+
+    // Revised
+    const rPlanRev = ws3.addRow([
+      'REVISION REQUESTED PROJECTS',
+      revisedCount,
+      fmtPct(revisedCount, totalProjects),
+      fmtNum(revPoQty),
+      fmtPct(revPoQty, totalPoQty),
+      fmtNum(revisedCount > 0 ? revPoQty / revisedCount : 0),
+      'REVISE',
+      'Sent back to planning for dimensional update'
+    ]);
+    styleScoreDataRow(rPlanRev, false, 'FFE8EEF3');
+
+    // Total Row
+    const rPlanTot = ws3.addRow([
+      'TOTAL PLANNING PROJECTS (ALL)',
+      totalProjects,
+      '100.0%',
+      fmtNum(totalPoQty),
+      '100.0%',
+      fmtNum(totalProjects > 0 ? totalPoQty / totalProjects : 0),
+      'CONSOLIDATED',
+      'Gross projects logged across current filter'
+    ]);
+    styleScoreDataRow(rPlanTot, true, 'FFD9E1F2', 'FF1F4E79');
+    ws3.addRow([]);
+
+    // ─── 2. CUSTOMER BIFURCATION (KNND vs OTHERS) SCORECARD ───
+    addScoreBanner('2. CUSTOMER CATEGORY BIFURCATION SCORECARD (KNND INTERNAL vs EXTERNAL)', 8);
+    const scoreHdrs2 = ['CUSTOMER CATEGORY', 'PROJECT COUNT', 'CATEGORY SHARE (%)', 'TOTAL PO QUANTITY', 'QUANTITY SHARE (%)', 'APPROVED QTY', 'REJECTED QTY', 'REMARKS'];
+    styleScoreHeaderRow(ws3.addRow(scoreHdrs2));
+
+    const knndProjects = projects.filter(p => (p.customer_type || '').toLowerCase() === 'knnd');
+    const othersProjects = projects.filter(p => (p.customer_type || '').toLowerCase() !== 'knnd');
+
+    const knndQty = knndProjects.reduce((a, x) => a + (parseFloat(x.po_quantity) || 0), 0);
+    const othersQty = othersProjects.reduce((a, x) => a + (parseFloat(x.po_quantity) || 0), 0);
+    const knndAppQty = knndProjects.filter(p => p.status === 'approved').reduce((a, x) => a + (parseFloat(x.po_quantity) || 0), 0);
+    const othersAppQty = othersProjects.filter(p => p.status === 'approved').reduce((a, x) => a + (parseFloat(x.po_quantity) || 0), 0);
+    const knndRejQty = knndProjects.filter(p => p.status === 'rejected').reduce((a, x) => a + (parseFloat(x.po_quantity) || 0), 0);
+    const othersRejQty = othersProjects.filter(p => p.status === 'rejected').reduce((a, x) => a + (parseFloat(x.po_quantity) || 0), 0);
+
+    const rBif1 = ws3.addRow([
+      'KNND Internal Customer Projects',
+      knndProjects.length,
+      fmtPct(knndProjects.length, totalProjects),
+      fmtNum(knndQty),
+      fmtPct(knndQty, totalPoQty),
+      fmtNum(knndAppQty),
+      fmtNum(knndRejQty),
+      'Internal branch fabrication transfers'
+    ]);
+    styleScoreDataRow(rBif1, false, 'FFE2EFDA');
+
+    const rBif2 = ws3.addRow([
+      'External / Other Client Projects',
+      othersProjects.length,
+      fmtPct(othersProjects.length, totalProjects),
+      fmtNum(othersQty),
+      fmtPct(othersQty, totalPoQty),
+      fmtNum(othersAppQty),
+      fmtNum(othersRejQty),
+      'Commercial external client orders'
+    ]);
+    styleScoreDataRow(rBif2, false);
+
+    const rBifTot = ws3.addRow([
+      'TOTAL BIFURCATED ALLOCATION',
+      totalProjects,
+      '100.0%',
+      fmtNum(totalPoQty),
+      '100.0%',
+      fmtNum(knndAppQty + othersAppQty),
+      fmtNum(knndRejQty + othersRejQty),
+      'Complete order portfolio distribution'
+    ]);
+    styleScoreDataRow(rBifTot, true, 'FFD9E1F2', 'FF1F4E79');
+    ws3.addRow([]);
+
+    // ─── 3. TOP CLIENT WORKLOAD & VOLUME SCORECARD ───
+    addScoreBanner('3. TOP CLIENT WORKLOAD & ORDER COMMITMENT SCORECARD', 8);
+    const scoreHdrs3 = ['CLIENT / CUSTOMER NAME', 'TOTAL PROJECTS', 'COMMITTED PO QTY', 'APPROVED QTY', 'REJECTED QTY', 'CONVERSION RATE (%)', 'CATEGORY', 'RELATIONSHIP'];
+    styleScoreHeaderRow(ws3.addRow(scoreHdrs3));
+
+    const custDetailMap = {};
+    projects.forEach(p => {
+      const c = p.customer_name || 'Unknown Client';
+      if (!custDetailMap[c]) {
+        custDetailMap[c] = { count: 0, qty: 0, appQty: 0, rejQty: 0, type: p.customer_type || 'others' };
+      }
+      const q = parseFloat(p.po_quantity) || 0;
+      custDetailMap[c].count++;
+      custDetailMap[c].qty += q;
+      if (p.status === 'approved') custDetailMap[c].appQty += q;
+      if (p.status === 'rejected') custDetailMap[c].rejQty += q;
+    });
+
+    const topCustList = Object.entries(custDetailMap).sort((a, b) => b[1].qty - a[1].qty).slice(0, 10);
+    if (topCustList.length > 0) {
+      topCustList.forEach(([custName, stats]) => {
+        const row = ws3.addRow([
+          custName,
+          stats.count,
+          fmtNum(stats.qty),
+          fmtNum(stats.appQty),
+          fmtNum(stats.rejQty),
+          fmtPct(stats.appQty, stats.qty),
+          stats.type.toUpperCase(),
+          stats.appQty > 0 ? 'ACTIVE SUPPLIED' : 'IN PIPELINE'
+        ]);
+        styleScoreDataRow(row);
+      });
+    } else {
+      const emptyRow = ws3.addRow(['No client records found.', '-', '-', '-', '-', '-', '-', '-']);
+      styleScoreDataRow(emptyRow);
+    }
+
+    // Auto-fit Column Widths for Sheet 3
+    for (let c = 1; c <= 8; c++) {
+      const col = ws3.getColumn(c);
+      let maxLen = 0;
+      col.eachCell({ includeEmpty: false }, (cell) => {
+        if (!scoreBannerRows.has(cell.row)) {
+          const valStr = (cell.value !== undefined && cell.value !== null) ? cell.value.toString() : '';
+          if (valStr.length > maxLen) {
+            maxLen = valStr.length;
+          }
+        }
+      });
+      col.width = Math.max(maxLen + 4, 18);
+    }
 
     // 6. Generate file and trigger download
     const buffer = await workbook.xlsx.writeBuffer();
@@ -1786,6 +2068,291 @@ async function downloadAllPurchaseDataExcel(overviewBranch, fromDate = '', toDat
 
     // Set Sheet 2 column widths
     for (let c = 1; c <= 12; c++) ws2.getColumn(c).width = 16;
+
+    // ═══════════════════════════════════════════════════
+    // SHEET 3: SCORE (Financial Summary & Scorecard)
+    // ═══════════════════════════════════════════════════
+    const ws3 = workbook.addWorksheet('Score', {
+      views: [{ showGridLines: true }]
+    });
+
+    const scoreBannerRows = new Set();
+
+    function addScoreBanner(title, colSpan = 9) {
+      const row = ws3.addRow([title]);
+      row.height = 28;
+      const rowNum = row.number;
+      scoreBannerRows.add(rowNum);
+      ws3.mergeCells(rowNum, 1, rowNum, colSpan);
+      const cell = row.getCell(1);
+      cell.font = headingFont;
+      cell.fill = headingFill;
+      cell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+      return row;
+    }
+
+    function styleScoreHeaderRow(row) {
+      row.height = 24;
+      row.eachCell({ includeEmpty: false }, cell => {
+        cell.font = colHdrFont;
+        cell.fill = colHdrFill;
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.border = colHdrBorder;
+      });
+    }
+
+    function styleScoreDataRow(row, isTotal = false, bgColor = null, fontColor = null) {
+      row.height = 22;
+      row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+        cell.alignment = { 
+          vertical: 'middle', 
+          horizontal: colNumber === 1 ? 'left' : (colNumber === 2 ? 'center' : 'right') 
+        };
+        if (isTotal) {
+          cell.font = { bold: true, size: 10.5, color: fontColor ? { argb: fontColor } : { argb: 'FF1F4E79' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor || 'FFD9E1F2' } };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FF1F4E79' } },
+            bottom: { style: 'double', color: { argb: 'FF1F4E79' } },
+            left: { style: 'thin', color: { argb: 'FFE0E8F0' } },
+            right: { style: 'thin', color: { argb: 'FFE0E8F0' } }
+          };
+        } else if (bgColor) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } };
+          cell.font = { bold: isTotal, size: 10, color: fontColor ? { argb: fontColor } : { argb: 'FF000000' } };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFE0E8F0' } },
+            bottom: { style: 'thin', color: { argb: 'FFE0E8F0' } },
+            left: { style: 'thin', color: { argb: 'FFE0E8F0' } },
+            right: { style: 'thin', color: { argb: 'FFE0E8F0' } }
+          };
+        } else {
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFE8EEF3' } },
+            bottom: { style: 'thin', color: { argb: 'FFE8EEF3' } },
+            left: { style: 'thin', color: { argb: 'FFE8EEF3' } },
+            right: { style: 'thin', color: { argb: 'FFE8EEF3' } }
+          };
+        }
+      });
+    }
+
+    // Sheet 3 Title
+    const s1 = ws3.addRow([`PURCHASE DEPARTMENT FINANCIAL SCORECARD - ${overviewBranch.toUpperCase()} BRANCH`]);
+    s1.height = 30;
+    scoreBannerRows.add(s1.number);
+    ws3.mergeCells(s1.number, 1, s1.number, 9);
+    s1.getCell(1).font = titleFont;
+    s1.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+
+    const s2 = ws3.addRow([genText]);
+    s2.height = 18;
+    scoreBannerRows.add(s2.number);
+    s2.getCell(1).font = dateFont;
+    ws3.addRow([]);
+
+    // --- FINANCIAL METRICS CALCULATION ---
+    // 1. PO Calculations
+    let poTotalCount = poList.length;
+    let poTotalBasic = 0, poTotalCgst = 0, poTotalSgst = 0, poTotalIgst = 0, poTotalTrans = 0, poTotalGrand = 0;
+
+    let poAppCount = 0, poAppBasic = 0, poAppCgst = 0, poAppSgst = 0, poAppIgst = 0, poAppTrans = 0, poAppGrand = 0;
+    let poRejCount = 0, poRejBasic = 0, poRejCgst = 0, poRejSgst = 0, poRejIgst = 0, poRejTrans = 0, poRejGrand = 0;
+    let poPenCount = 0, poPenBasic = 0, poPenCgst = 0, poPenSgst = 0, poPenIgst = 0, poPenTrans = 0, poPenGrand = 0;
+
+    poList.forEach(item => {
+      const b = parseFloat(item.basic) || 0;
+      const c = parseFloat(item.cgst) || 0;
+      const s = parseFloat(item.sgst) || 0;
+      const i = parseFloat(item.igst) || 0;
+      const t = parseFloat(item.trans_as_invoice) || 0;
+      const g = parseFloat(item.total) || (b + c + s + i + t);
+      const st = (item.moderation_status || 'approved').toLowerCase();
+
+      poTotalBasic += b; poTotalCgst += c; poTotalSgst += s; poTotalIgst += i; poTotalTrans += t; poTotalGrand += g;
+
+      if (st === 'approved') {
+        poAppCount++; poAppBasic += b; poAppCgst += c; poAppSgst += s; poAppIgst += i; poAppTrans += t; poAppGrand += g;
+      } else if (st === 'rejected') {
+        poRejCount++; poRejBasic += b; poRejCgst += c; poRejSgst += s; poRejIgst += i; poRejTrans += t; poRejGrand += g;
+      } else {
+        poPenCount++; poPenBasic += b; poPenCgst += c; poPenSgst += s; poPenIgst += i; poPenTrans += t; poPenGrand += g;
+      }
+    });
+
+    const poTotalGst = poTotalCgst + poTotalSgst + poTotalIgst;
+    const poAppGst = poAppCgst + poAppSgst + poAppIgst;
+    const poRejGst = poRejCgst + poRejSgst + poRejIgst;
+    const poPenGst = poPenCgst + poPenSgst + poPenIgst;
+
+    // 2. IGR Calculations
+    let igrCount = igrList.length;
+    let igrMatVal = 0, igrTrans = 0, igrLabour = 0, igrTaxable = 0, igrCgst = 0, igrSgst = 0, igrIgst = 0, igrInvoiceVal = 0;
+    igrList.forEach(item => {
+      igrMatVal += (parseFloat(item.material_value) || 0);
+      igrTrans += (parseFloat(item.transport) || 0);
+      igrLabour += (parseFloat(item.labour_charges) || 0);
+      igrTaxable += (parseFloat(item.taxable_value) || 0);
+      igrCgst += (parseFloat(item.cgst) || 0);
+      igrSgst += (parseFloat(item.sgst) || 0);
+      igrIgst += (parseFloat(item.igst) || 0);
+      igrInvoiceVal += (parseFloat(item.invoice_value) || 0);
+    });
+    const igrTotalGst = igrCgst + igrSgst + igrIgst;
+
+    // 3. BPR Calculations
+    let bprCount = bprList.length;
+    let bprMatVal = 0, bprTrans = 0, bprLabour = 0, bprTaxable = 0, bprCgst = 0, bprSgst = 0, bprIgst = 0, bprInvoiceVal = 0;
+    bprList.forEach(item => {
+      bprMatVal += (parseFloat(item.material_value) || 0);
+      bprTrans += (parseFloat(item.transport) || 0);
+      bprLabour += (parseFloat(item.labour_charges) || 0);
+      bprTaxable += (parseFloat(item.taxable_value) || 0);
+      bprCgst += (parseFloat(item.cgst) || 0);
+      bprSgst += (parseFloat(item.sgst) || 0);
+      bprIgst += (parseFloat(item.igst) || 0);
+      bprInvoiceVal += (parseFloat(item.invoice_value) || 0);
+    });
+    const bprTotalGst = bprCgst + bprSgst + bprIgst;
+
+    // 4. Net Valuation Calculations
+    const netMatVal = igrMatVal - bprMatVal;
+    const netTaxableVal = igrTaxable - bprTaxable;
+    const netGstVal = igrTotalGst - bprTotalGst;
+    const netInvoiceVal = igrInvoiceVal - bprInvoiceVal;
+
+    // Helper for formatting INR Currency strings
+    const fmt = (v) => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const pct = (v, tot) => tot > 0 ? ((v / tot) * 100).toFixed(1) + '%' : '0.0%';
+
+    // ─── 1. PO TAB FINANCIAL SCORE & COMPARISON (TOTAL vs ACCEPTED vs REJECTED) ───
+    addScoreBanner('1. PURCHASE ORDER (PO) FINANCIAL SCORE & STATUS COMPARISON', 9);
+    const poScoreHeaders = ['PO STATUS CATEGORY', 'COUNT', 'BASIC VALUE (Rs)', 'CGST (Rs)', 'SGST (Rs)', 'IGST (Rs)', 'TOTAL GST (Rs)', 'TRANSPORT (Rs)', 'GRAND TOTAL (Rs)'];
+    styleScoreHeaderRow(ws3.addRow(poScoreHeaders));
+
+    // Accepted Row (Light Green highlight)
+    const rApp = ws3.addRow([
+      'ACCEPTED / APPROVED POs', poAppCount, fmt(poAppBasic), fmt(poAppCgst), fmt(poAppSgst), fmt(poAppIgst), fmt(poAppGst), fmt(poAppTrans), fmt(poAppGrand)
+    ]);
+    styleScoreDataRow(rApp, false, 'FFE2EFDA', 'FF276A3C');
+
+    // Rejected Row (Light Red highlight)
+    const rRej = ws3.addRow([
+      'REJECTED POs', poRejCount, fmt(poRejBasic), fmt(poRejCgst), fmt(poRejSgst), fmt(poRejIgst), fmt(poRejGst), fmt(poRejTrans), fmt(poRejGrand)
+    ]);
+    styleScoreDataRow(rRej, false, 'FFFCE4D6', 'FFC65911');
+
+    // Pending / Revision Row (Light Yellow highlight)
+    const rPen = ws3.addRow([
+      'PENDING / REVISION POs', poPenCount, fmt(poPenBasic), fmt(poPenCgst), fmt(poPenSgst), fmt(poPenIgst), fmt(poPenGst), fmt(poPenTrans), fmt(poPenGrand)
+    ]);
+    styleScoreDataRow(rPen, false, 'FFFFF2CC', 'FF806000');
+
+    // Total PO Row (Bold Navy)
+    const rPoTot = ws3.addRow([
+      'TOTAL PURCHASE ORDERS (ALL)', poTotalCount, fmt(poTotalBasic), fmt(poTotalCgst), fmt(poTotalSgst), fmt(poTotalIgst), fmt(poTotalGst), fmt(poTotalTrans), fmt(poTotalGrand)
+    ]);
+    styleScoreDataRow(rPoTot, true, 'FFD9E1F2', 'FF1F4E79');
+
+    // Percentage Share Row
+    const rPoPct = ws3.addRow([
+      'SHARE OF TOTAL PO VALUE (%)',
+      '100%',
+      pct(poTotalBasic, poTotalBasic),
+      '-', '-', '-',
+      pct(poTotalGst, poTotalGst),
+      pct(poTotalTrans, poTotalTrans),
+      `Approved: ${pct(poAppGrand, poTotalGrand)} | Rejected: ${pct(poRejGrand, poTotalGrand)}`
+    ]);
+    styleScoreDataRow(rPoPct, false, 'FFF2F2F2');
+    ws3.addRow([]);
+
+    // ─── 2. INVENTORY TAB FINANCIAL SCORES (IGR & BPR) ───
+    addScoreBanner('2. INVENTORY INWARD (IGR) & BILL/RETURN (BPR) FINANCIAL SCORE', 9);
+    const invScoreHeaders = ['INVENTORY MODULE', 'COUNT', 'MATERIAL VAL (Rs)', 'TRANSPORT (Rs)', 'LABOUR (Rs)', 'TAXABLE VAL (Rs)', 'TOTAL GST (Rs)', 'NET ADJUSTMENTS', 'INVOICE TOTAL (Rs)'];
+    styleScoreHeaderRow(ws3.addRow(invScoreHeaders));
+
+    const rIgr = ws3.addRow([
+      'INWARD GOODS RECEIPT (IGR)', igrCount, fmt(igrMatVal), fmt(igrTrans), fmt(igrLabour), fmt(igrTaxable), fmt(igrTotalGst), `CGST: ${fmt(igrCgst)} | SGST: ${fmt(igrSgst)}`, fmt(igrInvoiceVal)
+    ]);
+    styleScoreDataRow(rIgr, false, 'FFE2EFDA');
+
+    const rBpr = ws3.addRow([
+      'BILL / PURCHASE RETURN (BPR)', bprCount, fmt(bprMatVal), fmt(bprTrans), fmt(bprLabour), fmt(bprTaxable), fmt(bprTotalGst), `CGST: ${fmt(bprCgst)} | SGST: ${fmt(bprSgst)}`, fmt(bprInvoiceVal)
+    ]);
+    styleScoreDataRow(rBpr, false, 'FFFCE4D6');
+
+    const rNetInv = ws3.addRow([
+      'NET INVENTORY INWARD (IGR - BPR)', igrCount - bprCount, fmt(netMatVal), fmt(igrTrans - bprTrans), fmt(igrLabour - bprLabour), fmt(netTaxableVal), fmt(netGstVal), `IGST: ${fmt(igrIgst - bprIgst)}`, fmt(netInvoiceVal)
+    ]);
+    styleScoreDataRow(rNetInv, true, 'FFD9E1F2', 'FF1F4E79');
+    ws3.addRow([]);
+
+    // ─── 3. EXECUTIVE FINANCIAL MASTER SCORECARD ───
+    addScoreBanner('3. CONSOLIDATED DEPARTMENT FINANCIAL MASTER SCORECARD', 9);
+    const execHeaders = ['DEPARTMENT TAB / WORKSPACE', 'RECORD COUNT', 'BASIC / TAXABLE VAL (Rs)', 'TOTAL TAXES / GST (Rs)', 'TRANSPORT / OTHER (Rs)', 'TOTAL FINANCIAL VALUE (Rs)', '% OF COMMITTED PO', 'FINANCIAL STATUS', 'REMARKS'];
+    styleScoreHeaderRow(ws3.addRow(execHeaders));
+
+    const rowEx1 = ws3.addRow([
+      'PO Workspace — Total Ordered', poTotalCount, fmt(poTotalBasic), fmt(poTotalGst), fmt(poTotalTrans), fmt(poTotalGrand), '100.0%', 'ORDERED', 'Gross purchase orders issued'
+    ]);
+    styleScoreDataRow(rowEx1, false, 'FFF2F2F2');
+
+    const rowEx2 = ws3.addRow([
+      'PO Workspace — Accepted / Approved', poAppCount, fmt(poAppBasic), fmt(poAppGst), fmt(poAppTrans), fmt(poAppGrand), pct(poAppGrand, poTotalGrand), 'APPROVED', 'Active approved orders for delivery'
+    ]);
+    styleScoreDataRow(rowEx2, false, 'FFE2EFDA', 'FF276A3C');
+
+    const rowEx3 = ws3.addRow([
+      'PO Workspace — Rejected', poRejCount, fmt(poRejBasic), fmt(poRejGst), fmt(poRejTrans), fmt(poRejGrand), pct(poRejGrand, poTotalGrand), 'REJECTED', 'Cancelled or disapproved orders'
+    ]);
+    styleScoreDataRow(rowEx3, false, 'FFFCE4D6', 'FFC65911');
+
+    const rowEx4 = ws3.addRow([
+      'Inward Goods Receipt (IGR)', igrCount, fmt(igrTaxable), fmt(igrTotalGst), fmt(igrTrans + igrLabour), fmt(igrInvoiceVal), pct(igrInvoiceVal, poTotalGrand), 'RECEIVED', 'Materials received at warehouse'
+    ]);
+    styleScoreDataRow(rowEx4, false);
+
+    const rowEx5 = ws3.addRow([
+      'Bill / Purchase Return (BPR)', bprCount, fmt(bprTaxable), fmt(bprTotalGst), fmt(bprTrans + bprLabour), fmt(bprInvoiceVal), pct(bprInvoiceVal, poTotalGrand), 'RETURNED', 'Materials returned / contractor billing'
+    ]);
+    styleScoreDataRow(rowEx5, false);
+
+    const rowEx6 = ws3.addRow([
+      'Net Inward Inventory (IGR - BPR)', igrCount - bprCount, fmt(netTaxableVal), fmt(netGstVal), fmt((igrTrans + igrLabour) - (bprTrans + bprLabour)), fmt(netInvoiceVal), pct(netInvoiceVal, poTotalGrand), 'NET STORED', 'Real procurement addition to branch'
+    ]);
+    styleScoreDataRow(rowEx6, true, 'FFD9E1F2', 'FF1F4E79');
+    ws3.addRow([]);
+
+    // ─── 4. CATALOG & INVENTORY ITEMS COUNT SCORE ───
+    addScoreBanner('4. MATERIALS CATALOG & REQUISITION COUNTS', 9);
+    styleScoreHeaderRow(ws3.addRow(['MATERIAL CATEGORY', 'REGISTERED ITEMS', 'TOTAL QUANTITY ON HAND', 'STATUS', 'REMARKS', '', '', '', '']));
+
+    const rMat1 = ws3.addRow(['Raw Materials Registry', rawMats.length, rawMats.reduce((a, x) => a + (parseFloat(x.qty) || 0), 0), 'ACTIVE', 'Standard raw materials catalog', '', '', '', '']);
+    styleScoreDataRow(rMat1);
+    const rMat2 = ws3.addRow(['Consumable Items Registry', consumables.length, consumables.reduce((a, x) => a + (parseFloat(x.qty) || 0), 0), 'ACTIVE', 'Factory consumable items', '', '', '', '']);
+    styleScoreDataRow(rMat2);
+    const rMat3 = ws3.addRow(['Electric Materials Registry', electricMats.length, electricMats.reduce((a, x) => a + (parseFloat(x.qty) || 0), 0), 'ACTIVE', 'Electrical parts and components', '', '', '', '']);
+    styleScoreDataRow(rMat3);
+    const rMat4 = ws3.addRow(['Tools Registry', toolsMats.length, toolsMats.reduce((a, x) => a + (parseFloat(x.qty) || 0), 0), 'ACTIVE', 'Plant and tooling inventory', '', '', '', '']);
+    styleScoreDataRow(rMat4);
+    const rMatTot = ws3.addRow(['TOTAL MATERIALS REGISTERED', totalMaterials, totalMaterials > 0 ? '-' : '0', 'STOCKED', 'Full item catalog across 4 categories', '', '', '', '']);
+    styleScoreDataRow(rMatTot, true, 'FFD9E1F2', 'FF1F4E79');
+
+    // Auto-fit Column Widths for Sheet 3
+    for (let c = 1; c <= 9; c++) {
+      const col = ws3.getColumn(c);
+      let maxLen = 0;
+      col.eachCell({ includeEmpty: false }, (cell) => {
+        if (!scoreBannerRows.has(cell.row)) {
+          const valStr = (cell.value !== undefined && cell.value !== null) ? cell.value.toString() : '';
+          if (valStr.length > maxLen) {
+            maxLen = valStr.length;
+          }
+        }
+      });
+      col.width = Math.max(maxLen + 4, 18);
+    }
 
     // 6. Generate file and trigger download
     const buffer = await workbook.xlsx.writeBuffer();
