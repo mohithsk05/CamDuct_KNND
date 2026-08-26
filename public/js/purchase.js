@@ -103,15 +103,288 @@ const PREDEFINED_SUPPLIERS = [
 let customMakes = JSON.parse(localStorage.getItem('custom_makes_list') || '[]');
 let customRawMaterials = JSON.parse(localStorage.getItem('custom_raw_materials_list') || '[]');
 
+const PO_UNIT_OPTIONS = [
+  'Kgs', 'NOS', 'Pcs', 'Mtr', 'Meter', 'Sqmt', 'Sqm', 'Rmt',
+  'Box', 'Set', 'Ltr', 'Pair', 'Pocket', 'Can', 'Tin', 'Roll', 'MT', 'Lumpsum'
+];
+
 function getUnitForRawMaterial(rawMaterialName) {
-  if (!rawMaterialName) return "No's";
+  if (!rawMaterialName) return "NOS";
   const name = rawMaterialName.toString();
-  if (/gsm|ss|alu|ms|bucket|stretch|rod/i.test(name)) return "Kg's";
+  if (/gsm|ss|alu|ms|bucket|stretch|rod/i.test(name)) return "Kgs";
   if (/thermal|acou/i.test(name)) return "Sqmt";
   if (/tape|bubble/i.test(name)) return "Roll";
   if (/gasket|jtr/i.test(name)) return "Rmt";
-  if (/cleats|tube|bracket|corner|handle|gear|bush/i.test(name)) return "No's";
-  return "No's";
+  if (/cleats|tube|bracket|corner|handle|gear|bush/i.test(name)) return "NOS";
+  return "NOS";
+}
+
+function getUnitOptionsHtml(selectedVal) {
+  let normalized = (selectedVal || 'Kgs').toString().trim();
+  if (normalized.toLowerCase() === "kg's" || normalized.toLowerCase() === "kg") normalized = 'Kgs';
+  if (normalized.toLowerCase() === "no's") normalized = 'NOS';
+
+  return PO_UNIT_OPTIONS.map(u => {
+    const isSel = (u.toLowerCase() === normalized.toLowerCase()) ? 'selected' : '';
+    return `<option value="${escapeHtml(u)}" ${isSel}>${escapeHtml(u)}</option>`;
+  }).join('');
+}
+
+function getMakeOptionsHtml(selectedVal) {
+  const makeSet = new Set();
+  PREDEFINED_MAKES.forEach(m => makeSet.add(m));
+  customMakes.forEach(m => makeSet.add(m));
+
+  if (Array.isArray(currentPOEntries)) {
+    currentPOEntries.forEach(item => {
+      if (item.make && item.make.trim() && item.make !== '—') {
+        makeSet.add(item.make.trim());
+      }
+      if (Array.isArray(item.items)) {
+        item.items.forEach(it => {
+          if (it.make && it.make.trim() && it.make !== '—') {
+            makeSet.add(it.make.trim());
+          }
+        });
+      }
+    });
+  }
+
+  if (selectedVal && selectedVal !== '__add_new__' && selectedVal !== '—') {
+    makeSet.add(selectedVal.trim());
+  }
+
+  const sortedMakes = Array.from(makeSet).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+
+  let html = '<option value="">Select Make...</option>';
+  html += '<option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Make...</option>';
+  sortedMakes.forEach(m => {
+    const isSel = (selectedVal && m.toLowerCase() === selectedVal.toString().trim().toLowerCase()) ? 'selected' : '';
+    html += `<option value="${escapeHtml(m)}" ${isSel}>${escapeHtml(m)}</option>`;
+  });
+  return html;
+}
+
+function getRawMaterialOptionsHtml(selectedVal) {
+  const rmSet = new Set();
+  PREDEFINED_RAW_MATERIALS.forEach(r => rmSet.add(r));
+  customRawMaterials.forEach(r => rmSet.add(r));
+
+  if (Array.isArray(currentPOEntries)) {
+    currentPOEntries.forEach(item => {
+      if (item.raw_material && item.raw_material.trim() && item.raw_material !== '—') {
+        rmSet.add(item.raw_material.trim());
+      }
+      if (Array.isArray(item.items)) {
+        item.items.forEach(it => {
+          if (it.raw_material && it.raw_material.trim() && it.raw_material !== '—') {
+            rmSet.add(it.raw_material.trim());
+          }
+        });
+      }
+    });
+  }
+
+  if (selectedVal && selectedVal !== '__add_new__' && selectedVal !== '—') {
+    rmSet.add(selectedVal.trim());
+  }
+
+  const sortedRM = Array.from(rmSet).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+
+  let html = '<option value="">Select Raw Material...</option>';
+  html += '<option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Raw Material...</option>';
+  sortedRM.forEach(r => {
+    const isSel = (selectedVal && r.toLowerCase() === selectedVal.toString().trim().toLowerCase()) ? 'selected' : '';
+    html += `<option value="${escapeHtml(r)}" ${isSel}>${escapeHtml(r)}</option>`;
+  });
+  return html;
+}
+
+function renderPOItemRows(itemsData) {
+  const container = document.getElementById('po-items-container');
+  if (!container) return;
+
+  const items = Array.isArray(itemsData) && itemsData.length > 0 ? itemsData : [{
+    make: '',
+    raw_material: '',
+    hsn_code: '',
+    item_description: '',
+    qty: '',
+    unit: 'Kgs',
+    rate: '',
+    basic: 0
+  }];
+
+  const canRemove = items.length > 1;
+
+  container.innerHTML = items.map((item, idx) => {
+    const qtyVal = (item.qty !== undefined && item.qty !== null && item.qty !== '') ? item.qty : '';
+    const rateVal = (item.rate !== undefined && item.rate !== null && item.rate !== '') ? item.rate : '';
+    const basicVal = ((parseFloat(qtyVal) || 0) * (parseFloat(rateVal) || 0)).toFixed(2);
+    const unitVal = item.unit || (item.raw_material ? getUnitForRawMaterial(item.raw_material) : 'Kgs');
+
+    return `
+      <div class="po-item-card" data-item-index="${idx}" style="background:#ffffff; border:1px solid #cbd5e1; padding:12px; border-radius:6px; position:relative; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:6px; border-bottom:1px dashed #e2e8f0;">
+          <span style="font-size:0.75rem; font-weight:700; color:#334155; display:flex; align-items:center; gap:6px;">
+            <span style="display:inline-block; width:18px; height:18px; line-height:18px; text-align:center; background:#eff6ff; color:var(--accent); border-radius:50%; font-size:0.7rem; font-weight:800;">${idx + 1}</span>
+            ITEM #${idx + 1}
+          </span>
+          ${canRemove ? `<button type="button" class="btn btn-outline btn-sm po-remove-item-btn" data-remove-index="${idx}" style="padding:2px 8px; font-size:0.72rem; color:#dc2626; border-color:#fca5a5; cursor:pointer;" title="Remove this line item">🗑️ Remove Item</button>` : ''}
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:10px;">
+          <div class="form-group">
+            <label class="form-label" style="font-size:0.75rem;">Make Brand *</label>
+            <select class="form-select po-item-make" style="font-weight:600;">
+              ${getMakeOptionsHtml(item.make)}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-size:0.75rem;">Raw Material Category *</label>
+            <select class="form-select po-item-raw-material" style="font-weight:600;">
+              ${getRawMaterialOptionsHtml(item.raw_material)}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-size:0.75rem;">HSN Code</label>
+            <input class="form-input po-item-hsn" type="text" value="${escapeHtml(item.hsn_code || '')}" placeholder="e.g. 7210 or -">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:10px;">
+          <label class="form-label" style="font-size:0.75rem;">Item Full Description / Specification *</label>
+          <input class="form-input po-item-desc" type="text" value="${escapeHtml(item.item_description || '')}" placeholder="e.g. 0.6mm Thick x 1220mm with IS 277 -120GSM (24G) Make: SAIL (5 MT x 2 nos)">
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label" style="font-size:0.75rem;">Quantity *</label>
+            <input class="form-input po-item-qty po-calc-trigger" type="number" step="0.01" value="${qtyVal}" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-size:0.75rem;">Unit (UOM) *</label>
+            <select class="form-select po-item-unit" style="font-weight:600;">
+              ${getUnitOptionsHtml(unitVal)}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-size:0.75rem;">Rate (₹) *</label>
+            <input class="form-input po-item-rate po-calc-trigger" type="number" step="0.01" value="${rateVal}" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-size:0.75rem;">Basic Amount (₹)</label>
+            <input class="form-input po-item-basic" type="number" step="0.01" readonly value="${basicVal}" placeholder="0.00" style="font-weight:700; background:#f1f5f9;">
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  attachPOItemCardListeners();
+  recalculatePOModalFields();
+}
+
+function getPOModalItemsData() {
+  const container = document.getElementById('po-items-container');
+  if (!container) return [];
+  const cards = container.querySelectorAll('.po-item-card');
+  const items = [];
+  cards.forEach(card => {
+    const qtyVal = card.querySelector('.po-item-qty')?.value;
+    const rateVal = card.querySelector('.po-item-rate')?.value;
+    const q = parseFloat(qtyVal) || 0;
+    const r = parseFloat(rateVal) || 0;
+    items.push({
+      make: card.querySelector('.po-item-make')?.value || '',
+      raw_material: card.querySelector('.po-item-raw-material')?.value || '',
+      hsn_code: card.querySelector('.po-item-hsn')?.value || '',
+      item_description: card.querySelector('.po-item-desc')?.value || '',
+      qty: qtyVal !== '' && !isNaN(qtyVal) ? parseFloat(qtyVal) : '',
+      unit: card.querySelector('.po-item-unit')?.value || 'Kgs',
+      rate: rateVal !== '' && !isNaN(rateVal) ? parseFloat(rateVal) : '',
+      basic: q * r
+    });
+  });
+  return items;
+}
+
+function attachPOItemCardListeners() {
+  const container = document.getElementById('po-items-container');
+  if (!container) return;
+
+  container.querySelectorAll('.po-item-card').forEach(card => {
+    const rmSelect = card.querySelector('.po-item-raw-material');
+    const makeSelect = card.querySelector('.po-item-make');
+    const unitSelect = card.querySelector('.po-item-unit');
+    const qtyInput = card.querySelector('.po-item-qty');
+    const rateInput = card.querySelector('.po-item-rate');
+    const basicInput = card.querySelector('.po-item-basic');
+
+    if (rmSelect) {
+      rmSelect.addEventListener('change', () => {
+        if (rmSelect.value === '__add_new__') {
+          const newRM = prompt('Enter new Raw Material Name to add to the system:');
+          if (newRM && newRM.trim()) {
+            const cleanName = newRM.trim();
+            saveCustomRawMaterial(cleanName);
+            populateRawMaterialDropdowns();
+            rmSelect.value = cleanName;
+            showToast(`Added new raw material "${cleanName}"`, 'success');
+          } else {
+            rmSelect.value = '';
+          }
+        }
+        if (unitSelect && rmSelect.value) {
+          unitSelect.value = getUnitForRawMaterial(rmSelect.value);
+        }
+      });
+    }
+
+    if (makeSelect) {
+      makeSelect.addEventListener('change', () => {
+        if (makeSelect.value === '__add_new__') {
+          const newMake = prompt('Enter new Make Brand to add to the system:');
+          if (newMake && newMake.trim()) {
+            const cleanName = newMake.trim();
+            saveCustomMake(cleanName);
+            populateMakeDropdowns();
+            makeSelect.value = cleanName;
+            showToast(`Added new make "${cleanName}"`, 'success');
+          } else {
+            makeSelect.value = '';
+          }
+        }
+      });
+    }
+
+    const calcItemBasic = () => {
+      const q = parseFloat(qtyInput?.value) || 0;
+      const r = parseFloat(rateInput?.value) || 0;
+      if (basicInput) basicInput.value = (q * r).toFixed(2);
+      recalculatePOModalFields();
+    };
+
+    if (qtyInput) {
+      qtyInput.addEventListener('input', calcItemBasic);
+      qtyInput.addEventListener('change', calcItemBasic);
+    }
+    if (rateInput) {
+      rateInput.addEventListener('input', calcItemBasic);
+      rateInput.addEventListener('change', calcItemBasic);
+    }
+  });
+
+  container.querySelectorAll('.po-remove-item-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.getAttribute('data-remove-index'), 10);
+      const currentItems = getPOModalItemsData();
+      if (currentItems.length > 1) {
+        currentItems.splice(idx, 1);
+        renderPOItemRows(currentItems);
+      }
+    });
+  });
 }
 
 function saveCustomMake(name) {
@@ -150,10 +423,7 @@ function saveCustomSupplier(name) {
 }
 
 function populateMakeDropdowns() {
-  const makeSelect = document.getElementById('po-make-select');
   const datalistEl = document.getElementById('make-datalist-options');
-  if (!makeSelect && !datalistEl) return;
-
   const makeSet = new Set();
   PREDEFINED_MAKES.forEach(m => makeSet.add(m));
   customMakes.forEach(m => makeSet.add(m));
@@ -162,6 +432,13 @@ function populateMakeDropdowns() {
     currentPOEntries.forEach(item => {
       if (item.make && item.make.trim() && item.make !== '—') {
         makeSet.add(item.make.trim());
+      }
+      if (Array.isArray(item.items)) {
+        item.items.forEach(it => {
+          if (it.make && it.make.trim() && it.make !== '—') {
+            makeSet.add(it.make.trim());
+          }
+        });
       }
     });
   }
@@ -172,25 +449,14 @@ function populateMakeDropdowns() {
     datalistEl.innerHTML = sortedMakes.map(m => `<option value="${escapeHtml(m)}"></option>`).join('');
   }
 
-  if (makeSelect) {
+  document.querySelectorAll('.po-item-make').forEach(makeSelect => {
     const currVal = makeSelect.value;
-    let html = '<option value="">Select Make...</option>';
-    html += '<option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Make...</option>';
-    sortedMakes.forEach(m => {
-      html += `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`;
-    });
-    makeSelect.innerHTML = html;
-    if (currVal && Array.from(makeSelect.options).some(o => o.value === currVal)) {
-      makeSelect.value = currVal;
-    }
-  }
+    makeSelect.innerHTML = getMakeOptionsHtml(currVal);
+  });
 }
 
 function populateRawMaterialDropdowns() {
-  const rmSelect = document.getElementById('po-raw-material-select');
   const datalistEl = document.getElementById('rawmaterial-datalist-options');
-  if (!rmSelect && !datalistEl) return;
-
   const rmSet = new Set();
   PREDEFINED_RAW_MATERIALS.forEach(r => rmSet.add(r));
   customRawMaterials.forEach(r => rmSet.add(r));
@@ -199,6 +465,13 @@ function populateRawMaterialDropdowns() {
     currentPOEntries.forEach(item => {
       if (item.raw_material && item.raw_material.trim() && item.raw_material !== '—') {
         rmSet.add(item.raw_material.trim());
+      }
+      if (Array.isArray(item.items)) {
+        item.items.forEach(it => {
+          if (it.raw_material && it.raw_material.trim() && it.raw_material !== '—') {
+            rmSet.add(it.raw_material.trim());
+          }
+        });
       }
     });
   }
@@ -209,18 +482,10 @@ function populateRawMaterialDropdowns() {
     datalistEl.innerHTML = sortedRM.map(r => `<option value="${escapeHtml(r)}"></option>`).join('');
   }
 
-  if (rmSelect) {
+  document.querySelectorAll('.po-item-raw-material').forEach(rmSelect => {
     const currVal = rmSelect.value;
-    let html = '<option value="">Select Raw Material...</option>';
-    html += '<option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Raw Material...</option>';
-    sortedRM.forEach(r => {
-      html += `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`;
-    });
-    rmSelect.innerHTML = html;
-    if (currVal && Array.from(rmSelect.options).some(o => o.value === currVal)) {
-      rmSelect.value = currVal;
-    }
-  }
+    rmSelect.innerHTML = getRawMaterialOptionsHtml(currVal);
+  });
 }
 
 function populateSupplierDropdowns() {
@@ -689,6 +954,7 @@ function setupModalsAndCalculations() {
   const closeAddPOBtn = document.getElementById('close-add-po-modal');
   const cancelAddPOBtn = document.getElementById('cancel-add-po-modal');
   const savePOBtn = document.getElementById('save-po-btn');
+  const addPOItemBtn = document.getElementById('po-add-item-btn');
 
   if (openAddPOBtn) {
     openAddPOBtn.addEventListener('click', openAddPOModal);
@@ -699,6 +965,27 @@ function setupModalsAndCalculations() {
   if (savePOBtn) {
     savePOBtn.addEventListener('click', submitPOEntry);
   }
+  if (addPOItemBtn) {
+    addPOItemBtn.addEventListener('click', () => {
+      const currentItems = getPOModalItemsData();
+      currentItems.push({
+        make: '',
+        raw_material: '',
+        hsn_code: '',
+        item_description: '',
+        qty: '',
+        unit: 'Kgs',
+        rate: '',
+        basic: 0
+      });
+      renderPOItemRows(currentItems);
+      const allCards = document.querySelectorAll('#po-items-container .po-item-card');
+      if (allCards.length > 0) {
+        const lastCard = allCards[allCards.length - 1];
+        lastCard.querySelector('.po-item-make')?.focus();
+      }
+    });
+  }
 
   // Auto Calculations & Unit Assignments for PO
   const poDateInput = document.getElementById('po-date');
@@ -706,46 +993,6 @@ function setupModalsAndCalculations() {
   if (poDateInput) {
     poDateInput.addEventListener('change', () => {
       if (poMonthPreview) poMonthPreview.value = getRealTimeMonth(poDateInput.value);
-    });
-  }
-
-  const poRMSelect = document.getElementById('po-raw-material-select');
-  if (poRMSelect) {
-    poRMSelect.addEventListener('change', () => {
-      if (poRMSelect.value === '__add_new__') {
-        const newRM = prompt('Enter new Raw Material Name to add to the system:');
-        if (newRM && newRM.trim()) {
-          const cleanName = newRM.trim();
-          saveCustomRawMaterial(cleanName);
-          populateRawMaterialDropdowns();
-          poRMSelect.value = cleanName;
-          showToast(`Added new raw material "${cleanName}"`, 'success');
-        } else {
-          poRMSelect.value = '';
-        }
-      }
-      const unitPreview = document.getElementById('po-unit-select');
-      if (unitPreview) {
-        unitPreview.value = poRMSelect.value ? getUnitForRawMaterial(poRMSelect.value) : '';
-      }
-    });
-  }
-
-  const poMakeSelect = document.getElementById('po-make-select');
-  if (poMakeSelect) {
-    poMakeSelect.addEventListener('change', () => {
-      if (poMakeSelect.value === '__add_new__') {
-        const newMake = prompt('Enter new Make Brand to add to the system:');
-        if (newMake && newMake.trim()) {
-          const cleanName = newMake.trim();
-          saveCustomMake(cleanName);
-          populateMakeDropdowns();
-          poMakeSelect.value = cleanName;
-          showToast(`Added new make "${cleanName}"`, 'success');
-        } else {
-          poMakeSelect.value = '';
-        }
-      }
     });
   }
 
@@ -1214,8 +1461,6 @@ function openAddPOModal() {
   const monthPreview = document.getElementById('po-month-preview');
   if (monthPreview) monthPreview.value = getRealTimeMonth(today);
 
-  populateMakeDropdowns();
-  populateRawMaterialDropdowns();
   populateSupplierDropdowns();
 
   const modal = document.getElementById('modal-add-po');
@@ -1224,18 +1469,23 @@ function openAddPOModal() {
 
 function resetPOForm() {
   editingPOId = null;
-  ['po-no', 'po-inv-no', 'po-igr-no', 'po-qty', 'po-rate', 'po-basic-preview', 'po-cgst', 'po-sgst', 'po-igst', 'po-trans-as-invoice', 'po-trans-unit-preview', 'po-total-preview', 'po-payment-terms-days', 'po-payment-terms-text', 'po-supplier-address', 'po-kind-attn', 'po-hsn-code', 'po-item-description', 'po-round-off', 'po-remarks', 'po-delivery-date'].forEach(id => {
+  ['po-no', 'po-igr-no', 'po-taxable-preview', 'po-cgst', 'po-sgst', 'po-igst', 'po-trans-as-invoice', 'po-trans-unit-preview', 'po-total-preview', 'po-payment-terms-days', 'po-payment-terms-text', 'po-supplier-address', 'po-kind-attn', 'po-round-off', 'po-remarks', 'po-delivery-date'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
-  ['po-supplier-select', 'po-make-select', 'po-raw-material-select'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.value = '';
-  });
-  const unitEl = document.getElementById('po-unit-select');
-  if (unitEl) unitEl.value = '';
+  const suppEl = document.getElementById('po-supplier-select');
+  if (suppEl) suppEl.value = '';
 
-  const defaultAddr = "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR, Karnataka, 563130, India";
+  const taxRateEl = document.getElementById('po-tax-rate');
+  if (taxRateEl) taxRateEl.value = '18_intra';
+
+  const transEl = document.getElementById('po-trans-as-invoice');
+  if (transEl) transEl.value = '0.00';
+
+  const roundOffEl = document.getElementById('po-round-off');
+  if (roundOffEl) roundOffEl.value = '0.00';
+
+  const defaultAddr = "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India";
   const warehouseEl = document.getElementById('po-warehouse');
   if (warehouseEl) warehouseEl.value = 'Camduct Warehouse';
   const bNameEl = document.getElementById('po-billing-name');
@@ -1250,26 +1500,95 @@ function resetPOForm() {
   if (dMobEl) dMobEl.value = '9845595113';
   const dAddrEl = document.getElementById('po-delivery-address');
   if (dAddrEl) dAddrEl.value = defaultAddr;
+
+  renderPOItemRows([{
+    make: '',
+    raw_material: '',
+    hsn_code: '',
+    item_description: '',
+    qty: '',
+    unit: 'Kgs',
+    rate: '',
+    basic: 0
+  }]);
 }
 
 function recalculatePOModalFields() {
-  const qty = parseFloat(document.getElementById('po-qty')?.value) || 0;
-  const rate = parseFloat(document.getElementById('po-rate')?.value) || 0;
-  const basic = qty * rate;
+  const itemCards = document.querySelectorAll('#po-items-container .po-item-card');
+  let totalBasic = 0;
+  let totalQty = 0;
 
-  const basicEl = document.getElementById('po-basic-preview');
-  if (basicEl) basicEl.value = basic.toFixed(2);
+  itemCards.forEach(card => {
+    const qty = parseFloat(card.querySelector('.po-item-qty')?.value) || 0;
+    const rate = parseFloat(card.querySelector('.po-item-rate')?.value) || 0;
+    const basic = qty * rate;
+    const basicEl = card.querySelector('.po-item-basic');
+    if (basicEl) basicEl.value = basic.toFixed(2);
 
-  const cgst = parseFloat(document.getElementById('po-cgst')?.value) || 0;
-  const sgst = parseFloat(document.getElementById('po-sgst')?.value) || 0;
-  const igst = parseFloat(document.getElementById('po-igst')?.value) || 0;
+    totalBasic += basic;
+    totalQty += qty;
+  });
+
   const trans = parseFloat(document.getElementById('po-trans-as-invoice')?.value) || 0;
+  const roundOff = parseFloat(document.getElementById('po-round-off')?.value) || 0;
+  const taxableBase = totalBasic + trans;
 
-  const transUnit = qty > 0 ? (trans / qty) : 0;
+  const taxSelection = document.getElementById('po-tax-rate')?.value || '18_intra';
+  let cgstRate = 0, sgstRate = 0, igstRate = 0;
+
+  if (taxSelection === '18_intra') {
+    cgstRate = 0.09;
+    sgstRate = 0.09;
+  } else if (taxSelection === '18_inter') {
+    igstRate = 0.18;
+  } else if (taxSelection === '9_intra') {
+    cgstRate = 0.045;
+    sgstRate = 0.045;
+  } else if (taxSelection === '9_inter') {
+    igstRate = 0.09;
+  } else if (taxSelection === '12_intra') {
+    cgstRate = 0.06;
+    sgstRate = 0.06;
+  } else if (taxSelection === '12_inter') {
+    igstRate = 0.12;
+  } else if (taxSelection === '5_intra') {
+    cgstRate = 0.025;
+    sgstRate = 0.025;
+  } else if (taxSelection === '5_inter') {
+    igstRate = 0.05;
+  } else if (taxSelection === '28_intra') {
+    cgstRate = 0.14;
+    sgstRate = 0.14;
+  } else if (taxSelection === '28_inter') {
+    igstRate = 0.28;
+  } else if (taxSelection === '0') {
+    cgstRate = 0;
+    sgstRate = 0;
+    igstRate = 0;
+  }
+
+  const cgst = taxableBase * cgstRate;
+  const sgst = taxableBase * sgstRate;
+  const igst = taxableBase * igstRate;
+  const totalTax = cgst + sgst + igst;
+
+  const taxableBaseEl = document.getElementById('po-taxable-preview');
+  if (taxableBaseEl) taxableBaseEl.value = taxableBase.toFixed(2);
+
+  const cgstEl = document.getElementById('po-cgst');
+  if (cgstEl) cgstEl.value = cgst.toFixed(2);
+
+  const sgstEl = document.getElementById('po-sgst');
+  if (sgstEl) sgstEl.value = sgst.toFixed(2);
+
+  const igstEl = document.getElementById('po-igst');
+  if (igstEl) igstEl.value = igst.toFixed(2);
+
+  const transUnit = totalQty > 0 ? (trans / totalQty) : 0;
   const transUnitEl = document.getElementById('po-trans-unit-preview');
   if (transUnitEl) transUnitEl.value = transUnit.toFixed(4);
 
-  const grandTotal = basic + cgst + sgst + igst + trans;
+  const grandTotal = taxableBase + totalTax + roundOff;
   const totalEl = document.getElementById('po-total-preview');
   if (totalEl) totalEl.value = grandTotal.toFixed(2);
 }
@@ -1286,9 +1605,7 @@ async function submitPOEntry() {
   const saveBtn = document.getElementById('save-po-btn');
   const date = document.getElementById('po-date').value;
   const po_no = document.getElementById('po-no').value.trim();
-  const raw_material = document.getElementById('po-raw-material-select').value.trim();
   const supplier = document.getElementById('po-supplier-select').value.trim();
-  const make = document.getElementById('po-make-select').value.trim();
 
   if (!date) {
     showToast('Please select a Date', 'error');
@@ -1298,16 +1615,59 @@ async function submitPOEntry() {
     showToast('Please select a Supplier Name', 'error');
     return;
   }
-  if (!make) {
-    showToast('Please select a Make Brand', 'error');
-    return;
-  }
-  if (!raw_material) {
-    showToast('Please select a Raw Material Category', 'error');
+
+  const itemCards = document.querySelectorAll('#po-items-container .po-item-card');
+  if (itemCards.length === 0) {
+    showToast('Please add at least one Item', 'error');
     return;
   }
 
-  const unit = document.getElementById('po-unit-select').value || getUnitForRawMaterial(raw_material);
+  const items = [];
+  let totalQty = 0;
+  let totalBasic = 0;
+
+  for (let i = 0; i < itemCards.length; i++) {
+    const card = itemCards[i];
+    const make = card.querySelector('.po-item-make')?.value.trim() || '';
+    const raw_material = card.querySelector('.po-item-raw-material')?.value.trim() || '';
+    const hsn_code = card.querySelector('.po-item-hsn')?.value.trim() || '-';
+    const item_description = card.querySelector('.po-item-desc')?.value.trim() || '';
+    const qty = parseFloat(card.querySelector('.po-item-qty')?.value) || 0;
+    const unit = card.querySelector('.po-item-unit')?.value || getUnitForRawMaterial(raw_material);
+    const rate = parseFloat(card.querySelector('.po-item-rate')?.value) || 0;
+    const basic = qty * rate;
+
+    if (!make) {
+      showToast(`Item #${i + 1}: Please select a Make Brand`, 'error');
+      return;
+    }
+    if (!raw_material) {
+      showToast(`Item #${i + 1}: Please select a Raw Material Category`, 'error');
+      return;
+    }
+    if (qty <= 0) {
+      showToast(`Item #${i + 1}: Please enter a valid Quantity greater than 0`, 'error');
+      return;
+    }
+
+    saveCustomMake(make);
+    saveCustomRawMaterial(raw_material);
+
+    items.push({
+      item_index: i + 1,
+      make,
+      raw_material,
+      hsn_code,
+      item_description: item_description || `${raw_material} Make: ${make}`,
+      qty,
+      unit,
+      rate,
+      basic
+    });
+
+    totalQty += qty;
+    totalBasic += basic;
+  }
 
   const paymentTermsDays = document.getElementById('po-payment-terms-days').value;
   const paymentTermsText = document.getElementById('po-payment-terms-text').value.trim();
@@ -1318,6 +1678,7 @@ async function submitPOEntry() {
   }
 
   const payment_terms = paymentTermsText ? `${paymentTermsDays} ${paymentTermsText}` : paymentTermsDays;
+  const primaryItem = items[0];
 
   const payload = {
     date,
@@ -1335,15 +1696,22 @@ async function submitPOEntry() {
     delivery_name: document.getElementById('po-delivery-name').value.trim(),
     delivery_mobile: document.getElementById('po-delivery-mobile').value.trim(),
     delivery_date: document.getElementById('po-delivery-date').value || date,
-    make: make || '—',
-    inv_no: document.getElementById('po-inv-no').value.trim(),
+    
+    // Multi-item payload
+    items,
+
+    // Summary fields for table & backward compatibility
+    make: items.length === 1 ? primaryItem.make : items.map(x => x.make).filter((v, i, a) => a.indexOf(v) === i).join(', '),
+    raw_material: items.length === 1 ? primaryItem.raw_material : items.map(x => x.raw_material).filter((v, i, a) => a.indexOf(v) === i).join(', '),
+    item_description: items.length === 1 ? primaryItem.item_description : items.map((it, idx) => `(${idx + 1}) ${it.item_description}`).join(' | '),
+    hsn_code: primaryItem.hsn_code,
+    unit: primaryItem.unit,
+    qty: totalQty,
+    rate: items.length === 1 ? primaryItem.rate : (totalQty > 0 ? (totalBasic / totalQty) : primaryItem.rate),
+    basic: totalBasic,
+
+    tax_rate: document.getElementById('po-tax-rate')?.value || '18_intra',
     igr_no: document.getElementById('po-igr-no').value.trim(),
-    raw_material: raw_material || '—',
-    item_description: document.getElementById('po-item-description').value.trim(),
-    hsn_code: document.getElementById('po-hsn-code').value.trim(),
-    unit,
-    qty: parseFloat(document.getElementById('po-qty').value) || 0,
-    rate: parseFloat(document.getElementById('po-rate').value) || 0,
     cgst: parseFloat(document.getElementById('po-cgst').value) || 0,
     sgst: parseFloat(document.getElementById('po-sgst').value) || 0,
     igst: parseFloat(document.getElementById('po-igst').value) || 0,
@@ -1371,8 +1739,6 @@ async function submitPOEntry() {
       throw new Error(err.error || `Server error (${res ? res.status : 'No response'})`);
     }
 
-    if (make) saveCustomMake(make);
-    if (raw_material) saveCustomRawMaterial(raw_material);
     if (supplier) saveCustomSupplier(supplier);
 
     showToast(isEdit ? 'PO Entry updated successfully' : 'PO Entry created successfully', 'success');
@@ -1392,8 +1758,6 @@ function openEditPOModal(id) {
   if (!item) return;
 
   editingPOId = id;
-  populateMakeDropdowns();
-  populateRawMaterialDropdowns();
   populateSupplierDropdowns();
 
   const modal = document.getElementById('modal-add-po');
@@ -1411,20 +1775,22 @@ function openEditPOModal(id) {
   document.getElementById('po-no').value = item.po_no || '';
   document.getElementById('po-date-input').value = item.po_date ? item.po_date.split('T')[0] : '';
   document.getElementById('po-supplier-select').value = item.supplier || '';
-  document.getElementById('po-make-select').value = item.make || '';
-  document.getElementById('po-inv-no').value = item.inv_no || '';
   document.getElementById('po-igr-no').value = item.igr_no || '';
-  document.getElementById('po-raw-material-select').value = item.raw_material || '';
-  document.getElementById('po-unit-select').value = item.unit || getUnitForRawMaterial(item.raw_material);
-  document.getElementById('po-qty').value = item.qty || '';
-  document.getElementById('po-rate').value = item.rate || '';
-  document.getElementById('po-basic-preview').value = (item.basic || 0).toFixed(2);
-  document.getElementById('po-cgst').value = item.cgst || '';
-  document.getElementById('po-sgst').value = item.sgst || '';
-  document.getElementById('po-igst').value = item.igst || '';
-  document.getElementById('po-trans-as-invoice').value = item.trans_as_invoice || '';
-  document.getElementById('po-trans-unit-preview').value = (item.trans_per_unit || 0).toFixed(4);
-  document.getElementById('po-total-preview').value = (item.total || 0).toFixed(2);
+
+  // Determine tax rate selection
+  const taxRateEl = document.getElementById('po-tax-rate');
+  if (taxRateEl) {
+    if (item.tax_rate) {
+      taxRateEl.value = item.tax_rate;
+    } else if (Number(item.igst || 0) > 0) {
+      taxRateEl.value = '18_inter';
+    } else {
+      taxRateEl.value = '18_intra';
+    }
+  }
+
+  document.getElementById('po-trans-as-invoice').value = item.trans_as_invoice || '0.00';
+  document.getElementById('po-round-off').value = item.round_off || '0.00';
 
   document.getElementById('po-supplier-address').value = item.supplier_address || '';
   document.getElementById('po-warehouse').value = item.warehouse || 'Camduct Warehouse';
@@ -1436,9 +1802,6 @@ function openEditPOModal(id) {
   document.getElementById('po-delivery-name').value = item.delivery_name || 'NAVEEN KUMAR S';
   document.getElementById('po-delivery-mobile').value = item.delivery_mobile || '9845595113';
   document.getElementById('po-delivery-date').value = item.delivery_date ? item.delivery_date.split('T')[0] : '';
-  document.getElementById('po-hsn-code').value = item.hsn_code || '-';
-  document.getElementById('po-item-description').value = item.item_description || '';
-  document.getElementById('po-round-off').value = item.round_off || '';
   document.getElementById('po-remarks').value = item.remarks || '';
 
   const terms = item.payment_terms || '';
@@ -1458,6 +1821,23 @@ function openEditPOModal(id) {
     }
   }
 
+  // Load items
+  if (Array.isArray(item.items) && item.items.length > 0) {
+    renderPOItemRows(item.items);
+  } else {
+    renderPOItemRows([{
+      make: item.make || '',
+      raw_material: item.raw_material || '',
+      hsn_code: item.hsn_code || '',
+      item_description: item.item_description || '',
+      qty: item.qty || '',
+      unit: item.unit || getUnitForRawMaterial(item.raw_material),
+      rate: item.rate || '',
+      basic: item.basic || 0
+    }]);
+  }
+
+  recalculatePOModalFields();
   modal && modal.classList.remove('hidden');
 }
 
@@ -3200,8 +3580,8 @@ function renderActiveMaterialsTable() {
 
 function getAllSystemUnits() {
   const unitsSet = new Set([
-    'NOS', 'Box', 'Set', 'Mtr', 'Ltr', 'Kg', 'Sqmt', 'Rmt', 'Pair', 
-    'Pocket', 'Pkt', 'Can', 'Tin', 'Roll', "Kg's", 'Sqm', 'Pcs', 'Coil', 
+    'Kgs', 'NOS', 'Box', 'Set', 'Mtr', 'Meter', 'Ltr', 'Sqmt', 'Rmt', 'Pair', 
+    'Pocket', 'Pkt', 'Can', 'Tin', 'Roll', 'Sqm', 'Pcs', 'Coil', 'MT', 'Lumpsum',
     'Bundle', 'Feet', 'Inch', 'Meters', 'Gross', 'Dozen', 'Sheet', 'Tube'
   ]);
 
@@ -3945,7 +4325,53 @@ function downloadPOPDF(id, mode) {
   const grandTotal = Number(item.total || (taxableVal + cgstAmt + sgstAmt + igstAmt + roundOffAmt));
   const words = numberToIndianWords(grandTotal);
 
-  const itemDesc = item.item_description || (item.raw_material + (item.make && item.make !== '—' ? ' Make: ' + item.make : ''));
+  const poItems = Array.isArray(item.items) && item.items.length > 0
+    ? item.items
+    : [{
+        item_index: 1,
+        make: item.make,
+        raw_material: item.raw_material,
+        hsn_code: item.hsn_code,
+        item_description: item.item_description,
+        qty: item.qty,
+        unit: item.unit || 'Kgs',
+        rate: item.rate,
+        basic: item.basic
+      }];
+
+  const totalTaxAmt = cgstAmt + sgstAmt + igstAmt;
+  const sgstPct = taxableVal > 0 && sgstAmt > 0 ? ((sgstAmt / taxableVal) * 100).toFixed(((sgstAmt / taxableVal) * 100) % 1 === 0 ? 0 : 1) : '9';
+  const cgstPct = taxableVal > 0 && cgstAmt > 0 ? ((cgstAmt / taxableVal) * 100).toFixed(((cgstAmt / taxableVal) * 100) % 1 === 0 ? 0 : 1) : '9';
+  const igstPct = taxableVal > 0 && igstAmt > 0 ? ((igstAmt / taxableVal) * 100).toFixed(((igstAmt / taxableVal) * 100) % 1 === 0 ? 0 : 1) : '18';
+  const totalTaxPct = taxableVal > 0 && totalTaxAmt > 0 ? Math.round((totalTaxAmt / taxableVal) * 100) : 18;
+
+  const poTableRowsHtml = poItems.map((pItem, pIdx) => {
+    const lDesc = pItem.item_description || (pItem.raw_material + (pItem.make && pItem.make !== '—' ? ' Make: ' + pItem.make : ''));
+    const lQty = Number(pItem.qty || 0);
+    const lRate = Number(pItem.rate || 0);
+    const lBasic = Number(pItem.basic || (lQty * lRate));
+    const lUnit = pItem.unit || 'Kgs';
+    const lHsn = pItem.hsn_code || '-';
+
+    return `
+      <tr>
+        <td style="text-align:center; font-weight:bold;">${pIdx + 1}</td>
+        <td>
+          <div>${escapeHtml(lDesc)}</div>
+          ${pItem.make && pItem.make !== '—' ? `<div style="color:#555; font-size:9px; margin-top:2px;">Make: ${escapeHtml(pItem.make)}</div>` : ''}
+        </td>
+        <td style="text-align:center;">${escapeHtml(lHsn)}</td>
+        <td style="text-align:center;">
+          <div>${lQty.toLocaleString('en-IN')}</div>
+          <div style="color:#444; font-size:9px;">${escapeHtml(lUnit)}</div>
+        </td>
+        <td style="text-align:right;">₹ ${formatINR(lRate)}</td>
+        <td style="text-align:center;">GST @ ${totalTaxPct}%</td>
+        <td style="text-align:right; font-weight:bold;">₹ ${formatINR(lBasic)}</td>
+      </tr>
+    `;
+  }).join('');
+
   const logoSrc = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChkZXNjAAAAAAAAABdzUkdCIElFQzYxOTY2LTItMQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAAYeddAAC54AAAF6BNWFlaIAAAAAAAAC2gAAAE4AAB2z5YWVogAAAAAAAAb6AAAD21AAADULnNjdXIAAAAAAAACAAAAAAZ2aWV3AAAAAAACAAAAACBtdWStructureAAAAAACAAAAAAAAAAA";
 
   const formatINR = (val) => Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -4079,21 +4505,7 @@ function downloadPOPDF(id, mode) {
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td style="text-align:center; font-weight:bold;">1</td>
-            <td>
-              <div>${escapeHtml(itemDesc)}</div>
-              ${item.make && item.make !== '—' ? `<div style="color:#555; font-size:9px; margin-top:2px;">Make: ${escapeHtml(item.make)}</div>` : ''}
-            </td>
-            <td style="text-align:center;">${escapeHtml(item.hsn_code || '-')}</td>
-            <td style="text-align:center;">
-              <div>${(item.qty || 0).toLocaleString('en-IN')}</div>
-              <div style="color:#444; font-size:9px;">${escapeHtml(item.unit || 'Kgs')}</div>
-            </td>
-            <td style="text-align:right;">₹ ${formatINR(item.rate || 0)}</td>
-            <td style="text-align:center;">GST @ 18%</td>
-            <td style="text-align:right; font-weight:bold;">₹ ${formatINR(basicAmt)}</td>
-          </tr>
+          ${poTableRowsHtml}
         </tbody>
       </table>
 
@@ -4110,17 +4522,17 @@ function downloadPOPDF(id, mode) {
           </tr>
           ${sgstAmt > 0 ? `
           <tr>
-            <td class="summary-label">Input State Tax @ 9% on ₹ ${formatINR(taxableVal)}</td>
+            <td class="summary-label">Input State Tax @ ${sgstPct}% on ₹ ${formatINR(taxableVal)}</td>
             <td class="summary-val">₹ ${formatINR(sgstAmt)}</td>
           </tr>` : ''}
           ${cgstAmt > 0 ? `
           <tr>
-            <td class="summary-label">Input Central Tax @ 9% on ₹ ${formatINR(taxableVal)}</td>
+            <td class="summary-label">Input Central Tax @ ${cgstPct}% on ₹ ${formatINR(taxableVal)}</td>
             <td class="summary-val">₹ ${formatINR(cgstAmt)}</td>
           </tr>` : ''}
           ${igstAmt > 0 ? `
           <tr>
-            <td class="summary-label">Input Integrated Tax @ 18% on ₹ ${formatINR(taxableVal)}</td>
+            <td class="summary-label">Input Integrated Tax @ ${igstPct}% on ₹ ${formatINR(taxableVal)}</td>
             <td class="summary-val">₹ ${formatINR(igstAmt)}</td>
           </tr>` : ''}
           <tr>

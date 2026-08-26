@@ -1311,14 +1311,14 @@ router.get('/export', auth, (req, res) => {
 
 // Helper function to auto-assign unit based on Raw Material name
 function computeUnitForRawMaterial(rawMaterial) {
-  if (!rawMaterial) return "No's";
+  if (!rawMaterial) return "NOS";
   const name = rawMaterial.toString();
-  if (/gsm|ss|alu|ms|bucket|stretch|rod/i.test(name)) return "Kg's";
+  if (/gsm|ss|alu|ms|bucket|stretch|rod/i.test(name)) return "Kgs";
   if (/thermal|acou/i.test(name)) return "Sqmt";
   if (/tape|bubble/i.test(name)) return "Roll";
   if (/gasket|jtr/i.test(name)) return "Rmt";
-  if (/cleats|tube|bracket|corner|handle|gear|bush/i.test(name)) return "No's";
-  return "No's";
+  if (/cleats|tube|bracket|corner|handle|gear|bush/i.test(name)) return "NOS";
+  return "NOS";
 }
 
 // GET /api/purchase/po?branch=...&month=...
@@ -1391,7 +1391,9 @@ router.post('/po', auth, (req, res) => {
       trans_as_invoice,
       round_off,
       remarks,
-      branch
+      branch,
+      items,
+      tax_rate
     } = req.body;
 
     const parsedQty = parseFloat(qty) || 0;
@@ -1413,7 +1415,7 @@ router.post('/po', auth, (req, res) => {
     const entryDate = date || new Date().toISOString().split('T')[0];
     const month = getMonthNameFromDate(entryDate);
 
-    const defaultMalurAddr = "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR,\nKarnataka, 563130\nIndia";
+    const defaultMalurAddr = "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli, MALUR,\nKarnataka, 563130\nIndia";
 
     const newEntry = {
       id: newId,
@@ -1444,6 +1446,7 @@ router.post('/po', auth, (req, res) => {
       qty: parsedQty,
       rate: parsedRate,
       basic: parsedBasic,
+      tax_rate: tax_rate || '18_intra',
       cgst: parsedCgst,
       sgst: parsedSgst,
       igst: parsedIgst,
@@ -1452,6 +1455,7 @@ router.post('/po', auth, (req, res) => {
       round_off: parsedRoundOff,
       total: total,
       remarks: remarks || '',
+      items: Array.isArray(items) ? items : undefined,
       created_by: req.user.username || req.user.name,
       created_at: new Date().toISOString(),
       is_unlocked: false,
@@ -1513,7 +1517,9 @@ router.put('/po/:id', auth, (req, res) => {
       igst,
       trans_as_invoice,
       round_off,
-      remarks
+      remarks,
+      items,
+      tax_rate
     } = req.body;
 
     if (date !== undefined) entry.date = date;
@@ -1546,6 +1552,9 @@ router.put('/po/:id', auth, (req, res) => {
     if (qty !== undefined) entry.qty = parseFloat(qty) || 0;
     if (rate !== undefined) entry.rate = parseFloat(rate) || 0;
     entry.basic = entry.qty * entry.rate;
+
+    if (items !== undefined) entry.items = items;
+    if (tax_rate !== undefined) entry.tax_rate = tax_rate;
 
     if (cgst !== undefined) entry.cgst = parseFloat(cgst) || 0;
     if (sgst !== undefined) entry.sgst = parseFloat(sgst) || 0;

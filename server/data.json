@@ -490,28 +490,6 @@
   ],
   "notifications": [
     {
-      "id": 217,
-      "role": "admin",
-      "branch": null,
-      "type": "materials_update",
-      "message": "[Materials Update] Purchase - Maalur updated consumable items item \"Drilling Bit (8MM)\": Qty = 100, UOM = Box",
-      "sender_id": 6,
-      "sender_name": "Purchase - Maalur",
-      "is_read": 1,
-      "created_at": "2026-08-24T11:32:33.082Z"
-    },
-    {
-      "id": 218,
-      "role": "manager",
-      "branch": "maalur",
-      "type": "materials_update",
-      "message": "[Materials Update] Purchase - Maalur updated consumable items item \"Drilling Bit (8MM)\": Qty = 100, UOM = Box",
-      "sender_id": 6,
-      "sender_name": "Purchase - Maalur",
-      "is_read": 1,
-      "created_at": "2026-08-24T11:32:33.082Z"
-    },
-    {
       "id": 219,
       "role": "admin",
       "branch": null,
@@ -541,7 +519,7 @@
       "message": "[Materials Update (MAALUR)] Purchase - Maalur updated consumable items item \"Drilling Bit (8MM)\": Qty = 100, UOM = Box",
       "sender_id": 6,
       "sender_name": "Purchase - Maalur",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-08-25T10:53:08.429Z"
     },
     {
@@ -563,7 +541,7 @@
       "message": "[Materials Update (HARYANA)] Purchase - Haryana updated consumable items item \"Drilling Bit (8MM)\": Qty = 100, UOM = NOS",
       "sender_id": 12,
       "sender_name": "Purchase - Haryana",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-08-25T10:53:37.951Z"
     },
     {
@@ -585,7 +563,7 @@
       "message": "[Materials Update (HARYANA)] Purchase - Haryana updated consumable items item \"Drilling Bit (8MM)\": Qty = 500, UOM = NOS",
       "sender_id": 12,
       "sender_name": "Purchase - Haryana",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-08-25T10:53:49.311Z"
     },
     {
