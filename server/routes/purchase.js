@@ -196,6 +196,8 @@ router.post('/igr', auth, (req, res) => {
       invoice_no_date,
       supplier_name,
       description,
+      items,
+      tax_mode,
       material_value,
       transport,
       labour_charges,
@@ -212,6 +214,19 @@ router.post('/igr', auth, (req, res) => {
     const entryDate = date || new Date().toISOString().split('T')[0];
     const realTimeMonth = getMonthNameFromDate(entryDate);
 
+    const parsedItems = Array.isArray(items) ? items.map(it => ({
+      description: it.description ? String(it.description).trim() : '',
+      material_value: parseFloat(it.material_value) || 0
+    })) : [];
+
+    const computedMatVal = parsedItems.length > 0
+      ? parsedItems.reduce((acc, x) => acc + (x.material_value || 0), 0)
+      : (parseFloat(material_value) || 0);
+
+    const computedDesc = parsedItems.length > 0
+      ? parsedItems.map(x => x.description).filter(Boolean).join(', ')
+      : (description ? String(description).trim() : '');
+
     const newEntry = {
       id: db.data.autoInc.purchase_igr++,
       month: realTimeMonth,
@@ -219,8 +234,10 @@ router.post('/igr', auth, (req, res) => {
       igr_no: igr_no ? String(igr_no).trim() : '',
       invoice_no_date: invoice_no_date ? String(invoice_no_date).trim() : '',
       supplier_name: supplier_name ? String(supplier_name).trim() : '',
-      description: description ? String(description).trim() : '',
-      material_value: parseFloat(material_value) || 0,
+      description: computedDesc,
+      items: parsedItems,
+      tax_mode: tax_mode ? String(tax_mode).trim() : '',
+      material_value: computedMatVal,
       transport: parseFloat(transport) || 0,
       labour_charges: parseFloat(labour_charges) || 0,
       taxable_value: parseFloat(taxable_value) || 0,
@@ -309,6 +326,8 @@ router.put('/igr/:id', auth, (req, res) => {
       invoice_no_date,
       supplier_name,
       description,
+      items,
+      tax_mode,
       material_value,
       transport,
       labour_charges,
@@ -327,8 +346,20 @@ router.put('/igr/:id', auth, (req, res) => {
     if (igr_no !== undefined) entry.igr_no = String(igr_no).trim();
     if (invoice_no_date !== undefined) entry.invoice_no_date = String(invoice_no_date).trim();
     if (supplier_name !== undefined) entry.supplier_name = String(supplier_name).trim();
-    if (description !== undefined) entry.description = String(description).trim();
-    if (material_value !== undefined) entry.material_value = parseFloat(material_value) || 0;
+    
+    if (items !== undefined && Array.isArray(items)) {
+      entry.items = items.map(it => ({
+        description: it.description ? String(it.description).trim() : '',
+        material_value: parseFloat(it.material_value) || 0
+      }));
+      entry.description = entry.items.map(x => x.description).filter(Boolean).join(', ');
+      entry.material_value = entry.items.reduce((acc, x) => acc + (x.material_value || 0), 0);
+    } else {
+      if (description !== undefined) entry.description = String(description).trim();
+      if (material_value !== undefined) entry.material_value = parseFloat(material_value) || 0;
+    }
+
+    if (tax_mode !== undefined) entry.tax_mode = String(tax_mode).trim();
     if (transport !== undefined) entry.transport = parseFloat(transport) || 0;
     if (labour_charges !== undefined) entry.labour_charges = parseFloat(labour_charges) || 0;
     if (taxable_value !== undefined) entry.taxable_value = parseFloat(taxable_value) || 0;

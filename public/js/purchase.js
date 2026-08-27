@@ -1047,6 +1047,7 @@ function setupModalsAndCalculations() {
   const closeAddIGRBtn = document.getElementById('close-add-igr-modal');
   const cancelAddIGRBtn = document.getElementById('cancel-add-igr-modal');
   const saveIGRBtn = document.getElementById('save-igr-btn');
+  const addIgrDescBtn = document.getElementById('igr-add-desc-btn');
 
   if (openAddIGRBtn) {
     openAddIGRBtn.addEventListener('click', () => {
@@ -1061,6 +1062,12 @@ function setupModalsAndCalculations() {
   [closeAddIGRBtn, cancelAddIGRBtn].forEach(b => {
     b && b.addEventListener('click', () => modalAddIGR && modalAddIGR.classList.add('hidden'));
   });
+
+  if (addIgrDescBtn) {
+    addIgrDescBtn.addEventListener('click', () => {
+      addIGRItemRow('', '');
+    });
+  }
 
   // Modal toggles for BPR
   const modalAddBPR = document.getElementById('modal-add-bpr');
@@ -1092,12 +1099,23 @@ function setupModalsAndCalculations() {
     });
   }
 
+  // Explicit calculation triggers for Transport & Labour
+  const igrTransInp = document.getElementById('igr-transport');
+  const igrLabInp = document.getElementById('igr-labour-charges');
+  [igrTransInp, igrLabInp].forEach(inp => {
+    if (inp) {
+      inp.addEventListener('input', calculateIGRForm);
+      inp.addEventListener('change', calculateIGRForm);
+    }
+  });
+
   document.querySelectorAll('.igr-calc-trigger, #igr-tax-mode').forEach(el => {
     el.addEventListener('input', calculateIGRForm);
     el.addEventListener('change', calculateIGRForm);
   });
   document.querySelectorAll('.igr-val-trigger').forEach(el => {
     el.addEventListener('input', calculateIGRTotalOnly);
+    el.addEventListener('change', calculateIGRTotalOnly);
   });
 
   // Auto Calculations for BPR
@@ -1128,6 +1146,206 @@ function setupModalsAndCalculations() {
   }
 }
 
+function addIGRItemRow(itemData = {}) {
+  const container = document.getElementById('igr-descriptions-container');
+  if (!container) return;
+
+  const rowIdx = container.querySelectorAll('.igr-item-card').length + 1;
+  const card = document.createElement('div');
+  card.className = 'igr-item-card';
+  card.style.cssText = 'background:#ffffff; border:1.5px solid #e2e8f0; border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,0.03); position:relative;';
+
+  const desc = escapeHtml(itemData.description || '');
+  const matVal = (itemData.material_value !== undefined && itemData.material_value !== null && itemData.material_value !== '') ? itemData.material_value : '';
+  const taxableVal = (itemData.taxable_value !== undefined && itemData.taxable_value !== null && itemData.taxable_value !== '') ? itemData.taxable_value : (matVal || '');
+  const taxMode = itemData.tax_mode || '18_intra';
+  const igstVal = (itemData.igst !== undefined && itemData.igst !== null && itemData.igst !== '') ? itemData.igst : '';
+  const cgstVal = (itemData.cgst !== undefined && itemData.cgst !== null && itemData.cgst !== '') ? itemData.cgst : '';
+  const sgstVal = (itemData.sgst !== undefined && itemData.sgst !== null && itemData.sgst !== '') ? itemData.sgst : '';
+
+  card.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f1f5f9; padding-bottom:6px;">
+      <span class="igr-item-card-title" style="font-size:0.8rem; font-weight:700; color:var(--accent);">📌 Description Item #${rowIdx}</span>
+      <button type="button" class="btn-remove-igr-row" style="background:#fee2e2; color:#ef4444; border:1px solid #fca5a5; border-radius:6px; padding:2px 8px; font-size:0.75rem; cursor:pointer; font-weight:700; transition:all 0.15s ease;" title="Remove this description">✕ Remove</button>
+    </div>
+    
+    <div style="display:grid; grid-template-columns: 2fr 1fr; gap:10px;">
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Description *</label>
+        <input class="form-input igr-item-desc" type="text" placeholder="e.g. Supreme 9mm - 528 Sqm" value="${desc}">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Material Value (₹)</label>
+        <input class="form-input igr-item-mat igr-calc-trigger" type="number" step="0.01" placeholder="0.00" value="${matVal}">
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1.2fr 1.8fr; gap:10px;">
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Taxable Value (₹)</label>
+        <input class="form-input igr-item-taxable igr-calc-trigger" type="number" step="0.01" placeholder="0.00" value="${taxableVal}">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Tax Mode</label>
+        <select class="form-select igr-item-tax-mode" style="font-size:0.82rem; font-weight:600;">
+          <option value="18_intra" ${taxMode === '18_intra' || taxMode === 'cgst9_sgst9' ? 'selected' : ''}>18% GST (9% CGST + 9% SGST)</option>
+          <option value="18_inter" ${taxMode === '18_inter' || taxMode === 'igst18' ? 'selected' : ''}>18% IGST (Integrated Tax)</option>
+          <option value="9_intra" ${taxMode === '9_intra' ? 'selected' : ''}>9% GST (4.5% CGST + 4.5% SGST)</option>
+          <option value="9_inter" ${taxMode === '9_inter' ? 'selected' : ''}>9% IGST (Integrated Tax)</option>
+          <option value="12_intra" ${taxMode === '12_intra' ? 'selected' : ''}>12% GST (6% CGST + 6% SGST)</option>
+          <option value="12_inter" ${taxMode === '12_inter' ? 'selected' : ''}>12% IGST (Integrated Tax)</option>
+          <option value="5_intra" ${taxMode === '5_intra' ? 'selected' : ''}>5% GST (2.5% CGST + 2.5% SGST)</option>
+          <option value="5_inter" ${taxMode === '5_inter' ? 'selected' : ''}>5% IGST (Integrated Tax)</option>
+          <option value="28_intra" ${taxMode === '28_intra' ? 'selected' : ''}>28% GST (14% CGST + 14% SGST)</option>
+          <option value="28_inter" ${taxMode === '28_inter' ? 'selected' : ''}>28% IGST (Integrated Tax)</option>
+          <option value="0" ${taxMode === '0' ? 'selected' : ''}>0% (Nil / Exempt)</option>
+          <option value="custom" ${taxMode === 'custom' ? 'selected' : ''}>Custom / Manual Entry</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px;">
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.72rem; color:#64748b;">IGST (₹)</label>
+        <input class="form-input igr-item-igst igr-val-trigger" type="number" step="0.01" placeholder="0.00" value="${igstVal}">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.72rem; color:#64748b;">CGST (₹)</label>
+        <input class="form-input igr-item-cgst igr-val-trigger" type="number" step="0.01" placeholder="0.00" value="${cgstVal}">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.72rem; color:#64748b;">SGST (₹)</label>
+        <input class="form-input igr-item-sgst igr-val-trigger" type="number" step="0.01" placeholder="0.00" value="${sgstVal}">
+      </div>
+    </div>
+  `;
+
+  // Remove listener
+  const removeBtn = card.querySelector('.btn-remove-igr-row');
+  removeBtn.addEventListener('click', () => {
+    const allCards = container.querySelectorAll('.igr-item-card');
+    if (allCards.length > 1) {
+      card.remove();
+      renumberIGRCards();
+      calculateIGRForm();
+    } else {
+      card.querySelector('.igr-item-desc').value = '';
+      card.querySelector('.igr-item-mat').value = '';
+      card.querySelector('.igr-item-taxable').value = '';
+      card.querySelector('.igr-item-igst').value = '';
+      card.querySelector('.igr-item-cgst').value = '';
+      card.querySelector('.igr-item-sgst').value = '';
+      calculateIGRForm();
+    }
+  });
+
+  const matInput = card.querySelector('.igr-item-mat');
+  const taxableInput = card.querySelector('.igr-item-taxable');
+  const taxModeSelect = card.querySelector('.igr-item-tax-mode');
+  const igstInput = card.querySelector('.igr-item-igst');
+  const cgstInput = card.querySelector('.igr-item-cgst');
+  const sgstInput = card.querySelector('.igr-item-sgst');
+
+  function calculateCardTax() {
+    const matVal = parseFloat(matInput.value) || 0;
+    if (document.activeElement !== taxableInput) {
+      taxableInput.value = matVal > 0 ? matVal.toFixed(2) : '';
+    }
+    const cardTaxable = parseFloat(taxableInput.value) || 0;
+    const mode = taxModeSelect.value;
+    let cardIgst = 0, cardCgst = 0, cardSgst = 0;
+
+    if (mode === '18_intra' || mode === 'cgst9_sgst9') {
+      cardCgst = cardTaxable * 0.09;
+      cardSgst = cardTaxable * 0.09;
+    } else if (mode === '18_inter' || mode === 'igst18') {
+      cardIgst = cardTaxable * 0.18;
+    } else if (mode === '9_intra') {
+      cardCgst = cardTaxable * 0.045;
+      cardSgst = cardTaxable * 0.045;
+    } else if (mode === '9_inter') {
+      cardIgst = cardTaxable * 0.09;
+    } else if (mode === '12_intra') {
+      cardCgst = cardTaxable * 0.06;
+      cardSgst = cardTaxable * 0.06;
+    } else if (mode === '12_inter') {
+      cardIgst = cardTaxable * 0.12;
+    } else if (mode === '5_intra') {
+      cardCgst = cardTaxable * 0.025;
+      cardSgst = cardTaxable * 0.025;
+    } else if (mode === '5_inter') {
+      cardIgst = cardTaxable * 0.05;
+    } else if (mode === '28_intra') {
+      cardCgst = cardTaxable * 0.14;
+      cardSgst = cardTaxable * 0.14;
+    } else if (mode === '28_inter') {
+      cardIgst = cardTaxable * 0.28;
+    } else if (mode === '0') {
+      cardIgst = 0;
+      cardCgst = 0;
+      cardSgst = 0;
+    }
+
+    if (mode !== 'custom') {
+      igstInput.value = cardIgst > 0 ? cardIgst.toFixed(2) : '0.00';
+      cgstInput.value = cardCgst > 0 ? cardCgst.toFixed(2) : '0.00';
+      sgstInput.value = cardSgst > 0 ? cardSgst.toFixed(2) : '0.00';
+    }
+
+    calculateIGRForm();
+  }
+
+  matInput.addEventListener('input', calculateCardTax);
+  taxableInput.addEventListener('input', calculateCardTax);
+  taxModeSelect.addEventListener('change', calculateCardTax);
+  igstInput.addEventListener('input', calculateIGRForm);
+  cgstInput.addEventListener('input', calculateIGRForm);
+  sgstInput.addEventListener('input', calculateIGRForm);
+
+  container.appendChild(card);
+  if (matVal !== '' || taxableVal !== '') {
+    calculateCardTax();
+  }
+}
+
+function renumberIGRCards() {
+  const container = document.getElementById('igr-descriptions-container');
+  if (!container) return;
+  container.querySelectorAll('.igr-item-card').forEach((c, idx) => {
+    const t = c.querySelector('.igr-item-card-title');
+    if (t) t.textContent = `📌 Description Item #${idx + 1}`;
+  });
+}
+
+function getIGRItemsData() {
+  const container = document.getElementById('igr-descriptions-container');
+  if (!container) return [];
+  const cards = container.querySelectorAll('.igr-item-card');
+  const items = [];
+  cards.forEach(card => {
+    const desc = card.querySelector('.igr-item-desc')?.value.trim() || '';
+    const matVal = parseFloat(card.querySelector('.igr-item-mat')?.value) || 0;
+    const taxableVal = parseFloat(card.querySelector('.igr-item-taxable')?.value) || matVal;
+    const taxMode = card.querySelector('.igr-item-tax-mode')?.value || '18_intra';
+    const igst = parseFloat(card.querySelector('.igr-item-igst')?.value) || 0;
+    const cgst = parseFloat(card.querySelector('.igr-item-cgst')?.value) || 0;
+    const sgst = parseFloat(card.querySelector('.igr-item-sgst')?.value) || 0;
+
+    if (desc || matVal > 0) {
+      items.push({
+        description: desc,
+        material_value: matVal,
+        taxable_value: taxableVal,
+        tax_mode: taxMode,
+        igst,
+        cgst,
+        sgst
+      });
+    }
+  });
+  return items;
+}
+
 function resetIGRForm() {
   editingIGRId = null;
   const title = document.getElementById('igr-modal-title');
@@ -1141,12 +1359,17 @@ function resetIGRForm() {
   document.getElementById('igr-no').value = '';
   document.getElementById('igr-invoice-no-date').value = '';
   document.getElementById('igr-supplier-name').value = '';
-  document.getElementById('igr-description').value = '';
+
+  const container = document.getElementById('igr-descriptions-container');
+  if (container) {
+    container.innerHTML = '';
+    addIGRItemRow({});
+  }
+
   document.getElementById('igr-material-value').value = '';
   document.getElementById('igr-transport').value = '';
   document.getElementById('igr-labour-charges').value = '';
   document.getElementById('igr-taxable-value').value = '';
-  document.getElementById('igr-tax-mode').value = 'igst18';
   document.getElementById('igr-igst').value = '';
   document.getElementById('igr-cgst').value = '';
   document.getElementById('igr-sgst').value = '';
@@ -1154,46 +1377,99 @@ function resetIGRForm() {
 }
 
 function calculateIGRForm() {
-  const mat = parseFloat(document.getElementById('igr-material-value').value) || 0;
-  const tr = parseFloat(document.getElementById('igr-transport').value) || 0;
-  const lab = parseFloat(document.getElementById('igr-labour-charges').value) || 0;
+  const container = document.getElementById('igr-descriptions-container');
+  let totalMat = 0;
+  let totalItemsIgst = 0;
+  let totalItemsCgst = 0;
+  let totalItemsSgst = 0;
 
+  if (container) {
+    const cards = container.querySelectorAll('.igr-item-card');
+    cards.forEach(card => {
+      const mat = parseFloat(card.querySelector('.igr-item-mat')?.value) || 0;
+      const igst = parseFloat(card.querySelector('.igr-item-igst')?.value) || 0;
+      const cgst = parseFloat(card.querySelector('.igr-item-cgst')?.value) || 0;
+      const sgst = parseFloat(card.querySelector('.igr-item-sgst')?.value) || 0;
+
+      totalMat += mat;
+      totalItemsIgst += igst;
+      totalItemsCgst += cgst;
+      totalItemsSgst += sgst;
+    });
+  }
+
+  const matEl = document.getElementById('igr-material-value');
+  if (matEl) matEl.value = totalMat > 0 ? totalMat.toFixed(2) : '0.00';
+
+  const tr = parseFloat(document.getElementById('igr-transport')?.value) || 0;
+  const lab = parseFloat(document.getElementById('igr-labour-charges')?.value) || 0;
+
+  // Overall Taxable Value = Total Material + Transport + Labour
   const taxableEl = document.getElementById('igr-taxable-value');
-  let taxable = mat + tr + lab;
-
-  if (taxableEl.value !== '' && document.activeElement === taxableEl) {
-    taxable = parseFloat(taxableEl.value) || 0;
-  } else {
-    taxableEl.value = taxable > 0 ? taxable.toFixed(2) : '';
+  const overallTaxable = totalMat + tr + lab;
+  if (taxableEl && document.activeElement !== taxableEl) {
+    taxableEl.value = overallTaxable > 0 ? overallTaxable.toFixed(2) : '0.00';
   }
 
-  const taxMode = document.getElementById('igr-tax-mode').value;
-  let igst = 0, cgst = 0, sgst = 0;
+  // Calculate tax on transport & labour based on first item's tax mode
+  const firstCard = container?.querySelector('.igr-item-card');
+  const firstTaxMode = firstCard?.querySelector('.igr-item-tax-mode')?.value || '18_intra';
+  let extraIgst = 0, extraCgst = 0, extraSgst = 0;
+  const extraCharges = tr + lab;
 
-  if (taxMode === 'igst18') {
-    igst = taxable * 0.18;
-    document.getElementById('igr-igst').value = igst > 0 ? igst.toFixed(2) : '0.00';
-    document.getElementById('igr-cgst').value = '0.00';
-    document.getElementById('igr-sgst').value = '0.00';
-  } else if (taxMode === 'cgst9_sgst9') {
-    cgst = taxable * 0.09;
-    sgst = taxable * 0.09;
-    document.getElementById('igr-igst').value = '0.00';
-    document.getElementById('igr-cgst').value = cgst > 0 ? cgst.toFixed(2) : '0.00';
-    document.getElementById('igr-sgst').value = sgst > 0 ? sgst.toFixed(2) : '0.00';
+  if (extraCharges > 0) {
+    if (firstTaxMode === '18_intra' || firstTaxMode === 'cgst9_sgst9') {
+      extraCgst = extraCharges * 0.09;
+      extraSgst = extraCharges * 0.09;
+    } else if (firstTaxMode === '18_inter' || firstTaxMode === 'igst18') {
+      extraIgst = extraCharges * 0.18;
+    } else if (firstTaxMode === '9_intra') {
+      extraCgst = extraCharges * 0.045;
+      extraSgst = extraCharges * 0.045;
+    } else if (firstTaxMode === '9_inter') {
+      extraIgst = extraCharges * 0.09;
+    } else if (firstTaxMode === '12_intra') {
+      extraCgst = extraCharges * 0.06;
+      extraSgst = extraCharges * 0.06;
+    } else if (firstTaxMode === '12_inter') {
+      extraIgst = extraCharges * 0.12;
+    } else if (firstTaxMode === '5_intra') {
+      extraCgst = extraCharges * 0.025;
+      extraSgst = extraCharges * 0.025;
+    } else if (firstTaxMode === '5_inter') {
+      extraIgst = extraCharges * 0.05;
+    } else if (firstTaxMode === '28_intra') {
+      extraCgst = extraCharges * 0.14;
+      extraSgst = extraCharges * 0.14;
+    } else if (firstTaxMode === '28_inter') {
+      extraIgst = extraCharges * 0.28;
+    }
   }
+
+  const finalIgst = totalItemsIgst + extraIgst;
+  const finalCgst = totalItemsCgst + extraCgst;
+  const finalSgst = totalItemsSgst + extraSgst;
+
+  const igstEl = document.getElementById('igr-igst');
+  const cgstEl = document.getElementById('igr-cgst');
+  const sgstEl = document.getElementById('igr-sgst');
+
+  if (igstEl && document.activeElement !== igstEl) igstEl.value = finalIgst > 0 ? finalIgst.toFixed(2) : '0.00';
+  if (cgstEl && document.activeElement !== cgstEl) cgstEl.value = finalCgst > 0 ? finalCgst.toFixed(2) : '0.00';
+  if (sgstEl && document.activeElement !== sgstEl) sgstEl.value = finalSgst > 0 ? finalSgst.toFixed(2) : '0.00';
 
   calculateIGRTotalOnly();
 }
 
 function calculateIGRTotalOnly() {
-  const taxable = parseFloat(document.getElementById('igr-taxable-value').value) || 0;
-  const igst = parseFloat(document.getElementById('igr-igst').value) || 0;
-  const cgst = parseFloat(document.getElementById('igr-cgst').value) || 0;
-  const sgst = parseFloat(document.getElementById('igr-sgst').value) || 0;
+  const taxable = parseFloat(document.getElementById('igr-taxable-value')?.value) || 0;
+  const igst = parseFloat(document.getElementById('igr-igst')?.value) || 0;
+  const cgst = parseFloat(document.getElementById('igr-cgst')?.value) || 0;
+  const sgst = parseFloat(document.getElementById('igr-sgst')?.value) || 0;
 
   const total = taxable + igst + cgst + sgst;
-  document.getElementById('igr-invoice-value').value = total > 0 ? total.toFixed(2) : '';
+  const totalEl = document.getElementById('igr-invoice-value');
+  if (totalEl) totalEl.value = total > 0 ? total.toFixed(2) : '0.00';
 }
 
 function setElValue(id, val) {
@@ -2164,6 +2440,20 @@ function renderBPRActionsHtml(item) {
 }
 
 // ─── IGR CRUD ─────────────────────────────────────────────────────────────
+function renderIGRDescriptionsHtml(item) {
+  if (Array.isArray(item.items) && item.items.length > 0) {
+    if (item.items.length === 1) {
+      return escapeHtml(item.items[0].description || item.description || '—');
+    }
+    return item.items.map((it, i) => `
+      <div style="font-size:0.83rem; margin-bottom:3px; line-height:1.35;">
+        <span style="color:#64748b; font-weight:700;">${i + 1}.</span> ${escapeHtml(it.description || '—')} 
+        ${it.material_value ? `<span style="color:var(--accent); font-weight:600; font-size:0.75rem;">(₹${Number(it.material_value).toLocaleString('en-IN', { minimumFractionDigits: 2 })})</span>` : ''}
+      </div>
+    `).join('');
+  }
+  return escapeHtml(item.description || '—');
+}
 
 async function loadIGREntries(silent = false) {
   const tbody = document.getElementById('igr-table-body');
@@ -2226,7 +2516,7 @@ async function loadIGREntries(silent = false) {
         <td style="font-weight:600; color:var(--accent);">${escapeHtml(item.igr_no || '—')}</td>
         <td>${escapeHtml(item.invoice_no_date || '—')}</td>
         <td><strong>${escapeHtml(item.supplier_name || '—')}</strong></td>
-        <td>${escapeHtml(item.description || '—')}</td>
+        <td>${renderIGRDescriptionsHtml(item)}</td>
         <td>₹${item.material_value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         <td>₹${item.transport.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         <td>₹${item.labour_charges.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
@@ -2253,18 +2543,47 @@ function openEditIGRModal(id) {
   const title = document.getElementById('igr-modal-title');
   const saveBtn = document.getElementById('save-igr-btn');
 
-  if (title) title.textContent = `Edit IGR Entry (#${item.sl_no})`;
+  if (title) title.textContent = `Edit IGR Entry (#${item.sl_no || item.id})`;
   if (saveBtn) saveBtn.textContent = 'Update IGR Entry';
 
   const slPreview = document.getElementById('igr-sl-no-preview');
-  if (slPreview) slPreview.value = `#${item.sl_no}`;
+  if (slPreview) slPreview.value = `#${item.sl_no || item.id}`;
 
   document.getElementById('igr-date').value = item.date ? item.date.split('T')[0] : '';
   document.getElementById('igr-month-preview').value = item.month || getRealTimeMonth(item.date);
   document.getElementById('igr-no').value = item.igr_no || '';
   document.getElementById('igr-invoice-no-date').value = item.invoice_no_date || '';
   document.getElementById('igr-supplier-name').value = item.supplier_name || '';
-  document.getElementById('igr-description').value = item.description || '';
+
+  // Populate dynamic descriptions
+  const container = document.getElementById('igr-descriptions-container');
+  if (container) {
+    container.innerHTML = '';
+    if (Array.isArray(item.items) && item.items.length > 0) {
+      item.items.forEach(it => {
+        addIGRItemRow({
+          description: it.description || '',
+          material_value: it.material_value !== undefined ? it.material_value : '',
+          taxable_value: it.taxable_value !== undefined ? it.taxable_value : it.material_value,
+          tax_mode: it.tax_mode || item.tax_mode || '18_intra',
+          igst: it.igst,
+          cgst: it.cgst,
+          sgst: it.sgst
+        });
+      });
+    } else {
+      addIGRItemRow({
+        description: item.description || '',
+        material_value: item.material_value !== undefined ? item.material_value : '',
+        taxable_value: item.taxable_value !== undefined ? item.taxable_value : item.material_value,
+        tax_mode: item.tax_mode || '18_intra',
+        igst: item.igst,
+        cgst: item.cgst,
+        sgst: item.sgst
+      });
+    }
+  }
+
   document.getElementById('igr-material-value').value = item.material_value || '';
   document.getElementById('igr-transport').value = item.transport || '';
   document.getElementById('igr-labour-charges').value = item.labour_charges || '';
@@ -2296,17 +2615,33 @@ async function submitIGREntry() {
     return;
   }
 
+  const items = getIGRItemsData();
+  const combinedDesc = items.map(x => x.description).filter(Boolean).join(', ') || document.querySelector('.igr-item-desc')?.value.trim() || '';
+  const totalMat = items.reduce((sum, x) => sum + (parseFloat(x.material_value) || 0), 0);
+
+  const dominantTaxMode = items[0]?.tax_mode || '18_intra';
+  let taxRateVal = 0.18;
+  if (dominantTaxMode.startsWith('18_') || dominantTaxMode === 'igst18') taxRateVal = 0.18;
+  else if (dominantTaxMode.startsWith('9_')) taxRateVal = 0.09;
+  else if (dominantTaxMode.startsWith('12_')) taxRateVal = 0.12;
+  else if (dominantTaxMode.startsWith('5_')) taxRateVal = 0.05;
+  else if (dominantTaxMode.startsWith('28_')) taxRateVal = 0.28;
+  else if (dominantTaxMode === '0') taxRateVal = 0;
+  else if (dominantTaxMode === 'custom') taxRateVal = 0;
+
   const payload = {
     date,
     igr_no: igr_no || '—',
     invoice_no_date: document.getElementById('igr-invoice-no-date').value.trim(),
     supplier_name: supplier_name || '—',
-    description: document.getElementById('igr-description').value.trim(),
-    material_value: parseFloat(document.getElementById('igr-material-value').value) || 0,
+    description: combinedDesc,
+    items,
+    tax_mode: dominantTaxMode,
+    material_value: totalMat,
     transport: parseFloat(document.getElementById('igr-transport').value) || 0,
     labour_charges: parseFloat(document.getElementById('igr-labour-charges').value) || 0,
     taxable_value: parseFloat(document.getElementById('igr-taxable-value').value) || 0,
-    taxable_rate: document.getElementById('igr-tax-mode').value === 'custom' ? 0 : 0.18,
+    taxable_rate: taxRateVal,
     igst: parseFloat(document.getElementById('igr-igst').value) || 0,
     cgst: parseFloat(document.getElementById('igr-cgst').value) || 0,
     sgst: parseFloat(document.getElementById('igr-sgst').value) || 0,

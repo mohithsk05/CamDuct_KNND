@@ -782,16 +782,21 @@
         </div>
       </div>
 
-      <div class="form-group">
-        <label class="form-label">Description</label>
-        <input class="form-input" type="text" id="igr-description" placeholder="e.g. Supreme 9mm - 528 Sqm">
+      <!-- Section: Descriptions & Material Values -->
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 14px; border-radius:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <label class="form-label" style="font-weight:700; color:#334155; margin:0;">📦 Description &amp; Material Breakdown *</label>
+          <button type="button" class="btn btn-outline btn-sm" id="igr-add-desc-btn" style="font-weight:700; color:var(--accent); border-color:var(--accent); padding:3px 10px; font-size:0.78rem; display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+            ➕ Add Description
+          </button>
+        </div>
+        <div id="igr-descriptions-container" style="display:flex; flex-direction:column; gap:12px;">
+          <!-- Dynamic Description Cards -->
+        </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Material Value (₹)</label>
-          <input class="form-input igr-calc-trigger" type="number" step="0.01" id="igr-material-value" placeholder="0.00">
-        </div>
+      <!-- Section: Transport & Labour Charges -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
         <div class="form-group">
           <label class="form-label">Transport (₹)</label>
           <input class="form-input igr-calc-trigger" type="number" step="0.01" id="igr-transport" placeholder="0.00">
@@ -802,39 +807,35 @@
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Taxable Value (₹)</label>
-          <input class="form-input igr-calc-trigger" type="number" step="0.01" id="igr-taxable-value" placeholder="0.00">
+      <!-- Section: Invoicing Summary Breakdown -->
+      <div style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:12px 14px;">
+        <div style="font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px;">💰 Total Invoice Calculation</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; margin-bottom:10px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:0.72rem; color:#64748b;">Total Material (₹)</label>
+            <input class="form-input" type="number" step="0.01" id="igr-material-value" placeholder="0.00" readonly style="background:#ffffff; font-weight:600;">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:0.72rem; color:#64748b;">Total Taxable (₹)</label>
+            <input class="form-input igr-calc-trigger" type="number" step="0.01" id="igr-taxable-value" placeholder="0.00" style="background:#ffffff; font-weight:600;">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:0.72rem; color:#64748b;">Total IGST (₹)</label>
+            <input class="form-input igr-val-trigger" type="number" step="0.01" id="igr-igst" placeholder="0.00" style="background:#ffffff;">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-size:0.72rem; color:#64748b;">Total CGST / SGST (₹)</label>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+              <input class="form-input igr-val-trigger" type="number" step="0.01" id="igr-cgst" placeholder="CGST" style="background:#ffffff; padding:6px 4px; font-size:0.8rem;" title="CGST">
+              <input class="form-input igr-val-trigger" type="number" step="0.01" id="igr-sgst" placeholder="SGST" style="background:#ffffff; padding:6px 4px; font-size:0.8rem;" title="SGST">
+            </div>
+          </div>
         </div>
-        <div class="form-group">
-          <label class="form-label">Tax Mode</label>
-          <select class="form-select" id="igr-tax-mode">
-            <option value="igst18">IGST @ 18%</option>
-            <option value="cgst9_sgst9">CGST @ 9% + SGST @ 9%</option>
-            <option value="custom">Custom / Exempted</option>
-          </select>
-        </div>
-      </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">IGST (₹)</label>
-          <input class="form-input igr-val-trigger" type="number" step="0.01" id="igr-igst" placeholder="0.00">
+        <div class="form-group" style="margin:0;">
+          <label class="form-label" style="font-weight:700; color:#1e293b;">Total Invoice Value (₹)</label>
+          <input class="form-input" type="number" step="0.01" id="igr-invoice-value" placeholder="0.00" style="font-weight:700; font-size:1.05rem; color:var(--accent); background:#ffffff;">
         </div>
-        <div class="form-group">
-          <label class="form-label">CGST (₹)</label>
-          <input class="form-input igr-val-trigger" type="number" step="0.01" id="igr-cgst" placeholder="0.00">
-        </div>
-        <div class="form-group">
-          <label class="form-label">SGST (₹)</label>
-          <input class="form-input igr-val-trigger" type="number" step="0.01" id="igr-sgst" placeholder="0.00">
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">Total Invoice Value (₹)</label>
-        <input class="form-input" type="number" step="0.01" id="igr-invoice-value" placeholder="0.00" style="font-weight:700; color:var(--accent);">
       </div>
 
     </div>
