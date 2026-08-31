@@ -1892,6 +1892,157 @@ router.put('/materials/:category/:id', auth, (req, res) => {
   }
 });
 
+// POST /api/purchase/materials/:category — Add a new material item
+router.post('/materials/:category', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const role = (req.user ? (req.user.role || '') : '').toLowerCase();
+    if (role === 'admin' || role === 'manager') {
+      return res.status(403).json({ error: 'Only Purchase Department can add new materials. Admin and Manager have view-only access.' });
+    }
+
+    const branch = (req.query.branch || req.body.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
+    const { category } = req.params;
+    const { name, purchased_unit, consumed_unit, displayed_unit, qty, uom, make } = req.body;
+
+    const validCategories = ['raw_materials', 'consumable_items', 'electric_materials', 'tools'];
+    if (!validCategories.includes(category)) {
+      return res.status(400).json({ error: `Invalid materials category: ${category}` });
+    }
+
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ error: 'Material name or description is required' });
+    }
+
+    const trimmedName = String(name).trim();
+    const branchMaterials = getBranchMaterials(branch);
+    if (!branchMaterials || !branchMaterials[category]) {
+      return res.status(404).json({ error: `Materials category ${category} not found for branch ${branch}` });
+    }
+
+    const items = branchMaterials[category];
+    const existing = items.find(i => i.name && i.name.toLowerCase() === trimmedName.toLowerCase());
+    if (existing) {
+      return res.status(400).json({ error: `A material with name "${trimmedName}" already exists in this category.` });
+    }
+
+    const maxId = items.reduce((max, i) => Math.max(max, parseInt(i.id) || 0), 0);
+    const newId = maxId + 1;
+    const userName = req.user ? (req.user.full_name || req.user.username || 'Purchase Dept') : 'Purchase Dept';
+    const nowIso = new Date().toISOString();
+
+    let newItem;
+
+    if (category === 'raw_materials') {
+      newItem = {
+        id: newId,
+        name: trimmedName,
+        purchased_unit: (purchased_unit && String(purchased_unit).trim()) || "Kg's",
+        consumed_unit: (consumed_unit && String(consumed_unit).trim()) || "Sqmt",
+        displayed_unit: (displayed_unit && String(displayed_unit).trim()) || "Kg's"
+      };
+
+      // Add to both branches for global raw material registry consistency
+      ['maalur', 'haryana'].forEach(b => {
+        if (db.data.purchase_materials && db.data.purchase_materials[b] && Array.isArray(db.data.purchase_materials[b].raw_materials)) {
+          const existsInB = db.data.purchase_materials[b].raw_materials.some(i => i.name && i.name.toLowerCase() === trimmedName.toLowerCase());
+          if (!existsInB) {
+            const bMaxId = db.data.purchase_materials[b].raw_materials.reduce((max, i) => Math.max(max, parseInt(i.id) || 0), 0);
+            db.data.purchase_materials[b].raw_materials.push({
+              ...newItem,
+              id: bMaxId + 1
+            });
+          }
+        }
+      });
+    } else {
+      const parsedQty = parseFloat(qty);
+      newItem = {
+        id: newId,
+        name: trimmedName,
+        make: make ? String(make).trim() : '',
+        qty: isNaN(parsedQty) || parsedQty < 0 ? 0 : parsedQty,
+        uom: (uom && String(uom).trim()) || 'NOS',
+        created_at: nowIso,
+        created_by: userName,
+        updated_at: nowIso,
+        updated_by: userName
+      };
+
+      items.push(newItem);
+
+      // Keep items list synced across both branch stores
+      const otherBranch = branch === 'maalur' ? 'haryana' : 'maalur';
+      if (db.data.purchase_materials && db.data.purchase_materials[otherBranch] && Array.isArray(db.data.purchase_materials[otherBranch][category])) {
+        const otherItems = db.data.purchase_materials[otherBranch][category];
+        const existsInOther = otherItems.some(i => i.name && i.name.toLowerCase() === trimmedName.toLowerCase());
+        if (!existsInOther) {
+          const otherMaxId = otherItems.reduce((max, i) => Math.max(max, parseInt(i.id) || 0), 0);
+          otherItems.push({
+            id: otherMaxId + 1,
+            name: trimmedName,
+            make: make ? String(make).trim() : '',
+            qty: 0,
+            uom: newItem.uom,
+            created_at: nowIso,
+            created_by: userName
+          });
+        }
+      }
+    }
+
+    db.saveData();
+
+    // Create notifications for Admin and Manager with branch info
+    const categoryDisplayNames = {
+      raw_materials: 'Raw Material',
+      consumable_items: 'Consumable Item',
+      electric_materials: 'Electrical Material',
+      tools: 'Tool'
+    };
+    const categoryName = categoryDisplayNames[category] || category.replace('_', ' ');
+    const notifMsg = `[New Material Added (${branch.toUpperCase()})] ${userName} added new ${categoryName}: "${trimmedName}"`;
+
+    if (!db.data.notifications) db.data.notifications = [];
+    if (!db.data.autoInc) db.data.autoInc = {};
+    if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
+
+    const senderId = req.user ? (req.user.id || req.user.username || 1) : 1;
+
+    // 1. Notify Admin
+    db.data.notifications.push({
+      id: db.data.autoInc.notifications++,
+      role: 'admin',
+      branch: null,
+      type: 'materials_update',
+      message: notifMsg,
+      sender_id: senderId,
+      sender_name: userName,
+      is_read: 0,
+      created_at: nowIso
+    });
+
+    // 2. Notify Branch Manager
+    db.data.notifications.push({
+      id: db.data.autoInc.notifications++,
+      role: 'manager',
+      branch: branch,
+      type: 'materials_update',
+      message: notifMsg,
+      sender_id: senderId,
+      sender_name: userName,
+      is_read: 0,
+      created_at: nowIso
+    });
+
+    db.saveData();
+    res.json({ success: true, message: `New ${categoryName} added successfully`, item: newItem, branch });
+  } catch (err) {
+    console.error('Error adding material:', err);
+    res.status(500).json({ error: 'Failed to add material: ' + err.message });
+  }
+});
+
 // POST /api/purchase/materials/enquiry — Save a new rate enquiry
 router.post('/materials/enquiry', auth, (req, res) => {
   try {

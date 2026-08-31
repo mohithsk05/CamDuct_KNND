@@ -3839,7 +3839,24 @@ async function loadMaterialsData(silent = false) {
   }
 }
 
+function updateMaterialsActionVisibility() {
+  const isPurchase = isPurchaseUserRole();
+  const addButtons = [
+    document.getElementById('btn-add-raw-material'),
+    document.getElementById('btn-add-consumable-item'),
+    document.getElementById('btn-add-electric-material'),
+    document.getElementById('btn-add-tools')
+  ];
+
+  addButtons.forEach(btn => {
+    if (btn) {
+      btn.style.display = isPurchase ? 'inline-flex' : 'none';
+    }
+  });
+}
+
 function renderAllMaterialsTables() {
+  updateMaterialsActionVisibility();
   renderRawMaterialsTable();
   renderConsumableItemsTable();
   renderElectricMaterialsTable();
@@ -3979,6 +3996,35 @@ function setupMaterialsSubTabs() {
       }
     });
   });
+
+  // Setup Add New Material Button Listeners
+  document.getElementById('btn-add-raw-material')?.addEventListener('click', () => openAddMaterialModal('raw_materials'));
+  document.getElementById('btn-add-consumable-item')?.addEventListener('click', () => openAddMaterialModal('consumable_items'));
+  document.getElementById('btn-add-electric-material')?.addEventListener('click', () => openAddMaterialModal('electric_materials'));
+  document.getElementById('btn-add-tools')?.addEventListener('click', () => openAddMaterialModal('tools'));
+
+  // Setup Add Material Modal listeners
+  const closeAddMatModalBtn = document.getElementById('close-add-material-modal');
+  const cancelAddMatModalBtn = document.getElementById('cancel-add-material-modal');
+  const saveAddMatModalBtn = document.getElementById('save-add-material-btn');
+  const addMatModalBackdrop = document.getElementById('modal-add-material');
+
+  if (closeAddMatModalBtn) {
+    closeAddMatModalBtn.addEventListener('click', () => addMatModalBackdrop && addMatModalBackdrop.classList.add('hidden'));
+  }
+  if (cancelAddMatModalBtn) {
+    cancelAddMatModalBtn.addEventListener('click', () => addMatModalBackdrop && addMatModalBackdrop.classList.add('hidden'));
+  }
+  if (saveAddMatModalBtn) {
+    saveAddMatModalBtn.addEventListener('click', saveAddMaterial);
+  }
+  if (addMatModalBackdrop) {
+    addMatModalBackdrop.addEventListener('click', (e) => {
+      if (e.target === addMatModalBackdrop) {
+        addMatModalBackdrop.classList.add('hidden');
+      }
+    });
+  }
 
   // Setup Excel Download listeners for Materials subtabs
   document.getElementById('export-raw-materials-excel-btn')?.addEventListener('click', () => exportMaterialSubTabToExcel('raw_materials'));
@@ -4371,6 +4417,167 @@ async function saveMaterialUpdate() {
     showToast('Failed to save material update: ' + err.message, 'error');
   }
 }
+
+function openAddMaterialModal(category) {
+  if (!isPurchaseUserRole()) {
+    showToast('Only Purchase Department can add new materials. Admin and Manager have view-only access.', 'warning');
+    return;
+  }
+
+  const modal = document.getElementById('modal-add-material');
+  if (!modal) return;
+
+  const categoryInput = document.getElementById('add-material-category');
+  const modalTitle = document.getElementById('add-material-modal-title');
+  const modalIcon = document.getElementById('add-material-modal-icon');
+  const nameLabel = document.getElementById('add-material-name-label');
+  const nameInput = document.getElementById('add-material-name');
+  const rawFields = document.getElementById('add-raw-material-fields');
+  const standardFields = document.getElementById('add-standard-material-fields');
+
+  const rawPurchased = document.getElementById('add-raw-purchased-unit');
+  const rawConsumed = document.getElementById('add-raw-consumed-unit');
+  const rawDisplayed = document.getElementById('add-raw-displayed-unit');
+  const stdQty = document.getElementById('add-material-qty');
+  const stdUom = document.getElementById('add-material-uom');
+
+  if (categoryInput) categoryInput.value = category;
+  if (nameInput) {
+    nameInput.value = '';
+  }
+  if (stdQty) stdQty.value = '0';
+
+  const allUnits = getAllSystemUnits();
+
+  function populateUnitSelect(selectEl, defaultVal) {
+    if (!selectEl) return;
+    selectEl.innerHTML = '';
+    allUnits.forEach(u => {
+      const opt = document.createElement('option');
+      opt.value = u;
+      opt.textContent = u;
+      if (u.toLowerCase() === defaultVal.toLowerCase()) opt.selected = true;
+      selectEl.appendChild(opt);
+    });
+  }
+
+  const categoryConfig = {
+    raw_materials: {
+      title: 'Add New Raw Material',
+      icon: '📥',
+      label: 'Raw Material Name / Specification *',
+      placeholder: 'e.g. 120gsm 28G or SS 14G'
+    },
+    consumable_items: {
+      title: 'Add New Consumable Item',
+      icon: '🧰',
+      label: 'Consumable Item Description *',
+      placeholder: 'e.g. Drilling Bit (14MM) or Cutting Wheel 4"'
+    },
+    electric_materials: {
+      title: 'Add New Electrical Material',
+      icon: '⚡',
+      label: 'Electrical Item Description *',
+      placeholder: 'e.g. 2.5 Sqmm Copper Wire (Red) or 32A MCB'
+    },
+    tools: {
+      title: 'Add New Tool',
+      icon: '🛠️',
+      label: 'Tool Description / Asset Name *',
+      placeholder: 'e.g. Heavy Duty Spanner 19mm or Rivet Gun'
+    }
+  };
+
+  const config = categoryConfig[category] || categoryConfig.raw_materials;
+  if (modalTitle) modalTitle.textContent = config.title;
+  if (modalIcon) modalIcon.textContent = config.icon;
+  if (nameLabel) nameLabel.textContent = config.label;
+  if (nameInput) nameInput.placeholder = config.placeholder;
+
+  if (category === 'raw_materials') {
+    if (rawFields) rawFields.classList.remove('hidden');
+    if (standardFields) standardFields.classList.add('hidden');
+    populateUnitSelect(rawPurchased, "Kg's");
+    populateUnitSelect(rawConsumed, 'Sqmt');
+    populateUnitSelect(rawDisplayed, "Kg's");
+  } else {
+    if (rawFields) rawFields.classList.add('hidden');
+    if (standardFields) standardFields.classList.remove('hidden');
+    populateUnitSelect(stdUom, 'NOS');
+  }
+
+  modal.classList.remove('hidden');
+  setTimeout(() => nameInput?.focus(), 50);
+}
+
+async function saveAddMaterial() {
+  const category = document.getElementById('add-material-category')?.value;
+  const nameInput = document.getElementById('add-material-name');
+  const name = nameInput ? nameInput.value.trim() : '';
+
+  if (!category) return;
+  if (!name) {
+    showToast('Please enter a material name or description', 'warning');
+    nameInput?.focus();
+    return;
+  }
+
+  // Check if item already exists locally
+  const currentList = materialsData[category] || [];
+  if (currentList.some(item => item.name && item.name.toLowerCase() === name.toLowerCase())) {
+    showToast(`An item named "${name}" already exists in this category`, 'warning');
+    return;
+  }
+
+  let payload = { name, branch: currentBranch };
+
+  if (category === 'raw_materials') {
+    payload.purchased_unit = document.getElementById('add-raw-purchased-unit')?.value || "Kg's";
+    payload.consumed_unit = document.getElementById('add-raw-consumed-unit')?.value || "Sqmt";
+    payload.displayed_unit = document.getElementById('add-raw-displayed-unit')?.value || "Kg's";
+  } else {
+    const qtyVal = parseFloat(document.getElementById('add-material-qty')?.value);
+    payload.qty = isNaN(qtyVal) || qtyVal < 0 ? 0 : qtyVal;
+    payload.uom = document.getElementById('add-material-uom')?.value || 'NOS';
+  }
+
+  try {
+    const res = await apiFetch(`/purchase/materials/${category}?branch=${currentBranch}`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+
+    if (res && res.ok) {
+      const data = await res.json();
+      if (data && data.success && data.item) {
+        if (!materialsData[category]) materialsData[category] = [];
+        materialsData[category].push(data.item);
+
+        if (category === 'raw_materials') {
+          if (!customRawMaterials.includes(name)) {
+            customRawMaterials.push(name);
+            localStorage.setItem('custom_raw_materials_list', JSON.stringify(customRawMaterials));
+          }
+        }
+
+        renderAllMaterialsTables();
+        const modal = document.getElementById('modal-add-material');
+        if (modal) modal.classList.add('hidden');
+        showToast(data.message || `Added "${name}" successfully!`, 'success');
+        return;
+      }
+    }
+
+    const errData = res ? await res.json().catch(() => ({})) : {};
+    showToast(errData.error || 'Failed to add material item', 'error');
+  } catch (err) {
+    console.error('Error adding material item:', err);
+    showToast('Failed to add material: ' + err.message, 'error');
+  }
+}
+
+window.openAddMaterialModal = openAddMaterialModal;
+window.saveAddMaterial = saveAddMaterial;
 
 function openKnowRateModal(materialName) {
   const matNameInput = document.getElementById('know-rate-material-name');

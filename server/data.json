@@ -490,38 +490,6 @@
   ],
   "notifications": [
     {
-      "id": 231,
-      "sender_id": 2,
-      "sender_name": "Admin / Owner",
-      "target_user_id": null,
-      "target_user_name": "Purchase",
-      "role": "purchase",
-      "dept": "purchase",
-      "branch": "maalur",
-      "type": "po_moderation",
-      "entry_type": "po",
-      "entry_id": 7,
-      "message": "🔁 Sent for Revision: PO #PO-007/2026 (HR Precisions) has been revise by Admin",
-      "is_read": 1,
-      "created_at": "2026-08-26T10:00:31.969Z"
-    },
-    {
-      "id": 232,
-      "sender_id": 2,
-      "sender_name": "Admin / Owner",
-      "target_user_id": null,
-      "target_user_name": "Purchase",
-      "role": "purchase",
-      "dept": "purchase",
-      "branch": "maalur",
-      "type": "po_moderation",
-      "entry_type": "po",
-      "entry_id": 7,
-      "message": "❌ Rejected: PO #PO-007/2026 (HR Precisions) has been rejected by Admin",
-      "is_read": 1,
-      "created_at": "2026-08-26T10:05:37.702Z"
-    },
-    {
       "id": 233,
       "sender_id": 6,
       "sender_name": "Purchase - Maalur",
@@ -556,38 +524,6 @@
       "expires_at": "2026-09-02T11:33:28.857Z",
       "is_read": 0,
       "created_at": "2026-08-26T11:33:28.857Z"
-    },
-    {
-      "id": 235,
-      "sender_id": 2,
-      "sender_name": "Admin / Owner",
-      "target_user_id": null,
-      "target_user_name": "Purchase",
-      "role": "purchase",
-      "dept": "purchase",
-      "branch": "maalur",
-      "type": "po_moderation",
-      "entry_type": "po",
-      "entry_id": 8,
-      "message": "🔁 Sent for Revision: PO #PO-008/2026 (Amba Aluminium Pvt Ltd) has been revise by Admin",
-      "is_read": 1,
-      "created_at": "2026-08-27T04:57:44.423Z"
-    },
-    {
-      "id": 236,
-      "sender_id": 2,
-      "sender_name": "Admin / Owner",
-      "target_user_id": null,
-      "target_user_name": "Purchase",
-      "role": "purchase",
-      "dept": "purchase",
-      "branch": "maalur",
-      "type": "po_moderation",
-      "entry_type": "po",
-      "entry_id": 8,
-      "message": "✅ Approved: PO #PO-008/2026 (Amba Aluminium Pvt Ltd) has been approved by Admin",
-      "is_read": 1,
-      "created_at": "2026-08-27T04:58:10.526Z"
     },
     {
       "id": 237,
@@ -698,60 +634,26 @@
       "created_at": "2026-08-27T06:33:46.215Z"
     },
     {
-      "id": 243,
-      "sender_id": 2,
-      "sender_name": "Admin / Owner",
-      "target_user_id": null,
-      "target_user_name": "Purchase Department",
-      "role": "purchase",
-      "dept": "purchase",
-      "branch": "maalur",
-      "type": "purchase_edit_unlocked",
-      "entry_type": "igr",
-      "entry_id": 1,
-      "message": "🔓 Edit Access Granted: Admin approved edit access for IGR Entry #048/23-24 (Supplier: HR Precisions). You can now edit this entry.",
-      "validity": "3day",
-      "expires_at": "2026-08-30T06:34:14.955Z",
-      "is_read": 1,
-      "created_at": "2026-08-27T06:34:14.955Z"
-    },
-    {
-      "id": 244,
-      "sender_id": 2,
-      "sender_name": "Admin / Owner",
-      "target_user_id": null,
-      "target_user_name": "Manager",
-      "role": "manager",
-      "dept": "purchase",
-      "branch": "maalur",
-      "type": "purchase_edit_unlocked",
-      "entry_type": "igr",
-      "entry_id": 1,
-      "message": "🔓 Edit Access Granted: Admin approved edit access for IGR Entry #048/23-24 (Supplier: HR Precisions). You can now edit this entry.",
-      "validity": "3day",
-      "expires_at": "2026-08-30T06:34:14.955Z",
-      "is_read": 0,
-      "created_at": "2026-08-27T06:34:14.955Z"
-    },
-    {
-      "id": 245,
+      "id": 257,
       "role": "admin",
       "branch": null,
-      "type": "planning",
-      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-007 (MAALUR)",
-      "project_id": "13",
+      "type": "materials_update",
+      "message": "[New Material Added (MAALUR)] Purchase - Maalur added new Tool: \"Spanner 25mm\"",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
       "is_read": 0,
-      "created_at": "2026-08-27T07:29:58.000Z"
+      "created_at": "2026-08-31T04:32:55.303Z"
     },
     {
-      "id": 246,
+      "id": 258,
       "role": "manager",
       "branch": "maalur",
-      "type": "planning",
-      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-007 (MAALUR)",
-      "project_id": "13",
+      "type": "materials_update",
+      "message": "[New Material Added (MAALUR)] Purchase - Maalur added new Tool: \"Spanner 25mm\"",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
       "is_read": 0,
-      "created_at": "2026-08-27T07:29:58.005Z"
+      "created_at": "2026-08-31T04:32:55.303Z"
     }
   ],
   "power_grants": [
@@ -775,7 +677,7 @@
   "autoInc": {
     "users": 17,
     "projects": 14,
-    "notifications": 247,
+    "notifications": 259,
     "power_grants": 27,
     "purchase_igr": 6,
     "purchase_bpr": 1,
@@ -3659,6 +3561,17 @@
           "make": "",
           "qty": 0,
           "uom": "NOS"
+        },
+        {
+          "id": 86,
+          "name": "Spanner 25mm",
+          "make": "",
+          "qty": 50,
+          "uom": "NOS",
+          "created_at": "2026-08-31T04:32:55.303Z",
+          "created_by": "Purchase - Maalur",
+          "updated_at": "2026-08-31T04:32:55.303Z",
+          "updated_by": "Purchase - Maalur"
         }
       ]
     },
@@ -5988,6 +5901,15 @@
           "make": "",
           "qty": 0,
           "uom": "NOS"
+        },
+        {
+          "id": 86,
+          "name": "Spanner 25mm",
+          "make": "",
+          "qty": 0,
+          "uom": "NOS",
+          "created_at": "2026-08-31T04:32:55.303Z",
+          "created_by": "Purchase - Maalur"
         }
       ]
     }
