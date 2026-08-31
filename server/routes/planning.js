@@ -354,6 +354,12 @@ router.post('/projects/:id/request-edit', auth, (req, res) => {
   db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('admin', NULL, 'planning', ?, ?)`).run(msg, project.id);
   db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('manager', ?, 'planning', ?, ?)`).run(project.branch, msg, project.id);
 
+  if (field === 'billing') {
+    db.prepare(`UPDATE projects SET billing_edit_requested = 1 WHERE id = ?`).run(project.id);
+  } else if (field === 'insulation') {
+    db.prepare(`UPDATE projects SET insulation_edit_requested = 1 WHERE id = ?`).run(project.id);
+  }
+
   res.json({ success: true, message: 'Edit request sent to Admin' });
 });
 
@@ -365,11 +371,11 @@ router.post('/projects/:id/unlock-edit', auth, (req, res) => {
   if (!project) return res.status(404).json({ error: 'Project not found' });
 
   if (field === 'billing') {
-    db.prepare(`UPDATE projects SET billing_items = NULL, billing_qty = NULL, billing_unit = NULL, billing_rate = NULL, updated_at = datetime('now') WHERE id = ?`).run(project.id);
+    db.prepare(`UPDATE projects SET billing_items = NULL, billing_qty = NULL, billing_unit = NULL, billing_rate = NULL, billing_edit_requested = 0, updated_at = datetime('now') WHERE id = ?`).run(project.id);
   } else if (field === 'insulation') {
-    db.prepare(`UPDATE projects SET insulation_items = NULL, insulation_qty = NULL, insulation_unit = NULL, insulation_rate = NULL, updated_at = datetime('now') WHERE id = ?`).run(project.id);
+    db.prepare(`UPDATE projects SET insulation_items = NULL, insulation_qty = NULL, insulation_unit = NULL, insulation_rate = NULL, insulation_edit_requested = 0, updated_at = datetime('now') WHERE id = ?`).run(project.id);
   } else {
-    db.prepare(`UPDATE projects SET billing_items = NULL, billing_qty = NULL, billing_unit = NULL, billing_rate = NULL, insulation_items = NULL, insulation_qty = NULL, insulation_unit = NULL, insulation_rate = NULL, updated_at = datetime('now') WHERE id = ?`).run(project.id);
+    db.prepare(`UPDATE projects SET billing_items = NULL, billing_qty = NULL, billing_unit = NULL, billing_rate = NULL, billing_edit_requested = 0, insulation_items = NULL, insulation_qty = NULL, insulation_unit = NULL, insulation_rate = NULL, insulation_edit_requested = 0, updated_at = datetime('now') WHERE id = ?`).run(project.id);
   }
 
   db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('planning', ?, 'review', ?, ?)`).run(

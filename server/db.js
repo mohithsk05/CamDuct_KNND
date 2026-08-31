@@ -519,34 +519,50 @@ function executeMutation(sql, args) {
   }
 
   // Projects quantities reset (unlock edit)
-  if (sql.includes('UPDATE projects SET billing_items = NULL, billing_qty = NULL, billing_unit = NULL, billing_rate = NULL, insulation_items = NULL')) {
+  if (sql.includes('UPDATE projects SET billing_items = NULL, billing_qty = NULL, billing_unit = NULL, billing_rate = NULL, billing_edit_requested = 0, insulation_items = NULL')) {
     const id = args[args.length - 1];
     const p = data.projects.find(x => x.id == id);
     if (p) {
-      p.billing_items = null; p.billing_qty = null; p.billing_unit = null; p.billing_rate = null;
-      p.insulation_items = null; p.insulation_qty = null; p.insulation_unit = null; p.insulation_rate = null;
+      p.billing_items = null; p.billing_qty = null; p.billing_unit = null; p.billing_rate = null; p.billing_edit_requested = 0;
+      p.insulation_items = null; p.insulation_qty = null; p.insulation_unit = null; p.insulation_rate = null; p.insulation_edit_requested = 0;
       p.updated_at = now;
     }
     saveData();
     return { changes: 1 };
   }
-  if (sql.includes('UPDATE projects SET billing_items = NULL')) {
+  if (sql.includes('UPDATE projects SET billing_items = NULL, billing_qty = NULL, billing_unit = NULL, billing_rate = NULL, billing_edit_requested = 0')) {
     const id = args[args.length - 1];
     const p = data.projects.find(x => x.id == id);
     if (p) {
-      p.billing_items = null; p.billing_qty = null; p.billing_unit = null; p.billing_rate = null;
+      p.billing_items = null; p.billing_qty = null; p.billing_unit = null; p.billing_rate = null; p.billing_edit_requested = 0;
       p.updated_at = now;
     }
     saveData();
     return { changes: 1 };
   }
-  if (sql.includes('UPDATE projects SET insulation_items = NULL')) {
+  if (sql.includes('UPDATE projects SET insulation_items = NULL, insulation_qty = NULL, insulation_unit = NULL, insulation_rate = NULL, insulation_edit_requested = 0')) {
     const id = args[args.length - 1];
     const p = data.projects.find(x => x.id == id);
     if (p) {
-      p.insulation_items = null; p.insulation_qty = null; p.insulation_unit = null; p.insulation_rate = null;
+      p.insulation_items = null; p.insulation_qty = null; p.insulation_unit = null; p.insulation_rate = null; p.insulation_edit_requested = 0;
       p.updated_at = now;
     }
+    saveData();
+    return { changes: 1 };
+  }
+
+  // Edit request flags
+  if (sql.includes('UPDATE projects SET billing_edit_requested = 1')) {
+    const id = args[args.length - 1];
+    const p = data.projects.find(x => x.id == id);
+    if (p) { p.billing_edit_requested = 1; p.updated_at = now; }
+    saveData();
+    return { changes: 1 };
+  }
+  if (sql.includes('UPDATE projects SET insulation_edit_requested = 1')) {
+    const id = args[args.length - 1];
+    const p = data.projects.find(x => x.id == id);
+    if (p) { p.insulation_edit_requested = 1; p.updated_at = now; }
     saveData();
     return { changes: 1 };
   }

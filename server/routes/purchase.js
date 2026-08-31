@@ -195,6 +195,7 @@ router.post('/igr', auth, (req, res) => {
       igr_no,
       invoice_no_date,
       supplier_name,
+      payment_terms,
       description,
       items,
       tax_mode,
@@ -234,6 +235,7 @@ router.post('/igr', auth, (req, res) => {
       igr_no: igr_no ? String(igr_no).trim() : '',
       invoice_no_date: invoice_no_date ? String(invoice_no_date).trim() : '',
       supplier_name: supplier_name ? String(supplier_name).trim() : '',
+      payment_terms: payment_terms ? String(payment_terms).trim() : '',
       description: computedDesc,
       items: parsedItems,
       tax_mode: tax_mode ? String(tax_mode).trim() : '',
@@ -325,6 +327,7 @@ router.put('/igr/:id', auth, (req, res) => {
       igr_no,
       invoice_no_date,
       supplier_name,
+      payment_terms,
       description,
       items,
       tax_mode,
@@ -346,6 +349,7 @@ router.put('/igr/:id', auth, (req, res) => {
     if (igr_no !== undefined) entry.igr_no = String(igr_no).trim();
     if (invoice_no_date !== undefined) entry.invoice_no_date = String(invoice_no_date).trim();
     if (supplier_name !== undefined) entry.supplier_name = String(supplier_name).trim();
+    if (payment_terms !== undefined) entry.payment_terms = String(payment_terms).trim();
     
     if (items !== undefined && Array.isArray(items)) {
       entry.items = items.map(it => ({
@@ -1785,6 +1789,73 @@ router.patch('/po/:id/moderate', auth, (req, res) => {
   } catch (err) {
     console.error('Error moderating PO entry:', err);
     res.status(500).json({ error: 'Failed to moderate PO entry: ' + err.message });
+  }
+});
+
+// POST /api/purchase/po/:id/draft-download — Alert Admin and Manager when Draft PO is downloaded
+router.post('/po/:id/draft-download', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const id = req.params.id;
+    const entry = db.data.purchase_po.find(item => String(item.id) === String(id));
+    if (!entry) {
+      return res.status(404).json({ error: 'PO entry not found' });
+    }
+
+    const now = new Date().toISOString();
+    const targetBranch = (entry.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
+    const senderName = req.user ? (req.user.full_name || req.user.username || 'Purchase Dept') : 'Purchase Dept';
+    const notifMsg = `📑 Draft PO Downloaded: ${senderName} (${capitalize(targetBranch)}) downloaded Draft PO #${entry.po_no || entry.id} (Supplier: ${entry.supplier || 'N/A'}, Value: ₹${Number(entry.total || 0).toLocaleString('en-IN')})`;
+
+    if (!db.data.notifications) db.data.notifications = [];
+    if (!db.data.autoInc) db.data.autoInc = {};
+    if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
+
+    // 1. Notify Admin
+    db.data.notifications.push({
+      id: db.data.autoInc.notifications++,
+      sender_id: req.user ? req.user.id : 0,
+      sender_name: senderName,
+      target_user_id: null,
+      target_user_name: 'Admin',
+      role: 'admin',
+      dept: 'purchase',
+      branch: targetBranch,
+      type: 'purchase',
+      entry_type: 'po',
+      entry_id: entry.id,
+      message: notifMsg,
+      validity: '1week',
+      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      is_read: 0,
+      created_at: now
+    });
+
+    // 2. Notify Branch Manager
+    db.data.notifications.push({
+      id: db.data.autoInc.notifications++,
+      sender_id: req.user ? req.user.id : 0,
+      sender_name: senderName,
+      target_user_id: null,
+      target_user_name: 'Manager',
+      role: 'manager',
+      dept: 'purchase',
+      branch: targetBranch,
+      type: 'purchase',
+      entry_type: 'po',
+      entry_id: entry.id,
+      message: notifMsg,
+      validity: '1week',
+      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      is_read: 0,
+      created_at: now
+    });
+
+    db.saveData();
+    res.json({ success: true, message: 'Draft PO download notification recorded' });
+  } catch (err) {
+    console.error('Error notifying draft PO download:', err);
+    res.status(500).json({ error: 'Failed to record draft download notification: ' + err.message });
   }
 });
 

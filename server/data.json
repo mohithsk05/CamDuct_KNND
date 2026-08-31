@@ -472,7 +472,7 @@
       "submitted_by": 5,
       "reviewed_by": null,
       "created_at": "2026-08-24T05:13:57.840Z",
-      "updated_at": "2026-08-27T07:29:57.990Z",
+      "updated_at": "2026-08-31T07:52:22.835Z",
       "area_list_path": "/uploads/1787548479961_Area_sheet.xlsx",
       "area_list_name": "Area_sheet.xlsx",
       "numbering_drawing_path": "/uploads/1787548480002_Commercial_Data_Sheet.xlsx",
@@ -485,7 +485,9 @@
       "billing_rate": null,
       "insulation_qty": 10,
       "insulation_unit": "nos",
-      "insulation_rate": null
+      "insulation_rate": null,
+      "billing_edit_requested": 1,
+      "insulation_edit_requested": 1
     }
   ],
   "notifications": [
@@ -641,7 +643,7 @@
       "message": "[New Material Added (MAALUR)] Purchase - Maalur added new Tool: \"Spanner 25mm\"",
       "sender_id": 6,
       "sender_name": "Purchase - Maalur",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-08-31T04:32:55.303Z"
     },
     {
@@ -654,6 +656,26 @@
       "sender_name": "Purchase - Maalur",
       "is_read": 0,
       "created_at": "2026-08-31T04:32:55.303Z"
+    },
+    {
+      "id": 259,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "⚠️ Edit Request: Planning requested permission to edit insulation for Job #CD-KNND-26-007 (MAALUR)",
+      "project_id": 13,
+      "is_read": 1,
+      "created_at": "2026-08-31T07:52:22.824Z"
+    },
+    {
+      "id": 260,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "⚠️ Edit Request: Planning requested permission to edit insulation for Job #CD-KNND-26-007 (MAALUR)",
+      "project_id": 13,
+      "is_read": 0,
+      "created_at": "2026-08-31T07:52:22.830Z"
     }
   ],
   "power_grants": [
@@ -677,7 +699,7 @@
   "autoInc": {
     "users": 17,
     "projects": 14,
-    "notifications": 259,
+    "notifications": 261,
     "power_grants": 27,
     "purchase_igr": 6,
     "purchase_bpr": 1,

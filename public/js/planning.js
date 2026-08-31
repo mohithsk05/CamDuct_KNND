@@ -1438,101 +1438,137 @@ function renderProjectCardGroup(group, serialNo) {
       const billingDoneItems = billingItems.length > 0;
       const insulationDoneItems = insulationItems.length > 0;
 
-      const buildItemsSummary = (items, icon, type) =>
+      // ─── Shared helpers ──────────────────────────────────────────────────
+      const buildItemsRows = (items, type) =>
         items.map(it => {
-          if (type === 'billing') {
-            const matSpan = it.material ? ` <span style="font-size:0.82rem; color:#0369a1; background:#e0f2fe; padding:1px 6px; border-radius:4px; font-weight:600; margin:0 4px;">${escapeHtml(it.material)}</span>` : '';
-            return `<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;"><span style="font-size:0.95rem;">${icon}</span> <strong style="color:var(--text-primary); font-weight:600;">${escapeHtml(it.product)}</strong>${matSpan} <span style="font-weight:700; color:var(--text-primary);">${it.qty ?? '—'}</span> <span style="color:var(--text-second);">${escapeHtml(it.unit || '')}</span></div>`;
-          }
-          return `<div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;"><span style="font-size:0.95rem;">${icon}</span> <strong style="color:var(--text-primary); font-weight:600;">${escapeHtml(it.product)}</strong>: <span style="font-weight:700; color:var(--text-primary);">${it.qty ?? '—'}</span> <span style="color:var(--text-second);">${escapeHtml(it.unit || '')}</span></div>`;
+          const matTag = (type === 'billing' && it.material)
+            ? `<span style="background:#f1f5f9; color:#475569; font-size:0.75rem; font-weight:600; padding:2px 8px; border-radius:12px; margin-left:6px;">${escapeHtml(it.material)}</span>`
+            : '';
+          return `<div style="display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px dashed #e2e8f0; font-size:0.9rem;">
+            <span style="font-weight:600; color:#334155; display:flex; align-items:center;">${escapeHtml(it.product)} ${matTag}</span>
+            <span style="font-weight:700; color:#0f172a; white-space:nowrap;">${it.qty ?? '—'} <span style="font-weight:400; color:#64748b; font-size:0.85rem;">${escapeHtml(it.unit || '')}</span></span>
+          </div>`;
         }).join('');
 
+      const filePillsRow = (items) => {
+        const pills = items.filter(Boolean);
+        if (!pills.length) return '';
+        return `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;">${pills.join('')}</div>`;
+      };
+
       const areaListPill = p.area_list_name
-        ? `<div style="margin-top: 6px;"><span class="drawing-pill" data-file="${p.area_list_path}" data-name="${escapeHtml(p.area_list_name)}" style="font-size:0.8rem; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; padding:3px 8px; border-radius:4px; cursor:pointer;">📄 Area List File: ${escapeHtml(p.area_list_name)}</span></div>` : '';
+        ? `<span class="drawing-pill" data-file="${p.area_list_path}" data-name="${escapeHtml(p.area_list_name)}" style="font-size:0.8rem; background:#f8fafc; border:1px solid #cbd5e1; color:#334155; padding:3px 10px; border-radius:4px; cursor:pointer; white-space:nowrap;">📄 Area List</span>` : '';
       const numberingPill = p.numbering_drawing_name
-        ? `<div style="margin-top: 6px;"><span class="drawing-pill" data-file="${p.numbering_drawing_path}" data-name="${escapeHtml(p.numbering_drawing_name)}" style="font-size:0.8rem; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; padding:3px 8px; border-radius:4px; cursor:pointer;">📄 Numbering Drawing File: ${escapeHtml(p.numbering_drawing_name)}</span></div>` : '';
+        ? `<span class="drawing-pill" data-file="${p.numbering_drawing_path}" data-name="${escapeHtml(p.numbering_drawing_name)}" style="font-size:0.8rem; background:#f8fafc; border:1px solid #cbd5e1; color:#334155; padding:3px 10px; border-radius:4px; cursor:pointer; white-space:nowrap;">📄 Numbering</span>` : '';
       const poFilePill = (p.conversion_status === 'converted' && p.po_file_path)
-        ? `<div style="margin-top: 6px;"><span class="drawing-pill" data-file="${p.po_file_path}" data-name="${escapeHtml(p.po_file_name)}" style="font-size:0.8rem; background:#ecfdf5; border:1px solid #6ee7b7; color:#047857; padding:3px 8px; border-radius:4px; cursor:pointer;">📄 PO Document: ${escapeHtml(p.po_file_name || 'View PO')}</span></div>`
-        : `<div style="margin-top: 6px; font-size:0.8rem; color:#b45309; font-weight:600;">⏳ Conversion Status: Not Converted</div>`;
+        ? `<span class="drawing-pill" data-file="${p.po_file_path}" data-name="${escapeHtml(p.po_file_name)}" style="font-size:0.8rem; background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; padding:3px 10px; border-radius:4px; cursor:pointer; white-space:nowrap;">📄 PO Doc</span>`
+        : `<span style="font-size:0.8rem; color:#9a3412; font-weight:600; padding:3px 10px; background:#fffbeb; border:1px solid #fde68a; border-radius:4px; white-space:nowrap;">⏳ Not Converted</span>`;
 
       if (currentUser.role === 'planning') {
+        // ── BILLING ──────────────────────────────────────────────────
+        let billingBtn = `<button class="btn btn-ghost btn-sm" data-id="${p.id}" data-field="billing" data-action="request-edit"
+             style="font-size:0.8rem; padding:4px 12px; color:#475569; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer; white-space:nowrap;">
+             🔒 Request Edit
+           </button>`;
+        if (p.billing_edit_requested) {
+          billingBtn = `<span style="font-size:0.8rem; padding:4px 12px; color:#15803d; border:1px solid #86efac; border-radius:6px; background:#f0fdf4; white-space:nowrap; font-weight:600;">✅ Asked Request</span>`;
+        }
+
         const billingContent = billingDoneItems
-          ? `<details style="margin-bottom: 8px; cursor: pointer;">
-               <summary style="font-size:0.85rem; font-weight:600; color:#0369a1; background:#e0f2fe; padding:6px 10px; border-radius:4px; border:1px solid #bae6fd; user-select:none; display:inline-flex; align-items:center; gap:6px;">💼 View Billing Quantity</summary>
-               <div style="padding:10px; border-left:2px solid #bae6fd; margin-top:6px; font-size:0.88rem; line-height:1.8;">
-                 <div style="display:flex; flex-direction:column; gap:3px;">
-                   ${buildItemsSummary(billingItems, '💼', 'billing')}
-                   ${areaListPill}
-                   ${numberingPill}
-                   ${poFilePill}
-                 </div>
-                 <div style="margin-top:8px;">
-                   <button class="btn btn-ghost btn-sm" data-id="${p.id}" data-field="billing" data-action="request-edit" style="font-size:0.8rem; color:var(--text-second); padding:3px 10px; flex-shrink:0;">🔒 Request Edit</button>
+          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column;">
+               <div style="display:flex; align-items:center; justify-content:space-between; background:#f8fafc; padding:8px 14px; border-bottom:1px solid #e2e8f0;">
+                 <span style="font-size:0.95rem; font-weight:700; color:#334155;">💼 Billing Quantity</span>
+                 ${billingBtn}
+               </div>
+               <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
+                 ${buildItemsRows(billingItems, 'billing')}
+                 <div style="margin-top:auto;">
+                   ${filePillsRow([areaListPill, numberingPill, poFilePill])}
                  </div>
                </div>
-             </details>`
-          : `<div style="margin-bottom:8px;"><button class="btn btn-outline btn-sm" data-id="${p.id}" data-job="${p.job_no}" data-action="billing" style="font-size:0.85rem;">💼 Enter Billing Qty</button></div>`;
+             </div>`
+          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc;">
+               <button class="btn btn-outline" data-id="${p.id}" data-job="${p.job_no}" data-action="billing" style="font-size:0.9rem;">💼 Enter Billing Qty</button>
+             </div>`;
+
+        // ── INSULATION ───────────────────────────────────────────────
+        let insulationBtn = `<button class="btn btn-ghost btn-sm" data-id="${p.id}" data-field="insulation" data-action="request-edit"
+             style="font-size:0.8rem; padding:4px 12px; color:#475569; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer; white-space:nowrap;">
+             🔒 Request Edit
+           </button>`;
+        if (p.insulation_edit_requested) {
+          insulationBtn = `<span style="font-size:0.8rem; padding:4px 12px; color:#15803d; border:1px solid #86efac; border-radius:6px; background:#f0fdf4; white-space:nowrap; font-weight:600;">✅ Asked Request</span>`;
+        }
 
         const insulationContent = insulationDoneItems
-          ? `<details style="margin-bottom: 8px; cursor: pointer;">
-               <summary style="font-size:0.85rem; font-weight:600; color:#b45309; background:#ffedd5; padding:6px 10px; border-radius:4px; border:1px solid #fed7aa; user-select:none; display:inline-flex; align-items:center; gap:6px;">🧱 View Insulation Quantity</summary>
-               <div style="padding:10px; border-left:2px solid #fed7aa; margin-top:6px; font-size:0.88rem; line-height:1.8;">
-                 <div style="display:flex; flex-direction:column; gap:3px;">
-                   ${buildItemsSummary(insulationItems, '🧱', 'insulation')}
-                 </div>
-                 <div style="margin-top:8px;">
-                   <button class="btn btn-ghost btn-sm" data-id="${p.id}" data-field="insulation" data-action="request-edit" style="font-size:0.8rem; color:var(--text-second); padding:3px 10px; flex-shrink:0;">🔒 Request Edit</button>
-                 </div>
+          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column;">
+               <div style="display:flex; align-items:center; justify-content:space-between; background:#f8fafc; padding:8px 14px; border-bottom:1px solid #e2e8f0;">
+                 <span style="font-size:0.95rem; font-weight:700; color:#334155;">🧱 Insulation Quantity</span>
+                 ${insulationBtn}
                </div>
-             </details>`
-          : `<div><button class="btn btn-outline btn-sm" data-id="${p.id}" data-job="${p.job_no}" data-action="insulation" style="font-size:0.85rem;">🧱 Enter Insulation Qty</button></div>`;
+               <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
+                 ${buildItemsRows(insulationItems, 'insulation')}
+               </div>
+             </div>`
+          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc;">
+               <button class="btn btn-outline" data-id="${p.id}" data-job="${p.job_no}" data-action="insulation" style="font-size:0.9rem;">🧱 Enter Insulation Qty</button>
+             </div>`;
 
         qtyBar = `
-          <div class="qty-actions-bar" style="display:flex; gap:16px; padding:12px 18px; background:var(--success-bg); border-top:1.5px solid #bbf7d0; align-items:flex-start; border-radius: 8px; margin-top: 8px;">
-            <span class="qty-actions-label" style="font-size:0.9rem; font-weight:700; color:var(--success); padding-top:4px;">Quantities:</span>
-            <div style="display:flex; flex-direction:column; gap:4px; flex:1;">
+          <div class="qty-actions-bar" style="padding:16px 20px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; margin-top:12px;">
+            <div style="font-size:0.85rem; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:12px;">Quantities</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; align-items:stretch;">
               ${billingContent}
               ${insulationContent}
             </div>
           </div>
         `;
       } else {
+        // ── ADMIN / MANAGER VIEW ──────────────────────────────────────
         const billingDisplay = billingDoneItems
-          ? `<details style="margin-bottom: 8px; cursor: pointer;">
-               <summary style="font-size:0.85rem; font-weight:600; color:#0369a1; background:#e0f2fe; padding:6px 10px; border-radius:4px; border:1px solid #bae6fd; user-select:none; display:inline-flex; align-items:center; gap:6px;">💼 View Billing Quantity</summary>
-               <div style="padding:10px; border-left:2px solid #bae6fd; margin-top:6px; font-size:0.88rem; line-height:1.8;">
-                 <div style="display:flex; flex-direction:column; gap:3px;">
-                   ${buildItemsSummary(billingItems, '💼', 'billing')}
-                   ${areaListPill}
-                   ${numberingPill}
-                   ${poFilePill}
+          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column;">
+               <div style="background:#f8fafc; padding:8px 14px; font-size:0.95rem; font-weight:700; color:#334155; border-bottom:1px solid #e2e8f0;">💼 Billing Quantity</div>
+               <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
+                 ${buildItemsRows(billingItems, 'billing')}
+                 <div style="margin-top:auto;">
+                   ${filePillsRow([areaListPill, numberingPill, poFilePill])}
                  </div>
                </div>
-             </details>`
-          : `<div style="font-size:0.85rem; color:#94a3b8; font-weight:500; margin-bottom:8px;">Billing qty pending</div>`;
+             </div>`
+          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc;">
+               <span style="font-size:0.9rem; color:#64748b;">💼 Billing qty — <em>pending</em></span>
+             </div>`;
 
         const insulationDisplay = insulationDoneItems
-          ? `<details style="margin-bottom: 8px; cursor: pointer;">
-               <summary style="font-size:0.85rem; font-weight:600; color:#b45309; background:#ffedd5; padding:6px 10px; border-radius:4px; border:1px solid #fed7aa; user-select:none; display:inline-flex; align-items:center; gap:6px;">🧱 View Insulation Quantity</summary>
-               <div style="padding:10px; border-left:2px solid #fed7aa; margin-top:6px; font-size:0.88rem; line-height:1.8;">
-                 <div style="display:flex; flex-direction:column; gap:3px;">
-                   ${buildItemsSummary(insulationItems, '🧱', 'insulation')}
-                 </div>
+          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column;">
+               <div style="background:#f8fafc; padding:8px 14px; font-size:0.95rem; font-weight:700; color:#334155; border-bottom:1px solid #e2e8f0;">🧱 Insulation Quantity</div>
+               <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
+                 ${buildItemsRows(insulationItems, 'insulation')}
                </div>
-             </details>`
-          : `<div style="font-size:0.85rem; color:#94a3b8; font-weight:500;">Insulation qty pending</div>`;
+             </div>`
+          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc;">
+               <span style="font-size:0.9rem; color:#64748b;">🧱 Insulation qty — <em>pending</em></span>
+             </div>`;
 
-        const adminUnlockBtn = (isAdminHolder && (billingDoneItems || insulationDoneItems))
-          ? `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-action="admin-unlock" style="font-size:0.8rem; margin-top:4px;">🔓 Unlock Edit</button>` : '';
+        const adminUnlockBillingBtn = (isAdminHolder && billingDoneItems && p.billing_edit_requested)
+          ? `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-field="billing" data-action="admin-unlock"
+               style="font-size:0.85rem; padding:6px 14px; border-radius:6px; color:#b91c1c; border-color:#fca5a5; background:#fef2f2;">🔓 Unlock Billing</button>` : '';
+        
+        const adminUnlockInsulationBtn = (isAdminHolder && insulationDoneItems && p.insulation_edit_requested)
+          ? `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-field="insulation" data-action="admin-unlock"
+               style="font-size:0.85rem; padding:6px 14px; border-radius:6px; color:#b91c1c; border-color:#fca5a5; background:#fef2f2;">🔓 Unlock Insulation</button>` : '';
+               
+        const adminUnlockBtns = (adminUnlockBillingBtn || adminUnlockInsulationBtn)
+          ? `<div style="display:flex; gap:10px; margin-top:12px; justify-content:flex-end;">${adminUnlockBillingBtn}${adminUnlockInsulationBtn}</div>` : '';
 
         qtyBar = `
-          <div class="qty-actions-bar" style="display:flex; gap:16px; padding:12px 18px; background:var(--success-bg); border-top:1.5px solid #bbf7d0; align-items:flex-start; border-radius: 8px; margin-top: 8px;">
-            <span class="qty-actions-label" style="font-size:0.9rem; font-weight:700; color:var(--success); padding-top:4px;">Quantities:</span>
-            <div style="flex:1; display:flex; flex-direction:column; gap:4px;">
+          <div class="qty-actions-bar" style="padding:16px 20px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; margin-top:12px;">
+            <div style="font-size:0.85rem; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:12px;">Quantities</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; align-items:stretch;">
               ${billingDisplay}
               ${insulationDisplay}
             </div>
-            ${adminUnlockBtn}
+            ${adminUnlockBtns}
           </div>
         `;
       }
@@ -2170,10 +2206,12 @@ function attachProjectCardEvents() {
     });
   });
 
-  // Request quantity edit
+  // Request quantity edit — visual feedback after click
   document.querySelectorAll('[data-action="request-edit"]').forEach(btn => {
     btn.addEventListener('click', async (e) => {
       const el = e.currentTarget;
+      // Prevent double-click
+      if (el.disabled) return;
       const id = el.getAttribute('data-id');
       const field = el.getAttribute('data-field');
       const res = await apiFetch(`/planning/projects/${id}/request-edit`, {
@@ -2181,22 +2219,29 @@ function attachProjectCardEvents() {
         body: JSON.stringify({ field }),
       });
       if (res && res.ok) {
+        // Visual confirmation — button turns green and shows "Asked Request"
+        el.disabled = true;
+        el.textContent = '✅ Asked Request';
+        el.style.cssText = 'font-size:0.8rem; padding:4px 12px; color:#15803d; border:1px solid #86efac; border-radius:6px; background:#f0fdf4; white-space:nowrap; font-weight:600; cursor:default;';
         showToast('Edit permission request sent to Admin ✉️', 'info');
       }
     });
   });
 
-  // Admin Unlock Edit button
+  // Admin Unlock Edit button (separate for billing and insulation)
   document.querySelectorAll('[data-action="admin-unlock"]').forEach(btn => {
     btn.addEventListener('click', async (e) => {
-      if (!confirm('Unlock quantity editing for the Planning department?')) return;
-      const id = e.currentTarget.getAttribute('data-id');
+      const el = e.currentTarget;
+      const id = el.getAttribute('data-id');
+      const field = el.getAttribute('data-field') || 'all'; // 'billing' | 'insulation' | 'all'
+      const label = field === 'billing' ? 'billing' : field === 'insulation' ? 'insulation' : 'all quantity';
+      if (!confirm(`Unlock ${label} editing for the Planning department?`)) return;
       const res = await apiFetch(`/planning/projects/${id}/unlock-edit`, {
         method: 'POST',
-        body: JSON.stringify({ field: 'all' }),
+        body: JSON.stringify({ field }),
       });
       if (res && res.ok) {
-        showToast('Quantity editing unlocked for Planning department 🔓', 'success');
+        showToast(`🔓 ${field === 'billing' ? 'Billing' : field === 'insulation' ? 'Insulation' : 'Quantity'} editing unlocked for Planning department`, 'success');
         await loadProjects();
       }
     });

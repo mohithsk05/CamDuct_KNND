@@ -360,6 +360,7 @@
                 <th>IGR NO</th>
                 <th>Invoice No &amp; Date</th>
                 <th>Supplier Name</th>
+                <th>Payment Terms</th>
                 <th>Description</th>
                 <th>Material Value</th>
                 <th>Transport</th>
@@ -375,7 +376,7 @@
             </thead>
             <tbody id="igr-table-body">
               <tr>
-                <td colspan="17" style="text-align:center; padding:36px 12px; color:var(--text-muted);">
+                <td colspan="18" style="text-align:center; padding:36px 12px; color:var(--text-muted);">
                   <div style="font-size:1.8rem; margin-bottom:6px;">📦</div>
                   No IGR entries recorded yet.
                 </td>
@@ -796,6 +797,18 @@
           <label class="form-label">Supplier Name</label>
           <input class="form-input" type="text" id="igr-supplier-name" list="supplier-datalist-options" placeholder="e.g. Aloukik Agencies">
         </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Payment Terms *</label>
+        <select class="form-select" id="igr-payment-terms" style="font-weight:600;">
+          <option value="">Select Days...</option>
+          <option value="30 days">30 days</option>
+          <option value="45 days">45 days</option>
+          <option value="60 days">60 days</option>
+          <option value="90 days">90 days</option>
+          <option value="120 days">120 days</option>
+        </select>
       </div>
 
       <!-- Section: Descriptions & Material Values -->

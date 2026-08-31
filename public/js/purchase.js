@@ -1359,6 +1359,8 @@ function resetIGRForm() {
   document.getElementById('igr-no').value = '';
   document.getElementById('igr-invoice-no-date').value = '';
   document.getElementById('igr-supplier-name').value = '';
+  const igrTerms = document.getElementById('igr-payment-terms');
+  if (igrTerms) igrTerms.value = '';
 
   const container = document.getElementById('igr-descriptions-container');
   if (container) {
@@ -1724,9 +1726,10 @@ function renderAssetHtml(item) {
   const status = item.moderation_status || 'approved'; // legacy entries default to approved
 
   // Shared button base style — compact, side-by-side
-  const btnDl   = 'padding:2px 7px; font-size:0.72rem; font-weight:500; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.4;';
-  const btnView = 'padding:2px 7px; font-size:0.72rem; font-weight:500; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.4; background:#f8fafc; color:#475569; border-color:#cbd5e1;';
-  const wrap    = 'display:inline-flex; gap:4px; align-items:center;';
+  const btnDl      = 'padding:2px 7px; font-size:0.72rem; font-weight:500; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.4;';
+  const btnView    = 'padding:2px 7px; font-size:0.72rem; font-weight:500; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.4; background:#f8fafc; color:#475569; border-color:#cbd5e1;';
+  const btnDraft   = 'padding:2px 7px; font-size:0.72rem; font-weight:500; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.4; background:#fffbeb; color:#b45309; border-color:#fcd34d;';
+  const wrap       = 'display:inline-flex; gap:4px; align-items:center;';
 
   if (status === 'approved') {
     return `<span style="${wrap}">
@@ -1740,8 +1743,11 @@ function renderAssetHtml(item) {
       <button onclick="downloadPOPDF(${item.id},'view')"     style="${btnView}" title="View PO">👁 View</button>
     </span>`;
   }
-  // pending / revise — view only
-  return `<button onclick="downloadPOPDF(${item.id},'view')" style="${btnView}" title="Preview PO">👁 View</button>`;
+  // pending / revise — Draft Download + View
+  return `<span style="${wrap}">
+    <button onclick="downloadPOPDF(${item.id},'draft')" style="${btnDraft}" title="Download Draft PO with DRAFT watermark">📑 Draft Download</button>
+    <button onclick="downloadPOPDF(${item.id},'view')"  style="${btnView}"  title="Preview PO">👁 View</button>
+  </span>`;
 }
 
 // ─── MODERATION COLUMN: admin buttons / purchase status badge ─────────────────
@@ -2491,7 +2497,7 @@ async function loadIGREntries(silent = false) {
     }
 
     if (!displayData || displayData.length === 0) {
-      const colSpan = showActions ? 17 : 16;
+      const colSpan = showActions ? 18 : 17;
       const monthText = selectedMonth === 'all' ? '' : ` for <strong>${escapeHtml(selectedMonth)}</strong>`;
       const suppText = selectedSupplier === 'all' ? '' : ` for supplier <strong>"${escapeHtml(selectedSupplier)}"</strong>`;
       const msg = isPurchaseUser
@@ -2516,6 +2522,7 @@ async function loadIGREntries(silent = false) {
         <td style="font-weight:600; color:var(--accent);">${escapeHtml(item.igr_no || '—')}</td>
         <td>${escapeHtml(item.invoice_no_date || '—')}</td>
         <td><strong>${escapeHtml(item.supplier_name || '—')}</strong></td>
+        <td style="font-weight:600; color:#475569;">${escapeHtml(item.payment_terms || '—')}</td>
         <td>${renderIGRDescriptionsHtml(item)}</td>
         <td>₹${item.material_value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         <td>₹${item.transport.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
@@ -2554,6 +2561,8 @@ function openEditIGRModal(id) {
   document.getElementById('igr-no').value = item.igr_no || '';
   document.getElementById('igr-invoice-no-date').value = item.invoice_no_date || '';
   document.getElementById('igr-supplier-name').value = item.supplier_name || '';
+  const igrTerms = document.getElementById('igr-payment-terms');
+  if (igrTerms) igrTerms.value = item.payment_terms || '';
 
   // Populate dynamic descriptions
   const container = document.getElementById('igr-descriptions-container');
@@ -2609,6 +2618,7 @@ async function submitIGREntry() {
   const date = document.getElementById('igr-date').value;
   const igr_no = document.getElementById('igr-no').value.trim();
   const supplier_name = document.getElementById('igr-supplier-name').value.trim();
+  const payment_terms = document.getElementById('igr-payment-terms')?.value.trim() || '';
 
   if (!date) {
     showToast('Please select a Date', 'error');
@@ -2634,6 +2644,7 @@ async function submitIGREntry() {
     igr_no: igr_no || '—',
     invoice_no_date: document.getElementById('igr-invoice-no-date').value.trim(),
     supplier_name: supplier_name || '—',
+    payment_terms,
     description: combinedDesc,
     items,
     tax_mode: dominantTaxMode,
@@ -3527,7 +3538,7 @@ async function exportInventoryToExcel() {
     }
 
     const headers = [
-      'SL NO', 'MONTH', 'DATE', 'IGR NO', 'INVOICE NO & DATE', 'SUPPLIER NAME',
+      'SL NO', 'MONTH', 'DATE', 'IGR NO', 'INVOICE NO & DATE', 'SUPPLIER NAME', 'PAYMENT TERMS',
       'DESCRIPTION', 'MATERIAL VALUE (₹)', 'TRANSPORT (₹)', 'LABOUR CHARGES (₹)',
       'TAXABLE VALUE (₹)', 'TAX RATE (%)', 'IGST (₹)', 'CGST (₹)', 'SGST (₹)', 'INVOICE VALUE (₹)'
     ];
@@ -3561,6 +3572,7 @@ async function exportInventoryToExcel() {
         item.igr_no || '—',
         item.invoice_no_date || '—',
         item.supplier_name || '—',
+        item.payment_terms || '—',
         item.description || '—',
         mat,
         tr,
@@ -3575,14 +3587,14 @@ async function exportInventoryToExcel() {
     });
 
     rows.push([
-      'TOTAL', '', '', '', '', '', 'Grand Total',
+      'TOTAL', '', '', '', '', '', '', 'Grand Total',
       totMat, totTr, totLab, totTaxable, '', totIgst, totCgst, totSgst, totInv
     ]);
 
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws['!cols'] = [
       { wch: 8 },  { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 20 },
-      { wch: 24 }, { wch: 30 }, { wch: 18 }, { wch: 14 }, { wch: 18 },
+      { wch: 24 }, { wch: 16 }, { wch: 30 }, { wch: 18 }, { wch: 14 }, { wch: 18 },
       { wch: 18 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 20 }
     ];
 
@@ -4940,8 +4952,8 @@ function numberToIndianWords(amount) {
   return result + ' Only';
 }
 
-function downloadPOPDF(id, mode) {
-  // mode: 'approved' | 'rejected' | 'view' (default: no watermark)
+async function downloadPOPDF(id, mode) {
+  // mode: 'approved' (no watermark) | 'rejected' (NOT APPROVED watermark) | 'draft' (DRAFT watermark) | 'view' (preview, no download)
   mode = mode || 'view';
   const item = currentPOEntries.find(x => String(x.id) === String(id));
   if (!item) {
@@ -5034,13 +5046,15 @@ function downloadPOPDF(id, mode) {
       .po-table th { background: transparent; border-top: 1px solid #ced4da; border-bottom: 1px solid #ced4da; padding: 9px 7px; font-size: 12.5px; font-weight: bold; color: #000; }
       .wm-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 9999; }
       .wm-container span { font-size: 92px; font-weight: 900; color: rgba(0,0,0,0.11); transform: rotate(-35deg); letter-spacing: 6px; text-transform: uppercase; white-space: nowrap; font-family: Arial, sans-serif; }
+      .wm-draft { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 9999; }
+      .wm-draft span { font-size: 96px; font-weight: 900; color: rgba(0,0,0,0.11); transform: rotate(-35deg); letter-spacing: 8px; text-transform: uppercase; white-space: nowrap; font-family: Arial Black, Arial, sans-serif; border: 10px solid rgba(0,0,0,0.11); padding: 6px 24px; border-radius: 8px; line-height: 1; }
       .footer-block { width: 100%; border-top: 1px solid #dee2e6; padding-top: 8px; font-size: 10px; color: #333; line-height: 1.4; text-align: center; }
     </style>
 
     <div class="po-wrapper">
       <!-- PAGE 1 -->
       <div class="po-page">
-        ${mode === 'approved' ? '<div class="wm-container"><span>Approved</span></div>' : ''}
+        ${mode === 'draft'    ? '<div class="wm-draft"><span>DRAFT</span></div>' : ''}
         ${mode === 'rejected' ? '<div class="wm-container"><span>Not Approved</span></div>' : ''}
         
         <div>
@@ -5182,7 +5196,7 @@ function downloadPOPDF(id, mode) {
 
       <!-- PAGE 2 -->
       <div class="po-page">
-        ${mode === 'approved' ? '<div class="wm-container"><span>Approved</span></div>' : ''}
+        ${mode === 'draft'    ? '<div class="wm-draft"><span>DRAFT</span></div>' : ''}
         ${mode === 'rejected' ? '<div class="wm-container"><span>Not Approved</span></div>' : ''}
         
         <div>
@@ -5239,9 +5253,14 @@ function downloadPOPDF(id, mode) {
   `;
 
   if (window.html2pdf) {
+    let filenameStr;
+    if (mode === 'rejected') filenameStr = `PO_${item.po_no || item.id}_NOT_APPROVED.pdf`;
+    else if (mode === 'draft') filenameStr = `PO_${item.po_no || item.id}_DRAFT.pdf`;
+    else filenameStr = `PO_${item.po_no || item.id}.pdf`;
+
     const opt = {
       margin:       [0, 0, 0, 0],
-      filename:     `PO_${item.po_no || item.id}${mode === 'rejected' ? '_NOT_APPROVED' : ''}.pdf`,
+      filename:     filenameStr,
       image:        { type: 'jpeg', quality: 0.98 },
       html2canvas:  { scale: 2, useCORS: true, logging: false, scrollY: 0 },
       jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
@@ -5261,7 +5280,16 @@ function downloadPOPDF(id, mode) {
       });
     } else {
       pdfWorker.save().then(() => {
-        showToast(mode === 'approved' ? '✅ Approved PO downloaded!' : '📄 PO downloaded!', 'success');
+        let toastMsg;
+        if (mode === 'draft')    toastMsg = '📑 Draft PO downloaded!';
+        else if (mode === 'approved') toastMsg = '✅ PO downloaded!';
+        else                    toastMsg = '📄 PO downloaded!';
+        showToast(toastMsg, 'success');
+
+        // If draft, fire notification to Admin & Manager via API
+        if (mode === 'draft') {
+          apiFetch(`/purchase/po/${id}/draft-download`, { method: 'POST' }).catch(() => {});
+        }
       }).catch(err => {
         console.error('html2pdf error:', err);
         fallbackPrintPO(element, item.po_no);
