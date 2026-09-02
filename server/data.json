@@ -492,40 +492,13 @@
   ],
   "notifications": [
     {
-      "id": 233,
-      "sender_id": 6,
-      "sender_name": "Purchase - Maalur",
-      "target_user_id": null,
-      "target_user_name": "Admin",
-      "role": "admin",
-      "dept": "purchase",
+      "id": 261,
+      "type": "CONSUMPTION_ENTRY",
+      "title": "New Consumption Entry",
+      "message": "A new consumption entry was added for Insu Kflex Thermal 25mm by consume_maalur.",
       "branch": "maalur",
-      "type": "purchase_edit_request",
-      "entry_type": "igr",
-      "entry_id": 1,
-      "message": "🛒 Edit Access Request: Purchase Dept (Maalur) requested edit access for IGR Entry #048/23-24 (Supplier: HR Precisions)",
-      "validity": "1week",
-      "expires_at": "2026-09-02T11:33:28.857Z",
       "is_read": 1,
-      "created_at": "2026-08-26T11:33:28.857Z"
-    },
-    {
-      "id": 234,
-      "sender_id": 6,
-      "sender_name": "Purchase - Maalur",
-      "target_user_id": null,
-      "target_user_name": "Manager",
-      "role": "manager",
-      "dept": "purchase",
-      "branch": "maalur",
-      "type": "purchase_edit_request",
-      "entry_type": "igr",
-      "entry_id": 1,
-      "message": "🛒 Edit Access Request: Purchase Dept (Maalur) requested edit access for IGR Entry #048/23-24 (Supplier: HR Precisions)",
-      "validity": "1week",
-      "expires_at": "2026-09-02T11:33:28.857Z",
-      "is_read": 0,
-      "created_at": "2026-08-26T11:33:28.857Z"
+      "created_at": "2026-09-02T06:27:02.848Z"
     },
     {
       "id": 237,
@@ -657,13 +630,13 @@
   "autoInc": {
     "users": 17,
     "projects": 14,
-    "notifications": 261,
+    "notifications": 262,
     "power_grants": 27,
     "purchase_igr": 6,
     "purchase_bpr": 1,
     "purchase_po": 9,
     "rate_enquiries": 5,
-    "consumption_entries": 1
+    "consumption_entries": 2
   },
   "purchase_igr": [
     {
@@ -1515,7 +1488,9 @@
           "name": "Insu Kflex Thermal 25mm",
           "purchased_unit": "Sqmt",
           "consumed_unit": "Sqmt",
-          "displayed_unit": "Sqmt"
+          "displayed_unit": "Sqmt",
+          "qty": "-12.00",
+          "updated_at": "2026-09-02T06:27:02.848Z"
         },
         {
           "id": 44,
@@ -5945,5 +5920,32 @@
       "created_at": "2026-08-19T18:38:51.750Z"
     }
   ],
-  "consumption_entries": []
+  "consumption_entries": [
+    {
+      "id": 1,
+      "branch": "maalur",
+      "created_by": 7,
+      "created_by_name": "consume_maalur",
+      "created_at": "2026-09-02T06:27:02.848Z",
+      "date": "2026-09-02",
+      "po_date": "2026-09-01",
+      "cust_po_no": "123",
+      "job_no": "321",
+      "customer_name": "abc",
+      "project_name": "cba",
+      "product": "yui",
+      "raw_material": "Insu Kflex Thermal 25mm",
+      "planning_sqmt": 12,
+      "sline_rmt": 23,
+      "vulcan_rmt": 45,
+      "bill_qty_sqmt": 41,
+      "area_fold": 45,
+      "fitting": 45,
+      "ratio": 44,
+      "month": "September",
+      "units": "Sqmt",
+      "feed_qty": 12,
+      "scrap_sqmt": -33
+    }
+  ]
 }

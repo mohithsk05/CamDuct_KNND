@@ -2970,7 +2970,7 @@ async function renderBalancePanel(container, role, user) {
       const slNo = index + 1;
       let minQtyInputHtml = `<span style="color:var(--text-primary); font-weight:600;">${minQty || 0}</span>`;
       
-      if (role === 'consumption') {
+      if (user.role === 'consumption') {
         minQtyInputHtml = `
           <div style="display:flex; align-items:center; justify-content:flex-end; gap:6px;">
             <input type="number" step="0.1" class="form-control" style="width:70px; text-align:right; padding:4px; font-size:0.8rem;" value="${minQty || 0}" id="minqty-${mat.id}" />
@@ -2994,7 +2994,7 @@ async function renderBalancePanel(container, role, user) {
 
     tbody.innerHTML = html;
 
-    if (role === 'consumption') {
+    if (user.role === 'consumption') {
       document.querySelectorAll('.update-minqty-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           const id = e.target.getAttribute('data-id');
@@ -3037,27 +3037,145 @@ async function renderConsumptionPanel(container, role, user) {
   const scopedBranch = (currentBranch || user.branch || 'maalur').toLowerCase();
 
   container.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
-      <div>
-        <h3 style="margin-bottom:3px; color:var(--text-primary);">Consumption Tracking</h3>
-        <p style="font-size:0.8rem; color:var(--text-second);">${capitalize(scopedBranch)} Branch</p>
+    <div class="purchase-content-panel" style="display:block;">
+      <div class="purchase-card">
+        <div class="purchase-card-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+          <div class="purchase-card-title" style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+            <div class="purchase-card-icon">📋</div>
+            <div>
+              <h3>Consumption Workspace — Production Sheet Format</h3>
+              <p>Log and track raw material consumption, feed quantities, and scrap for ${capitalize(scopedBranch)} Branch</p>
+            </div>
+          </div>
+          
+          ${user.role === 'consumption' ? `
+          <button id="btn-new-consumption" class="btn btn-primary btn-sm">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            New Consumption Entry
+          </button>` : ''}
+        </div>
+
+        <div id="consumption-list-container">
+          <div style="padding:40px; text-align:center; color:#64748b;">
+            <span class="spinner"></span> Loading consumption records...
+          </div>
+        </div>
       </div>
-      ${role === 'consumption' ? `
-      <div>
-        <button id="btn-new-consumption" class="btn btn-primary" style="display:flex; align-items:center; gap:6px;">
-          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-          New Consumption Entry
-        </button>
-      </div>` : ''}
-    </div>
-    
-    <div class="card" style="padding:40px; text-align:center; color:#64748b; background:#f8fafc; border:2px dashed #cbd5e1;">
-      <p style="margin:0; font-size:1.1rem;">Consumption Dashboard</p>
-      <p style="margin-top:10px; font-size:0.9rem;">Click the button above to log raw material consumption.</p>
     </div>
   `;
 
-  if (role === 'consumption') {
+  // Fetch and display consumption entries
+  try {
+    const res = await apiFetch(`/consumption/entries?branch=${scopedBranch}`);
+    const data = res ? await res.json() : null;
+    
+    if (!data || !data.success) {
+      throw new Error((data && data.error) || 'Failed to load consumption records');
+    }
+
+    const entries = data.entries || [];
+    const listContainer = document.getElementById('consumption-list-container');
+    
+    if (entries.length === 0) {
+      listContainer.innerHTML = `
+        <div style="padding:40px; text-align:center; color:#64748b; background:#f8fafc; border:2px dashed #cbd5e1; border-radius:8px; margin-top:20px;">
+          <p style="margin:0; font-size:1.1rem;">No Consumption Records Found</p>
+          <p style="margin-top:10px; font-size:0.9rem;">Click the 'New Consumption Entry' button to add one.</p>
+        </div>
+      `;
+    } else {
+      let totalFeed = 0, totalScrap = 0, totalPlanning = 0;
+      entries.forEach(e => {
+        totalFeed += parseFloat(e.feed_qty) || 0;
+        totalScrap += parseFloat(e.scrap_sqmt) || 0;
+        totalPlanning += parseFloat(e.planning_sqmt) || 0;
+      });
+
+      let tableHtml = `
+        <!-- Stats Row -->
+        <div class="supplier-stats-row" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-top:20px; margin-bottom:20px;">
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total Entries</div>
+            <div style="font-size:1.1rem; font-weight:700; color:var(--accent); margin-top:2px;">${entries.length}</div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total Feed Qty</div>
+            <div style="font-size:1.1rem; font-weight:700; color:var(--text-primary); margin-top:2px;">${totalFeed.toFixed(2)}</div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total Scrap</div>
+            <div style="font-size:1.1rem; font-weight:700; color:var(--text-primary); margin-top:2px;">${totalScrap.toFixed(2)}</div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total Planning</div>
+            <div style="font-size:1.1rem; font-weight:700; color:var(--text-primary); margin-top:2px;">${totalPlanning.toFixed(2)}</div>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th>SI NO</th>
+                <th>MONTH</th>
+                <th>DATE</th>
+                <th>CUST. PO NO</th>
+                <th>JOB NO</th>
+                <th>CUSTOMER NAME</th>
+                <th>PROJECT NAME</th>
+                <th>RAW MATERIAL</th>
+                <th>PLANNING</th>
+                <th>S.LINE</th>
+                <th>VULCAN</th>
+                <th>BILL QTY</th>
+                <th>AREA+FOLD</th>
+                <th>FITTING</th>
+                <th>RATIO</th>
+                <th>FEED QTY</th>
+                <th>SCRAP</th>
+                <th>CREATED BY</th>
+              </tr>
+            </thead>
+            <tbody>
+      `;
+      
+      entries.forEach((e, idx) => {
+        tableHtml += `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${escapeHtml(e.month || '-')}</td>
+            <td>${escapeHtml(e.date || '-')}</td>
+            <td>${escapeHtml(e.cust_po_no || '-')}</td>
+            <td>${escapeHtml(e.job_no || '-')}</td>
+            <td>${escapeHtml(e.customer_name || '-')}</td>
+            <td>${escapeHtml(e.project_name || '-')}</td>
+            <td style="font-weight:600; color:var(--accent);">${escapeHtml(e.raw_material || '-')}</td>
+            <td>${e.planning_sqmt || '0'}</td>
+            <td>${e.sline_rmt || '0'}</td>
+            <td>${e.vulcan_rmt || '0'}</td>
+            <td>${e.bill_qty_sqmt || '0'}</td>
+            <td>${e.area_fold || '0'}</td>
+            <td>${e.fitting || '0'}</td>
+            <td>${e.ratio || '0'}</td>
+            <td style="font-weight:700;">${e.feed_qty || '0'}</td>
+            <td style="color:#ef4444; font-weight:600;">${e.scrap_sqmt || '0'}</td>
+            <td>${escapeHtml(e.created_by_name || '-')}</td>
+          </tr>
+        `;
+      });
+      
+      tableHtml += `</tbody></table></div>`;
+      listContainer.innerHTML = tableHtml;
+    }
+  } catch (err) {
+    document.getElementById('consumption-list-container').innerHTML = `
+      <div style="padding:20px; color:#ef4444; font-weight:600; background:#fef2f2; border:1px solid #fecaca; border-radius:8px;">
+        ${err.message}
+      </div>
+    `;
+  }
+
+  if (user.role === 'consumption') {
     const btnNew = document.getElementById('btn-new-consumption');
     if (btnNew) {
       btnNew.addEventListener('click', async () => {
@@ -3091,7 +3209,7 @@ function openConsumptionModal(materials, branch) {
   if (!modal) {
     modal = document.createElement('div');
     modal.id = 'modal-consumption-entry';
-    modal.className = 'modal-overlay';
+    modal.className = 'modal-backdrop';
     modal.style.display = 'none';
     
     // Create datalist for raw materials
@@ -3103,47 +3221,78 @@ function openConsumptionModal(materials, branch) {
 
     modal.innerHTML = `
       ${datalistHtml}
-      <div class="modal-content" style="max-width:800px; max-height:90vh; overflow-y:auto; background:#fff; border-radius:12px; padding:20px; box-shadow:0 10px 25px rgba(0,0,0,0.2);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:1px solid #e2e8f0; padding-bottom:15px;">
-          <h2 style="margin:0; font-size:1.5rem; color:var(--text-primary);">New Consumption Entry</h2>
-          <button type="button" class="btn-close" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:#64748b;" onclick="document.getElementById('modal-consumption-entry').style.display='none'">&times;</button>
-        </div>
-        
-        <form id="form-consumption-entry" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
-          
-          <!-- Green Fields (User Input) -->
-          <div class="form-group"><label>Date (Green)</label><input type="date" id="cons-date" required class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          <div class="form-group"><label>PO Date (Green)</label><input type="date" id="cons-po-date" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          <div class="form-group"><label>Cust. PO No (Green)</label><input type="text" id="cons-cust-po" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          <div class="form-group"><label>KNND Job No (Green)</label><input type="text" id="cons-job-no" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          
-          <div class="form-group"><label>Customer Name (Green)</label><input type="text" id="cons-customer" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          <div class="form-group"><label>Project Name (Green)</label><input type="text" id="cons-project" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          
-          <div class="form-group"><label>Product (Green)</label><input type="text" id="cons-product" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          <div class="form-group"><label>Raw Material (Green)</label><input type="text" id="cons-raw-material" list="raw-materials-list" required class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          
-          <div class="form-group"><label>Planning (Sqmt) (Green)</label><input type="number" step="0.001" id="cons-planning" required class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          <div class="form-group"><label>S.LINE (Rmt) (Green)</label><input type="number" step="0.001" id="cons-sline" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          <div class="form-group"><label>VULCAN (Rmt) (Green)</label><input type="number" step="0.001" id="cons-vulcan" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          <div class="form-group"><label>BILL Qty Sqmt (Green)</label><input type="number" step="0.001" id="cons-billqty" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          <div class="form-group"><label>Area+Fold (Green)</label><input type="number" step="0.001" id="cons-area-fold" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          <div class="form-group"><label>Fitting (Straight) (Green)</label><input type="number" step="0.001" id="cons-fitting" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-          <div class="form-group"><label>Ratio (Fitting) (Green)</label><input type="number" step="0.001" id="cons-ratio" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
-
-          <div style="grid-column: span 2; margin: 15px 0; border-top:1px solid #e2e8f0;"></div>
-
-          <!-- Orange Fields (Calculated) -->
-          <div class="form-group"><label>Month (Auto)</label><input type="text" id="cons-month" readonly class="form-control" style="background:#fff7ed; border-color:#fdba74; font-weight:bold;" /></div>
-          <div class="form-group"><label>Units (Auto)</label><input type="text" id="cons-units" readonly class="form-control" style="background:#fff7ed; border-color:#fdba74; font-weight:bold;" /></div>
-          <div class="form-group"><label>Feed Qty (Auto)</label><input type="number" step="0.001" id="cons-feedqty" readonly class="form-control" style="background:#fff7ed; border-color:#fdba74; font-weight:bold;" /></div>
-          <div class="form-group"><label>Scrap Sqmt (Auto)</label><input type="number" step="0.001" id="cons-scrap" readonly class="form-control" style="background:#fff7ed; border-color:#fdba74; font-weight:bold;" /></div>
-          
-          <div style="grid-column: span 2; display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
-            <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-consumption-entry').style.display='none'">Cancel</button>
-            <button type="submit" class="btn btn-primary" id="btn-cons-submit">Save Entry</button>
+      <div class="modal" style="max-width:920px;">
+        <div class="modal-header">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:1.3rem;">📋</span>
+            <h3 style="margin:0;" id="consumption-modal-title">New Consumption Entry</h3>
           </div>
-        </form>
+          <button type="button" class="modal-close" onclick="document.getElementById('modal-consumption-entry').style.display='none'">✕</button>
+        </div>
+        <div class="modal-body" style="max-height:78vh; overflow-y:auto; padding: 18px 24px;">
+          <p style="font-size:0.83rem; color:var(--text-muted); margin-bottom:16px;">
+            Enter complete consumption details below. Calculated fields will update automatically.
+          </p>
+
+          <form id="form-consumption-entry">
+            
+            <!-- Section 1: Basic Info -->
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+              <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">📌 1. Basic Entry Information</div>
+              <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px;">
+                <div class="form-group"><label class="form-label">Date *</label><input type="date" id="cons-date" required class="form-input" /></div>
+                <div class="form-group"><label class="form-label">PO Date</label><input type="date" id="cons-po-date" class="form-input" /></div>
+                <div class="form-group"><label class="form-label">Cust. PO No</label><input type="text" id="cons-cust-po" class="form-input" /></div>
+                <div class="form-group"><label class="form-label">KNND Job No</label><input type="text" id="cons-job-no" class="form-input" /></div>
+              </div>
+            </div>
+
+            <!-- Section 2: Project Info -->
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+              <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">🏢 2. Project Information</div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+                <div class="form-group"><label class="form-label">Customer Name</label><input type="text" id="cons-customer" class="form-input" /></div>
+                <div class="form-group"><label class="form-label">Project Name</label><input type="text" id="cons-project" class="form-input" /></div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                <div class="form-group"><label class="form-label">Product</label><input type="text" id="cons-product" class="form-input" /></div>
+                <div class="form-group"><label class="form-label">Raw Material *</label><input type="text" id="cons-raw-material" list="raw-materials-list" required class="form-input" /></div>
+              </div>
+            </div>
+
+            <!-- Section 3: Consumption Details -->
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+              <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">📍 3. Consumption Details</div>
+              <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+                <div class="form-group"><label class="form-label">Planning (Sqmt) *</label><input type="number" step="0.001" id="cons-planning" required class="form-input" /></div>
+                <div class="form-group"><label class="form-label">S.LINE (Rmt)</label><input type="number" step="0.001" id="cons-sline" class="form-input" /></div>
+                <div class="form-group"><label class="form-label">VULCAN (Rmt)</label><input type="number" step="0.001" id="cons-vulcan" class="form-input" /></div>
+                <div class="form-group"><label class="form-label">BILL Qty Sqmt</label><input type="number" step="0.001" id="cons-billqty" class="form-input" /></div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
+                <div class="form-group"><label class="form-label">Area+Fold</label><input type="number" step="0.001" id="cons-area-fold" class="form-input" /></div>
+                <div class="form-group"><label class="form-label">Fitting (Straight)</label><input type="number" step="0.001" id="cons-fitting" class="form-input" /></div>
+                <div class="form-group"><label class="form-label">Ratio (Fitting)</label><input type="number" step="0.001" id="cons-ratio" class="form-input" /></div>
+              </div>
+            </div>
+
+            <!-- Section 4: Calculated -->
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+              <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">⚙️ 4. Calculated Outputs</div>
+              <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px;">
+                <div class="form-group"><label class="form-label">Month</label><input type="text" id="cons-month" readonly class="form-input" style="background-color:#f1f5f9; cursor:not-allowed;" /></div>
+                <div class="form-group"><label class="form-label">Units</label><input type="text" id="cons-units" readonly class="form-input" style="background-color:#f1f5f9; cursor:not-allowed;" /></div>
+                <div class="form-group"><label class="form-label">Feed Qty</label><input type="number" step="0.001" id="cons-feedqty" readonly class="form-input" style="background-color:#f1f5f9; cursor:not-allowed;" /></div>
+                <div class="form-group"><label class="form-label">Scrap Sqmt</label><input type="number" step="0.001" id="cons-scrap" readonly class="form-input" style="background-color:#f1f5f9; cursor:not-allowed;" /></div>
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+              <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-consumption-entry').style.display='none'">Cancel</button>
+              <button type="submit" class="btn btn-primary" id="btn-cons-submit">Save Entry</button>
+            </div>
+          </form>
+        </div>
       </div>
     `;
     document.body.appendChild(modal);
@@ -3241,14 +3390,16 @@ function openConsumptionModal(materials, branch) {
         showToast('Consumption entry saved successfully!', 'success');
         modal.style.display = 'none';
         
-        // Refresh the Balance panel to show updated QTY
+        // Refresh panels if active
         const activeTile = document.querySelector('.dept-tile.active');
-        if (activeTile && activeTile.dataset.dept === 'balance') {
-            const userStr = localStorage.getItem('user');
-            if(userStr) {
-              const u = JSON.parse(userStr);
-              renderBalancePanel(document.getElementById('dept-panel'), u.role, u);
-            }
+        const userStr = localStorage.getItem('user');
+        if (userStr && activeTile) {
+          const u = JSON.parse(userStr);
+          if (activeTile.dataset.dept === 'balance') {
+            renderBalancePanel(document.getElementById('dept-panel'), u.role, u);
+          } else if (activeTile.dataset.dept === 'consumption') {
+            renderConsumptionPanel(document.getElementById('dept-panel'), u.role, u);
+          }
         }
       } catch (err) {
         showToast(err.message, 'error');

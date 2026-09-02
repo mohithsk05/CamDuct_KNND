@@ -11,7 +11,7 @@ router.post('/entry', auth, (req, res) => {
     const branch = (req.query.branch || user.branch || 'maalur').toLowerCase();
 
     // 1. Validate required fields
-    if (!data.date || !data.raw_material || !data.planning_sqmt) {
+    if (!data.date || !data.raw_material || data.planning_sqmt === undefined) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
 
@@ -64,6 +64,23 @@ router.post('/entry', auth, (req, res) => {
   } catch (error) {
     console.error('Error saving consumption entry:', error);
     res.status(500).json({ error: 'Failed to save consumption entry' });
+  }
+});
+// GET /api/consumption/entries
+router.get('/entries', auth, (req, res) => {
+  try {
+    const user = req.user;
+    const branch = (req.query.branch || user.branch || 'maalur').toLowerCase();
+    const entries = db.data.consumption_entries || [];
+    const branchEntries = entries.filter(e => e.branch === branch);
+    
+    // Sort descending by created_at
+    branchEntries.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+    res.json({ success: true, entries: branchEntries });
+  } catch (error) {
+    console.error('Error fetching consumption entries:', error);
+    res.status(500).json({ error: 'Failed to fetch consumption entries' });
   }
 });
 
