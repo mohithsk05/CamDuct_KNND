@@ -1475,7 +1475,7 @@ function renderProjectCardGroup(group, serialNo) {
         }
 
         const billingContent = billingDoneItems
-          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column;">
+          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%;">
                <div style="display:flex; align-items:center; justify-content:space-between; background:#f8fafc; padding:8px 14px; border-bottom:1px solid #e2e8f0;">
                  <span style="font-size:0.95rem; font-weight:700; color:#334155;">💼 Billing Quantity</span>
                  ${billingBtn}
@@ -1487,7 +1487,7 @@ function renderProjectCardGroup(group, serialNo) {
                  </div>
                </div>
              </div>`
-          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc;">
+          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc; height:100%;">
                <button class="btn btn-outline" data-id="${p.id}" data-job="${p.job_no}" data-action="billing" style="font-size:0.9rem;">💼 Enter Billing Qty</button>
              </div>`;
 
@@ -1501,7 +1501,7 @@ function renderProjectCardGroup(group, serialNo) {
         }
 
         const insulationContent = insulationDoneItems
-          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column;">
+          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%;">
                <div style="display:flex; align-items:center; justify-content:space-between; background:#f8fafc; padding:8px 14px; border-bottom:1px solid #e2e8f0;">
                  <span style="font-size:0.95rem; font-weight:700; color:#334155;">🧱 Insulation Quantity</span>
                  ${insulationBtn}
@@ -1510,23 +1510,27 @@ function renderProjectCardGroup(group, serialNo) {
                  ${buildItemsRows(insulationItems, 'insulation')}
                </div>
              </div>`
-          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc;">
+          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc; height:100%;">
                <button class="btn btn-outline" data-id="${p.id}" data-job="${p.job_no}" data-action="insulation" style="font-size:0.9rem;">🧱 Enter Insulation Qty</button>
              </div>`;
 
         qtyBar = `
           <div class="qty-actions-bar" style="padding:16px 20px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; margin-top:12px;">
             <div style="font-size:0.85rem; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:12px;">Quantities</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; align-items:stretch;">
-              ${billingContent}
-              ${insulationContent}
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+              <div style="display:flex; flex-direction:column; min-width:0;">
+                ${billingContent}
+              </div>
+              <div style="display:flex; flex-direction:column; min-width:0;">
+                ${insulationContent}
+              </div>
             </div>
           </div>
         `;
       } else {
         // ── ADMIN / MANAGER VIEW ──────────────────────────────────────
         const billingDisplay = billingDoneItems
-          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column;">
+          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%;">
                <div style="background:#f8fafc; padding:8px 14px; font-size:0.95rem; font-weight:700; color:#334155; border-bottom:1px solid #e2e8f0;">💼 Billing Quantity</div>
                <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
                  ${buildItemsRows(billingItems, 'billing')}
@@ -1535,40 +1539,47 @@ function renderProjectCardGroup(group, serialNo) {
                  </div>
                </div>
              </div>`
-          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc;">
+          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc; height:100%;">
                <span style="font-size:0.9rem; color:#64748b;">💼 Billing qty — <em>pending</em></span>
              </div>`;
 
         const insulationDisplay = insulationDoneItems
-          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column;">
+          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%;">
                <div style="background:#f8fafc; padding:8px 14px; font-size:0.95rem; font-weight:700; color:#334155; border-bottom:1px solid #e2e8f0;">🧱 Insulation Quantity</div>
                <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
                  ${buildItemsRows(insulationItems, 'insulation')}
                </div>
              </div>`
-          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc;">
+          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc; height:100%;">
                <span style="font-size:0.9rem; color:#64748b;">🧱 Insulation qty — <em>pending</em></span>
              </div>`;
 
         const adminUnlockBillingBtn = (isAdminHolder && billingDoneItems && p.billing_edit_requested)
           ? `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-field="billing" data-action="admin-unlock"
-               style="font-size:0.85rem; padding:6px 14px; border-radius:6px; color:#b91c1c; border-color:#fca5a5; background:#fef2f2;">🔓 Unlock Billing</button>` : '';
+               style="font-size:0.82rem; padding:6px 16px; border-radius:6px; color:#b91c1c; border-color:#fca5a5; background:#fef2f2; white-space:nowrap;">🔓 Unlock Billing</button>` : '';
         
         const adminUnlockInsulationBtn = (isAdminHolder && insulationDoneItems && p.insulation_edit_requested)
           ? `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-field="insulation" data-action="admin-unlock"
-               style="font-size:0.85rem; padding:6px 14px; border-radius:6px; color:#b91c1c; border-color:#fca5a5; background:#fef2f2;">🔓 Unlock Insulation</button>` : '';
-               
-        const adminUnlockBtns = (adminUnlockBillingBtn || adminUnlockInsulationBtn)
-          ? `<div style="display:flex; gap:10px; margin-top:12px; justify-content:flex-end;">${adminUnlockBillingBtn}${adminUnlockInsulationBtn}</div>` : '';
+               style="font-size:0.82rem; padding:6px 16px; border-radius:6px; color:#b91c1c; border-color:#fca5a5; background:#fef2f2; white-space:nowrap;">🔓 Unlock Insulation</button>` : '';
+
+        const unlockRow = (adminUnlockBillingBtn || adminUnlockInsulationBtn)
+          ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:10px;">
+               <div style="display:flex; justify-content:center;">${adminUnlockBillingBtn}</div>
+               <div style="display:flex; justify-content:center;">${adminUnlockInsulationBtn}</div>
+             </div>` : '';
 
         qtyBar = `
           <div class="qty-actions-bar" style="padding:16px 20px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; margin-top:12px;">
             <div style="font-size:0.85rem; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:12px;">Quantities</div>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; align-items:stretch;">
-              ${billingDisplay}
-              ${insulationDisplay}
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+              <div style="display:flex; flex-direction:column; min-width:0;">
+                ${billingDisplay}
+              </div>
+              <div style="display:flex; flex-direction:column; min-width:0;">
+                ${insulationDisplay}
+              </div>
             </div>
-            ${adminUnlockBtns}
+            ${unlockRow}
           </div>
         `;
       }
