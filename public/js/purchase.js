@@ -5318,4 +5318,12 @@ window.exportMaterialSubTabToExcel = exportMaterialSubTabToExcel;
 // Initialize on DOM load
 document.addEventListener('DOMContentLoaded', () => {
   initPurchase();
+  
+  // Auto-open New PO if requested
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('action') === 'newPO') {
+    setTimeout(() => {
+      openAddPOModal();
+    }, 500);
+  }
 });

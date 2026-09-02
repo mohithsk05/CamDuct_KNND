@@ -20,6 +20,7 @@ app.use('/api/auth',     require('./routes/auth'));
 app.use('/api/planning', require('./routes/planning'));
 app.use('/api/users',    require('./routes/users'));
 app.use('/api/purchase', require('./routes/purchase'));
+app.use('/api/consumption', require('./routes/consumption'));
 
 // ─── SPA Fallback ─────────────────────────────────────────────────────────
 app.get('*', (req, res) => {

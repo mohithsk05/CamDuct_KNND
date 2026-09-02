@@ -339,7 +339,11 @@ function setupDeptTiles(user) {
     let isAccessible = accessible.includes(dept) || dept === 'overview';
 
     // Purchase department has default access to Balance and Scrap
+    // Consumption department has default access to Balance
     if (ownRole === 'purchase' && (dept === 'balance' || dept === 'scrap')) {
+      isAccessible = true;
+    }
+    if (ownRole === 'consumption' && dept === 'balance') {
       isAccessible = true;
     }
 
@@ -387,6 +391,12 @@ function openDeptPanel(dept, role, user) {
       break;
     case 'overview':
       renderOverviewPanel(contentEl, role, user);
+      break;
+    case 'balance':
+      renderBalancePanel(contentEl, role, user);
+      break;
+    case 'consumption':
+      renderConsumptionPanel(contentEl, role, user);
       break;
     default:
       renderComingSoon(contentEl, info);
@@ -2890,4 +2900,372 @@ function renderPowerModalList(targetDept) {
       }
     });
   });
+}
+
+// ─── Balance Panel ──────────────────────────────────────────────────
+async function renderBalancePanel(container, role, user) {
+  const scopedBranch = (currentBranch || user.branch || 'maalur').toLowerCase();
+
+  container.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+      <div>
+        <h3 style="margin-bottom:3px; color:var(--text-primary);">Raw Materials Balance</h3>
+        <p style="font-size:0.8rem; color:var(--text-second);">${capitalize(scopedBranch)} Branch</p>
+      </div>
+    </div>
+    <div class="table-responsive" style="background:#fff; border-radius:8px; border:1px solid var(--border); box-shadow:var(--shadow-sm); overflow-x:auto;">
+      <table class="data-table" style="width:100%; min-width:800px; border-collapse:collapse;">
+        <thead style="background:#f1f5f9; border-bottom:2px solid #e2e8f0;">
+          <tr>
+            <th style="padding:12px; text-align:center; font-weight:700; color:#475569;">Sl</th>
+            <th style="padding:12px; text-align:left; font-weight:700; color:#475569;">Raw Material</th>
+            <th style="padding:12px; text-align:center; font-weight:700; color:#475569;">Unit</th>
+            <th style="padding:12px; text-align:right; font-weight:700; color:#475569;">Qty</th>
+            <th style="padding:12px; text-align:right; font-weight:700; color:#475569;">Balance MT</th>
+            <th style="padding:12px; text-align:right; font-weight:700; color:#475569;">Min Qty</th>
+            <th style="padding:12px; text-align:center; font-weight:700; color:#475569;">Order Req</th>
+          </tr>
+        </thead>
+        <tbody id="balance-tbody">
+          <tr><td colspan="7" style="text-align:center; padding:24px;"><span class="spinner"></span> Loading balance...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  try {
+    const res = await apiFetch(`/purchase/materials?branch=${scopedBranch}`);
+    if (!res || !res.ok) throw new Error('Failed to load raw materials');
+    let data = await res.json();
+    let materials = data.raw_materials || [];
+    
+    materials.sort((a, b) => parseInt(a.id) - parseInt(b.id));
+
+    const tbody = document.getElementById('balance-tbody');
+    if (!materials || materials.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:#64748b;">No raw materials found.</td></tr>';
+      return;
+    }
+
+    let html = '';
+    materials.forEach((mat, index) => {
+      const isKg = (mat.displayed_unit || mat.purchased_unit || '').toLowerCase().includes('kg');
+      const qty = parseFloat(mat.qty) || 0;
+      const minQty = mat.min_qty !== undefined && mat.min_qty !== null && mat.min_qty !== '' ? parseFloat(mat.min_qty) : 5;
+      
+      let balanceMTDisplay = '';
+      let balanceMTVal = 0;
+      if (isKg) {
+        balanceMTVal = qty / 1000;
+        balanceMTDisplay = balanceMTVal.toFixed(2);
+      }
+
+      const comparisonVal = isKg ? balanceMTVal : qty;
+      const needsOrder = comparisonVal < minQty;
+
+      const orderReqHtml = needsOrder
+        ? `<button class="btn btn-sm" onclick="window.location.href='/purchase.html?branch=${scopedBranch}&action=newPO'" style="background:#fef2f2; color:#ef4444; border:1px solid #fca5a5; padding:4px 10px; font-weight:600; font-size:0.75rem; cursor:pointer;">Place Order</button>`
+        : ``;
+
+      const slNo = index + 1;
+      let minQtyInputHtml = `<span style="color:var(--text-primary); font-weight:600;">${minQty || 0}</span>`;
+      
+      if (role === 'consumption') {
+        minQtyInputHtml = `
+          <div style="display:flex; align-items:center; justify-content:flex-end; gap:6px;">
+            <input type="number" step="0.1" class="form-control" style="width:70px; text-align:right; padding:4px; font-size:0.8rem;" value="${minQty || 0}" id="minqty-${mat.id}" />
+            <button class="btn btn-primary btn-sm update-minqty-btn" data-id="${mat.id}" style="padding:4px 8px; font-size:0.75rem;">Save</button>
+          </div>
+        `;
+      }
+
+      html += `
+        <tr style="border-bottom:1px solid #e2e8f0; ${index % 2 === 0 ? 'background:#fafaf9;' : 'background:#ffffff;'}">
+          <td style="padding:10px; text-align:center; font-size:0.85rem; color:#64748b;">${slNo}</td>
+          <td style="padding:10px; font-size:0.85rem; font-weight:600; color:#334155;">${escapeHtml(mat.name)}</td>
+          <td style="padding:10px; text-align:center; font-size:0.8rem; color:#64748b;">${escapeHtml(mat.displayed_unit || mat.purchased_unit || '')}</td>
+          <td style="padding:10px; text-align:right; font-size:0.85rem; font-weight:600; color:#334155;">${qty.toLocaleString('en-IN')}</td>
+          <td style="padding:10px; text-align:right; font-size:0.85rem; font-weight:600; color:#334155;">${balanceMTDisplay}</td>
+          <td style="padding:10px; text-align:right;">${minQtyInputHtml}</td>
+          <td style="padding:10px; text-align:center;">${orderReqHtml}</td>
+        </tr>
+      `;
+    });
+
+    tbody.innerHTML = html;
+
+    if (role === 'consumption') {
+      document.querySelectorAll('.update-minqty-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const id = e.target.getAttribute('data-id');
+          const input = document.getElementById(`minqty-${id}`);
+          if (!input) return;
+          const newMinQty = parseFloat(input.value) || 0;
+          
+          btn.textContent = '...';
+          btn.disabled = true;
+
+          try {
+            const upRes = await apiFetch(`/purchase/materials/${scopedBranch}/raw_materials/${id}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ min_qty: newMinQty })
+            });
+
+            if (!upRes || !upRes.ok) {
+              const err = upRes ? await upRes.json().catch(()=>({})) : {};
+              throw new Error(err.error || 'Failed to update Min Qty');
+            }
+            
+            showToast('Min Qty updated successfully', 'success');
+            renderBalancePanel(container, role, user);
+          } catch (err) {
+            showToast(err.message, 'error');
+            btn.textContent = 'Save';
+            btn.disabled = false;
+          }
+        });
+      });
+    }
+  } catch (err) {
+    container.innerHTML = `<div style="padding:20px; color:#ef4444; font-weight:600;">${err.message}</div>`;
+  }
+}
+
+// ─── Consumption Panel ────────────────────────────────────────────────
+async function renderConsumptionPanel(container, role, user) {
+  const scopedBranch = (currentBranch || user.branch || 'maalur').toLowerCase();
+
+  container.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+      <div>
+        <h3 style="margin-bottom:3px; color:var(--text-primary);">Consumption Tracking</h3>
+        <p style="font-size:0.8rem; color:var(--text-second);">${capitalize(scopedBranch)} Branch</p>
+      </div>
+      ${role === 'consumption' ? `
+      <div>
+        <button id="btn-new-consumption" class="btn btn-primary" style="display:flex; align-items:center; gap:6px;">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          New Consumption Entry
+        </button>
+      </div>` : ''}
+    </div>
+    
+    <div class="card" style="padding:40px; text-align:center; color:#64748b; background:#f8fafc; border:2px dashed #cbd5e1;">
+      <p style="margin:0; font-size:1.1rem;">Consumption Dashboard</p>
+      <p style="margin-top:10px; font-size:0.9rem;">Click the button above to log raw material consumption.</p>
+    </div>
+  `;
+
+  if (role === 'consumption') {
+    const btnNew = document.getElementById('btn-new-consumption');
+    if (btnNew) {
+      btnNew.addEventListener('click', async () => {
+        const oBtnText = btnNew.innerHTML;
+        btnNew.textContent = 'Loading...';
+        btnNew.disabled = true;
+        
+        try {
+          // Fetch materials for the dropdown
+          const res = await apiFetch(`/purchase/materials?branch=${scopedBranch}`);
+          if (!res || !res.ok) throw new Error('Failed to load raw materials');
+          const data = await res.json();
+          const materials = data.raw_materials || [];
+          materials.sort((a, b) => parseInt(a.id) - parseInt(b.id));
+
+          openConsumptionModal(materials, scopedBranch);
+        } catch (err) {
+          showToast(err.message, 'error');
+        } finally {
+          btnNew.innerHTML = oBtnText;
+          btnNew.disabled = false;
+        }
+      });
+    }
+  }
+}
+
+// ─── Consumption Modal Logic ──────────────────────────────────────────
+function openConsumptionModal(materials, branch) {
+  let modal = document.getElementById('modal-consumption-entry');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'modal-consumption-entry';
+    modal.className = 'modal-overlay';
+    modal.style.display = 'none';
+    
+    // Create datalist for raw materials
+    let datalistHtml = '<datalist id="raw-materials-list">';
+    materials.forEach(m => {
+      datalistHtml += `<option value="${escapeHtml(m.name)}">`;
+    });
+    datalistHtml += '</datalist>';
+
+    modal.innerHTML = `
+      ${datalistHtml}
+      <div class="modal-content" style="max-width:800px; max-height:90vh; overflow-y:auto; background:#fff; border-radius:12px; padding:20px; box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:1px solid #e2e8f0; padding-bottom:15px;">
+          <h2 style="margin:0; font-size:1.5rem; color:var(--text-primary);">New Consumption Entry</h2>
+          <button type="button" class="btn-close" style="background:none; border:none; font-size:1.5rem; cursor:pointer; color:#64748b;" onclick="document.getElementById('modal-consumption-entry').style.display='none'">&times;</button>
+        </div>
+        
+        <form id="form-consumption-entry" style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+          
+          <!-- Green Fields (User Input) -->
+          <div class="form-group"><label>Date (Green)</label><input type="date" id="cons-date" required class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          <div class="form-group"><label>PO Date (Green)</label><input type="date" id="cons-po-date" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          <div class="form-group"><label>Cust. PO No (Green)</label><input type="text" id="cons-cust-po" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          <div class="form-group"><label>KNND Job No (Green)</label><input type="text" id="cons-job-no" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          
+          <div class="form-group"><label>Customer Name (Green)</label><input type="text" id="cons-customer" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          <div class="form-group"><label>Project Name (Green)</label><input type="text" id="cons-project" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          
+          <div class="form-group"><label>Product (Green)</label><input type="text" id="cons-product" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          <div class="form-group"><label>Raw Material (Green)</label><input type="text" id="cons-raw-material" list="raw-materials-list" required class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          
+          <div class="form-group"><label>Planning (Sqmt) (Green)</label><input type="number" step="0.001" id="cons-planning" required class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          <div class="form-group"><label>S.LINE (Rmt) (Green)</label><input type="number" step="0.001" id="cons-sline" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          <div class="form-group"><label>VULCAN (Rmt) (Green)</label><input type="number" step="0.001" id="cons-vulcan" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          <div class="form-group"><label>BILL Qty Sqmt (Green)</label><input type="number" step="0.001" id="cons-billqty" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          <div class="form-group"><label>Area+Fold (Green)</label><input type="number" step="0.001" id="cons-area-fold" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          <div class="form-group"><label>Fitting (Straight) (Green)</label><input type="number" step="0.001" id="cons-fitting" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+          <div class="form-group"><label>Ratio (Fitting) (Green)</label><input type="number" step="0.001" id="cons-ratio" class="form-control" style="background:#ecfdf5; border-color:#6ee7b7;" /></div>
+
+          <div style="grid-column: span 2; margin: 15px 0; border-top:1px solid #e2e8f0;"></div>
+
+          <!-- Orange Fields (Calculated) -->
+          <div class="form-group"><label>Month (Auto)</label><input type="text" id="cons-month" readonly class="form-control" style="background:#fff7ed; border-color:#fdba74; font-weight:bold;" /></div>
+          <div class="form-group"><label>Units (Auto)</label><input type="text" id="cons-units" readonly class="form-control" style="background:#fff7ed; border-color:#fdba74; font-weight:bold;" /></div>
+          <div class="form-group"><label>Feed Qty (Auto)</label><input type="number" step="0.001" id="cons-feedqty" readonly class="form-control" style="background:#fff7ed; border-color:#fdba74; font-weight:bold;" /></div>
+          <div class="form-group"><label>Scrap Sqmt (Auto)</label><input type="number" step="0.001" id="cons-scrap" readonly class="form-control" style="background:#fff7ed; border-color:#fdba74; font-weight:bold;" /></div>
+          
+          <div style="grid-column: span 2; display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+            <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-consumption-entry').style.display='none'">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="btn-cons-submit">Save Entry</button>
+          </div>
+        </form>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const form = document.getElementById('form-consumption-entry');
+    
+    // Auto-calculate logic
+    const calcFields = () => {
+      const dateVal = document.getElementById('cons-date').value;
+      if (dateVal) {
+        const d = new Date(dateVal);
+        document.getElementById('cons-month').value = d.toLocaleString('default', { month: 'long' });
+      } else {
+        document.getElementById('cons-month').value = '';
+      }
+
+      const rawMat = (document.getElementById('cons-raw-material').value || '').toLowerCase();
+      let units = '';
+      if (rawMat.includes('gsm')) units = 'Sqmt';
+      else if (rawMat.includes('tape')) units = 'Roll';
+      else if (rawMat.includes('thermal') || rawMat.includes('acou') || rawMat.includes('ss') || rawMat.includes('alu') || rawMat.includes('pir')) units = 'Sqmt';
+      else if (rawMat.includes('gasket') || rawMat.includes('jtr')) units = 'Rmt';
+      else if (rawMat.includes('cleats') || rawMat.includes('tube') || rawMat.includes('bracket') || rawMat.includes('corner') || rawMat.includes('clamp')) units = "No's";
+      else if (rawMat.includes('ms') || rawMat.includes('bucket') || rawMat.includes('stretch')) units = "Kg's";
+      else if (rawMat.includes('bubble')) units = 'Roll';
+      
+      document.getElementById('cons-units').value = units;
+
+      const planning = parseFloat(document.getElementById('cons-planning').value) || 0;
+      const sline = parseFloat(document.getElementById('cons-sline').value) || 0;
+      const vulcan = parseFloat(document.getElementById('cons-vulcan').value) || 0;
+      const areaFold = parseFloat(document.getElementById('cons-area-fold').value) || 0;
+
+      let feedQty = 0;
+      if (rawMat.includes('gsm')) {
+        feedQty = (sline + vulcan) * 1.22;
+      } else if (rawMat.includes('clamp')) {
+        feedQty = 0; // Handled specially in excel, default 0 unless manually overridden
+      } else {
+        feedQty = planning;
+      }
+      document.getElementById('cons-feedqty').value = feedQty ? feedQty.toFixed(3) : '';
+
+      if (units === 'Sqmt' || units.toLowerCase() === 'sqmt') {
+        document.getElementById('cons-scrap').value = (feedQty - areaFold).toFixed(3);
+      } else {
+        document.getElementById('cons-scrap').value = '';
+      }
+    };
+
+    const inputs = form.querySelectorAll('input');
+    inputs.forEach(input => input.addEventListener('input', calcFields));
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const payload = {
+        date: document.getElementById('cons-date').value,
+        po_date: document.getElementById('cons-po-date').value,
+        cust_po_no: document.getElementById('cons-cust-po').value,
+        job_no: document.getElementById('cons-job-no').value,
+        customer_name: document.getElementById('cons-customer').value,
+        project_name: document.getElementById('cons-project').value,
+        product: document.getElementById('cons-product').value,
+        raw_material: document.getElementById('cons-raw-material').value,
+        planning_sqmt: parseFloat(document.getElementById('cons-planning').value) || 0,
+        sline_rmt: parseFloat(document.getElementById('cons-sline').value) || 0,
+        vulcan_rmt: parseFloat(document.getElementById('cons-vulcan').value) || 0,
+        bill_qty_sqmt: parseFloat(document.getElementById('cons-billqty').value) || 0,
+        area_fold: parseFloat(document.getElementById('cons-area-fold').value) || 0,
+        fitting: parseFloat(document.getElementById('cons-fitting').value) || 0,
+        ratio: parseFloat(document.getElementById('cons-ratio').value) || 0,
+        month: document.getElementById('cons-month').value,
+        units: document.getElementById('cons-units').value,
+        feed_qty: parseFloat(document.getElementById('cons-feedqty').value) || 0,
+        scrap_sqmt: parseFloat(document.getElementById('cons-scrap').value) || 0
+      };
+
+      const btn = document.getElementById('btn-cons-submit');
+      btn.textContent = 'Saving...';
+      btn.disabled = true;
+
+      try {
+        const res = await apiFetch(`/consumption/entry?branch=${branch}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res || !res.ok) {
+          const err = res ? await res.json().catch(()=>({})) : {};
+          throw new Error(err.error || 'Failed to save consumption entry');
+        }
+
+        showToast('Consumption entry saved successfully!', 'success');
+        modal.style.display = 'none';
+        
+        // Refresh the Balance panel to show updated QTY
+        const activeTile = document.querySelector('.dept-tile.active');
+        if (activeTile && activeTile.dataset.dept === 'balance') {
+            const userStr = localStorage.getItem('user');
+            if(userStr) {
+              const u = JSON.parse(userStr);
+              renderBalancePanel(document.getElementById('dept-panel'), u.role, u);
+            }
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.textContent = 'Save Entry';
+        btn.disabled = false;
+      }
+    });
+  }
+
+  // Set default date to today
+  document.getElementById('cons-date').value = new Date().toISOString().split('T')[0];
+  // Reset fields
+  document.getElementById('form-consumption-entry').reset();
+  document.getElementById('cons-date').value = new Date().toISOString().split('T')[0];
+  // Re-trigger calc
+  const ev = new Event('input');
+  document.getElementById('cons-date').dispatchEvent(ev);
+
+  modal.style.display = 'flex';
 }

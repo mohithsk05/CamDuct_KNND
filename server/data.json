@@ -662,7 +662,8 @@
     "purchase_igr": 6,
     "purchase_bpr": 1,
     "purchase_po": 9,
-    "rate_enquiries": 5
+    "rate_enquiries": 5,
+    "consumption_entries": 1
   },
   "purchase_igr": [
     {
@@ -5943,5 +5944,6 @@
       "branch": "maalur",
       "created_at": "2026-08-19T18:38:51.750Z"
     }
-  ]
+  ],
+  "consumption_entries": []
 }

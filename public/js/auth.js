@@ -93,8 +93,9 @@ function requireAuth(allowedRoles) {
     const isAdminHolder = allowedRoles.includes('admin') && user.hasAdminPower;
     const isPowerGranted = powerGrants.some(g => allowedRoles.includes(g));
     const isPurchaseDefaultUnlocked = userRole === 'purchase' && (allowedRoles.includes('balance') || allowedRoles.includes('scrap'));
+    const isConsumptionDefaultUnlocked = userRole === 'consumption' && allowedRoles.includes('balance');
 
-    if (!isRoleAllowed && !isAdminHolder && !isPowerGranted && !isPurchaseDefaultUnlocked) {
+    if (!isRoleAllowed && !isAdminHolder && !isPowerGranted && !isPurchaseDefaultUnlocked && !isConsumptionDefaultUnlocked) {
       window.location.href = '/portal.html';
       return null;
     }

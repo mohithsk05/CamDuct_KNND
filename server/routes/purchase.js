@@ -1889,7 +1889,7 @@ router.put('/materials/:category/:id', auth, (req, res) => {
     ensureDbCollections();
     const branch = (req.query.branch || req.body.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
     const { category, id } = req.params;
-    const { qty, uom } = req.body;
+    const { qty, uom, min_qty } = req.body;
 
     const branchMaterials = getBranchMaterials(branch);
     if (!branchMaterials || !branchMaterials[category]) {
@@ -1915,13 +1915,19 @@ router.put('/materials/:category/:id', auth, (req, res) => {
       }
     }
 
+    if (min_qty !== undefined) {
+      const parsedMinQty = parseFloat(min_qty);
+      if (!isNaN(parsedMinQty)) item.min_qty = parsedMinQty;
+    }
+
     item.updated_at = new Date().toISOString();
     item.updated_by = req.user ? (req.user.full_name || req.user.username || 'Purchase Dept') : 'Purchase Dept';
     db.saveData();
 
     // Create notifications for Admin and Manager with branch info
     const categoryName = category.replace('_', ' ');
-    const notifMsg = `[Materials Update (${branch.toUpperCase()})] ${item.updated_by} updated ${categoryName} item "${item.name}": Qty = ${item.qty}, UOM = ${item.uom}`;
+    let notifMsg = `[Materials Update (${branch.toUpperCase()})] ${item.updated_by} updated ${categoryName} item "${item.name}": Qty = ${item.qty}, UOM = ${item.uom}`;
+    if (min_qty !== undefined) notifMsg += `, Min Qty = ${item.min_qty}`;
 
     if (!db.data.notifications) db.data.notifications = [];
     if (!db.data.autoInc) db.data.autoInc = {};
