@@ -116,6 +116,7 @@
         </button>
         <button class="purchase-tab-btn" data-tab="low_stock" id="tab-btn-low_stock">
           <span>⚠️ Low Stock</span>
+          <span class="purchase-tag-pill hidden" id="low-stock-tab-pill" style="margin-left:6px; background:#ef4444; color:#fff; font-size:0.7rem; padding:1px 7px; border-radius:10px; font-weight:700; border:none;">0</span>
         </button>
         <button class="purchase-tab-btn" data-tab="materials" id="tab-btn-materials">
           <span>🧱 Materials</span>
@@ -205,7 +206,7 @@
           <div class="purchase-card-title" style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
             <div class="purchase-card-icon">📑</div>
             <div>
-              <h3>PO (Purchase Order) Workspace — Production Sheet Format</h3>
+              <h3>PO (Purchase Order) Workspace</h3>
               <p>Track purchase orders, raw materials, supplier makes, and unit conversions</p>
             </div>
             <!-- PO Status Filter Group -->
@@ -573,21 +574,42 @@
     <!-- 4. Low Stock Tab Content -->
     <div class="purchase-content-panel hidden" id="panel-low_stock">
       <div class="purchase-card">
-        <div class="purchase-card-header">
+        <div class="purchase-card-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
           <div class="purchase-card-title">
             <div class="purchase-card-icon">⚠️</div>
             <div>
               <h3>Low Stock Alerts Workspace</h3>
-              <p>Threshold alerts, reorder levels, and critical stock monitoring</p>
+              <p>Materials below minimum threshold requiring immediate purchase reorders</p>
             </div>
           </div>
-          <span class="purchase-tag-pill">Low Stock Module</span>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <input type="text" id="low-stock-search" class="form-input" placeholder="🔍 Search Low Stock Materials..." style="width:250px; font-size:0.84rem; padding:6px 12px;">
+            <span class="purchase-tag-pill" id="low-stock-count-pill" style="background:#fee2e2; color:#b91c1c; border-color:#fca5a5; font-weight:700;">0 Items</span>
+            <button class="btn btn-outline btn-sm" id="refresh-low-stock-btn" type="button" style="display:inline-flex; align-items:center; gap:4px; padding:5px 12px;">
+              🔄 Refresh
+            </button>
+          </div>
         </div>
-        <div class="purchase-placeholder-box">
-          <div class="purchase-placeholder-icon">📉</div>
-          <h4>Low Stock Tab Initialized</h4>
-          <p>This tab is created and ready. Low Stock alert limits and reorder functions will be integrated in the next
-            stage.</p>
+
+        <div class="table-responsive">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th style="width:60px; text-align:center;">SI NO</th>
+                <th>RAW MATERIAL</th>
+                <th style="text-align:center; width:90px;">UNIT</th>
+                <th style="text-align:right; width:130px;">CURRENT STOCK</th>
+                <th style="text-align:right; width:130px;">BALANCE (MT)</th>
+                <th style="text-align:right; width:130px;">MIN QTY</th>
+                <th style="text-align:right; width:130px;">DEFICIT</th>
+                <th style="text-align:center; width:120px;">STATUS</th>
+                <th style="text-align:center; width:150px;">ACTION</th>
+              </tr>
+            </thead>
+            <tbody id="low-stock-tbody">
+              <!-- Dynamic low-stock rows -->
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

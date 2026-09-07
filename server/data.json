@@ -534,6 +534,94 @@
       "sender_name": "Consumption - Maalur",
       "is_read": 0,
       "created_at": "2026-09-07T07:26:07.032Z"
+    },
+    {
+      "id": 266,
+      "sender_id": 2,
+      "sender_name": "Admin / Owner",
+      "target_user_id": null,
+      "target_user_name": "Admin",
+      "role": "admin",
+      "dept": "purchase",
+      "branch": "maalur",
+      "type": "purchase",
+      "entry_type": "po",
+      "entry_id": 9,
+      "message": "📑 Draft PO Downloaded: Admin / Owner (Maalur) downloaded Draft PO #PO-010/2026 (Supplier: Ananth Technodes, Value: ₹1,04,485.5)",
+      "validity": "1week",
+      "expires_at": "2026-09-14T07:58:02.973Z",
+      "is_read": 0,
+      "created_at": "2026-09-07T07:58:02.944Z"
+    },
+    {
+      "id": 267,
+      "sender_id": 2,
+      "sender_name": "Admin / Owner",
+      "target_user_id": null,
+      "target_user_name": "Manager",
+      "role": "manager",
+      "dept": "purchase",
+      "branch": "maalur",
+      "type": "purchase",
+      "entry_type": "po",
+      "entry_id": 9,
+      "message": "📑 Draft PO Downloaded: Admin / Owner (Maalur) downloaded Draft PO #PO-010/2026 (Supplier: Ananth Technodes, Value: ₹1,04,485.5)",
+      "validity": "1week",
+      "expires_at": "2026-09-14T07:58:02.973Z",
+      "is_read": 0,
+      "created_at": "2026-09-07T07:58:02.944Z"
+    },
+    {
+      "id": 268,
+      "sender_id": 2,
+      "sender_name": "Admin / Owner",
+      "target_user_id": null,
+      "target_user_name": "Admin",
+      "role": "admin",
+      "dept": "purchase",
+      "branch": "maalur",
+      "type": "purchase",
+      "entry_type": "po",
+      "entry_id": 9,
+      "message": "📑 Draft PO Downloaded: Admin / Owner (Maalur) downloaded Draft PO #PO-010/2026 (Supplier: Ananth Technodes, Value: ₹1,04,485.5)",
+      "validity": "1week",
+      "expires_at": "2026-09-14T07:58:47.818Z",
+      "is_read": 0,
+      "created_at": "2026-09-07T07:58:47.818Z"
+    },
+    {
+      "id": 269,
+      "sender_id": 2,
+      "sender_name": "Admin / Owner",
+      "target_user_id": null,
+      "target_user_name": "Manager",
+      "role": "manager",
+      "dept": "purchase",
+      "branch": "maalur",
+      "type": "purchase",
+      "entry_type": "po",
+      "entry_id": 9,
+      "message": "📑 Draft PO Downloaded: Admin / Owner (Maalur) downloaded Draft PO #PO-010/2026 (Supplier: Ananth Technodes, Value: ₹1,04,485.5)",
+      "validity": "1week",
+      "expires_at": "2026-09-14T07:58:47.818Z",
+      "is_read": 0,
+      "created_at": "2026-09-07T07:58:47.818Z"
+    },
+    {
+      "id": 270,
+      "sender_id": 2,
+      "sender_name": "Admin / Owner",
+      "target_user_id": null,
+      "target_user_name": "Purchase",
+      "role": "purchase",
+      "dept": "purchase",
+      "branch": "maalur",
+      "type": "po_moderation",
+      "entry_type": "po",
+      "entry_id": 10,
+      "message": "✅ Approved: PO #PO-011/2026 (Weld Phile Technology) has been approved by Admin",
+      "is_read": 1,
+      "created_at": "2026-09-07T08:35:41.851Z"
     }
   ],
   "power_grants": [
@@ -557,11 +645,11 @@
   "autoInc": {
     "users": 17,
     "projects": 14,
-    "notifications": 266,
+    "notifications": 271,
     "power_grants": 27,
     "purchase_igr": 6,
     "purchase_bpr": 1,
-    "purchase_po": 9,
+    "purchase_po": 11,
     "rate_enquiries": 5,
     "consumption_entries": 2
   },
@@ -1111,6 +1199,120 @@
       "moderated_at": "2026-08-27T04:58:10.526Z",
       "edit_requested": false,
       "updated_at": "2026-08-27T04:58:03.452Z"
+    },
+    {
+      "id": 9,
+      "branch": "maalur",
+      "month": "September",
+      "date": "2026-09-07",
+      "po_no": "PO-010/2026",
+      "po_date": "2026-09-07",
+      "supplier": "Ananth Technodes",
+      "supplier_address": "14th cross 21st main banashankari 2nd stage",
+      "payment_terms": "120 days invoice",
+      "warehouse": "Camduct Warehouse",
+      "kind_attn": "prajwal / 9448012111",
+      "billing_address": "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India",
+      "billing_name": "Deepak KV",
+      "billing_mobile": "9845013267",
+      "delivery_address": "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India",
+      "delivery_name": "NAVEEN KUMAR S",
+      "delivery_mobile": "9845595113",
+      "delivery_date": "2026-09-07",
+      "make": "Superlon",
+      "inv_no": "—",
+      "igr_no": "—",
+      "raw_material": "120gsm 26G",
+      "item_description": "120gsm 26G",
+      "hsn_code": "44",
+      "unit": "Kgs",
+      "qty": 44,
+      "rate": 2011.82,
+      "basic": 88520.08,
+      "tax_rate": "18_intra",
+      "cgst": 7967.71,
+      "sgst": 7967.71,
+      "igst": 0,
+      "trans_as_invoice": 10,
+      "trans_per_unit": 0.22727272727272727,
+      "round_off": 20,
+      "total": 104485.50000000001,
+      "remarks": "",
+      "items": [
+        {
+          "item_index": 1,
+          "make": "Superlon",
+          "raw_material": "120gsm 26G",
+          "hsn_code": "44",
+          "item_description": "120gsm 26G",
+          "qty": 44,
+          "unit": "Kgs",
+          "rate": 2011.82,
+          "basic": 88520.08
+        }
+      ],
+      "created_by": "purchase_maalur",
+      "created_at": "2026-09-07T07:57:51.852Z",
+      "is_unlocked": false,
+      "moderation_status": "pending"
+    },
+    {
+      "id": 10,
+      "branch": "maalur",
+      "month": "September",
+      "date": "2026-09-07",
+      "po_no": "PO-011/2026",
+      "po_date": "2026-09-07",
+      "supplier": "Weld Phile Technology",
+      "supplier_address": "14th cross 21st main banashankari 2nd stage",
+      "payment_terms": "30 days invoice",
+      "warehouse": "Camduct Warehouse",
+      "kind_attn": "Sakshi / 9448012111",
+      "billing_address": "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India",
+      "billing_name": "Deepak KV",
+      "billing_mobile": "9845013267",
+      "delivery_address": "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India",
+      "delivery_name": "NAVEEN KUMAR S",
+      "delivery_mobile": "9845595113",
+      "delivery_date": "2026-09-30",
+      "make": "Thermobreak",
+      "inv_no": "—",
+      "igr_no": "—",
+      "raw_material": "Alu. Tape",
+      "item_description": "Alu. Tape",
+      "hsn_code": "11",
+      "unit": "Sqmt",
+      "qty": 10,
+      "rate": 10,
+      "basic": 100,
+      "tax_rate": "18_intra",
+      "cgst": 9.9,
+      "sgst": 9.9,
+      "igst": 0,
+      "trans_as_invoice": 10,
+      "trans_per_unit": 1,
+      "round_off": 10,
+      "total": 139.8,
+      "remarks": "urgent",
+      "items": [
+        {
+          "item_index": 1,
+          "make": "Thermobreak",
+          "raw_material": "Alu. Tape",
+          "hsn_code": "11",
+          "item_description": "Alu. Tape",
+          "qty": 10,
+          "unit": "Sqmt",
+          "rate": 10,
+          "basic": 100
+        }
+      ],
+      "created_by": "purchase_maalur",
+      "created_at": "2026-09-07T08:34:31.874Z",
+      "is_unlocked": false,
+      "moderation_status": "approved",
+      "moderated_by": "Admin / Owner",
+      "moderated_at": "2026-09-07T08:35:41.850Z"
     }
   ],
   "purchase_materials": {
@@ -1123,15 +1325,18 @@
           "consumed_unit": "Sqmt",
           "displayed_unit": "Kg's",
           "min_qty": 4,
-          "updated_at": "2026-09-07T07:26:07.022Z",
-          "updated_by": "Consumption - Maalur"
+          "updated_at": "2026-09-07T09:02:02.065Z",
+          "updated_by": "Consumption - Maalur",
+          "qty": "44.00"
         },
         {
           "id": 2,
           "name": "120gsm 24G",
           "purchased_unit": "Kg's",
           "consumed_unit": "Sqmt",
-          "displayed_unit": "Kg's"
+          "displayed_unit": "Kg's",
+          "qty": "30.00",
+          "updated_at": "2026-09-07T09:02:02.065Z"
         },
         {
           "id": 3,
@@ -1201,7 +1406,9 @@
           "name": "180gsm 16G",
           "purchased_unit": "Kg's",
           "consumed_unit": "Sqmt",
-          "displayed_unit": "Kg's"
+          "displayed_unit": "Kg's",
+          "qty": "50.00",
+          "updated_at": "2026-09-07T09:02:02.064Z"
         },
         {
           "id": 13,
@@ -1264,7 +1471,9 @@
           "name": "120gsm Slit 22G",
           "purchased_unit": "Kg's",
           "consumed_unit": "Sqmt",
-          "displayed_unit": "Kg's"
+          "displayed_unit": "Kg's",
+          "qty": "12.00",
+          "updated_at": "2026-09-07T09:02:02.064Z"
         },
         {
           "id": 22,
@@ -1299,14 +1508,18 @@
           "name": "XLPE Gasket",
           "purchased_unit": "Rmt",
           "consumed_unit": "Rmt",
-          "displayed_unit": "Rmt"
+          "displayed_unit": "Rmt",
+          "qty": "99.95",
+          "updated_at": "2026-09-07T09:02:02.064Z"
         },
         {
           "id": 27,
           "name": "Cleats",
           "purchased_unit": "No's",
           "consumed_unit": "No's",
-          "displayed_unit": "No's"
+          "displayed_unit": "No's",
+          "qty": "70.00",
+          "updated_at": "2026-09-07T09:02:02.062Z"
         },
         {
           "id": 28,
@@ -1455,7 +1668,9 @@
           "name": "Insu Kflex Thermal 16mm Al. Foil",
           "purchased_unit": "Sqmt",
           "consumed_unit": "Sqmt",
-          "displayed_unit": "Sqmt"
+          "displayed_unit": "Sqmt",
+          "qty": "10.00",
+          "updated_at": "2026-09-07T09:02:02.064Z"
         },
         {
           "id": 49,
@@ -2190,7 +2405,9 @@
           "name": "Gear 150 Dia",
           "purchased_unit": "No's",
           "consumed_unit": "No's",
-          "displayed_unit": "No's"
+          "displayed_unit": "No's",
+          "qty": "140.00",
+          "updated_at": "2026-09-07T09:02:02.065Z"
         },
         {
           "id": 154,
@@ -2225,7 +2442,9 @@
           "name": "Alu. Tape",
           "purchased_unit": "Kg's",
           "consumed_unit": "Sqmt",
-          "displayed_unit": "Sqmt"
+          "displayed_unit": "Sqmt",
+          "qty": "10.00",
+          "updated_at": "2026-09-07T09:02:02.065Z"
         }
       ],
       "consumable_items": [

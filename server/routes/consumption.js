@@ -43,8 +43,39 @@ router.post('/entry', auth, (req, res) => {
     if (targetMaterial) {
       let currentQty = parseFloat(targetMaterial.qty) || 0;
       let feedQty = parseFloat(data.feed_qty) || 0;
-      targetMaterial.qty = (currentQty - feedQty).toFixed(2);
+      let newQty = currentQty - feedQty;
+      targetMaterial.qty = newQty.toFixed(2);
       targetMaterial.updated_at = now;
+
+      // Check if stock dropped below min_qty threshold
+      const isKg = (targetMaterial.displayed_unit || targetMaterial.purchased_unit || '').toLowerCase().includes('kg');
+      const minQty = parseFloat(targetMaterial.min_qty) || 0;
+      const balanceMTVal = isKg ? (newQty / 1000) : newQty;
+      const comparisonVal = (isKg && minQty < 100) ? balanceMTVal : newQty;
+      const isBelowMin = (minQty > 0 && comparisonVal < minQty) || (minQty === 0 && newQty <= 0);
+
+      if (isBelowMin) {
+        const uom = targetMaterial.displayed_unit || targetMaterial.purchased_unit || '';
+        db.data.notifications.unshift({
+          id: db.data.autoInc.notifications++,
+          sender_id: user.id,
+          sender_name: user.username || 'Consumption Dept',
+          target_user_id: null,
+          target_user_name: 'Purchase Department',
+          role: 'purchase',
+          dept: 'purchase',
+          branch: branch,
+          type: 'LOW_STOCK_ALERT',
+          material_name: targetMaterial.name,
+          current_qty: newQty,
+          min_qty: minQty,
+          message: `⚠️ Low Stock Alert: Raw Material "${targetMaterial.name}" has dropped below minimum threshold (${newQty.toFixed(2)} ${uom} remaining, Min: ${minQty}). Please place a purchase order.`,
+          validity: '1week',
+          expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+          is_read: 0,
+          created_at: now
+        });
+      }
     }
 
     // 4. Send Notification to Admin/Manager

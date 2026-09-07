@@ -643,6 +643,7 @@ async function initPurchase() {
   setupTopNavigation();
   setupPurchaseTabs();
   setupMaterialsSubTabs();
+  setupLowStockTabEvents();
   setupModalsAndCalculations();
 
   updateMonthFilterVisibility();
@@ -660,11 +661,20 @@ async function initPurchase() {
       await loadPOEntries(true);
       await loadIGREntries(true);
       await loadBPREntries(true);
-      if (activeMainTab === 'materials') {
+      if (activeMainTab === 'materials' || activeMainTab === 'low_stock') {
         await loadMaterialsData(true);
       }
     }
   }, 5000);
+
+  // Trigger URL specified tab if present (e.g., tab=low_stock)
+  const urlTab = new URLSearchParams(window.location.search).get('tab');
+  if (urlTab) {
+    const targetTabBtn = document.querySelector(`.purchase-tab-btn[data-tab="${urlTab}"]`);
+    if (targetTabBtn) {
+      targetTabBtn.click();
+    }
+  }
 
   // Trigger New PO modal if action=newPO query parameter is present
   checkAndTriggerNewPO();
@@ -942,6 +952,11 @@ function setupPurchaseTabs() {
         materialsSubtabsBar && materialsSubtabsBar.classList.remove('hidden');
         loadMaterialsData(true);
         switchMaterialsSubTab(activeMaterialsSubTab);
+      } else if (tabKey === 'low_stock') {
+        subtabsBar && subtabsBar.classList.add('hidden');
+        materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
+        updateMonthFilterVisibility();
+        renderLowStockTable();
       } else {
         subtabsBar && subtabsBar.classList.add('hidden');
         materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
@@ -1757,11 +1772,11 @@ function fixStickyRightOffsets(tbodyOrTable) {
 function renderAssetHtml(item) {
   const status = item.moderation_status || 'approved'; // legacy entries default to approved
 
-  // Shared button base style — compact, side-by-side
-  const btnDl      = 'padding:2px 7px; font-size:0.72rem; font-weight:500; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.4;';
-  const btnView    = 'padding:2px 7px; font-size:0.72rem; font-weight:500; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.4; background:#f8fafc; color:#475569; border-color:#cbd5e1;';
-  const btnDraft   = 'padding:2px 7px; font-size:0.72rem; font-weight:500; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.4; background:#fffbeb; color:#b45309; border-color:#fcd34d;';
-  const wrap       = 'display:inline-flex; gap:4px; align-items:center;';
+  // Shared button base style — stacked vertically with View button below Download
+  const btnDl      = 'width:100%; padding:3px 8px; font-size:0.72rem; font-weight:600; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.3; display:inline-flex; align-items:center; justify-content:center; gap:4px; box-sizing:border-box;';
+  const btnView    = 'width:100%; padding:3px 8px; font-size:0.72rem; font-weight:600; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.3; background:#f8fafc; color:#475569; border-color:#cbd5e1; display:inline-flex; align-items:center; justify-content:center; gap:4px; box-sizing:border-box;';
+  const btnDraft   = 'width:100%; padding:3px 8px; font-size:0.72rem; font-weight:600; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.3; background:#fffbeb; color:#b45309; border-color:#fcd34d; display:inline-flex; align-items:center; justify-content:center; gap:4px; box-sizing:border-box;';
+  const wrap       = 'display:inline-flex; flex-direction:column; gap:4px; align-items:stretch; width:100%; max-width:120px; margin:0 auto;';
 
   if (status === 'approved') {
     return `<span style="${wrap}">
@@ -1775,7 +1790,7 @@ function renderAssetHtml(item) {
       <button onclick="downloadPOPDF(${item.id},'view')"     style="${btnView}" title="View PO">👁 View</button>
     </span>`;
   }
-  // pending / revise — Draft Download + View
+  // pending / revise — Draft Download + View placed cleanly below
   return `<span style="${wrap}">
     <button onclick="downloadPOPDF(${item.id},'draft')" style="${btnDraft}" title="Download Draft PO with DRAFT watermark">📑 Draft Download</button>
     <button onclick="downloadPOPDF(${item.id},'view')"  style="${btnView}"  title="Preview PO">👁 View</button>
@@ -3907,6 +3922,7 @@ function renderAllMaterialsTables() {
   renderConsumableItemsTable();
   renderElectricMaterialsTable();
   renderToolsTable();
+  renderLowStockTable();
 }
 
 function setupMaterialsSubTabs() {
@@ -4167,6 +4183,165 @@ function isPurchaseUserRole() {
     return false;
   }
   return true;
+}
+
+function setupLowStockTabEvents() {
+  const lowSearch = document.getElementById('low-stock-search');
+  if (lowSearch) {
+    lowSearch.addEventListener('input', () => renderLowStockTable());
+  }
+
+  const lowRefresh = document.getElementById('refresh-low-stock-btn');
+  if (lowRefresh) {
+    lowRefresh.addEventListener('click', async () => {
+      await loadMaterialsData();
+      showToast('Low stock inventory refreshed', 'success');
+    });
+  }
+}
+
+function renderLowStockTable() {
+  const tbody = document.getElementById('low-stock-tbody');
+  const countPill = document.getElementById('low-stock-count-pill');
+  const tabPill = document.getElementById('low-stock-tab-pill');
+
+  let rawList = (materialsData && materialsData.raw_materials) ? materialsData.raw_materials : [];
+
+  // Strictly filter: ONLY materials that are low stock! In-stock materials MUST NOT appear under low stock tab.
+  const lowStockList = [];
+  rawList.forEach(mat => {
+    const isKg = (mat.displayed_unit || mat.purchased_unit || '').toLowerCase().includes('kg');
+    const qty = parseFloat(mat.qty) || 0;
+    const hasMinQty = mat.min_qty !== undefined && mat.min_qty !== null && mat.min_qty !== '' && !isNaN(parseFloat(mat.min_qty)) && parseFloat(mat.min_qty) > 0;
+    const minQty = hasMinQty ? parseFloat(mat.min_qty) : 0;
+    const balanceMTVal = isKg ? (qty / 1000) : 0;
+    const comparisonVal = (isKg && minQty < 100) ? balanceMTVal : qty;
+
+    const isLow = hasMinQty ? (comparisonVal < minQty) : (qty === 0);
+    if (!isLow) return; // In-stock items are explicitly excluded from Low Stock tab!
+
+    let deficit = 0;
+    if (hasMinQty) {
+      if (isKg && minQty < 100) {
+        deficit = Math.max(0, (minQty * 1000) - qty);
+      } else {
+        deficit = Math.max(0, minQty - qty);
+      }
+    } else {
+      deficit = 0;
+    }
+
+    lowStockList.push({
+      ...mat,
+      qty,
+      isKg,
+      balanceMTVal,
+      minQty,
+      hasMinQty,
+      deficit
+    });
+  });
+
+  // Update tab badge pill
+  if (tabPill) {
+    if (lowStockList.length > 0) {
+      tabPill.textContent = lowStockList.length;
+      tabPill.classList.remove('hidden');
+      tabPill.style.display = 'inline-block';
+    } else {
+      tabPill.textContent = '0';
+      tabPill.classList.add('hidden');
+      tabPill.style.display = 'none';
+    }
+  }
+
+  // Update header count pill
+  if (countPill) {
+    countPill.textContent = `${lowStockList.length} Items`;
+  }
+
+  if (!tbody) return;
+
+  const query = (document.getElementById('low-stock-search')?.value || '').toLowerCase().trim();
+  let displayList = lowStockList;
+  if (query) {
+    displayList = displayList.filter(item => item.name && item.name.toLowerCase().includes(query));
+  }
+
+  if (displayList.length === 0) {
+    if (lowStockList.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="9" style="text-align:center; padding:36px; background:#f0fdf4; border-radius:8px;">
+            <div style="font-size:2rem; margin-bottom:6px;">✅</div>
+            <div style="font-size:1rem; font-weight:700; color:#15803d;">All Stock Levels are Healthy</div>
+            <div style="font-size:0.82rem; color:#16a34a; margin-top:2px;">No raw materials are currently below their minimum required threshold.</div>
+          </td>
+        </tr>
+      `;
+    } else {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="9" style="text-align:center; padding:32px; color:var(--text-muted);">
+            No low stock materials match "${escapeHtml(query)}".
+          </td>
+        </tr>
+      `;
+    }
+    return;
+  }
+
+  tbody.innerHTML = displayList.map((item, idx) => {
+    const unitStr = item.displayed_unit || item.purchased_unit || '';
+    const deficitStr = item.deficit > 0 ? `+${item.deficit.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${unitStr}` : '—';
+    const balanceMTStr = item.isKg ? `${item.balanceMTVal.toFixed(2)} MT` : '—';
+    const minQtyStr = item.hasMinQty ? `${item.minQty.toLocaleString('en-IN')} ${unitStr}` : 'Not Set';
+    const deficitVal = item.deficit > 0 ? item.deficit.toFixed(2) : '';
+
+    return `
+      <tr style="border-bottom:1px solid #fee2e2; background:#ffffff;">
+        <td style="text-align:center; font-weight:700; color:#b91c1c;">${idx + 1}</td>
+        <td style="font-weight:700; color:#1e293b;">${escapeHtml(item.name)}</td>
+        <td style="text-align:center; color:#64748b; font-size:0.82rem;">${escapeHtml(unitStr)}</td>
+        <td style="text-align:right; font-weight:800; color:#dc2626;">${item.qty.toLocaleString('en-IN')} ${escapeHtml(unitStr)}</td>
+        <td style="text-align:right; font-weight:600; color:#475569;">${balanceMTStr}</td>
+        <td style="text-align:right; font-weight:700; color:#334155;">${minQtyStr}</td>
+        <td style="text-align:right; font-weight:800; color:#dc2626; background:#fef2f2;">${deficitStr}</td>
+        <td style="text-align:center;">
+          <span class="purchase-tag-pill" style="background:#fee2e2; color:#b91c1c; border-color:#fca5a5; font-size:0.75rem; font-weight:700; padding:2px 8px;">
+            ⚠️ Low Stock
+          </span>
+        </td>
+        <td style="text-align:center;">
+          <button type="button" class="btn btn-sm btn-place-order-lowstock" data-name="${escapeHtml(item.name)}" data-unit="${escapeHtml(unitStr)}" data-deficit="${deficitVal}" style="background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; padding:5px 12px; font-weight:700; font-size:0.75rem; border-radius:4px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(220,38,38,0.1);" title="Place Purchase Order for ${escapeHtml(item.name)}">
+            🛒 Place Order
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  // Wire place order buttons
+  tbody.querySelectorAll('.btn-place-order-lowstock').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const matName = btn.getAttribute('data-name');
+      const unit = btn.getAttribute('data-unit') || (typeof getUnitForRawMaterial === 'function' ? getUnitForRawMaterial(matName) : 'Kgs');
+      const deficit = btn.getAttribute('data-deficit');
+
+      openAddPOModal([{
+        make: '',
+        raw_material: matName,
+        hsn_code: '',
+        item_description: matName,
+        qty: deficit ? parseFloat(deficit) : '',
+        unit: unit,
+        rate: '',
+        basic: 0
+      }]);
+      showToast(`Preparing Purchase Order for ${matName}...`, 'info');
+    });
+  });
 }
 
 function renderRawMaterialsTable() {

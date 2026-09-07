@@ -1356,6 +1356,52 @@ function computeUnitForRawMaterial(rawMaterial) {
   return "NOS";
 }
 
+function extractPoItems(entry) {
+  if (!entry) return [];
+  if (Array.isArray(entry.items) && entry.items.length > 0) {
+    return entry.items.map(it => ({ raw_material: it.raw_material, qty: it.qty }));
+  }
+  if (entry.raw_material && entry.raw_material !== '—') {
+    return [{ raw_material: entry.raw_material, qty: entry.qty }];
+  }
+  return [];
+}
+
+function adjustMaterialStock(branch, items, isAddition = true) {
+  if (!items) return;
+  const itemList = Array.isArray(items) ? items : [items];
+  if (itemList.length === 0) return;
+  const targetBranch = (branch || 'maalur').toLowerCase();
+  ensureDbCollections();
+  const branchData = getBranchMaterials(targetBranch);
+  if (!branchData || !Array.isArray(branchData.raw_materials)) return;
+
+  const rawList = branchData.raw_materials;
+  itemList.forEach(item => {
+    const rawName = (item.raw_material || item.name || '').trim();
+    const qty = parseFloat(item.qty) || 0;
+    if (!rawName || qty <= 0) return;
+
+    let target = rawList.find(m => (m.name || '').trim().toLowerCase() === rawName.toLowerCase());
+    if (!target) {
+      target = rawList.find(m => {
+        const mName = (m.name || '').trim().toLowerCase();
+        return rawName.toLowerCase().includes(mName) || mName.includes(rawName.toLowerCase());
+      });
+    }
+
+    if (target) {
+      const current = parseFloat(target.qty) || 0;
+      if (isAddition) {
+        target.qty = (current + qty).toFixed(2);
+      } else {
+        target.qty = Math.max(0, current - qty).toFixed(2);
+      }
+      target.updated_at = new Date().toISOString();
+    }
+  });
+}
+
 // GET /api/purchase/po?branch=...&month=...
 router.get('/po', auth, (req, res) => {
   try {
@@ -1498,6 +1544,7 @@ router.post('/po', auth, (req, res) => {
     };
 
     db.data.purchase_po.push(newEntry);
+    adjustMaterialStock(targetBranch, extractPoItems(newEntry), true);
     db.saveData();
 
     res.status(201).json(newEntry);
@@ -1521,6 +1568,9 @@ router.put('/po/:id', auth, (req, res) => {
     if (!isEntryEditable(entry, req.user) && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Editing window closed (48h limit). Request unlock from admin.' });
     }
+
+    const oldItems = extractPoItems(entry);
+    adjustMaterialStock(entry.branch || 'maalur', oldItems, false);
 
     const {
       date,
@@ -1603,6 +1653,9 @@ router.put('/po/:id', auth, (req, res) => {
     entry.updated_at = new Date().toISOString();
     entry.moderation_status = 'pending'; // reset status to pending on save/update
 
+    const newItems = extractPoItems(entry);
+    adjustMaterialStock(entry.branch || 'maalur', newItems, true);
+
     db.saveData();
     res.json(entry);
   } catch (err) {
@@ -1623,6 +1676,8 @@ router.delete('/po/:id', auth, (req, res) => {
     }
 
     const entry = db.data.purchase_po[idx];
+    const oldItems = extractPoItems(entry);
+    adjustMaterialStock(entry.branch || 'maalur', oldItems, false);
     db.data.purchase_po.splice(idx, 1);
     db.saveData();
     res.json({ message: 'PO entry deleted successfully' });

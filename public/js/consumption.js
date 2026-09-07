@@ -110,7 +110,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   setupUI();
-  loadConsumptionEntries();
+
+  // URL tab support (production vs balance)
+  const tabParam = urlParams.get('tab');
+  if (tabParam === 'balance') {
+    const balBtn = document.getElementById('tab-btn-balance');
+    if (balBtn) {
+      balBtn.click();
+    } else {
+      loadConsumptionBalance();
+    }
+  } else {
+    loadConsumptionEntries();
+  }
 });
 
 function setupUI() {
@@ -135,12 +147,24 @@ function setupUI() {
       btn.classList.add('active');
 
       if (tab === 'production') {
-        if (panelProd) panelProd.style.display = 'block';
-        if (panelBal) panelBal.style.display = 'none';
+        if (panelProd) {
+          panelProd.classList.remove('hidden');
+          panelProd.style.display = 'block';
+        }
+        if (panelBal) {
+          panelBal.classList.add('hidden');
+          panelBal.style.display = 'none';
+        }
         loadConsumptionEntries();
       } else if (tab === 'balance') {
-        if (panelProd) panelProd.style.display = 'none';
-        if (panelBal) panelBal.style.display = 'block';
+        if (panelProd) {
+          panelProd.classList.add('hidden');
+          panelProd.style.display = 'none';
+        }
+        if (panelBal) {
+          panelBal.classList.remove('hidden');
+          panelBal.style.display = 'block';
+        }
         loadConsumptionBalance();
       }
     });

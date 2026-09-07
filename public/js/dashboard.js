@@ -648,6 +648,8 @@ async function renderOverviewPanel(container, role, user) {
       await renderPlanningOverview(contentDiv, overviewBranch);
     } else if (targetDept === 'purchase') {
       await renderPurchaseOverview(contentDiv, overviewBranch);
+    } else if (targetDept === 'consumption') {
+      await renderConsumptionOverview(contentDiv, overviewBranch);
     } else {
       renderGenericDeptOverview(contentDiv, targetDept, overviewBranch);
     }
@@ -705,6 +707,8 @@ async function renderOverviewPanel(container, role, user) {
       await renderPlanningOverview(contentDiv, overviewBranch);
     } else if (dept === 'purchase') {
       await renderPurchaseOverview(contentDiv, overviewBranch);
+    } else if (dept === 'consumption') {
+      await renderConsumptionOverview(contentDiv, overviewBranch);
     } else {
       renderGenericDeptOverview(contentDiv, dept, overviewBranch);
     }
@@ -1343,14 +1347,17 @@ async function downloadAllPlanningDataExcel(overviewBranch, fromDate = '', toDat
     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
+    a.style.display = 'none';
     const dateSuffix = (fromDate || toDate) ? `_${fromDate || 'start'}_to_${toDate || 'present'}` : '';
     const filename = `planning_summary_${overviewBranch}${dateSuffix}_${new Date().toISOString().split('T')[0]}.xlsx`;
     document.body.appendChild(a);
     a.href = url;
     a.download = filename;
     a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(() => {
+      if (a.parentNode) document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 60000);
 
     showToast('Planning Summary downloaded successfully!', 'success');
   } catch (err) {
@@ -2376,14 +2383,17 @@ async function downloadAllPurchaseDataExcel(overviewBranch, fromDate = '', toDat
     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
+    a.style.display = 'none';
     const dateSuffix = (fromDate || toDate) ? `_${fromDate || 'start'}_to_${toDate || 'present'}` : '';
     const filename = `purchase_summary_${overviewBranch}${dateSuffix}_${new Date().toISOString().split('T')[0]}.xlsx`;
     document.body.appendChild(a);
     a.href = url;
     a.download = filename;
     a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(() => {
+      if (a.parentNode) document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 60000);
 
     showToast('Summary downloaded successfully!', 'success');
   } catch (err) {
@@ -2685,6 +2695,974 @@ async function renderPurchaseOverview(container, overviewBranch) {
   }
 }
 
+let isDownloadingConsumptionExcel = false;
+
+async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', toDate = '') {
+  if (isDownloadingConsumptionExcel) {
+    showToast('Download already in progress. Please wait...', 'info');
+    return;
+  }
+  isDownloadingConsumptionExcel = true;
+
+  const exportBtn = document.getElementById('consumption-export-excel-btn');
+  const originalBtnHtml = exportBtn ? exportBtn.innerHTML : '';
+  if (exportBtn) {
+    exportBtn.disabled = true;
+    exportBtn.style.pointerEvents = 'none';
+    exportBtn.style.opacity = '0.7';
+    exportBtn.innerHTML = `<span class="spinner" style="width:13px;height:13px;border-width:2px;display:inline-block;vertical-align:middle;margin-right:6px;"></span> Downloading...`;
+  }
+
+  const dateMsg = (fromDate || toDate) ? ` for ${fromDate || 'Start'} to ${toDate || 'Present'}` : '';
+  showToast(`Preparing consumption Excel report${dateMsg}...`, 'info');
+
+  try {
+    // 1. Load ExcelJS
+    if (typeof ExcelJS === 'undefined') {
+      showToast('Loading Excel engine...', 'info');
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Failed to load ExcelJS'));
+        document.head.appendChild(s);
+      });
+    }
+
+    // 2. Fetch consumption entries and raw materials
+    const [resEntries, resMats] = await Promise.all([
+      apiFetch(`/consumption/entries?branch=${overviewBranch}`),
+      apiFetch(`/purchase/materials?branch=${overviewBranch}`)
+    ]);
+
+    const entryData = (resEntries && resEntries.ok) ? await resEntries.json() : { entries: [] };
+    const matData = (resMats && resMats.ok) ? await resMats.json() : { raw_materials: [] };
+    const rawEntries = entryData.entries || [];
+    const rawMaterials = matData.raw_materials || [];
+
+    // Filter by calendar dates
+    function isDateInRange(dateStr) {
+      if (!fromDate && !toDate) return true;
+      if (!dateStr) return true;
+      const d = dateStr.split('T')[0];
+      if (fromDate && d < fromDate) return false;
+      if (toDate && d > toDate) return false;
+      return true;
+    }
+
+    const entries = rawEntries.filter(e => isDateInRange(e.date || e.created_at));
+
+    // Style definitions
+    const headingFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E79' } };
+    const headingFont = { bold: true, size: 12, color: { argb: 'FFFFFFFF' } };
+    const subHeadFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E75B6' } };
+    const subHeadFont = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } };
+    const colHdrFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD6E4F0' } };
+    const colHdrFont = { bold: true, size: 10, color: { argb: 'FF1F4E79' } };
+    const colHdrBorder = {
+      top: { style: 'thin', color: { argb: 'FFB0C4DE' } },
+      bottom: { style: 'medium', color: { argb: 'FF1F4E79' } },
+      left: { style: 'thin', color: { argb: 'FFE0E8F0' } },
+      right: { style: 'thin', color: { argb: 'FFE0E8F0' } }
+    };
+    const titleFont = { bold: true, size: 15, color: { argb: 'FF1F4E79' } };
+    const dateFont = { italic: true, size: 10, color: { argb: 'FF666666' } };
+
+    const workbook = new ExcelJS.Workbook();
+
+    // ═══════════════════════════════════════════════════
+    // SHEET 1: CONSUMPTION REGISTRY
+    // ═══════════════════════════════════════════════════
+    const ws1 = workbook.addWorksheet('Consumption Registry', { views: [{ showGridLines: true }] });
+    const bannerRows1 = new Set();
+
+    function addBanner1(title, colSpan = 20) {
+      const row = ws1.addRow([title]);
+      row.height = 28;
+      bannerRows1.add(row.number);
+      ws1.mergeCells(row.number, 1, row.number, colSpan);
+      const cell = row.getCell(1);
+      cell.font = headingFont;
+      cell.fill = headingFill;
+      cell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+      return row;
+    }
+
+    function styleHdrRow(row) {
+      row.height = 24;
+      row.eachCell({ includeEmpty: false }, cell => {
+        cell.font = colHdrFont;
+        cell.fill = colHdrFill;
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.border = colHdrBorder;
+      });
+    }
+
+    function styleDataRow(row) {
+      row.height = 20;
+      row.eachCell({ includeEmpty: false }, cell => {
+        cell.alignment = { vertical: 'middle' };
+      });
+    }
+
+    // Title
+    const r1 = ws1.addRow([`CONSUMPTION DEPARTMENT PRODUCTION REGISTRY - ${overviewBranch.toUpperCase()} BRANCH`]);
+    r1.height = 30;
+    bannerRows1.add(r1.number);
+    ws1.mergeCells(r1.number, 1, r1.number, 20);
+    r1.getCell(1).font = titleFont;
+    r1.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+
+    let genText = `Generated on: ${new Date().toLocaleDateString('en-IN')} ${new Date().toLocaleTimeString('en-IN')}`;
+    if (fromDate || toDate) genText += `  |  Filtered Date Range: ${fromDate || 'Beginning'} to ${toDate || 'Present'}`;
+    const r2 = ws1.addRow([genText]);
+    r2.height = 18;
+    bannerRows1.add(r2.number);
+    r2.getCell(1).font = dateFont;
+    ws1.addRow([]);
+
+    addBanner1('FABRICATION & MATERIAL CONSUMPTION ENTRIES', 20);
+    const hdrs1 = [
+      'SL NO', 'DATE', 'MONTH', 'CUST PO NO', 'JOB NO', 'CUSTOMER NAME', 'PROJECT NAME',
+      'PRODUCT', 'RAW MATERIAL', 'PLANNING (SQMT)', 'S-LINE (RMT)', 'VULCAN (RMT)',
+      'BILL QTY (SQMT)', 'AREA+FOLD', 'FITTING', 'RATIO', 'FEED QTY', 'UNITS', 'SCRAP (SQMT)', 'OPERATOR'
+    ];
+    const hRow1 = ws1.addRow(hdrs1);
+    styleHdrRow(hRow1);
+
+    let sumPlanning = 0, sumSline = 0, sumVulcan = 0, sumBillQty = 0, sumAreaFold = 0, sumFitting = 0, sumFeed = 0, sumScrap = 0;
+
+    if (entries.length > 0) {
+      entries.forEach((e, idx) => {
+        const pSqmt = parseFloat(e.planning_sqmt) || 0;
+        const sRmt = parseFloat(e.sline_rmt) || 0;
+        const vRmt = parseFloat(e.vulcan_rmt) || 0;
+        const bSqmt = parseFloat(e.bill_qty_sqmt) || 0;
+        const af = parseFloat(e.area_fold) || 0;
+        const fit = parseFloat(e.fitting) || 0;
+        const fQty = parseFloat(e.feed_qty) || 0;
+        const scr = parseFloat(e.scrap_sqmt) || 0;
+
+        sumPlanning += pSqmt;
+        sumSline += sRmt;
+        sumVulcan += vRmt;
+        sumBillQty += bSqmt;
+        sumAreaFold += af;
+        sumFitting += fit;
+        sumFeed += fQty;
+        sumScrap += scr;
+
+        const row = ws1.addRow([
+          idx + 1,
+          e.date || '-',
+          e.month || '-',
+          e.cust_po_no || '-',
+          e.job_no || '-',
+          e.customer_name || '-',
+          e.project_name || '-',
+          e.product || '-',
+          e.raw_material || '-',
+          pSqmt,
+          sRmt,
+          vRmt,
+          bSqmt,
+          af,
+          fit,
+          e.ratio || '-',
+          fQty,
+          e.units || 'Sqmt',
+          scr,
+          e.created_by_name || '-'
+        ]);
+        styleDataRow(row);
+      });
+
+      // Totals Row
+      const totRow = ws1.addRow([
+        'TOTALS', '', '', '', '', '', '', '', '',
+        sumPlanning, sumSline, sumVulcan, sumBillQty, sumAreaFold, sumFitting, '', sumFeed, '', sumScrap, ''
+      ]);
+      totRow.height = 22;
+      totRow.eachCell({ includeEmpty: false }, cell => {
+        cell.font = { bold: true, color: { argb: 'FF1F4E79' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9E1F2' } };
+        cell.border = colHdrBorder;
+      });
+    } else {
+      const emptyRow = ws1.addRow(['No consumption entries found for the selected criteria.', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
+      styleDataRow(emptyRow);
+    }
+
+    // Auto-fit column widths for Sheet 1
+    for (let c = 1; c <= 20; c++) {
+      const col = ws1.getColumn(c);
+      let maxLen = 0;
+      col.eachCell({ includeEmpty: false }, cell => {
+        if (!bannerRows1.has(cell.row)) {
+          const valStr = (cell.value !== undefined && cell.value !== null) ? cell.value.toString() : '';
+          if (valStr.length > maxLen) maxLen = valStr.length;
+        }
+      });
+      col.width = Math.max(maxLen + 4, 13);
+    }
+
+    // ═══════════════════════════════════════════════════
+    // SHEET 2: RAW MATERIAL STOCK BALANCE
+    // ═══════════════════════════════════════════════════
+    const ws2 = workbook.addWorksheet('Raw Material Balance', { views: [{ showGridLines: true }] });
+    const bannerRows2 = new Set();
+
+    function addBanner2(title, colSpan = 7) {
+      const row = ws2.addRow([title]);
+      row.height = 28;
+      bannerRows2.add(row.number);
+      ws2.mergeCells(row.number, 1, row.number, colSpan);
+      const cell = row.getCell(1);
+      cell.font = headingFont;
+      cell.fill = headingFill;
+      cell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+      return row;
+    }
+
+    const mTitle = ws2.addRow([`RAW MATERIAL STOCK BALANCE & AUDIT - ${overviewBranch.toUpperCase()} BRANCH`]);
+    mTitle.height = 30;
+    bannerRows2.add(mTitle.number);
+    ws2.mergeCells(mTitle.number, 1, mTitle.number, 7);
+    mTitle.getCell(1).font = titleFont;
+    mTitle.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+
+    const mSub = ws2.addRow([genText]);
+    mSub.height = 18;
+    bannerRows2.add(mSub.number);
+    mSub.getCell(1).font = dateFont;
+    ws2.addRow([]);
+
+    addBanner2('RAW MATERIAL INVENTORY & MINIMUM THRESHOLDS', 7);
+    const hdrs2 = ['SL NO', 'RAW MATERIAL NAME', 'CURRENT STOCK', 'MIN THRESHOLD', 'UNIT (UOM)', 'STOCK HEALTH STATUS', 'ACTION / REMARKS'];
+    const hRow2 = ws2.addRow(hdrs2);
+    styleHdrRow(hRow2);
+
+    rawMaterials.forEach((m, idx) => {
+      const curQty = parseFloat(m.qty) || 0;
+      const minQty = parseFloat(m.min_qty) || 0;
+      const uom = m.displayed_unit || m.purchased_unit || 'KG';
+      const isKg = uom.toLowerCase().includes('kg');
+      const balanceMTVal = isKg ? (curQty / 1000) : curQty;
+      const compVal = (isKg && minQty < 100) ? balanceMTVal : curQty;
+      const isLowStock = (minQty > 0 && compVal < minQty) || (minQty === 0 && curQty <= 0);
+
+      const statusText = isLowStock ? 'LOW STOCK - REORDER REQUIRED' : 'IN STOCK';
+      const remarks = isLowStock ? 'Stock has breached minimum safety threshold' : 'Stock level healthy';
+
+      const row = ws2.addRow([
+        idx + 1,
+        m.name || '-',
+        curQty,
+        minQty,
+        uom,
+        statusText,
+        remarks
+      ]);
+      styleDataRow(row);
+
+      if (isLowStock) {
+        row.getCell(6).font = { bold: true, color: { argb: 'FFC00000' } };
+        row.getCell(6).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+      } else {
+        row.getCell(6).font = { bold: true, color: { argb: 'FF276A3C' } };
+      }
+    });
+
+    for (let c = 1; c <= 7; c++) {
+      const col = ws2.getColumn(c);
+      let maxLen = 0;
+      col.eachCell({ includeEmpty: false }, cell => {
+        if (!bannerRows2.has(cell.row)) {
+          const valStr = (cell.value !== undefined && cell.value !== null) ? cell.value.toString() : '';
+          if (valStr.length > maxLen) maxLen = valStr.length;
+        }
+      });
+      col.width = Math.max(maxLen + 4, 15);
+    }
+
+    // ═══════════════════════════════════════════════════
+    // SHEET 3: EXECUTIVE SCORECARD
+    // ═══════════════════════════════════════════════════
+    const ws3 = workbook.addWorksheet('Executive Scorecard', { views: [{ showGridLines: true }] });
+    const bannerRows3 = new Set();
+
+    function addBanner3(title, colSpan = 6) {
+      const row = ws3.addRow([title]);
+      row.height = 28;
+      bannerRows3.add(row.number);
+      ws3.mergeCells(row.number, 1, row.number, colSpan);
+      const cell = row.getCell(1);
+      cell.font = headingFont;
+      cell.fill = headingFill;
+      cell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+      return row;
+    }
+
+    const sTitle = ws3.addRow([`CONSUMPTION EXECUTIVE PRODUCTION SCORECARD - ${overviewBranch.toUpperCase()} BRANCH`]);
+    sTitle.height = 30;
+    bannerRows3.add(sTitle.number);
+    ws3.mergeCells(sTitle.number, 1, sTitle.number, 6);
+    sTitle.getCell(1).font = titleFont;
+    sTitle.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+
+    const sSub = ws3.addRow([genText]);
+    sSub.height = 18;
+    bannerRows3.add(sSub.number);
+    sSub.getCell(1).font = dateFont;
+    ws3.addRow([]);
+
+    addBanner3('1. KEY PRODUCTION & CONSUMPTION PERFORMANCE INDICATORS', 6);
+    const scoreHdrs = ['PERFORMANCE METRIC', 'RECORDED VALUE', 'UNIT', 'BENCHMARK / SHARE', 'OPERATIONAL STATUS', 'REMARKS'];
+    const hRow3 = ws3.addRow(scoreHdrs);
+    styleHdrRow(hRow3);
+
+    const totalRmt = sumSline + sumVulcan;
+    const slinePct = totalRmt > 0 ? ((sumSline / totalRmt) * 100).toFixed(1) + '%' : '0.0%';
+    const vulcanPct = totalRmt > 0 ? ((sumVulcan / totalRmt) * 100).toFixed(1) + '%' : '0.0%';
+    const scrapBase = sumBillQty > 0 ? sumBillQty : (sumFeed > 0 ? sumFeed : 1);
+    const scrapPct = ((sumScrap / scrapBase) * 100).toFixed(1) + '%';
+    const lowStockCount = rawMaterials.filter(m => {
+      const curQty = parseFloat(m.qty) || 0;
+      const minQty = parseFloat(m.min_qty) || 0;
+      const isKg = (m.displayed_unit || m.purchased_unit || '').toLowerCase().includes('kg');
+      const compVal = (isKg && minQty < 100) ? (curQty / 1000) : curQty;
+      return (minQty > 0 && compVal < minQty) || (minQty === 0 && curQty <= 0);
+    }).length;
+
+    const kpiRows = [
+      ['Total Production Entries Logged', entries.length, 'Entries', '100%', 'ACTIVE', 'Total consumption entries logged in period'],
+      ['Total Material Feed Quantity', Number(sumFeed.toFixed(2)).toLocaleString('en-IN'), 'Units / Kg', '-', 'ACTIVE', 'Gross raw material fed into machines'],
+      ['Total Finished Production Output (Bill Qty)', Number(sumBillQty.toFixed(2)).toLocaleString('en-IN'), 'Sqmt', '-', 'ACTIVE', 'Finished manufactured ducting area'],
+      ['Total Planned Fabrication Area', Number(sumPlanning.toFixed(2)).toLocaleString('en-IN'), 'Sqmt', '-', 'ACTIVE', 'Initial engineering planned surface area'],
+      ['Total Scrap Generated', Number(sumScrap.toFixed(2)).toLocaleString('en-IN'), 'Sqmt', scrapPct, sumScrap > 0 ? 'MONITORED' : 'OPTIMAL', 'Sheet metal & material offcut loss'],
+      ['S-Line Machinery Output', Number(sumSline.toFixed(2)).toLocaleString('en-IN'), 'Run Meters (RMT)', slinePct, 'OPERATIONAL', 'Production output from Straight Line duct machine'],
+      ['Vulcan Machinery Output', Number(sumVulcan.toFixed(2)).toLocaleString('en-IN'), 'Run Meters (RMT)', vulcanPct, 'OPERATIONAL', 'Production output from Vulcan plasma machine'],
+      ['Total Combined Run Meters', Number(totalRmt.toFixed(2)).toLocaleString('en-IN'), 'Run Meters (RMT)', '100%', 'OPERATIONAL', 'Combined fabrication line run meters'],
+      ['Fold & Area Produced', Number(sumAreaFold.toFixed(2)).toLocaleString('en-IN'), 'Sqmt / Units', '-', 'ACTIVE', 'Folded and profiled duct segments'],
+      ['Fittings Produced', Number(sumFitting.toFixed(2)).toLocaleString('en-IN'), 'Nos', '-', 'ACTIVE', 'Duct accessories and specialized fittings'],
+      ['Registered Raw Materials Catalog', rawMaterials.length, 'Items', '100%', 'ACTIVE', 'Total seeded raw materials in inventory'],
+      ['Critical Low Stock Raw Materials', lowStockCount, 'Items', lowStockCount > 0 ? 'ALERT' : 'NORMAL', lowStockCount > 0 ? 'ACTION REQUIRED' : 'STABLE', 'Materials breaching minimum safety threshold']
+    ];
+
+    kpiRows.forEach(r => {
+      const row = ws3.addRow(r);
+      styleDataRow(row);
+    });
+
+    ws3.addRow([]);
+    addBanner3('2. TOP CONSUMED RAW MATERIALS RANKING', 6);
+    const topHdrs = ['RANK', 'RAW MATERIAL NAME', 'TOTAL FEED CONSUMED', 'UNIT', '% SHARE OF FEED', 'CURRENT IN-STOCK'];
+    styleHdrRow(ws3.addRow(topHdrs));
+
+    const matFeedMap = {};
+    entries.forEach(e => {
+      const mName = e.raw_material || 'Unspecified';
+      const fQty = parseFloat(e.feed_qty) || 0;
+      matFeedMap[mName] = (matFeedMap[mName] || 0) + fQty;
+    });
+
+    const sortedMats = Object.entries(matFeedMap).sort((a, b) => b[1] - a[1]);
+    if (sortedMats.length > 0) {
+      sortedMats.forEach(([name, feed], i) => {
+        const matObj = rawMaterials.find(m => m.name.toLowerCase().trim() === name.toLowerCase().trim());
+        const uom = matObj ? (matObj.displayed_unit || matObj.purchased_unit || 'KG') : 'Units';
+        const curStock = matObj ? parseFloat(matObj.qty) || 0 : '-';
+        const pctFeed = sumFeed > 0 ? ((feed / sumFeed) * 100).toFixed(1) + '%' : '0.0%';
+
+        const row = ws3.addRow([
+          i + 1,
+          name,
+          Number(feed.toFixed(2)).toLocaleString('en-IN'),
+          uom,
+          pctFeed,
+          curStock
+        ]);
+        styleDataRow(row);
+      });
+    } else {
+      const emptyRow = ws3.addRow(['No materials consumption data logged.', '-', '-', '-', '-', '-']);
+      styleDataRow(emptyRow);
+    }
+
+    for (let c = 1; c <= 6; c++) {
+      const col = ws3.getColumn(c);
+      let maxLen = 0;
+      col.eachCell({ includeEmpty: false }, cell => {
+        if (!bannerRows3.has(cell.row)) {
+          const valStr = (cell.value !== undefined && cell.value !== null) ? cell.value.toString() : '';
+          if (valStr.length > maxLen) maxLen = valStr.length;
+        }
+      });
+      col.width = Math.max(maxLen + 4, 18);
+    }
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.style.display = 'none';
+    const dateSuffix = (fromDate || toDate) ? `_${fromDate || 'start'}_to_${toDate || 'present'}` : '';
+    const filename = `consumption_summary_${overviewBranch}${dateSuffix}_${new Date().toISOString().split('T')[0]}.xlsx`;
+    document.body.appendChild(a);
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => {
+      if (a.parentNode) document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 60000);
+
+    showToast('Consumption Summary downloaded successfully!', 'success');
+  } catch (err) {
+    console.error('Error generating consumption Excel summary:', err);
+    showToast('Failed to export consumption Excel report: ' + err.message, 'error');
+  } finally {
+    if (exportBtn) {
+      exportBtn.disabled = false;
+      exportBtn.style.pointerEvents = 'auto';
+      exportBtn.style.opacity = '1';
+      exportBtn.innerHTML = originalBtnHtml || 'Download Consumption Summary (.xlsx)';
+    }
+    isDownloadingConsumptionExcel = false;
+  }
+}
+
+async function renderConsumptionOverview(container, overviewBranch) {
+  container.innerHTML = `
+    <!-- Date Range Export Card -->
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <h4 style="margin:0;">📥 Export Consumption Data — ${capitalize(overviewBranch)} Branch</h4>
+      </div>
+      <div class="card-body">
+        <div class="download-controls" style="display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 From Date</label>
+            <input type="date" id="consumption-export-from" class="form-input" style="width:auto; min-width:160px; padding:6px 10px; font-size:0.85rem;">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 To Date</label>
+            <input type="date" id="consumption-export-to" class="form-input" style="width:auto; min-width:160px; padding:6px 10px; font-size:0.85rem;">
+          </div>
+          <div class="form-group" style="margin-bottom:0; display:flex; gap:8px;">
+            <button class="btn btn-primary" id="consumption-export-excel-btn" style="display:flex; align-items:center; gap:8px; padding:7px 16px;">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Download Consumption Summary (.xlsx)
+            </button>
+            <button class="btn btn-outline" id="consumption-export-reset-btn" type="button" title="Reset date filters" style="padding:7px 12px; font-size:0.82rem;">
+              Reset Dates
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats & Live Charts Container -->
+    <div id="consumption-overview-content-container" style="display:flex; flex-direction:column; gap:24px;">
+      <div style="text-align:center; padding:32px;"><span class="spinner"></span> Loading consumption overview...</div>
+    </div>
+  `;
+
+  // Attach Excel Download listener with single-action onclick guard
+  const exportBtnEl = document.getElementById('consumption-export-excel-btn');
+  if (exportBtnEl) {
+    exportBtnEl.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const fromDate = document.getElementById('consumption-export-from')?.value || '';
+      const toDate = document.getElementById('consumption-export-to')?.value || '';
+      downloadAllConsumptionDataExcel(overviewBranch, fromDate, toDate);
+    };
+  }
+
+  // Attach Reset listener
+  const resetBtnEl = document.getElementById('consumption-export-reset-btn');
+  if (resetBtnEl) {
+    resetBtnEl.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const fromInput = document.getElementById('consumption-export-from');
+      const toInput = document.getElementById('consumption-export-to');
+      if (fromInput) fromInput.value = '';
+      if (toInput) toInput.value = '';
+      showToast('Date filters reset to All-Time', 'info');
+      loadAndDisplayData('', '');
+    };
+  }
+
+  // Attach Live Date Filter change listeners
+  const fromInput = document.getElementById('consumption-export-from');
+  const toInput = document.getElementById('consumption-export-to');
+  fromInput?.addEventListener('change', () => {
+    loadAndDisplayData(fromInput.value, toInput?.value || '');
+  });
+  toInput?.addEventListener('change', () => {
+    loadAndDisplayData(fromInput?.value || '', toInput.value);
+  });
+
+  let activeCharts = [];
+
+  async function loadAndDisplayData(fromDate, toDate) {
+    const statsContainer = document.getElementById('consumption-overview-content-container');
+    if (!statsContainer) return;
+
+    statsContainer.innerHTML = `<div style="text-align:center; padding:32px;"><span class="spinner"></span> Loading consumption metrics...</div>`;
+
+    try {
+      const [resEntries, resMats] = await Promise.all([
+        apiFetch(`/consumption/entries?branch=${overviewBranch}`),
+        apiFetch(`/purchase/materials?branch=${overviewBranch}`)
+      ]);
+
+      const entryData = (resEntries && resEntries.ok) ? await resEntries.json() : { entries: [] };
+      const matData = (resMats && resMats.ok) ? await resMats.json() : { raw_materials: [] };
+      const rawEntries = entryData.entries || [];
+      const rawMaterials = matData.raw_materials || [];
+
+      // Filter entries by date
+      const entries = rawEntries.filter(e => {
+        if (!fromDate && !toDate) return true;
+        const d = (e.date || (e.created_at ? e.created_at.split('T')[0] : ''));
+        if (!d) return true;
+        if (fromDate && d < fromDate) return false;
+        if (toDate && d > toDate) return false;
+        return true;
+      });
+
+      // Calculate KPI sums
+      let sumPlanning = 0, sumSline = 0, sumVulcan = 0, sumBillQty = 0, sumAreaFold = 0, sumFitting = 0, sumFeed = 0, sumScrap = 0;
+      const uniqueJobsSet = new Set();
+      const uniqueCustSet = new Set();
+      const uniqueMatSet = new Set();
+
+      entries.forEach(e => {
+        sumPlanning += parseFloat(e.planning_sqmt) || 0;
+        sumSline += parseFloat(e.sline_rmt) || 0;
+        sumVulcan += parseFloat(e.vulcan_rmt) || 0;
+        sumBillQty += parseFloat(e.bill_qty_sqmt) || 0;
+        sumAreaFold += parseFloat(e.area_fold) || 0;
+        sumFitting += parseFloat(e.fitting) || 0;
+        sumFeed += parseFloat(e.feed_qty) || 0;
+        sumScrap += parseFloat(e.scrap_sqmt) || 0;
+
+        if (e.job_no) uniqueJobsSet.add(e.job_no.trim());
+        if (e.customer_name) uniqueCustSet.add(e.customer_name.trim());
+        if (e.raw_material) uniqueMatSet.add(e.raw_material.trim());
+      });
+
+      const totalRmt = sumSline + sumVulcan;
+      const slinePct = totalRmt > 0 ? ((sumSline / totalRmt) * 100).toFixed(1) : '0.0';
+      const vulcanPct = totalRmt > 0 ? ((sumVulcan / totalRmt) * 100).toFixed(1) : '0.0';
+      const baseArea = sumBillQty > 0 ? sumBillQty : (sumFeed > 0 ? sumFeed : 1);
+      const scrapPct = ((sumScrap / baseArea) * 100).toFixed(1);
+
+      // Low stock raw materials
+      const lowStockMaterials = rawMaterials.filter(m => {
+        const curQty = parseFloat(m.qty) || 0;
+        const minQty = parseFloat(m.min_qty) || 0;
+        const isKg = (m.displayed_unit || m.purchased_unit || '').toLowerCase().includes('kg');
+        const compVal = (isKg && minQty < 100) ? (curQty / 1000) : curQty;
+        return (minQty > 0 && compVal < minQty) || (minQty === 0 && curQty <= 0);
+      });
+      const lowStockCount = lowStockMaterials.length;
+
+      const currentUserObj = (typeof getUser === 'function' ? getUser() : null) || {};
+      const isConsRole = (currentUserObj.role === 'consumption');
+      const reorderTargetUrl = isConsRole
+        ? `/consumption.html?branch=${encodeURIComponent(overviewBranch)}&tab=balance`
+        : `/purchase.html?branch=${encodeURIComponent(overviewBranch)}&tab=low_stock`;
+
+      // Render Dashboard Content
+      statsContainer.innerHTML = `
+        <!-- Section 1: Executive KPI Overview -->
+        <div class="overview-group">
+          <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+            <span>⚙️</span> Executive Production &amp; Material KPIs
+          </h4>
+          <div class="overview-stats">
+            <div class="stat-card">
+              <div class="stat-card-label">📑 Entries Logged</div>
+              <div class="stat-card-value">${entries.length}</div>
+              <div class="stat-card-sub">(Recorded runs)</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">⚖️ Total Material Feed</div>
+              <div class="stat-card-value" style="color:var(--primary); font-size:1.4rem;">${Number(sumFeed.toFixed(2)).toLocaleString('en-IN')}</div>
+              <div class="stat-card-sub">(Raw material fed)</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">📐 Finished Output Area</div>
+              <div class="stat-card-value" style="color:var(--success); font-size:1.4rem;">${Number(sumBillQty.toFixed(2)).toLocaleString('en-IN')} <span style="font-size:0.85rem;">Sqmt</span></div>
+              <div class="stat-card-sub">(Billed fabrication area)</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">📋 Planned Fabrication Area</div>
+              <div class="stat-card-value" style="font-size:1.4rem;">${Number(sumPlanning.toFixed(2)).toLocaleString('en-IN')} <span style="font-size:0.85rem;">Sqmt</span></div>
+              <div class="stat-card-sub">(Engineering planned)</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">♻️ Scrap Generated</div>
+              <div class="stat-card-value" style="color:${sumScrap > 0 ? 'var(--danger, #dc2626)' : 'var(--text-primary)'}; font-size:1.4rem;">${Number(sumScrap.toFixed(2)).toLocaleString('en-IN')} <span style="font-size:0.85rem;">Sqmt</span></div>
+              <div class="stat-card-sub">${scrapPct}% scrap rate</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">🏗️ Active Jobs Processed</div>
+              <div class="stat-card-value" style="font-size:1.4rem;">${uniqueJobsSet.size}</div>
+              <div class="stat-card-sub">${uniqueCustSet.size} Client Projects</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Machinery Lines & Material Stock Health -->
+        <div class="overview-group" style="margin-top:8px;">
+          <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+            <span>🏭</span> Machinery Line Output &amp; Stock Health
+          </h4>
+          <div class="overview-stats">
+            <div class="stat-card">
+              <div class="stat-card-label">🏭 S-Line Output</div>
+              <div class="stat-card-value" style="color:#1F4E79; font-size:1.4rem;">${Number(sumSline.toFixed(2)).toLocaleString('en-IN')} <span style="font-size:0.85rem;">RMT</span></div>
+              <div class="stat-card-sub">${slinePct}% of total line run</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">⚡ Vulcan Output</div>
+              <div class="stat-card-value" style="color:#ED7D31; font-size:1.4rem;">${Number(sumVulcan.toFixed(2)).toLocaleString('en-IN')} <span style="font-size:0.85rem;">RMT</span></div>
+              <div class="stat-card-sub">${vulcanPct}% of total line run</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">🔩 Fittings &amp; Fold Output</div>
+              <div class="stat-card-value" style="font-size:1.4rem;">${Number((sumAreaFold + sumFitting).toFixed(2)).toLocaleString('en-IN')} <span style="font-size:0.85rem;">Units</span></div>
+              <div class="stat-card-sub">Fold: ${sumAreaFold} | Fitting: ${sumFitting}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">🚨 Raw Material Stock Health</div>
+              ${lowStockCount > 0 ? `
+                <div class="stat-card-value" style="color:#dc2626; font-size:1.4rem;">${lowStockCount} Low Stock</div>
+                <div class="stat-card-sub" style="color:#dc2626; font-weight:600;"><a href="${reorderTargetUrl}" class="btn-reorder-link" style="color:#dc2626; text-decoration:underline; font-weight:700; cursor:pointer;">⚠️ Reorder Required →</a></div>
+              ` : `
+                <div class="stat-card-value" style="color:var(--success); font-size:1.4rem;">Optimal</div>
+                <div class="stat-card-sub" style="color:var(--success);">All materials in stock (${rawMaterials.length} items)</div>
+              `}
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Live Visual Charts -->
+        <div class="overview-group" style="margin-top:16px;">
+          <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 16px 0; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+            <span style="display:flex; align-items:center; gap:8px;">📊 Real-time Visual Analytics</span>
+            <span style="font-size:0.75rem; color:var(--success); font-weight:600; background:rgba(34,197,94,0.1); padding:2px 8px; border-radius:12px;">● Live Synced</span>
+          </h4>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:20px;">
+            <div class="card" style="padding:16px; min-height:280px;">
+              <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🥧 Top Materials Consumed (Feed Volume)</h5>
+              <div style="position:relative; height:220px;"><canvas id="consumption-chart-materials"></canvas></div>
+            </div>
+            <div class="card" style="padding:16px; min-height:280px;">
+              <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">📊 Monthly Production vs Feed Volume</h5>
+              <div style="position:relative; height:220px;"><canvas id="consumption-chart-monthly"></canvas></div>
+            </div>
+            <div class="card" style="padding:16px; min-height:280px;">
+              <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">⚙️ Fabrication Line Share (S-Line vs Vulcan)</h5>
+              <div style="position:relative; height:220px;"><canvas id="consumption-chart-lines"></canvas></div>
+            </div>
+            <div class="card" style="padding:16px; min-height:280px;">
+              <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">📈 Finished Output vs Scrap Area</h5>
+              <div style="position:relative; height:220px;"><canvas id="consumption-chart-scrap"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Recent Consumption Activity Log Table -->
+        <div class="overview-group" style="margin-top:20px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+            <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0; display:flex; align-items:center; gap:8px;">
+              <span>📋</span> Recent Consumption Activity Log
+            </h4>
+            <a href="/consumption.html?branch=${encodeURIComponent(overviewBranch)}&tab=production" class="btn btn-sm btn-outline btn-nav-consumption-prod" style="font-size:0.8rem; color:var(--primary); font-weight:600; text-decoration:none; cursor:pointer; display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:6px;">View All In Consumption Portal →</a>
+          </div>
+          <div class="card" style="padding:0; overflow:hidden;">
+            <div style="overflow-x:auto;">
+              <table class="users-table" style="width:100%; font-size:0.82rem; margin:0;">
+                <thead>
+                  <tr style="background:var(--bg, #f8fafc);">
+                    <th style="padding:10px 12px;">DATE</th>
+                    <th style="padding:10px 12px;">JOB NO</th>
+                    <th style="padding:10px 12px;">CUSTOMER / PROJECT</th>
+                    <th style="padding:10px 12px;">PRODUCT</th>
+                    <th style="padding:10px 12px;">RAW MATERIAL</th>
+                    <th style="padding:10px 12px; text-align:right;">FEED</th>
+                    <th style="padding:10px 12px; text-align:right;">PLANNING</th>
+                    <th style="padding:10px 12px; text-align:right;">S.LINE</th>
+                    <th style="padding:10px 12px; text-align:right;">VULCAN</th>
+                    <th style="padding:10px 12px; text-align:right;">OUTPUT (SQMT)</th>
+                    <th style="padding:10px 12px; text-align:right;">SCRAP</th>
+                    <th style="padding:10px 12px;">OPERATOR</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${entries.length === 0 ? `
+                    <tr><td colspan="12" style="text-align:center; padding:28px; color:var(--text-muted);">No consumption records found for this date range.</td></tr>
+                  ` : entries.slice(0, 10).map((e, idx) => `
+                    <tr style="border-bottom:1px solid var(--border-light);">
+                      <td style="padding:8px 12px; font-weight:600;">${escapeHtml(e.date || '-')}</td>
+                      <td style="padding:8px 12px; font-weight:700; color:var(--primary);">${escapeHtml(e.job_no || '-')}</td>
+                      <td style="padding:8px 12px;">
+                        <div style="font-weight:600; color:var(--text-primary);">${escapeHtml(e.customer_name || '-')}</div>
+                        <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(e.project_name || '-')}</div>
+                      </td>
+                      <td style="padding:8px 12px;">${escapeHtml(e.product || '-')}</td>
+                      <td style="padding:8px 12px; font-weight:600; color:#1F4E79;">${escapeHtml(e.raw_material || '-')}</td>
+                      <td style="padding:8px 12px; text-align:right; font-weight:700;">${e.feed_qty || 0}</td>
+                      <td style="padding:8px 12px; text-align:right;">${e.planning_sqmt || 0}</td>
+                      <td style="padding:8px 12px; text-align:right; color:#1F4E79;">${e.sline_rmt || 0}</td>
+                      <td style="padding:8px 12px; text-align:right; color:#ED7D31;">${e.vulcan_rmt || 0}</td>
+                      <td style="padding:8px 12px; text-align:right; font-weight:700; color:var(--success);">${e.bill_qty_sqmt || 0}</td>
+                      <td style="padding:8px 12px; text-align:right; color:${parseFloat(e.scrap_sqmt) > 0 ? '#dc2626' : 'var(--text-muted)'};">${e.scrap_sqmt || 0}</td>
+                      <td style="padding:8px 12px; color:var(--text-muted);">${escapeHtml(e.created_by_name || '-')}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 5: Raw Material Inventory Health Table -->
+        <div class="overview-group" style="margin-top:20px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+            <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0; display:flex; align-items:center; gap:8px;">
+              <span>🧱</span> Raw Material Stock Health &amp; Safety Thresholds
+            </h4>
+            <a href="/consumption.html?branch=${encodeURIComponent(overviewBranch)}&tab=balance" class="btn btn-sm btn-outline btn-nav-consumption-bal" style="font-size:0.8rem; color:var(--primary); font-weight:600; text-decoration:none; cursor:pointer; display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:6px;">Open Full Inventory Balance →</a>
+          </div>
+          <div class="card" style="padding:0; overflow:hidden;">
+            <div style="overflow-x:auto;">
+              <table class="users-table" style="width:100%; font-size:0.82rem; margin:0;">
+                <thead>
+                  <tr style="background:var(--bg, #f8fafc);">
+                    <th style="padding:10px 12px;">RAW MATERIAL NAME</th>
+                    <th style="padding:10px 12px; text-align:right;">CURRENT STOCK</th>
+                    <th style="padding:10px 12px; text-align:right;">MIN THRESHOLD</th>
+                    <th style="padding:10px 12px; text-align:center;">UNIT</th>
+                    <th style="padding:10px 12px; text-align:center;">STOCK STATUS</th>
+                    <th style="padding:10px 12px; text-align:center;">ACTION</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rawMaterials.length === 0 ? `
+                    <tr><td colspan="6" style="text-align:center; padding:28px; color:var(--text-muted);">No raw materials registered in this branch.</td></tr>
+                  ` : rawMaterials.slice(0, 10).map(m => {
+                    const curQty = parseFloat(m.qty) || 0;
+                    const minQty = parseFloat(m.min_qty) || 0;
+                    const uom = m.displayed_unit || m.purchased_unit || 'KG';
+                    const isKg = uom.toLowerCase().includes('kg');
+                    const compVal = (isKg && minQty < 100) ? (curQty / 1000) : curQty;
+                    const isLow = (minQty > 0 && compVal < minQty) || (minQty === 0 && curQty <= 0);
+
+                    return `
+                      <tr style="border-bottom:1px solid var(--border-light); ${isLow ? 'background:#fff8f8;' : ''}">
+                        <td style="padding:8px 12px; font-weight:600;">${escapeHtml(m.name || '-')}</td>
+                        <td style="padding:8px 12px; text-align:right; font-weight:700; color:${isLow ? '#dc2626' : 'var(--text-primary)'};">${curQty.toLocaleString('en-IN', {minimumFractionDigits: 1, maximumFractionDigits: 2})}</td>
+                        <td style="padding:8px 12px; text-align:right; color:var(--text-muted);">${minQty.toLocaleString('en-IN')}</td>
+                        <td style="padding:8px 12px; text-align:center;"><span class="role-badge">${escapeHtml(uom)}</span></td>
+                        <td style="padding:8px 12px; text-align:center;">
+                          ${isLow ? `
+                            <span style="display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:999px; font-size:0.72rem; font-weight:700; background:#fee2e2; color:#b91c1c;">
+                              🔴 Low Stock
+                            </span>
+                          ` : `
+                            <span style="display:inline-flex; align-items:center; gap:4px; padding:3px 8px; border-radius:999px; font-size:0.72rem; font-weight:700; background:#dcfce7; color:#15803d;">
+                              🟢 In Stock
+                            </span>
+                          `}
+                        </td>
+                        <td style="padding:8px 12px; text-align:center;">
+                          <a href="/consumption.html?branch=${encodeURIComponent(overviewBranch)}&tab=balance" class="btn btn-outline btn-sm btn-nav-consumption-bal" style="padding:3px 8px; font-size:0.75rem; text-decoration:none; cursor:pointer;">View Balance</a>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Attach navigation event handlers to ensure guaranteed redirect on click
+      statsContainer.querySelectorAll('.btn-reorder-link').forEach(link => {
+        link.onclick = (e) => {
+          e.preventDefault();
+          window.location.href = reorderTargetUrl;
+        };
+      });
+
+      statsContainer.querySelectorAll('.btn-nav-consumption-prod').forEach(btn => {
+        btn.onclick = (e) => {
+          e.preventDefault();
+          window.location.href = `/consumption.html?branch=${encodeURIComponent(overviewBranch)}&tab=production`;
+        };
+      });
+
+      statsContainer.querySelectorAll('.btn-nav-consumption-bal').forEach(btn => {
+        btn.onclick = (e) => {
+          e.preventDefault();
+          window.location.href = `/consumption.html?branch=${encodeURIComponent(overviewBranch)}&tab=balance`;
+        };
+      });
+
+      // ─── Initialize Chart.js Charts ──────────────────────────────
+      if (typeof Chart === 'undefined') {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';
+          s.onload = resolve;
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+      }
+
+      // Cleanup existing charts
+      activeCharts.forEach(c => { try { c.destroy(); } catch(e) {} });
+      activeCharts = [];
+
+      // 1. Chart: Top Materials Consumed (Doughnut)
+      const ctxMat = document.getElementById('consumption-chart-materials')?.getContext('2d');
+      if (ctxMat) {
+        const matMap = {};
+        entries.forEach(e => {
+          const m = e.raw_material || 'Unspecified';
+          matMap[m] = (matMap[m] || 0) + (parseFloat(e.feed_qty) || 0);
+        });
+        const sortedMatArr = Object.entries(matMap).sort((a, b) => b[1] - a[1]);
+        const top5 = sortedMatArr.slice(0, 5);
+        const otherSum = sortedMatArr.slice(5).reduce((acc, [, v]) => acc + v, 0);
+        if (otherSum > 0) top5.push(['Others', otherSum]);
+
+        const cMat = new Chart(ctxMat, {
+          type: 'doughnut',
+          data: {
+            labels: top5.length > 0 ? top5.map(([n]) => n.length > 18 ? n.substring(0, 18) + '...' : n) : ['No Data'],
+            datasets: [{
+              data: top5.length > 0 ? top5.map(([, v]) => v) : [1],
+              backgroundColor: ['#1F4E79', '#2E75B6', '#4EA72E', '#ED7D31', '#70AD47', '#A5A5A5']
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'right' } }
+          }
+        });
+        activeCharts.push(cMat);
+      }
+
+      // 2. Chart: Monthly Production vs Feed Volume (Bar)
+      const ctxMon = document.getElementById('consumption-chart-monthly')?.getContext('2d');
+      if (ctxMon) {
+        const monthMap = {};
+        entries.forEach(e => {
+          const m = e.month || (e.date ? new Date(e.date).toLocaleString('en-IN', { month: 'short' }) : 'Unknown');
+          if (!monthMap[m]) monthMap[m] = { feed: 0, prod: 0 };
+          monthMap[m].feed += (parseFloat(e.feed_qty) || 0);
+          monthMap[m].prod += (parseFloat(e.bill_qty_sqmt) || 0);
+        });
+        const months = Object.keys(monthMap);
+
+        const cMon = new Chart(ctxMon, {
+          type: 'bar',
+          data: {
+            labels: months.length > 0 ? months : ['No Data'],
+            datasets: [
+              {
+                label: 'Material Feed (Units)',
+                data: months.length > 0 ? months.map(m => monthMap[m].feed) : [0],
+                backgroundColor: '#1F4E79',
+                borderRadius: 4
+              },
+              {
+                label: 'Output (Sqmt)',
+                data: months.length > 0 ? months.map(m => monthMap[m].prod) : [0],
+                backgroundColor: '#4EA72E',
+                borderRadius: 4
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true } }
+          }
+        });
+        activeCharts.push(cMon);
+      }
+
+      // 3. Chart: Machinery Fabrication Share (Doughnut)
+      const ctxLine = document.getElementById('consumption-chart-lines')?.getContext('2d');
+      if (ctxLine) {
+        const cLine = new Chart(ctxLine, {
+          type: 'doughnut',
+          data: {
+            labels: ['S-Line (RMT)', 'Vulcan (RMT)'],
+            datasets: [{
+              data: [sumSline, sumVulcan],
+              backgroundColor: ['#1F4E79', '#ED7D31']
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'right' } }
+          }
+        });
+        activeCharts.push(cLine);
+      }
+
+      // 4. Chart: Finished Output vs Scrap Area (Bar)
+      const ctxScr = document.getElementById('consumption-chart-scrap')?.getContext('2d');
+      if (ctxScr) {
+        const cScr = new Chart(ctxScr, {
+          type: 'bar',
+          data: {
+            labels: ['Finished Area (Sqmt)', 'Planned Area (Sqmt)', 'Scrap Generated (Sqmt)'],
+            datasets: [{
+              label: 'Area (Sqmt)',
+              data: [sumBillQty, sumPlanning, sumScrap],
+              backgroundColor: ['#2E75B6', '#1F4E79', '#dc2626'],
+              borderRadius: 4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+          }
+        });
+        activeCharts.push(cScr);
+      }
+
+    } catch (e) {
+      console.error('Error loading consumption overview content:', e);
+      statsContainer.innerHTML = `
+        <div class="card" style="padding:24px; text-align:center; color:#dc2626;">
+          <p style="font-weight:600;">Failed to load consumption metrics.</p>
+          <p style="font-size:0.8rem; color:var(--text-muted);">${escapeHtml(e.message)}</p>
+        </div>
+      `;
+    }
+  }
+
+  // Initial load
+  await loadAndDisplayData('', '');
+}
+
 function renderGenericDeptOverview(container, dept, overviewBranch) {
   const deptInfo = DEPT_LABELS[dept] || { label: capitalize(dept), icon: '📁', desc: 'Department module' };
 
@@ -2973,13 +3951,16 @@ async function renderBalancePanel(container, role, user) {
       const comparisonVal = (isKg && minQty < 100) ? balanceMTVal : qty;
       const isLowStock = hasMinQty ? (comparisonVal < minQty) : (qty === 0);
       
-      const btnStyle = isLowStock
-        ? `background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; padding:4px 10px; font-weight:700; font-size:0.75rem; cursor:pointer; border-radius:4px; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(220,38,38,0.1);`
-        : `background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; padding:4px 10px; font-weight:600; font-size:0.75rem; cursor:pointer; border-radius:4px; display:inline-flex; align-items:center; gap:4px;`;
+      const btnStyle = `background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; padding:4px 10px; font-weight:700; font-size:0.75rem; cursor:pointer; border-radius:4px; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(220,38,38,0.1);`;
 
-      const orderReqHtml = isPurchase
-        ? `<button type="button" class="btn btn-sm btn-place-order" data-branch="${escapeHtml(scopedBranch)}" data-material="${escapeHtml(mat.name)}" data-unit="${escapeHtml(mat.displayed_unit || mat.purchased_unit || '')}" style="${btnStyle}" title="Place Purchase Order for ${escapeHtml(mat.name)}">🛒 Place Order</button>`
-        : ``;
+      let orderReqHtml = '';
+      if (isPurchase) {
+        if (isLowStock) {
+          orderReqHtml = `<button type="button" class="btn btn-sm btn-place-order" data-branch="${escapeHtml(scopedBranch)}" data-material="${escapeHtml(mat.name)}" data-unit="${escapeHtml(mat.displayed_unit || mat.purchased_unit || '')}" style="${btnStyle}" title="Place Purchase Order for ${escapeHtml(mat.name)}">🛒 Place Order</button>`;
+        } else {
+          orderReqHtml = `<span style="display:inline-block; font-size:0.75rem; color:#10b981; font-weight:600; padding:2px 8px; background:#ecfdf5; border-radius:4px; border:1px solid #a7f3d0;">✓ In Stock</span>`;
+        }
+      }
 
       const slNo = index + 1;
       let minQtyInputHtml = `<span style="color:var(--text-primary); font-weight:600;">${minQty || 0}</span>`;
