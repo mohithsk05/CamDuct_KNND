@@ -665,6 +665,38 @@ async function initPurchase() {
       }
     }
   }, 5000);
+
+  // Trigger New PO modal if action=newPO query parameter is present
+  checkAndTriggerNewPO();
+}
+
+let hasHandledNewPO = false;
+function checkAndTriggerNewPO() {
+  if (hasHandledNewPO) return;
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('action') === 'newPO') {
+    hasHandledNewPO = true;
+    const rawMaterialParam = params.get('rawMaterial');
+    const unitParam = params.get('unit');
+    let initialItems = null;
+    if (rawMaterialParam) {
+      const u = unitParam || (typeof getUnitForRawMaterial === 'function' ? getUnitForRawMaterial(rawMaterialParam) : 'Kgs');
+      initialItems = [{
+        make: '',
+        raw_material: rawMaterialParam,
+        hsn_code: '',
+        item_description: rawMaterialParam,
+        qty: '',
+        unit: u,
+        rate: '',
+        basic: 0
+      }];
+    }
+    const poTab = document.getElementById('tab-btn-po');
+    if (poTab && !poTab.classList.contains('active')) poTab.click();
+    openAddPOModal(initialItems);
+    showToast(`Preparing Purchase Order for ${rawMaterialParam || 'item'}...`, 'info');
+  }
 }
 
 /** Apply RBAC: "+ New Entry" buttons & editing only for Purchase department users or Admins */
@@ -5334,30 +5366,9 @@ window.placeOrderForMaterial = function(rawMaterialName, unit) {
 // Initialize on DOM load
 document.addEventListener('DOMContentLoaded', () => {
   initPurchase();
-  
-  // Auto-open New PO if requested
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('action') === 'newPO') {
-    const rawMaterialParam = params.get('rawMaterial');
-    const unitParam = params.get('unit');
-    setTimeout(() => {
-      let initialItems = null;
-      if (rawMaterialParam) {
-        const u = unitParam || (typeof getUnitForRawMaterial === 'function' ? getUnitForRawMaterial(rawMaterialParam) : 'Kgs');
-        initialItems = [{
-          make: '',
-          raw_material: rawMaterialParam,
-          hsn_code: '',
-          item_description: rawMaterialParam,
-          qty: '',
-          unit: u,
-          rate: '',
-          basic: 0
-        }];
-      }
-      const poTab = document.getElementById('tab-btn-po');
-      if (poTab && !poTab.classList.contains('active')) poTab.click();
-      openAddPOModal(initialItems);
-    }, 400);
-  }
+
+  // Fallback trigger for action=newPO
+  setTimeout(() => {
+    checkAndTriggerNewPO();
+  }, 600);
 });

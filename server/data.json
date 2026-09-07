@@ -499,7 +499,7 @@
       "message": "[Materials Update (HARYANA)] Consumption - Haryana updated raw materials item \"120gsm 26G\": Qty = undefined, UOM = undefined, Min Qty = 4",
       "sender_id": 13,
       "sender_name": "Consumption - Haryana",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-09-07T06:17:41.220Z"
     },
     {
@@ -512,6 +512,28 @@
       "sender_name": "Consumption - Haryana",
       "is_read": 0,
       "created_at": "2026-09-07T06:17:41.220Z"
+    },
+    {
+      "id": 264,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Consumption - Maalur updated raw materials item \"120gsm 26G\": Qty = undefined, UOM = undefined, Min Qty = 4",
+      "sender_id": 7,
+      "sender_name": "Consumption - Maalur",
+      "is_read": 1,
+      "created_at": "2026-09-07T07:26:07.032Z"
+    },
+    {
+      "id": 265,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Consumption - Maalur updated raw materials item \"120gsm 26G\": Qty = undefined, UOM = undefined, Min Qty = 4",
+      "sender_id": 7,
+      "sender_name": "Consumption - Maalur",
+      "is_read": 0,
+      "created_at": "2026-09-07T07:26:07.032Z"
     }
   ],
   "power_grants": [
@@ -535,7 +557,7 @@
   "autoInc": {
     "users": 17,
     "projects": 14,
-    "notifications": 264,
+    "notifications": 266,
     "power_grants": 27,
     "purchase_igr": 6,
     "purchase_bpr": 1,
@@ -1099,7 +1121,10 @@
           "name": "120gsm 26G",
           "purchased_unit": "Kg's",
           "consumed_unit": "Sqmt",
-          "displayed_unit": "Kg's"
+          "displayed_unit": "Kg's",
+          "min_qty": 4,
+          "updated_at": "2026-09-07T07:26:07.022Z",
+          "updated_by": "Consumption - Maalur"
         },
         {
           "id": 2,

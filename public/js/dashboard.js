@@ -2970,14 +2970,15 @@ async function renderBalancePanel(container, role, user) {
         balanceMTDisplay = balanceMTVal.toFixed(2);
       }
 
-      let needsOrder = false;
-      if (hasMinQty) {
-        const comparisonVal = (isKg && minQty < 100) ? balanceMTVal : qty;
-        needsOrder = comparisonVal < minQty;
-      }
+      const comparisonVal = (isKg && minQty < 100) ? balanceMTVal : qty;
+      const isLowStock = hasMinQty ? (comparisonVal < minQty) : (qty === 0);
+      
+      const btnStyle = isLowStock
+        ? `background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; padding:4px 10px; font-weight:700; font-size:0.75rem; cursor:pointer; border-radius:4px; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(220,38,38,0.1);`
+        : `background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; padding:4px 10px; font-weight:600; font-size:0.75rem; cursor:pointer; border-radius:4px; display:inline-flex; align-items:center; gap:4px;`;
 
-      const orderReqHtml = (needsOrder && isPurchase)
-        ? `<button type="button" class="btn btn-sm btn-place-order" data-branch="${escapeHtml(scopedBranch)}" data-material="${escapeHtml(mat.name)}" data-unit="${escapeHtml(mat.displayed_unit || mat.purchased_unit || '')}" style="background:#fef2f2; color:#ef4444; border:1px solid #fca5a5; padding:4px 10px; font-weight:600; font-size:0.75rem; cursor:pointer; border-radius:4px;">Place Order</button>`
+      const orderReqHtml = isPurchase
+        ? `<button type="button" class="btn btn-sm btn-place-order" data-branch="${escapeHtml(scopedBranch)}" data-material="${escapeHtml(mat.name)}" data-unit="${escapeHtml(mat.displayed_unit || mat.purchased_unit || '')}" style="${btnStyle}" title="Place Purchase Order for ${escapeHtml(mat.name)}">🛒 Place Order</button>`
         : ``;
 
       const slNo = index + 1;
