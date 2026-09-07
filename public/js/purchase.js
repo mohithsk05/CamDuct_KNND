@@ -1810,9 +1810,9 @@ window.moderatePO = async function(id, status) {
 window.renderAssetHtml = renderAssetHtml;
 window.renderModerationHtml = renderModerationHtml;
 
-function openAddPOModal() {
+function openAddPOModal(initialItems) {
   editingPOId = null;
-  resetPOForm();
+  resetPOForm(initialItems);
 
   const nextSl = currentPOEntries.length + 1;
   const slPreview = document.getElementById('po-sl-no-preview');
@@ -1839,7 +1839,7 @@ function openAddPOModal() {
   modal && modal.classList.remove('hidden');
 }
 
-function resetPOForm() {
+function resetPOForm(initialItems) {
   editingPOId = null;
   ['po-no', 'po-igr-no', 'po-taxable-preview', 'po-cgst', 'po-sgst', 'po-igst', 'po-trans-as-invoice', 'po-trans-unit-preview', 'po-total-preview', 'po-payment-terms-days', 'po-payment-terms-text', 'po-supplier-address', 'po-kind-attn', 'po-round-off', 'po-remarks', 'po-delivery-date'].forEach(id => {
     const el = document.getElementById(id);
@@ -1873,7 +1873,7 @@ function resetPOForm() {
   const dAddrEl = document.getElementById('po-delivery-address');
   if (dAddrEl) dAddrEl.value = defaultAddr;
 
-  renderPOItemRows([{
+  const defaultItems = (Array.isArray(initialItems) && initialItems.length > 0) ? initialItems : [{
     make: '',
     raw_material: '',
     hsn_code: '',
@@ -1882,7 +1882,9 @@ function resetPOForm() {
     unit: 'Kgs',
     rate: '',
     basic: 0
-  }]);
+  }];
+
+  renderPOItemRows(defaultItems);
 }
 
 function recalculatePOModalFields() {
@@ -5315,6 +5317,20 @@ window.openUpdateMaterialModal = openUpdateMaterialModal;
 window.openEnquiriesModal = openEnquiriesModal;
 window.exportMaterialSubTabToExcel = exportMaterialSubTabToExcel;
 
+window.placeOrderForMaterial = function(rawMaterialName, unit) {
+  const u = unit || getUnitForRawMaterial(rawMaterialName);
+  openAddPOModal([{
+    make: '',
+    raw_material: rawMaterialName,
+    hsn_code: '',
+    item_description: rawMaterialName,
+    qty: '',
+    unit: u,
+    rate: '',
+    basic: 0
+  }]);
+};
+
 // Initialize on DOM load
 document.addEventListener('DOMContentLoaded', () => {
   initPurchase();
@@ -5322,8 +5338,26 @@ document.addEventListener('DOMContentLoaded', () => {
   // Auto-open New PO if requested
   const params = new URLSearchParams(window.location.search);
   if (params.get('action') === 'newPO') {
+    const rawMaterialParam = params.get('rawMaterial');
+    const unitParam = params.get('unit');
     setTimeout(() => {
-      openAddPOModal();
-    }, 500);
+      let initialItems = null;
+      if (rawMaterialParam) {
+        const u = unitParam || (typeof getUnitForRawMaterial === 'function' ? getUnitForRawMaterial(rawMaterialParam) : 'Kgs');
+        initialItems = [{
+          make: '',
+          raw_material: rawMaterialParam,
+          hsn_code: '',
+          item_description: rawMaterialParam,
+          qty: '',
+          unit: u,
+          rate: '',
+          basic: 0
+        }];
+      }
+      const poTab = document.getElementById('tab-btn-po');
+      if (poTab && !poTab.classList.contains('active')) poTab.click();
+      openAddPOModal(initialItems);
+    }, 400);
   }
 });

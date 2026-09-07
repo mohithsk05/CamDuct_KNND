@@ -1,0 +1,353 @@
+/* Consumption Department Page Styles — Uniform with Planning, Purchase & Accounts */
+
+:root {
+  color-scheme: light !important;
+}
+
+/* Force pure white background and crisp dark text for all inputs, datalists, and select menus */
+input, select, textarea, datalist, option, .form-input, .form-select {
+  color-scheme: light !important;
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+}
+
+select option, datalist option {
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+}
+
+#cons-raw-material, #cons-job-no, #cons-product, #cons-units {
+  color-scheme: light !important;
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+}
+
+.consumption-page {
+  padding: 24px;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.consumption-header {
+  margin-bottom: 20px;
+}
+
+.consumption-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.consumption-header h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ─── Tabs Bar Container (Uniform with Purchase/Planning/Accounts) ────────── */
+.consumption-tabs-container {
+  margin-bottom: 20px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 12px 16px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.consumption-main-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.consumption-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: var(--radius);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-second);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.consumption-tab-btn:hover {
+  background: var(--bg);
+  color: var(--text-primary);
+}
+
+.consumption-tab-btn.active {
+  background: var(--accent);
+  color: var(--white);
+  border-color: var(--accent);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+/* ─── Tab Content Panels ─────────────────────────────────────────────────── */
+.consumption-content-panel {
+  animation: consumptionFadeIn 0.25s ease-out;
+}
+
+.consumption-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 24px;
+}
+
+.consumption-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-light);
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.consumption-card-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.consumption-card-icon {
+  font-size: 1.5rem;
+  background: var(--bg);
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-light);
+}
+
+.consumption-card-title h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.consumption-card-title p {
+  margin: 2px 0 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* ─── Stats Row ──────────────────────────────────────────────────────────── */
+.consumption-stats-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+  margin-bottom: 20px;
+}
+
+.consumption-stat-card {
+  background: var(--bg, #f8fafc);
+  border: 1px solid var(--border, #e2e8f0);
+  padding: 14px 18px;
+  border-radius: 10px;
+  transition: box-shadow 0.2s ease;
+}
+
+.consumption-stat-card:hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.consumption-stat-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.consumption-stat-value {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-top: 4px;
+}
+
+.consumption-stat-value.accent {
+  color: var(--accent);
+}
+
+/* ─── Data Tables (Same as Purchase) ─────────────────────────────────────── */
+.consumption-table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius, 8px);
+  border: 1px solid var(--border, #e2e8f0);
+  scrollbar-width: thin;
+  position: relative;
+}
+
+.consumption-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.consumption-table th {
+  padding: 11px 14px;
+  font-weight: 700;
+  text-align: left;
+  border-bottom: 2px solid var(--border, #e2e8f0);
+  background: #f1f5f9;
+  color: var(--text-primary, #1e293b);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.consumption-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light, #f1f5f9);
+  color: var(--text-primary, #334155);
+  font-size: 0.83rem;
+}
+
+.consumption-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.consumption-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.consumption-table tbody tr:nth-child(even) {
+  background: #fafbfd;
+}
+
+.consumption-table tbody tr:nth-child(even):hover {
+  background: #f1f5f9;
+}
+
+.consumption-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Sticky first column (SI NO) */
+.consumption-table th:first-child,
+.consumption-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: inherit;
+}
+
+.consumption-table th:first-child {
+  background: #f1f5f9;
+  z-index: 3;
+}
+
+.consumption-table tbody tr:nth-child(odd) td:first-child {
+  background: #ffffff;
+}
+
+.consumption-table tbody tr:nth-child(even) td:first-child {
+  background: #fafbfd;
+}
+
+.consumption-table tbody tr:hover td:first-child {
+  background: #f8fafc;
+}
+
+/* Cell type highlights */
+.consumption-table .cell-material {
+  font-weight: 600;
+  color: var(--accent, #2563eb);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.consumption-table .cell-feed {
+  font-weight: 700;
+  color: var(--text-primary, #1e293b);
+}
+
+.consumption-table .cell-scrap {
+  color: #ef4444;
+  font-weight: 600;
+}
+
+.consumption-table .cell-muted {
+  color: var(--text-muted, #94a3b8);
+  font-size: 0.78rem;
+}
+
+/* ─── Empty state ────────────────────────────────────────────────────────── */
+.consumption-empty-state {
+  padding: 48px 24px;
+  text-align: center;
+  color: #64748b;
+  background: #f8fafc;
+  border: 2px dashed #cbd5e1;
+  border-radius: 10px;
+  margin-top: 20px;
+}
+
+.consumption-empty-state-icon {
+  font-size: 2.8rem;
+  margin-bottom: 12px;
+}
+
+.consumption-empty-state h4 {
+  font-size: 1.1rem;
+  color: var(--text-primary, #1e293b);
+  margin: 0 0 6px 0;
+}
+
+.consumption-empty-state p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted, #94a3b8);
+  max-width: 500px;
+  margin: 0 auto;
+}
+
+/* ─── Error state ────────────────────────────────────────────────────────── */
+.consumption-error-state {
+  padding: 20px;
+  color: #ef4444;
+  font-weight: 600;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+}
+
+@keyframes consumptionFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

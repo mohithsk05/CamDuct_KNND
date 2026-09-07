@@ -1,218 +1,894 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
   <title>CamDuct KNND — Purchase Department</title>
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/purchase.css">
 </head>
+
 <body>
 
-<!-- ─── Topbar ─────────────────────────────────────────────────────────── -->
-<header class="topbar">
-  <div class="topbar-logo">
-    <div class="topbar-logo-icon">🛒</div>
-    <div>
-      <div class="topbar-title">CamDuct KNND</div>
-      <div class="topbar-subtitle">Purchase Department</div>
-    </div>
-  </div>
-  <div class="topbar-right">
-    <div style="position:relative;">
-      <button class="notif-btn" id="notif-btn" title="Alerts &amp; Notifications">
-        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-        </svg>
-        <span class="notif-badge hidden" id="notif-badge">0</span>
-      </button>
-      <div class="notif-panel hidden" id="notif-panel">
-        <div class="notif-panel-header">
-          <h4 style="font-size:0.82rem;">🔔 Alerts &amp; Notifications</h4>
-          <button class="mark-all-read-box-btn" id="mark-all-read" type="button">Mark all read</button>
-        </div>
-        <div class="notif-list" id="notif-list">
-          <div class="empty-state" style="padding:24px 16px;">
-            <div class="empty-state-icon" style="font-size:1.5rem;">🔔</div>
-            <p>No alerts</p>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="user-chip">
-      <div class="user-avatar" id="user-avatar">P</div>
-      <span class="user-chip-name" id="user-name">Purchase</span>
-    </div>
-    <button class="btn btn-outline btn-sm" id="back-btn">Back</button>
-    <button class="btn btn-outline btn-sm" id="refresh-btn" title="Refresh Page">
-      <span class="refresh-icon" style="display:inline-block; transition:transform 0.5s ease-in-out;">🔄</span> Refresh
-    </button>
-    <button class="btn btn-outline btn-sm" id="logout-btn">Logout</button>
-  </div>
-</header>
-
-<!-- ─── Main Content ────────────────────────────────────────────────────── -->
-<main class="purchase-page">
-
-  <div class="purchase-header">
-    <div class="purchase-header-top" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+  <!-- ─── Topbar ─────────────────────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar-logo">
+      <div class="topbar-logo-icon">🛒</div>
       <div>
-        <div class="dept-grid-branch-pill" id="branch-pill" style="margin-bottom:8px;">
-          <svg width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="5"/></svg>
-          <span id="branch-pill-text">—</span>
-        </div>
-        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
-          <h2 style="margin:0;">🛒 Purchase Department</h2>
-          <div id="month-filter-container" style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border); border-radius:8px; padding:4px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
-            <label for="month-filter-select" style="font-size:0.82rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:4px; white-space:nowrap;">
-              <span>📅</span> Month:
-            </label>
-            <select id="month-filter-select" class="form-select" style="font-size:0.85rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid var(--border); cursor:pointer; background:#fff;">
-              <option value="all">All Months</option>
-              <option value="January">January</option>
-              <option value="February">February</option>
-              <option value="March">March</option>
-              <option value="April">April</option>
-              <option value="May">May</option>
-              <option value="June">June</option>
-              <option value="July">July</option>
-              <option value="August">August</option>
-              <option value="September">September</option>
-              <option value="October">October</option>
-              <option value="November">November</option>
-              <option value="December">December</option>
-            </select>
+        <div class="topbar-title">CamDuct KNND</div>
+        <div class="topbar-subtitle">Purchase Department</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div style="position:relative;">
+        <button class="notif-btn" id="notif-btn" title="Alerts &amp; Notifications">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span class="notif-badge hidden" id="notif-badge">0</span>
+        </button>
+        <div class="notif-panel hidden" id="notif-panel">
+          <div class="notif-panel-header">
+            <h4 style="font-size:0.82rem;">🔔 Alerts &amp; Notifications</h4>
+            <button class="mark-all-read-box-btn" id="mark-all-read" type="button">Mark all read</button>
+          </div>
+          <div class="notif-list" id="notif-list">
+            <div class="empty-state" style="padding:24px 16px;">
+              <div class="empty-state-icon" style="font-size:1.5rem;">🔔</div>
+              <p>No alerts</p>
+            </div>
           </div>
         </div>
-        <p style="font-size:0.82rem; color:var(--text-muted); margin-top:6px;">
-          Manage Purchase Orders, Work Orders, Inventory (IGR, BPR, Abstract), Low Stock Alerts, and Attendance
-        </p>
       </div>
-    </div>
-  </div>
-
-  <!-- ─── Purchase Navigation Tabs ──────────────────────────────────────── -->
-  <div class="purchase-tabs-container">
-    <div class="purchase-main-tabs">
-      <button class="purchase-tab-btn active" data-tab="po" id="tab-btn-po">
-        <span>📑 PO</span>
-      </button>
-      <button class="purchase-tab-btn" data-tab="wo" id="tab-btn-wo">
-        <span>🛠️ WO</span>
-      </button>
-      <button class="purchase-tab-btn" data-tab="inventory" id="tab-btn-inventory">
-        <span>📦 Inventory</span>
-      </button>
-      <button class="purchase-tab-btn" data-tab="low_stock" id="tab-btn-low_stock">
-        <span>⚠️ Low Stock</span>
-      </button>
-      <button class="purchase-tab-btn" data-tab="materials" id="tab-btn-materials">
-        <span>🧱 Materials</span>
-      </button>
-      <button class="purchase-tab-btn" data-tab="attendence" id="tab-btn-attendence">
-        <span>🕒 Attendence</span>
-      </button>
-    </div>
-
-    <!-- Materials Subtabs (Only visible when Materials main tab is active) -->
-    <div class="purchase-subtabs-bar hidden" id="materials-subtabs-bar">
-      <div class="inventory-subtabs-left">
-        <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">
-          MATERIALS SUBTABS:
-        </span>
-        <button class="materials-subtab-btn active" data-subtab="raw_materials" id="subtab-btn-raw_materials">
-          <span>📥 Raw Materials</span>
-        </button>
-        <button class="materials-subtab-btn" data-subtab="consumable_items" id="subtab-btn-consumable_items">
-          <span>🧰 Consumable Items</span>
-        </button>
-        <button class="materials-subtab-btn" data-subtab="electric_materials" id="subtab-btn-electric_materials">
-          <span>⚡ Electric Materials</span>
-        </button>
-        <button class="materials-subtab-btn" data-subtab="tools" id="subtab-btn-tools">
-          <span>🛠️ Tools</span>
-        </button>
+      <div class="user-chip">
+        <div class="user-avatar" id="user-avatar">P</div>
+        <span class="user-chip-name" id="user-name">Purchase</span>
       </div>
+      <button class="btn btn-outline btn-sm" id="back-btn">Back</button>
+      <button class="btn btn-outline btn-sm" id="refresh-btn" title="Refresh Page">
+        <span class="refresh-icon" style="display:inline-block; transition:transform 0.5s ease-in-out;">🔄</span>
+        Refresh
+      </button>
+      <button class="btn btn-outline btn-sm" id="logout-btn">Logout</button>
     </div>
+  </header>
 
-    <!-- Inventory Subtabs (Only visible when Inventory main tab is active) -->
-    <div class="purchase-subtabs-bar hidden" id="inventory-subtabs-bar">
-      <div class="inventory-subtabs-left">
-        <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">
-          INVENTORY SUBTABS:
-        </span>
-        <button class="purchase-subtab-btn active" data-subtab="igr" id="subtab-btn-igr">
-          <span>📥 IGR</span>
-        </button>
-        <button class="purchase-subtab-btn" data-subtab="bpr" id="subtab-btn-bpr">
-          <span>🔄 BPR</span>
-        </button>
-        <button class="purchase-subtab-btn" data-subtab="abstract" id="subtab-btn-abstract">
-          <span>📊 Abstract</span>
-        </button>
-      </div>
+  <!-- ─── Main Content ────────────────────────────────────────────────────── -->
+  <main class="purchase-page">
 
-      <!-- Calendar-based & Supplier Excel Download Group (Visible under IGR and BPR sub-tabs) -->
-      <div style="display:flex; justify-content:flex-end;" id="inventory-download-container">
-        <div class="inventory-subtabs-download-group" id="inventory-download-group" style="margin:0;">
-          <div class="export-date-field">
-            <label for="export-from-date">📅 From:</label>
-            <input type="date" id="export-from-date" title="Select From Date">
-          </div>
-          <div class="export-date-field">
-            <label for="export-to-date">To:</label>
-            <input type="date" id="export-to-date" title="Select To Date">
-          </div>
-          <div class="export-date-field">
-            <label for="export-supplier-select">🏢 Supplier:</label>
-            <select id="export-supplier-select" title="Filter by Supplier" style="font-size:0.8rem; font-weight:600; padding:3px 8px; border-radius:6px; border:1px solid var(--border); background:#fff; max-width:180px;">
-              <option value="all">All Suppliers</option>
-            </select>
-          </div>
-          <button class="btn-export-excel" id="export-excel-btn" type="button" title="Download Excel (.xlsx) data">
-            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+    <div class="purchase-header">
+      <div class="purchase-header-top"
+        style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+        <div>
+          <div class="dept-grid-branch-pill" id="branch-pill" style="margin-bottom:8px;">
+            <svg width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+              <circle cx="12" cy="12" r="5" />
             </svg>
-            <span>Download Excel (.xlsx)</span>
+            <span id="branch-pill-text">—</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+            <h2 style="margin:0;">🛒 Purchase Department</h2>
+            <div id="month-filter-container"
+              style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border); border-radius:8px; padding:4px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+              <label for="month-filter-select"
+                style="font-size:0.82rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:4px; white-space:nowrap;">
+                <span>📅</span> Month:
+              </label>
+              <select id="month-filter-select" class="form-select"
+                style="font-size:0.85rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid var(--border); cursor:pointer; background:#fff;">
+                <option value="all">All Months</option>
+                <option value="January">January</option>
+                <option value="February">February</option>
+                <option value="March">March</option>
+                <option value="April">April</option>
+                <option value="May">May</option>
+                <option value="June">June</option>
+                <option value="July">July</option>
+                <option value="August">August</option>
+                <option value="September">September</option>
+                <option value="October">October</option>
+                <option value="November">November</option>
+                <option value="December">December</option>
+              </select>
+            </div>
+          </div>
+          <p style="font-size:0.82rem; color:var(--text-muted); margin-top:6px;">
+            Manage Purchase Orders, Work Orders, Inventory (IGR, BPR, Abstract), Low Stock Alerts, and Attendance
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Purchase Navigation Tabs ──────────────────────────────────────── -->
+    <div class="purchase-tabs-container">
+      <div class="purchase-main-tabs">
+        <button class="purchase-tab-btn active" data-tab="po" id="tab-btn-po">
+          <span>📑 PO</span>
+        </button>
+        <button class="purchase-tab-btn" data-tab="wo" id="tab-btn-wo">
+          <span>🛠️ WO</span>
+        </button>
+        <button class="purchase-tab-btn" data-tab="inventory" id="tab-btn-inventory">
+          <span>📦 Inventory</span>
+        </button>
+        <button class="purchase-tab-btn" data-tab="low_stock" id="tab-btn-low_stock">
+          <span>⚠️ Low Stock</span>
+        </button>
+        <button class="purchase-tab-btn" data-tab="materials" id="tab-btn-materials">
+          <span>🧱 Materials</span>
+        </button>
+        <button class="purchase-tab-btn" data-tab="attendence" id="tab-btn-attendence">
+          <span>🕒 Attendence</span>
+        </button>
+      </div>
+
+      <!-- Materials Subtabs (Only visible when Materials main tab is active) -->
+      <div class="purchase-subtabs-bar hidden" id="materials-subtabs-bar">
+        <div class="inventory-subtabs-left">
+          <span
+            style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">
+            MATERIALS SUBTABS:
+          </span>
+          <button class="materials-subtab-btn active" data-subtab="raw_materials" id="subtab-btn-raw_materials">
+            <span>📥 Raw Materials</span>
+          </button>
+          <button class="materials-subtab-btn" data-subtab="consumable_items" id="subtab-btn-consumable_items">
+            <span>🧰 Consumable Items</span>
+          </button>
+          <button class="materials-subtab-btn" data-subtab="electric_materials" id="subtab-btn-electric_materials">
+            <span>⚡ Electric Materials</span>
+          </button>
+          <button class="materials-subtab-btn" data-subtab="tools" id="subtab-btn-tools">
+            <span>🛠️ Tools</span>
           </button>
         </div>
       </div>
-    </div>
-  </div>
 
-  <!-- ─── Tab Content Panels ────────────────────────────────────────────── -->
+      <!-- Inventory Subtabs (Only visible when Inventory main tab is active) -->
+      <div class="purchase-subtabs-bar hidden" id="inventory-subtabs-bar">
+        <div class="inventory-subtabs-left">
+          <span
+            style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">
+            INVENTORY SUBTABS:
+          </span>
+          <button class="purchase-subtab-btn active" data-subtab="igr" id="subtab-btn-igr">
+            <span>📥 IGR</span>
+          </button>
+          <button class="purchase-subtab-btn" data-subtab="bpr" id="subtab-btn-bpr">
+            <span>🔄 BPR</span>
+          </button>
+          <button class="purchase-subtab-btn" data-subtab="abstract" id="subtab-btn-abstract">
+            <span>📊 Abstract</span>
+          </button>
+        </div>
 
-  <!-- 1. PO Tab Content -->
-  <div class="purchase-content-panel" id="panel-po">
-    <div class="purchase-card">
-      <div class="purchase-card-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
-        <div class="purchase-card-title" style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
-          <div class="purchase-card-icon">📑</div>
-          <div>
-            <h3>PO (Purchase Order) Workspace — Production Sheet Format</h3>
-            <p>Track purchase orders, raw materials, supplier makes, and unit conversions</p>
+        <!-- Calendar-based & Supplier Excel Download Group (Visible under IGR and BPR sub-tabs) -->
+        <div style="display:flex; justify-content:flex-end;" id="inventory-download-container">
+          <div class="inventory-subtabs-download-group" id="inventory-download-group" style="margin:0;">
+            <div class="export-date-field">
+              <label for="export-from-date">📅 From:</label>
+              <input type="date" id="export-from-date" title="Select From Date">
+            </div>
+            <div class="export-date-field">
+              <label for="export-to-date">To:</label>
+              <input type="date" id="export-to-date" title="Select To Date">
+            </div>
+            <div class="export-date-field">
+              <label for="export-supplier-select">🏢 Supplier:</label>
+              <select id="export-supplier-select" title="Filter by Supplier"
+                style="font-size:0.8rem; font-weight:600; padding:3px 8px; border-radius:6px; border:1px solid var(--border); background:#fff; max-width:180px;">
+                <option value="all">All Suppliers</option>
+              </select>
+            </div>
+            <button class="btn-export-excel" id="export-excel-btn" type="button" title="Download Excel (.xlsx) data">
+              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Download Excel (.xlsx)</span>
+            </button>
           </div>
-          <!-- PO Status Filter Group -->
-          <div id="po-status-filter-group" style="display:inline-flex; align-items:center; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; margin-left:12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
-            <button class="po-status-btn active" data-status="all" style="padding:7px 16px; border:none; background:#4f46e5; color:#fff; font-weight:600; font-size:0.82rem; cursor:pointer; outline:none; transition:all 0.2s; letter-spacing:0.02em;">All</button>
-            <button class="po-status-btn" data-status="approved" style="padding:7px 16px; border:none; border-left:1px solid #e2e8f0; background:transparent; color:#475569; font-weight:600; font-size:0.82rem; cursor:pointer; outline:none; transition:all 0.2s; letter-spacing:0.02em;">Approved</button>
-            <button class="po-status-btn" data-status="rejected" style="padding:7px 16px; border:none; border-left:1px solid #e2e8f0; background:transparent; color:#475569; font-weight:600; font-size:0.82rem; cursor:pointer; outline:none; transition:all 0.2s; letter-spacing:0.02em;">Rejected</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Tab Content Panels ────────────────────────────────────────────── -->
+
+    <!-- 1. PO Tab Content -->
+    <div class="purchase-content-panel" id="panel-po">
+      <div class="purchase-card">
+        <div class="purchase-card-header"
+          style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+          <div class="purchase-card-title" style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+            <div class="purchase-card-icon">📑</div>
+            <div>
+              <h3>PO (Purchase Order) Workspace — Production Sheet Format</h3>
+              <p>Track purchase orders, raw materials, supplier makes, and unit conversions</p>
+            </div>
+            <!-- PO Status Filter Group -->
+            <div id="po-status-filter-group"
+              style="display:inline-flex; align-items:center; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; margin-left:12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+              <button class="po-status-btn active" data-status="all"
+                style="padding:7px 16px; border:none; background:#4f46e5; color:#fff; font-weight:600; font-size:0.82rem; cursor:pointer; outline:none; transition:all 0.2s; letter-spacing:0.02em;">All</button>
+              <button class="po-status-btn" data-status="approved"
+                style="padding:7px 16px; border:none; border-left:1px solid #e2e8f0; background:transparent; color:#475569; font-weight:600; font-size:0.82rem; cursor:pointer; outline:none; transition:all 0.2s; letter-spacing:0.02em;">Approved</button>
+              <button class="po-status-btn" data-status="rejected"
+                style="padding:7px 16px; border:none; border-left:1px solid #e2e8f0; background:transparent; color:#475569; font-weight:600; font-size:0.82rem; cursor:pointer; outline:none; transition:all 0.2s; letter-spacing:0.02em;">Rejected</button>
+            </div>
+          </div>
+
+          <button class="btn btn-primary btn-sm hidden" id="open-add-po-btn">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            New PO Entry
+          </button>
+        </div>
+
+        <!-- PO Toolbar: Terms Filter & Calendar / Supplier Download Controls -->
+        <div
+          style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:12px; margin-bottom:16px;">
+          <!-- Left-aligned Terms Filter Dropdown for PO -->
+          <div
+            style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border); border-radius:8px; padding:6px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+            <label for="export-terms-select"
+              style="font-weight:700; font-size:0.85rem; color:var(--text-primary); margin:0;">⏳ Terms:</label>
+            <select id="export-terms-select" title="Filter by Payment Terms"
+              style="font-size:0.85rem; font-weight:600; padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:#fff; cursor:pointer;">
+              <option value="all">All Terms</option>
+              <option value="30 days">30 days</option>
+              <option value="45 days">45 days</option>
+              <option value="60 days">60 days</option>
+              <option value="90 days">90 days</option>
+              <option value="120 days">120 days</option>
+            </select>
+          </div>
+
+          <!-- Right-aligned Calendar & Supplier Excel Download Group for PO -->
+          <div class="inventory-subtabs-download-group" id="po-download-group" style="margin:0;">
+            <div class="export-date-field">
+              <label for="po-export-from-date">📅 From:</label>
+              <input type="date" id="po-export-from-date" title="Select From Date">
+            </div>
+            <div class="export-date-field">
+              <label for="po-export-to-date">To:</label>
+              <input type="date" id="po-export-to-date" title="Select To Date">
+            </div>
+            <div class="export-date-field">
+              <label for="po-export-supplier-select">🏢 Supplier:</label>
+              <select id="po-export-supplier-select" title="Filter by Supplier"
+                style="font-size:0.8rem; font-weight:600; padding:3px 8px; border-radius:6px; border:1px solid var(--border); background:#fff; max-width:180px;">
+                <option value="all">All Suppliers</option>
+              </select>
+            </div>
+            <button class="btn-export-excel" id="po-export-excel-btn" type="button"
+              title="Download PO Excel (.xlsx) data">
+              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Download Excel (.xlsx)</span>
+            </button>
           </div>
         </div>
 
-        <button class="btn btn-primary btn-sm hidden" id="open-add-po-btn">
-          <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-          New PO Entry
-        </button>
+        <!-- PO Summary Stat Cards -->
+        <div class="supplier-stats-row"
+          style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:20px;">
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total PO
+              Entries</div>
+            <div id="po-stat-count" style="font-size:1.1rem; font-weight:700; color:var(--accent); margin-top:2px;">0
+            </div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total
+              Basic Value</div>
+            <div id="po-stat-basic-val"
+              style="font-size:1.1rem; font-weight:700; color:var(--text-primary); margin-top:2px;">₹0.00</div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total
+              GST Taxes</div>
+            <div id="po-stat-gst-val"
+              style="font-size:1.1rem; font-weight:700; color:var(--text-primary); margin-top:2px;">₹0.00</div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Grand
+              Total Amount</div>
+            <div id="po-stat-total-val"
+              style="font-size:1.1rem; font-weight:700; color:var(--text-primary); margin-top:2px;">₹0.00</div>
+          </div>
+        </div>
+
+        <!-- PO Table -->
+        <div class="table-responsive">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th>SI NO</th>
+                <th>MONTH</th>
+                <th>DATE</th>
+                <th>PO NO</th>
+                <th>PO DATE</th>
+                <th>PAYMENT TERMS</th>
+                <th>SUPPLIER</th>
+                <th>MAKE</th>
+                <th>INV NO</th>
+                <th>IGR NO</th>
+                <th>RAW MATERIAL</th>
+                <th>UNIT</th>
+                <th>QTY</th>
+                <th>Rate</th>
+                <th>BASIC</th>
+                <th>CGST</th>
+                <th>SGST</th>
+                <th>IGST</th>
+                <th>TRANS. AS INVOICE</th>
+                <th>TRANS./UNIT</th>
+                <th>TOTAL</th>
+                <th class="sticky-col-right sticky-col-right-2"
+                  style="width:165px; min-width:165px; text-align:center;">ASSET</th>
+                <th class="sticky-col-right sticky-col-right-1"
+                  style="width:140px; min-width:140px; text-align:center;">MODERATION</th>
+              </tr>
+            </thead>
+            <tbody id="po-tbody">
+              <tr>
+                <td colspan="23" style="text-align:center; padding:24px; color:var(--text-muted);">
+                  <span class="spinner"></span> Loading Purchase Order records...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 2. WO Tab Content -->
+    <div class="purchase-content-panel hidden" id="panel-wo">
+      <div class="purchase-card">
+        <div class="purchase-card-header">
+          <div class="purchase-card-title">
+            <div class="purchase-card-icon">🛠️</div>
+            <div>
+              <h3>WO (Work Order) Workspace</h3>
+              <p>Work Order issuing and vendor assignments</p>
+            </div>
+          </div>
+          <span class="purchase-tag-pill">WO Module</span>
+        </div>
+        <div class="purchase-placeholder-box">
+          <div class="purchase-placeholder-icon">⚙️</div>
+          <h4>WO Tab Initialized</h4>
+          <p>This tab is created and ready. Further functional workflows for Work Orders will be integrated in the next
+            stage.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Inventory Main Tab Content -->
+    <div class="purchase-content-panel hidden" id="panel-inventory">
+
+      <!-- 3a. IGR Subtab Panel -->
+      <div class="inventory-subpanel" id="subpanel-igr">
+        <div class="purchase-card">
+          <div class="purchase-card-header">
+            <div class="purchase-card-title">
+              <div class="purchase-card-icon">📥</div>
+              <div>
+                <h3>Inward Goods Receipt (IGR)</h3>
+                <p>Record inward raw materials, components, and supplier receipts</p>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm hidden" id="open-add-igr-btn">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              New IGR Entry
+            </button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="inventory-table">
+              <thead>
+                <tr>
+                  <th>SL NO</th>
+                  <th>MONTH</th>
+                  <th>Date</th>
+                  <th>IGR NO</th>
+                  <th>Invoice No &amp; Date</th>
+                  <th>Supplier Name</th>
+                  <th>Payment Terms</th>
+                  <th>Description</th>
+                  <th>Material Value</th>
+                  <th>Transport</th>
+                  <th>Labour Charges</th>
+                  <th>Taxable Value</th>
+                  <th>Tax Rate</th>
+                  <th>IGST @18%</th>
+                  <th>CGST @9%</th>
+                  <th>SGST @9%</th>
+                  <th>Invoice Value</th>
+                  <th id="th-igr-actions" class="hidden">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="igr-table-body">
+                <tr>
+                  <td colspan="18" style="text-align:center; padding:36px 12px; color:var(--text-muted);">
+                    <div style="font-size:1.8rem; margin-bottom:6px;">📦</div>
+                    No IGR entries recorded yet.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
-      <!-- PO Toolbar: Terms Filter & Calendar / Supplier Download Controls -->
-      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:12px; margin-bottom:16px;">
-        <!-- Left-aligned Terms Filter Dropdown for PO -->
-        <div style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border); border-radius:8px; padding:6px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
-          <label for="export-terms-select" style="font-weight:700; font-size:0.85rem; color:var(--text-primary); margin:0;">⏳ Terms:</label>
-          <select id="export-terms-select" title="Filter by Payment Terms" style="font-size:0.85rem; font-weight:600; padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:#fff; cursor:pointer;">
-            <option value="all">All Terms</option>
+      <!-- 3b. BPR Subtab Panel -->
+      <div class="inventory-subpanel hidden" id="subpanel-bpr">
+        <div class="purchase-card">
+          <div class="purchase-card-header">
+            <div class="purchase-card-title">
+              <div class="purchase-card-icon">🔄</div>
+              <div>
+                <h3>Bill / Purchase Return (BPR)</h3>
+                <p>Record contractor billing, job works, supplier returns, and requisitions</p>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-sm hidden" id="open-add-bpr-btn">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              New BPR Entry
+            </button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="inventory-table">
+              <thead>
+                <tr>
+                  <th>SL NO</th>
+                  <th>MONTH</th>
+                  <th>Date</th>
+                  <th>BPR NO</th>
+                  <th>Contractor Name</th>
+                  <th>Job Work</th>
+                  <th>Supplier</th>
+                  <th>Invoice No &amp; Date</th>
+                  <th>Particulars</th>
+                  <th>Description</th>
+                  <th>Taxable Value</th>
+                  <th>Tax Rate</th>
+                  <th>IGST @18%</th>
+                  <th>CGST @9%</th>
+                  <th>SGST @9%</th>
+                  <th>Invoice Value</th>
+                  <th>Remarks</th>
+                  <th id="th-bpr-actions" class="hidden">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="bpr-table-body">
+                <tr>
+                  <td colspan="18" style="text-align:center; padding:36px 12px; color:var(--text-muted);">
+                    <div style="font-size:1.8rem; margin-bottom:6px;">📑</div>
+                    No BPR entries recorded yet.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3c. Abstract Subtab Panel -->
+      <div class="inventory-subpanel hidden" id="subpanel-abstract">
+        <div class="purchase-card">
+          <div class="purchase-card-header"
+            style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+            <div class="purchase-card-title">
+              <div class="purchase-card-icon">📊</div>
+              <div>
+                <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+                  <h3 style="margin:0;">Inventory Abstract Summary</h3>
+                  <div id="abstract-year-filter-container"
+                    style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border); border-radius:8px; padding:4px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+                    <label for="abstract-year-select"
+                      style="font-size:0.82rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:4px; white-space:nowrap;">
+                      <span>📅</span> Year:
+                    </label>
+                    <select id="abstract-year-select" class="form-select"
+                      style="font-size:0.85rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid var(--border); cursor:pointer; background:#fff;">
+                      <!-- Dynamically populated from 2026 to 3026 -->
+                    </select>
+                  </div>
+                </div>
+                <p style="font-size:0.8rem; margin-top:4px;">Monthly aggregated invoice values summary table</p>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button class="btn btn-primary btn-sm" id="download-abstract-excel-btn" type="button"
+                style="display:flex; align-items:center; gap:6px; padding:6px 14px;">
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Download Abstract (.xlsx)</span>
+              </button>
+              <button class="btn btn-outline btn-sm" id="refresh-abstract-btn">🔄 Refresh Abstract</button>
+            </div>
+          </div>
+
+          <div class="abstract-grid">
+            <!-- Left: IGR Summary Card -->
+            <div class="abstract-card">
+              <div class="abstract-card-header">
+                <div class="abstract-card-title">📥 IGR Monthly Abstract</div>
+                <span class="purchase-tag-pill">Total Inward Values</span>
+              </div>
+              <table class="abstract-table">
+                <thead>
+                  <tr>
+                    <th>Month</th>
+                    <th style="text-align:right;">Total Invoice's Value (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="abstract-igr-tbody">
+                  <!-- Dynamic monthly rows -->
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Right: BPR Summary Card -->
+            <div class="abstract-card">
+              <div class="abstract-card-header">
+                <div class="abstract-card-title">🔄 BPR Monthly Abstract</div>
+                <span class="purchase-tag-pill"
+                  style="background:#fef3c7; color:#b45309; border-color:rgba(180,83,9,0.2);">Total BPR Values</span>
+              </div>
+              <table class="abstract-table">
+                <thead>
+                  <tr>
+                    <th>Month</th>
+                    <th style="text-align:right;">Total Invoice's Value (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="abstract-bpr-tbody">
+                  <!-- Dynamic monthly rows -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 4. Low Stock Tab Content -->
+    <div class="purchase-content-panel hidden" id="panel-low_stock">
+      <div class="purchase-card">
+        <div class="purchase-card-header">
+          <div class="purchase-card-title">
+            <div class="purchase-card-icon">⚠️</div>
+            <div>
+              <h3>Low Stock Alerts Workspace</h3>
+              <p>Threshold alerts, reorder levels, and critical stock monitoring</p>
+            </div>
+          </div>
+          <span class="purchase-tag-pill">Low Stock Module</span>
+        </div>
+        <div class="purchase-placeholder-box">
+          <div class="purchase-placeholder-icon">📉</div>
+          <h4>Low Stock Tab Initialized</h4>
+          <p>This tab is created and ready. Low Stock alert limits and reorder functions will be integrated in the next
+            stage.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. Materials Tab Content -->
+    <div class="purchase-content-panel hidden" id="panel-materials">
+
+      <!-- Subpanel 1: Raw Materials -->
+      <div class="materials-subpanel" id="materials-subpanel-raw_materials">
+        <div class="purchase-card">
+          <div class="purchase-card-header"
+            style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+            <div class="purchase-card-title">
+              <div class="purchase-card-icon">📥</div>
+              <div>
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                  <h3 style="margin:0;">Raw Materials Inventory</h3>
+                  <button class="btn btn-outline" id="btn-view-enquiries"
+                    style="padding:4px 12px; font-size:0.8rem; font-weight:700; border-color:var(--primary); color:var(--primary); display:inline-flex; align-items:center; gap:6px;">
+                    📩 Enquiry
+                  </button>
+                </div>
+                <p style="margin-top:4px;">Purchased Unit, Consumed Unit, and Displayed Unit conversions per raw
+                  material item</p>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <input type="text" id="raw-materials-search" class="form-input" placeholder="🔍 Search Raw Materials..."
+                style="width:240px; font-size:0.84rem; padding:6px 12px;">
+              <span class="purchase-tag-pill" id="raw-materials-count-pill">154 Items</span>
+              <button class="btn btn-primary" id="btn-add-raw-material" type="button"
+                style="padding:4px 12px; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Add New Raw Material</span>
+              </button>
+              <button class="btn-export-excel" id="export-raw-materials-excel-btn" type="button"
+                title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
+                <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Download Excel (.xlsx)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="inventory-table">
+              <thead>
+                <tr>
+                  <th style="width:60px;">SL NO</th>
+                  <th>RAW MATERIAL NAME</th>
+                  <th style="text-align:center; width:160px;">ACTION</th>
+                </tr>
+              </thead>
+              <tbody id="raw-materials-tbody">
+                <!-- Dynamic Rows -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subpanel 2: Consumable Items -->
+      <div class="materials-subpanel hidden" id="materials-subpanel-consumable_items">
+        <div class="purchase-card">
+          <div class="purchase-card-header"
+            style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+            <div class="purchase-card-title">
+              <div class="purchase-card-icon">🧰</div>
+              <div>
+                <h3>Consumable Items Inventory</h3>
+                <p>Track consumable stock levels, specifications, and unit of material (UOM)</p>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <input type="text" id="consumable-search" class="form-input" placeholder="🔍 Search Consumables..."
+                style="width:240px; font-size:0.84rem; padding:6px 12px;">
+              <span class="purchase-tag-pill" id="consumables-count-pill">0 Items</span>
+              <button class="btn btn-primary" id="btn-add-consumable-item" type="button"
+                style="padding:4px 12px; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Add New Consumable Item</span>
+              </button>
+              <button class="btn-export-excel" id="export-consumables-excel-btn" type="button"
+                title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
+                <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Download Excel (.xlsx)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="inventory-table">
+              <thead>
+                <tr>
+                  <th style="width:60px;">SI NO</th>
+                  <th>DESCRIPTION</th>
+                  <th style="text-align:right; width:100px;">QTY</th>
+                  <th style="text-align:center; width:100px;">UOM</th>
+                  <th style="text-align:center; width:140px;">ACTION</th>
+                </tr>
+              </thead>
+              <tbody id="consumable-items-tbody">
+                <!-- Dynamic Rows -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subpanel 3: Electric Materials -->
+      <div class="materials-subpanel hidden" id="materials-subpanel-electric_materials">
+        <div class="purchase-card">
+          <div class="purchase-card-header"
+            style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+            <div class="purchase-card-title">
+              <div class="purchase-card-icon">⚡</div>
+              <div>
+                <h3>Electric Materials Inventory</h3>
+                <p>Relays, MCBs, wires, cables and electrical components stock management</p>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <input type="text" id="electric-search" class="form-input" placeholder="🔍 Search Electrical Items..."
+                style="width:240px; font-size:0.84rem; padding:6px 12px;">
+              <span class="purchase-tag-pill" id="electric-count-pill">0 Items</span>
+              <button class="btn btn-primary" id="btn-add-electric-material" type="button"
+                style="padding:4px 12px; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Add New Electrical Material</span>
+              </button>
+              <button class="btn-export-excel" id="export-electric-excel-btn" type="button"
+                title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
+                <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Download Excel (.xlsx)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="inventory-table">
+              <thead>
+                <tr>
+                  <th style="width:60px;">SI NO</th>
+                  <th>DESCRIPTION</th>
+                  <th style="text-align:right; width:100px;">QTY</th>
+                  <th style="text-align:center; width:100px;">UOM</th>
+                  <th style="text-align:center; width:140px;">ACTION</th>
+                </tr>
+              </thead>
+              <tbody id="electric-materials-tbody">
+                <!-- Dynamic Rows -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subpanel 4: Tools -->
+      <div class="materials-subpanel hidden" id="materials-subpanel-tools">
+        <div class="purchase-card">
+          <div class="purchase-card-header"
+            style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+            <div class="purchase-card-title">
+              <div class="purchase-card-icon">🛠️</div>
+              <div>
+                <h3>Factory Physical Tools Inventory</h3>
+                <p>Pliers, spanners, grinders, cutters, heat guns, and machinery tool assets</p>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <input type="text" id="tools-search" class="form-input" placeholder="🔍 Search Tools..."
+                style="width:240px; font-size:0.84rem; padding:6px 12px;">
+              <span class="purchase-tag-pill" id="tools-count-pill">0 Items</span>
+              <button class="btn btn-primary" id="btn-add-tools" type="button"
+                style="padding:4px 12px; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Add New Tool</span>
+              </button>
+              <button class="btn-export-excel" id="export-tools-excel-btn" type="button"
+                title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
+                <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Download Excel (.xlsx)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="inventory-table">
+              <thead>
+                <tr>
+                  <th style="width:60px;">SI NO</th>
+                  <th>DESCRIPTION</th>
+                  <th style="text-align:right; width:100px;">QTY</th>
+                  <th style="text-align:center; width:100px;">UOM</th>
+                  <th style="text-align:center; width:140px;">ACTION</th>
+                </tr>
+              </thead>
+              <tbody id="tools-tbody">
+                <!-- Dynamic Rows -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 6. Attendence Tab Content -->
+    <div class="purchase-content-panel hidden" id="panel-attendence">
+      <div class="purchase-card">
+        <div class="purchase-card-header">
+          <div class="purchase-card-title">
+            <div class="purchase-card-icon">🕒</div>
+            <div>
+              <h3>Attendence Workspace</h3>
+              <p>Purchase department staff attendance and check-in records</p>
+            </div>
+          </div>
+          <span class="purchase-tag-pill">Attendence Module</span>
+        </div>
+        <div class="purchase-placeholder-box">
+          <div class="purchase-placeholder-icon">👤</div>
+          <h4>Attendence Tab Initialized</h4>
+          <p>This tab is created and ready. Attendance logging and tracking features will be integrated in the next
+            stage.</p>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ─── MODAL: Add IGR Entry ───────────────────────────────────────────── -->
+  <div class="modal-backdrop hidden" id="modal-add-igr">
+    <div class="modal" style="max-width:720px;">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.3rem;">📥</span>
+          <h3 style="margin:0;" id="igr-modal-title">New IGR Entry (Inward Goods Receipt)</h3>
+        </div>
+        <button class="modal-close" id="close-add-igr-modal">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; max-height:75vh; overflow-y:auto;">
+
+        <div
+          style="display:grid; grid-template-columns:1fr 1fr; gap:12px; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px;">
+          <div>
+            <label class="form-label">SL NO (Auto-generated)</label>
+            <input class="form-input" id="igr-sl-no-preview" value="Auto (#)" disabled style="font-weight:600;">
+          </div>
+          <div>
+            <label class="form-label">MONTH (Real-time)</label>
+            <input class="form-input" id="igr-month-preview" value="Real-time" disabled style="font-weight:600;">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Date *</label>
+            <input class="form-input" type="date" id="igr-date">
+          </div>
+          <div class="form-group">
+            <label class="form-label">IGR NO</label>
+            <input class="form-input" type="text" id="igr-no" placeholder="e.g. 001/24-25">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Invoice No &amp; Date</label>
+            <input class="form-input" type="text" id="igr-invoice-no-date" placeholder="e.g. HA044 / 04.04.2023">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Supplier Name</label>
+            <input class="form-input" type="text" id="igr-supplier-name" list="supplier-datalist-options"
+              placeholder="e.g. Aloukik Agencies">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Payment Terms *</label>
+          <select class="form-select" id="igr-payment-terms" style="font-weight:600;">
+            <option value="">Select Days...</option>
             <option value="30 days">30 days</option>
             <option value="45 days">45 days</option>
             <option value="60 days">60 days</option>
@@ -221,1219 +897,715 @@
           </select>
         </div>
 
-        <!-- Right-aligned Calendar & Supplier Excel Download Group for PO -->
-        <div class="inventory-subtabs-download-group" id="po-download-group" style="margin:0;">
-          <div class="export-date-field">
-            <label for="po-export-from-date">📅 From:</label>
-            <input type="date" id="po-export-from-date" title="Select From Date">
-          </div>
-          <div class="export-date-field">
-            <label for="po-export-to-date">To:</label>
-            <input type="date" id="po-export-to-date" title="Select To Date">
-          </div>
-          <div class="export-date-field">
-            <label for="po-export-supplier-select">🏢 Supplier:</label>
-            <select id="po-export-supplier-select" title="Filter by Supplier" style="font-size:0.8rem; font-weight:600; padding:3px 8px; border-radius:6px; border:1px solid var(--border); background:#fff; max-width:180px;">
-              <option value="all">All Suppliers</option>
-            </select>
-          </div>
-          <button class="btn-export-excel" id="po-export-excel-btn" type="button" title="Download PO Excel (.xlsx) data">
-            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-            </svg>
-            <span>Download Excel (.xlsx)</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- PO Summary Stat Cards -->
-      <div class="supplier-stats-row" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:20px;">
-        <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
-          <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total PO Entries</div>
-          <div id="po-stat-count" style="font-size:1.1rem; font-weight:700; color:var(--accent); margin-top:2px;">0</div>
-        </div>
-        <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
-          <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total Basic Value</div>
-          <div id="po-stat-basic-val" style="font-size:1.1rem; font-weight:700; color:var(--text-primary); margin-top:2px;">₹0.00</div>
-        </div>
-        <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
-          <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total GST Taxes</div>
-          <div id="po-stat-gst-val" style="font-size:1.1rem; font-weight:700; color:var(--text-primary); margin-top:2px;">₹0.00</div>
-        </div>
-        <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
-          <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Grand Total Amount</div>
-          <div id="po-stat-total-val" style="font-size:1.1rem; font-weight:700; color:var(--text-primary); margin-top:2px;">₹0.00</div>
-        </div>
-      </div>
-
-      <!-- PO Table -->
-      <div class="table-responsive">
-        <table class="inventory-table">
-          <thead>
-            <tr>
-              <th>SI NO</th>
-              <th>MONTH</th>
-              <th>DATE</th>
-              <th>PO NO</th>
-              <th>PO DATE</th>
-              <th>PAYMENT TERMS</th>
-              <th>SUPPLIER</th>
-              <th>MAKE</th>
-              <th>INV NO</th>
-              <th>IGR NO</th>
-              <th>RAW MATERIAL</th>
-              <th>UNIT</th>
-              <th>QTY</th>
-              <th>Rate</th>
-              <th>BASIC</th>
-              <th>CGST</th>
-              <th>SGST</th>
-              <th>IGST</th>
-              <th>TRANS. AS INVOICE</th>
-              <th>TRANS./UNIT</th>
-              <th>TOTAL</th>
-              <th class="sticky-col-right sticky-col-right-2" style="width:165px; min-width:165px; text-align:center;">ASSET</th>
-              <th class="sticky-col-right sticky-col-right-1" style="width:140px; min-width:140px; text-align:center;">MODERATION</th>
-            </tr>
-          </thead>
-          <tbody id="po-tbody">
-            <tr>
-              <td colspan="23" style="text-align:center; padding:24px; color:var(--text-muted);">
-                <span class="spinner"></span> Loading Purchase Order records...
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-    </div>
-  </div>
-
-  <!-- 2. WO Tab Content -->
-  <div class="purchase-content-panel hidden" id="panel-wo">
-    <div class="purchase-card">
-      <div class="purchase-card-header">
-        <div class="purchase-card-title">
-          <div class="purchase-card-icon">🛠️</div>
-          <div>
-            <h3>WO (Work Order) Workspace</h3>
-            <p>Work Order issuing and vendor assignments</p>
-          </div>
-        </div>
-        <span class="purchase-tag-pill">WO Module</span>
-      </div>
-      <div class="purchase-placeholder-box">
-        <div class="purchase-placeholder-icon">⚙️</div>
-        <h4>WO Tab Initialized</h4>
-        <p>This tab is created and ready. Further functional workflows for Work Orders will be integrated in the next stage.</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- 3. Inventory Main Tab Content -->
-  <div class="purchase-content-panel hidden" id="panel-inventory">
-    
-    <!-- 3a. IGR Subtab Panel -->
-    <div class="inventory-subpanel" id="subpanel-igr">
-      <div class="purchase-card">
-        <div class="purchase-card-header">
-          <div class="purchase-card-title">
-            <div class="purchase-card-icon">📥</div>
-            <div>
-              <h3>Inward Goods Receipt (IGR)</h3>
-              <p>Record inward raw materials, components, and supplier receipts</p>
-            </div>
-          </div>
-          <button class="btn btn-primary btn-sm hidden" id="open-add-igr-btn">
-            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-            New IGR Entry
-          </button>
-        </div>
-
-        <div class="table-responsive">
-          <table class="inventory-table">
-            <thead>
-              <tr>
-                <th>SL NO</th>
-                <th>MONTH</th>
-                <th>Date</th>
-                <th>IGR NO</th>
-                <th>Invoice No &amp; Date</th>
-                <th>Supplier Name</th>
-                <th>Payment Terms</th>
-                <th>Description</th>
-                <th>Material Value</th>
-                <th>Transport</th>
-                <th>Labour Charges</th>
-                <th>Taxable Value</th>
-                <th>Tax Rate</th>
-                <th>IGST @18%</th>
-                <th>CGST @9%</th>
-                <th>SGST @9%</th>
-                <th>Invoice Value</th>
-                <th id="th-igr-actions" class="hidden">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="igr-table-body">
-              <tr>
-                <td colspan="18" style="text-align:center; padding:36px 12px; color:var(--text-muted);">
-                  <div style="font-size:1.8rem; margin-bottom:6px;">📦</div>
-                  No IGR entries recorded yet.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- 3b. BPR Subtab Panel -->
-    <div class="inventory-subpanel hidden" id="subpanel-bpr">
-      <div class="purchase-card">
-        <div class="purchase-card-header">
-          <div class="purchase-card-title">
-            <div class="purchase-card-icon">🔄</div>
-            <div>
-              <h3>Bill / Purchase Return (BPR)</h3>
-              <p>Record contractor billing, job works, supplier returns, and requisitions</p>
-            </div>
-          </div>
-          <button class="btn btn-primary btn-sm hidden" id="open-add-bpr-btn">
-            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-            New BPR Entry
-          </button>
-        </div>
-
-        <div class="table-responsive">
-          <table class="inventory-table">
-            <thead>
-              <tr>
-                <th>SL NO</th>
-                <th>MONTH</th>
-                <th>Date</th>
-                <th>BPR NO</th>
-                <th>Contractor Name</th>
-                <th>Job Work</th>
-                <th>Supplier</th>
-                <th>Invoice No &amp; Date</th>
-                <th>Particulars</th>
-                <th>Description</th>
-                <th>Taxable Value</th>
-                <th>Tax Rate</th>
-                <th>IGST @18%</th>
-                <th>CGST @9%</th>
-                <th>SGST @9%</th>
-                <th>Invoice Value</th>
-                <th>Remarks</th>
-                <th id="th-bpr-actions" class="hidden">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="bpr-table-body">
-              <tr>
-                <td colspan="18" style="text-align:center; padding:36px 12px; color:var(--text-muted);">
-                  <div style="font-size:1.8rem; margin-bottom:6px;">📑</div>
-                  No BPR entries recorded yet.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- 3c. Abstract Subtab Panel -->
-    <div class="inventory-subpanel hidden" id="subpanel-abstract">
-      <div class="purchase-card">
-        <div class="purchase-card-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
-          <div class="purchase-card-title">
-            <div class="purchase-card-icon">📊</div>
-            <div>
-              <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
-                <h3 style="margin:0;">Inventory Abstract Summary</h3>
-                <div id="abstract-year-filter-container" style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border); border-radius:8px; padding:4px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
-                  <label for="abstract-year-select" style="font-size:0.82rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:4px; white-space:nowrap;">
-                    <span>📅</span> Year:
-                  </label>
-                  <select id="abstract-year-select" class="form-select" style="font-size:0.85rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid var(--border); cursor:pointer; background:#fff;">
-                    <!-- Dynamically populated from 2026 to 3026 -->
-                  </select>
-                </div>
-              </div>
-              <p style="font-size:0.8rem; margin-top:4px;">Monthly aggregated invoice values summary table</p>
-            </div>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button class="btn btn-primary btn-sm" id="download-abstract-excel-btn" type="button" style="display:flex; align-items:center; gap:6px; padding:6px 14px;">
-              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-              </svg>
-              <span>Download Abstract (.xlsx)</span>
-            </button>
-            <button class="btn btn-outline btn-sm" id="refresh-abstract-btn">🔄 Refresh Abstract</button>
-          </div>
-        </div>
-
-        <div class="abstract-grid">
-          <!-- Left: IGR Summary Card -->
-          <div class="abstract-card">
-            <div class="abstract-card-header">
-              <div class="abstract-card-title">📥 IGR Monthly Abstract</div>
-              <span class="purchase-tag-pill">Total Inward Values</span>
-            </div>
-            <table class="abstract-table">
-              <thead>
-                <tr>
-                  <th>Month</th>
-                  <th style="text-align:right;">Total Invoice's Value (₹)</th>
-                </tr>
-              </thead>
-              <tbody id="abstract-igr-tbody">
-                <!-- Dynamic monthly rows -->
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Right: BPR Summary Card -->
-          <div class="abstract-card">
-            <div class="abstract-card-header">
-              <div class="abstract-card-title">🔄 BPR Monthly Abstract</div>
-              <span class="purchase-tag-pill" style="background:#fef3c7; color:#b45309; border-color:rgba(180,83,9,0.2);">Total BPR Values</span>
-            </div>
-            <table class="abstract-table">
-              <thead>
-                <tr>
-                  <th>Month</th>
-                  <th style="text-align:right;">Total Invoice's Value (₹)</th>
-                </tr>
-              </thead>
-              <tbody id="abstract-bpr-tbody">
-                <!-- Dynamic monthly rows -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-      </div>
-    </div>
-
-  </div>
-
-  <!-- 4. Low Stock Tab Content -->
-  <div class="purchase-content-panel hidden" id="panel-low_stock">
-    <div class="purchase-card">
-      <div class="purchase-card-header">
-        <div class="purchase-card-title">
-          <div class="purchase-card-icon">⚠️</div>
-          <div>
-            <h3>Low Stock Alerts Workspace</h3>
-            <p>Threshold alerts, reorder levels, and critical stock monitoring</p>
-          </div>
-        </div>
-        <span class="purchase-tag-pill">Low Stock Module</span>
-      </div>
-      <div class="purchase-placeholder-box">
-        <div class="purchase-placeholder-icon">📉</div>
-        <h4>Low Stock Tab Initialized</h4>
-        <p>This tab is created and ready. Low Stock alert limits and reorder functions will be integrated in the next stage.</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- 5. Materials Tab Content -->
-  <div class="purchase-content-panel hidden" id="panel-materials">
-    
-    <!-- Subpanel 1: Raw Materials -->
-    <div class="materials-subpanel" id="materials-subpanel-raw_materials">
-      <div class="purchase-card">
-        <div class="purchase-card-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
-          <div class="purchase-card-title">
-            <div class="purchase-card-icon">📥</div>
-            <div>
-              <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-                <h3 style="margin:0;">Raw Materials Registry — Production Sheet Specifications</h3>
-                <button class="btn btn-outline" id="btn-view-enquiries" style="padding:4px 12px; font-size:0.8rem; font-weight:700; border-color:var(--primary); color:var(--primary); display:inline-flex; align-items:center; gap:6px;">
-                  📩 Enquiry
-                </button>
-              </div>
-              <p style="margin-top:4px;">Purchased Unit, Consumed Unit, and Displayed Unit conversions per raw material item</p>
-            </div>
-          </div>
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <input type="text" id="raw-materials-search" class="form-input" placeholder="🔍 Search Raw Materials..." style="width:240px; font-size:0.84rem; padding:6px 12px;">
-            <span class="purchase-tag-pill" id="raw-materials-count-pill">154 Items</span>
-            <button class="btn btn-primary" id="btn-add-raw-material" type="button" style="padding:4px 12px; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
-              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-              <span>Add New Raw Material</span>
-            </button>
-            <button class="btn-export-excel" id="export-raw-materials-excel-btn" type="button" title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
-              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-              </svg>
-              <span>Download Excel (.xlsx)</span>
+        <!-- Section: Descriptions & Material Values -->
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 14px; border-radius:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <label class="form-label" style="font-weight:700; color:#334155; margin:0;">📦 Description &amp; Material
+              Breakdown *</label>
+            <button type="button" class="btn btn-outline btn-sm" id="igr-add-desc-btn"
+              style="font-weight:700; color:var(--accent); border-color:var(--accent); padding:3px 10px; font-size:0.78rem; display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+              ➕ Add Description
             </button>
           </div>
-        </div>
-
-        <div class="table-responsive">
-          <table class="inventory-table">
-            <thead>
-              <tr>
-                <th style="width:60px;">SL NO</th>
-                <th>RAW MATERIAL NAME</th>
-                <th style="text-align:center; width:160px;">ACTION</th>
-              </tr>
-            </thead>
-            <tbody id="raw-materials-tbody">
-              <!-- Dynamic Rows -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- Subpanel 2: Consumable Items -->
-    <div class="materials-subpanel hidden" id="materials-subpanel-consumable_items">
-      <div class="purchase-card">
-        <div class="purchase-card-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
-          <div class="purchase-card-title">
-            <div class="purchase-card-icon">🧰</div>
-            <div>
-              <h3>Consumable Items Inventory</h3>
-              <p>Track consumable stock levels, specifications, and unit of material (UOM)</p>
-            </div>
-          </div>
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <input type="text" id="consumable-search" class="form-input" placeholder="🔍 Search Consumables..." style="width:240px; font-size:0.84rem; padding:6px 12px;">
-            <span class="purchase-tag-pill" id="consumables-count-pill">0 Items</span>
-            <button class="btn btn-primary" id="btn-add-consumable-item" type="button" style="padding:4px 12px; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
-              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-              <span>Add New Consumable Item</span>
-            </button>
-            <button class="btn-export-excel" id="export-consumables-excel-btn" type="button" title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
-              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-              </svg>
-              <span>Download Excel (.xlsx)</span>
-            </button>
+          <div id="igr-descriptions-container" style="display:flex; flex-direction:column; gap:12px;">
+            <!-- Dynamic Description Cards -->
           </div>
         </div>
 
-        <div class="table-responsive">
-          <table class="inventory-table">
-            <thead>
-              <tr>
-                <th style="width:60px;">SI NO</th>
-                <th>DESCRIPTION</th>
-                <th style="text-align:right; width:100px;">QTY</th>
-                <th style="text-align:center; width:100px;">UOM</th>
-                <th style="text-align:center; width:140px;">ACTION</th>
-              </tr>
-            </thead>
-            <tbody id="consumable-items-tbody">
-              <!-- Dynamic Rows -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- Subpanel 3: Electric Materials -->
-    <div class="materials-subpanel hidden" id="materials-subpanel-electric_materials">
-      <div class="purchase-card">
-        <div class="purchase-card-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
-          <div class="purchase-card-title">
-            <div class="purchase-card-icon">⚡</div>
-            <div>
-              <h3>Electric Materials Inventory</h3>
-              <p>Relays, MCBs, wires, cables and electrical components stock management</p>
-            </div>
-          </div>
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <input type="text" id="electric-search" class="form-input" placeholder="🔍 Search Electrical Items..." style="width:240px; font-size:0.84rem; padding:6px 12px;">
-            <span class="purchase-tag-pill" id="electric-count-pill">0 Items</span>
-            <button class="btn btn-primary" id="btn-add-electric-material" type="button" style="padding:4px 12px; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
-              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-              <span>Add New Electrical Material</span>
-            </button>
-            <button class="btn-export-excel" id="export-electric-excel-btn" type="button" title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
-              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-              </svg>
-              <span>Download Excel (.xlsx)</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="table-responsive">
-          <table class="inventory-table">
-            <thead>
-              <tr>
-                <th style="width:60px;">SI NO</th>
-                <th>DESCRIPTION</th>
-                <th style="text-align:right; width:100px;">QTY</th>
-                <th style="text-align:center; width:100px;">UOM</th>
-                <th style="text-align:center; width:140px;">ACTION</th>
-              </tr>
-            </thead>
-            <tbody id="electric-materials-tbody">
-              <!-- Dynamic Rows -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- Subpanel 4: Tools -->
-    <div class="materials-subpanel hidden" id="materials-subpanel-tools">
-      <div class="purchase-card">
-        <div class="purchase-card-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
-          <div class="purchase-card-title">
-            <div class="purchase-card-icon">🛠️</div>
-            <div>
-              <h3>Factory Physical Tools Inventory</h3>
-              <p>Pliers, spanners, grinders, cutters, heat guns, and machinery tool assets</p>
-            </div>
-          </div>
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <input type="text" id="tools-search" class="form-input" placeholder="🔍 Search Tools..." style="width:240px; font-size:0.84rem; padding:6px 12px;">
-            <span class="purchase-tag-pill" id="tools-count-pill">0 Items</span>
-            <button class="btn btn-primary" id="btn-add-tools" type="button" style="padding:4px 12px; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
-              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-              <span>Add New Tool</span>
-            </button>
-            <button class="btn-export-excel" id="export-tools-excel-btn" type="button" title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
-              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-              </svg>
-              <span>Download Excel (.xlsx)</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="table-responsive">
-          <table class="inventory-table">
-            <thead>
-              <tr>
-                <th style="width:60px;">SI NO</th>
-                <th>DESCRIPTION</th>
-                <th style="text-align:right; width:100px;">QTY</th>
-                <th style="text-align:center; width:100px;">UOM</th>
-                <th style="text-align:center; width:140px;">ACTION</th>
-              </tr>
-            </thead>
-            <tbody id="tools-tbody">
-              <!-- Dynamic Rows -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-  </div>
-
-  <!-- 6. Attendence Tab Content -->
-  <div class="purchase-content-panel hidden" id="panel-attendence">
-    <div class="purchase-card">
-      <div class="purchase-card-header">
-        <div class="purchase-card-title">
-          <div class="purchase-card-icon">🕒</div>
-          <div>
-            <h3>Attendence Workspace</h3>
-            <p>Purchase department staff attendance and check-in records</p>
-          </div>
-        </div>
-        <span class="purchase-tag-pill">Attendence Module</span>
-      </div>
-      <div class="purchase-placeholder-box">
-        <div class="purchase-placeholder-icon">👤</div>
-        <h4>Attendence Tab Initialized</h4>
-        <p>This tab is created and ready. Attendance logging and tracking features will be integrated in the next stage.</p>
-      </div>
-    </div>
-  </div>
-
-</main>
-
-<!-- ─── MODAL: Add IGR Entry ───────────────────────────────────────────── -->
-<div class="modal-backdrop hidden" id="modal-add-igr">
-  <div class="modal" style="max-width:720px;">
-    <div class="modal-header">
-      <div style="display:flex; align-items:center; gap:8px;">
-        <span style="font-size:1.3rem;">📥</span>
-        <h3 style="margin:0;" id="igr-modal-title">New IGR Entry (Inward Goods Receipt)</h3>
-      </div>
-      <button class="modal-close" id="close-add-igr-modal">✕</button>
-    </div>
-    <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; max-height:75vh; overflow-y:auto;">
-      
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px;">
-        <div>
-          <label class="form-label">SL NO (Auto-generated)</label>
-          <input class="form-input" id="igr-sl-no-preview" value="Auto (#)" disabled style="font-weight:600;">
-        </div>
-        <div>
-          <label class="form-label">MONTH (Real-time)</label>
-          <input class="form-input" id="igr-month-preview" value="Real-time" disabled style="font-weight:600;">
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Date *</label>
-          <input class="form-input" type="date" id="igr-date">
-        </div>
-        <div class="form-group">
-          <label class="form-label">IGR NO</label>
-          <input class="form-input" type="text" id="igr-no" placeholder="e.g. 001/24-25">
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Invoice No &amp; Date</label>
-          <input class="form-input" type="text" id="igr-invoice-no-date" placeholder="e.g. HA044 / 04.04.2023">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Supplier Name</label>
-          <input class="form-input" type="text" id="igr-supplier-name" list="supplier-datalist-options" placeholder="e.g. Aloukik Agencies">
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">Payment Terms *</label>
-        <select class="form-select" id="igr-payment-terms" style="font-weight:600;">
-          <option value="">Select Days...</option>
-          <option value="30 days">30 days</option>
-          <option value="45 days">45 days</option>
-          <option value="60 days">60 days</option>
-          <option value="90 days">90 days</option>
-          <option value="120 days">120 days</option>
-        </select>
-      </div>
-
-      <!-- Section: Descriptions & Material Values -->
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 14px; border-radius:8px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <label class="form-label" style="font-weight:700; color:#334155; margin:0;">📦 Description &amp; Material Breakdown *</label>
-          <button type="button" class="btn btn-outline btn-sm" id="igr-add-desc-btn" style="font-weight:700; color:var(--accent); border-color:var(--accent); padding:3px 10px; font-size:0.78rem; display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
-            ➕ Add Description
-          </button>
-        </div>
-        <div id="igr-descriptions-container" style="display:flex; flex-direction:column; gap:12px;">
-          <!-- Dynamic Description Cards -->
-        </div>
-      </div>
-
-      <!-- Section: Transport & Labour Charges -->
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Transport (₹)</label>
-          <input class="form-input igr-calc-trigger" type="number" step="0.01" id="igr-transport" placeholder="0.00">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Labour Charges (₹)</label>
-          <input class="form-input igr-calc-trigger" type="number" step="0.01" id="igr-labour-charges" placeholder="0.00">
-        </div>
-      </div>
-
-      <!-- Section: Invoicing Summary Breakdown -->
-      <div style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:12px 14px;">
-        <div style="font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px;">💰 Total Invoice Calculation</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; margin-bottom:10px;">
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:0.72rem; color:#64748b;">Total Material (₹)</label>
-            <input class="form-input" type="number" step="0.01" id="igr-material-value" placeholder="0.00" readonly style="background:#ffffff; font-weight:600;">
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:0.72rem; color:#64748b;">Total Taxable (₹)</label>
-            <input class="form-input igr-calc-trigger" type="number" step="0.01" id="igr-taxable-value" placeholder="0.00" style="background:#ffffff; font-weight:600;">
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:0.72rem; color:#64748b;">Total IGST (₹)</label>
-            <input class="form-input igr-val-trigger" type="number" step="0.01" id="igr-igst" placeholder="0.00" style="background:#ffffff;">
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-size:0.72rem; color:#64748b;">Total CGST / SGST (₹)</label>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
-              <input class="form-input igr-val-trigger" type="number" step="0.01" id="igr-cgst" placeholder="CGST" style="background:#ffffff; padding:6px 4px; font-size:0.8rem;" title="CGST">
-              <input class="form-input igr-val-trigger" type="number" step="0.01" id="igr-sgst" placeholder="SGST" style="background:#ffffff; padding:6px 4px; font-size:0.8rem;" title="SGST">
-            </div>
-          </div>
-        </div>
-
-        <div class="form-group" style="margin:0;">
-          <label class="form-label" style="font-weight:700; color:#1e293b;">Total Invoice Value (₹)</label>
-          <input class="form-input" type="number" step="0.01" id="igr-invoice-value" placeholder="0.00" style="font-weight:700; font-size:1.05rem; color:var(--accent); background:#ffffff;">
-        </div>
-      </div>
-
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" id="cancel-add-igr-modal">Cancel</button>
-      <button class="btn btn-primary" id="save-igr-btn">Save IGR Entry</button>
-    </div>
-  </div>
-</div>
-
-<!-- ─── MODAL: Add BPR Entry ───────────────────────────────────────────── -->
-<div class="modal-backdrop hidden" id="modal-add-bpr">
-  <div class="modal" style="max-width:720px;">
-    <div class="modal-header">
-      <div style="display:flex; align-items:center; gap:8px;">
-        <span style="font-size:1.3rem;">🔄</span>
-        <h3 style="margin:0;" id="bpr-modal-title">New BPR Entry</h3>
-      </div>
-      <button class="modal-close" id="close-add-bpr-modal">✕</button>
-    </div>
-    <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; max-height:75vh; overflow-y:auto;">
-      
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px;">
-        <div>
-          <label class="form-label">SL NO (Auto-generated)</label>
-          <input class="form-input" id="bpr-sl-no-preview" value="Auto (#)" disabled style="font-weight:600;">
-        </div>
-        <div>
-          <label class="form-label">MONTH (Real-time)</label>
-          <input class="form-input" id="bpr-month-preview" value="Real-time" disabled style="font-weight:600;">
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Date *</label>
-          <input class="form-input" type="date" id="bpr-date">
-        </div>
-        <div class="form-group">
-          <label class="form-label">BPR NO</label>
-          <input class="form-input" type="text" id="bpr-no" placeholder="e.g. APR001/24-25">
-        </div>
-      </div>
-
-      <!-- Contractor Name, Job Work, Supplier -->
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Contractor Name</label>
-          <input class="form-input" type="text" id="bpr-contractor-name" placeholder="e.g. Sanair Conditioners">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Job Work</label>
-          <input class="form-input" type="text" id="bpr-job-work" placeholder="e.g. Ducting / Piping Work">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Supplier</label>
-          <input class="form-input" type="text" id="bpr-supplier" list="supplier-datalist-options" placeholder="Supplier name">
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Invoice No &amp; Date</label>
-          <input class="form-input" type="text" id="bpr-invoice-no-date" placeholder="e.g. 1305">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Particulars</label>
-          <input class="form-input" type="text" id="bpr-particulars" placeholder="e.g. Labour Charges / Courier">
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">Description</label>
-        <input class="form-input" type="text" id="bpr-description" placeholder="e.g. Air Compressor Copper Piping Work">
-      </div>
-
-      <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Taxable Value (₹)</label>
-          <input class="form-input bpr-calc-trigger" type="number" step="0.01" id="bpr-taxable-value" placeholder="0.00">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Tax Mode</label>
-          <select class="form-select" id="bpr-tax-mode">
-            <option value="igst18">IGST @ 18%</option>
-            <option value="cgst9_sgst9">CGST @ 9% + SGST @ 9%</option>
-            <option value="custom">Custom / Exempted</option>
-          </select>
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">IGST (₹)</label>
-          <input class="form-input bpr-val-trigger" type="number" step="0.01" id="bpr-igst" placeholder="0.00">
-        </div>
-        <div class="form-group">
-          <label class="form-label">CGST (₹)</label>
-          <input class="form-input bpr-val-trigger" type="number" step="0.01" id="bpr-cgst" placeholder="0.00">
-        </div>
-        <div class="form-group">
-          <label class="form-label">SGST (₹)</label>
-          <input class="form-input bpr-val-trigger" type="number" step="0.01" id="bpr-sgst" placeholder="0.00">
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Total Invoice Value (₹)</label>
-          <input class="form-input" type="number" step="0.01" id="bpr-invoice-value" placeholder="0.00" style="font-weight:700; color:var(--accent);">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Remarks</label>
-          <input class="form-input" type="text" id="bpr-remarks" placeholder="Remarks / Notes">
-        </div>
-      </div>
-
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" id="cancel-add-bpr-modal">Cancel</button>
-      <button class="btn btn-primary" id="save-bpr-btn">Save BPR Entry</button>
-    </div>
-  </div>
-</div>
-
-<!-- ─── MODAL: Add / Edit PO Entry ────────────────────────────────────── -->
-<div class="modal-backdrop hidden" id="modal-add-po">
-  <div class="modal" style="max-width:920px;">
-    <div class="modal-header">
-      <div style="display:flex; align-items:center; gap:8px;">
-        <span style="font-size:1.3rem;">📋</span>
-        <h3 style="margin:0;" id="po-modal-title">New PO Entry</h3>
-      </div>
-      <button class="modal-close" id="close-add-po-modal">✕</button>
-    </div>
-    <div class="modal-body" style="max-height:78vh; overflow-y:auto; padding: 18px 24px;">
-      <p style="font-size:0.83rem; color:var(--text-muted); margin-bottom:16px;">
-        Official Purchase Order Format — Enter complete order details below. Generated PDF documents will use all information entered here.
-      </p>
-
-      <!-- Section 1: Basic PO Meta -->
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
-        <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">📌 1. Basic Order Information</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1fr; gap:12px;">
-          <div class="form-group">
-            <label class="form-label">SL NO</label>
-            <input class="form-input" type="text" id="po-sl-no-preview" readonly value="#Auto" style="font-weight:700;">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Date *</label>
-            <input class="form-input" type="date" id="po-date">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Month</label>
-            <input class="form-input" type="text" id="po-month-preview" readonly placeholder="Auto Month" style="font-weight:700;">
-          </div>
-          <div class="form-group">
-            <label class="form-label">PO NO *</label>
-            <input class="form-input" type="text" id="po-no" placeholder="e.g. PO-0028/2026-27-">
-          </div>
-          <div class="form-group">
-            <label class="form-label">PO Date *</label>
-            <input class="form-input" type="date" id="po-date-input">
-          </div>
-        </div>
-      </div>
-
-      <!-- Section 2: Order To (Supplier Details) -->
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
-        <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">🏢 2. Order To (Supplier Information)</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px;">
-          <div class="form-group">
-            <label class="form-label">Supplier Name *</label>
-            <select class="form-select" id="po-supplier-select" style="font-weight:600;">
-              <option value="">Select Supplier...</option>
-              <option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Supplier...</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Kind Attn</label>
-            <input class="form-input" type="text" id="po-kind-attn" placeholder="e.g. Mr. Ankush / 9066861960">
-          </div>
-        </div>
-        <div style="display:grid; grid-template-columns:1.2fr 1.8fr 1fr; gap:12px;">
-          <div class="form-group">
-            <label class="form-label">Supplier Address</label>
-            <input class="form-input" type="text" id="po-supplier-address" placeholder="e.g. Omkar House, No 8/1, 4th Cross Kalasipalyam, Bangalore">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Payment Terms *</label>
-            <div style="display: flex; gap: 6px;">
-              <select class="form-select" id="po-payment-terms-days" style="flex: 0 0 125px; min-width: 115px; font-weight: 600; padding: 6px 20px 6px 8px; font-size: 0.82rem;">
-                <option value="">Select Days...</option>
-                <option value="30 days">30 days</option>
-                <option value="45 days">45 days</option>
-                <option value="60 days">60 days</option>
-                <option value="90 days">90 days</option>
-                <option value="120 days">120 days</option>
-              </select>
-              <input class="form-input" type="text" id="po-payment-terms-text" placeholder="e.g. from invoice submission" style="flex: 1; min-width: 0; font-size: 0.82rem;">
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Warehouse</label>
-            <input class="form-input" type="text" id="po-warehouse" value="Camduct Warehouse" placeholder="e.g. Camduct Warehouse">
-          </div>
-        </div>
-      </div>
-
-      <!-- Section 3: Billing & Delivery Details -->
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:14px 16px; border-radius:8px; margin-bottom:16px;">
-        <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:12px;">📍 3. Billing & Delivery Details</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
-          <!-- Billing Column -->
-          <div style="background:#ffffff; border:1px solid #cbd5e1; padding:12px 14px; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
-            <div style="font-size:0.75rem; font-weight:700; color:#334155; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
-              <span>🏢</span> BILLING DETAILS
-            </div>
-            <div class="form-group" style="margin-bottom:10px;">
-              <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Billing Address</label>
-              <textarea class="form-input" id="po-billing-address" rows="3" style="font-size:0.83rem; line-height:1.45; resize:vertical; min-height:74px;">Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli, MALUR, Karnataka, 563130, India</textarea>
-            </div>
-            <div style="display:grid; grid-template-columns:1.2fr 1fr; gap:10px;">
-              <div class="form-group" style="margin:0;">
-                <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Contact Name</label>
-                <input class="form-input" type="text" id="po-billing-name" value="Deepak KV" style="font-size:0.82rem;">
-              </div>
-              <div class="form-group" style="margin:0;">
-                <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Mobile</label>
-                <input class="form-input" type="text" id="po-billing-mobile" value="9845013267" style="font-size:0.82rem;">
-              </div>
-            </div>
-          </div>
-          <!-- Delivery Column -->
-          <div style="background:#ffffff; border:1px solid #cbd5e1; padding:12px 14px; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
-            <div style="font-size:0.75rem; font-weight:700; color:#334155; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
-              <span>🚚</span> DELIVERY DETAILS
-            </div>
-            <div class="form-group" style="margin-bottom:10px;">
-              <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Delivery Address</label>
-              <textarea class="form-input" id="po-delivery-address" rows="3" style="font-size:0.83rem; line-height:1.45; resize:vertical; min-height:74px;">Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli, MALUR, Karnataka, 563130, India</textarea>
-            </div>
-            <div style="display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:10px;">
-              <div class="form-group" style="margin:0;">
-                <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Contact Name</label>
-                <input class="form-input" type="text" id="po-delivery-name" value="NAVEEN KUMAR S" style="font-size:0.82rem;">
-              </div>
-              <div class="form-group" style="margin:0;">
-                <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Mobile</label>
-                <input class="form-input" type="text" id="po-delivery-mobile" value="9845595113" style="font-size:0.82rem;">
-              </div>
-              <div class="form-group" style="margin:0;">
-                <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Delivery Date</label>
-                <input class="form-input" type="date" id="po-delivery-date" style="font-size:0.82rem;">
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Section 4: Item Details -->
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-          <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase;">📦 4. Item Details & Specifications</div>
-          <button type="button" class="btn btn-outline btn-sm" id="po-add-item-btn" style="font-weight:700; color:var(--accent); border-color:var(--accent); padding:4px 12px; font-size:0.8rem; display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
-            ➕ Add Item
-          </button>
-        </div>
-        <div id="po-items-container" style="display:flex; flex-direction:column; gap:12px;"></div>
-      </div>
-
-      <!-- Section 5: Taxes, Charges & Total -->
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:14px 16px; border-radius:8px; margin-bottom:16px;">
-        <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:12px;">💰 5. Tax, Freight & Invoicing Breakdown</div>
-        
-        <!-- Row 1: Inputs (Tax %, Transportation, Round Off) -->
-        <div style="display:grid; grid-template-columns:1.5fr 1fr 1fr; gap:12px; margin-bottom:12px;">
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-weight:700; color:#334155;">TAX PERCENTAGE (GST %) *</label>
-            <select class="form-select po-calc-trigger" id="po-tax-rate" style="font-weight:600;">
-              <option value="18_intra" selected>18% GST (9% CGST + 9% SGST)</option>
-              <option value="18_inter">18% IGST (Integrated Tax)</option>
-              <option value="9_intra">9% GST (4.5% CGST + 4.5% SGST)</option>
-              <option value="9_inter">9% IGST (Integrated Tax)</option>
-              <option value="12_intra">12% GST (6% CGST + 6% SGST)</option>
-              <option value="12_inter">12% IGST (Integrated Tax)</option>
-              <option value="5_intra">5% GST (2.5% CGST + 2.5% SGST)</option>
-              <option value="5_inter">5% IGST (Integrated Tax)</option>
-              <option value="28_intra">28% GST (14% CGST + 14% SGST)</option>
-              <option value="28_inter">28% IGST (Integrated Tax)</option>
-              <option value="0">0% (Nil / Exempt)</option>
-            </select>
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-weight:700; color:#334155;">TRANSPORTATION CHARGES (₹)</label>
-            <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-trans-as-invoice" placeholder="0.00" value="0.00">
-          </div>
-          <div class="form-group" style="margin:0;">
-            <label class="form-label" style="font-weight:700; color:#334155;">ROUND OFF (₹)</label>
-            <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-round-off" placeholder="0.00" value="0.00">
-          </div>
-        </div>
-
-        <!-- Row 2: Live Computed Breakdown & Grand Total -->
-        <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; margin-top:8px;">
-          <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1fr 1.3fr; gap:10px; align-items:flex-end;">
-            <div class="form-group" style="margin:0;">
-              <label class="form-label" style="font-size:0.72rem; color:#64748b;">TAXABLE BASE (₹)</label>
-              <input class="form-input" type="text" id="po-taxable-preview" readonly placeholder="0.00" style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label class="form-label" style="font-size:0.72rem; color:#64748b;">CGST (ICT) (₹)</label>
-              <input class="form-input" type="text" id="po-cgst" readonly placeholder="0.00" style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label class="form-label" style="font-size:0.72rem; color:#64748b;">SGST (IST) (₹)</label>
-              <input class="form-input" type="text" id="po-sgst" readonly placeholder="0.00" style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label class="form-label" style="font-size:0.72rem; color:#64748b;">IGST (₹)</label>
-              <input class="form-input" type="text" id="po-igst" readonly placeholder="0.00" style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label class="form-label" style="font-size:0.72rem; color:#64748b;">TRANS. / UNIT (₹)</label>
-              <input class="form-input" type="text" id="po-trans-unit-preview" readonly placeholder="0.0000" style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label class="form-label" style="color:var(--accent); font-weight:800; font-size:0.75rem;">TOTAL AMOUNT (₹)</label>
-              <input class="form-input" type="text" id="po-total-preview" readonly placeholder="0.00" style="font-weight:800; color:var(--accent); font-size:1.1rem; background:#f0fdf4; border:1.5px solid #86efac;">
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Section 6: Remarks / Notes -->
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
-        <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:8px;">📝 6. Notes & Special Remarks</div>
-        <div class="form-group" style="margin:0;">
-          <textarea class="form-input" id="po-remarks" rows="2" placeholder="Additional notes or remarks for this purchase order..."></textarea>
-        </div>
-      </div>
-
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" id="cancel-add-po-modal">Cancel</button>
-      <button class="btn btn-primary" id="save-po-btn">Save PO Entry</button>
-    </div>
-  </div>
-</div>
-
-<!-- ─── MODAL: Update Material Quantity & UOM ────────────────────────── -->
-<div class="modal-backdrop hidden" id="modal-update-material">
-  <div class="modal" style="max-width:480px;">
-    <div class="modal-header">
-      <div style="display:flex; align-items:center; gap:8px;">
-        <span style="font-size:1.3rem;">⚖️</span>
-        <h3 style="margin:0;">Update Stock & UOM</h3>
-      </div>
-      <button class="modal-close" id="close-update-material-modal">✕</button>
-    </div>
-    <div class="modal-body" style="padding:16px 20px;">
-      <input type="hidden" id="edit-mat-category">
-      <input type="hidden" id="edit-mat-name">
-      <input type="hidden" id="edit-mat-spec">
-      
-      <div class="form-group" style="margin-bottom:12px;">
-        <label class="form-label" style="font-weight:700;">Material Description</label>
-        <div id="edit-mat-desc-preview" style="font-size:0.85rem; color:#1e293b; font-weight:600; padding:8px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px;"></div>
-      </div>
-
-      <div class="form-group" style="margin-bottom:12px;">
-        <label class="form-label">Quantity in Stock *</label>
-        <input class="form-input" type="number" step="0.01" id="edit-mat-qty" placeholder="Enter updated quantity">
-      </div>
-
-      <div class="form-group" style="margin-bottom:6px;">
-        <label class="form-label">Unit of Measurement (UOM) *</label>
-        <select class="form-select" id="edit-mat-uom" style="font-weight:600;">
-          <option value="Kgs">Kgs</option>
-          <option value="NOS">NOS</option>
-          <option value="Box">Box</option>
-          <option value="Set">Set</option>
-          <option value="Mtr">Mtr</option>
-          <option value="Meter">Meter</option>
-          <option value="Ltr">Ltr</option>
-          <option value="Sqmt">Sqmt</option>
-          <option value="Sqm">Sqm</option>
-          <option value="Rmt">Rmt</option>
-          <option value="Pair">Pair</option>
-          <option value="Pocket">Pocket</option>
-          <option value="Can">Can</option>
-          <option value="Tin">Tin</option>
-          <option value="Roll">Roll</option>
-          <option value="MT">MT</option>
-          <option value="Lumpsum">Lumpsum</option>
-        </select>
-        <p style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">Select from all available system units</p>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" id="cancel-update-material-modal">Cancel</button>
-      <button class="btn btn-primary" id="save-update-material-btn">Save Changes</button>
-    </div>
-  </div>
-</div>
-
-<!-- ─── MODAL: Add New Material Item ─────────────────────────────────── -->
-<div class="modal-backdrop hidden" id="modal-add-material">
-  <div class="modal" style="max-width:520px;">
-    <div class="modal-header">
-      <div style="display:flex; align-items:center; gap:8px;">
-        <span style="font-size:1.3rem;" id="add-material-modal-icon">➕</span>
-        <h3 style="margin:0;" id="add-material-modal-title">Add New Material</h3>
-      </div>
-      <button class="modal-close" id="close-add-material-modal">✕</button>
-    </div>
-    <div class="modal-body" style="padding:18px 22px; display:flex; flex-direction:column; gap:14px;">
-      <input type="hidden" id="add-material-category">
-
-      <div class="form-group">
-        <label class="form-label" id="add-material-name-label" style="font-weight:700;">Material Name / Description *</label>
-        <input class="form-input" type="text" id="add-material-name" placeholder="Enter material description" required>
-      </div>
-
-      <!-- Specialized Fields for Raw Material -->
-      <div id="add-raw-material-fields" class="hidden">
-        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
-          <div class="form-group">
-            <label class="form-label" style="font-size:0.75rem; font-weight:700;">Purchased Unit</label>
-            <select class="form-select" id="add-raw-purchased-unit" style="font-size:0.82rem; font-weight:600;"></select>
-          </div>
-          <div class="form-group">
-            <label class="form-label" style="font-size:0.75rem; font-weight:700;">Consumed Unit</label>
-            <select class="form-select" id="add-raw-consumed-unit" style="font-size:0.82rem; font-weight:600;"></select>
-          </div>
-          <div class="form-group">
-            <label class="form-label" style="font-size:0.75rem; font-weight:700;">Displayed Unit</label>
-            <select class="form-select" id="add-raw-displayed-unit" style="font-size:0.82rem; font-weight:600;"></select>
-          </div>
-        </div>
-        <p style="font-size:0.75rem; color:var(--text-muted); margin-top:6px;">Define production conversions (defaults: Kg's / Sqmt)</p>
-      </div>
-
-      <!-- Specialized Fields for Consumables, Electrical, Tools -->
-      <div id="add-standard-material-fields" class="hidden">
+        <!-- Section: Transport & Labour Charges -->
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
           <div class="form-group">
-            <label class="form-label" style="font-weight:700;">Quantity in Stock *</label>
-            <input class="form-input" type="number" step="0.01" min="0" id="add-material-qty" value="0" placeholder="0">
+            <label class="form-label">Transport (₹)</label>
+            <input class="form-input igr-calc-trigger" type="number" step="0.01" id="igr-transport" placeholder="0.00">
           </div>
           <div class="form-group">
-            <label class="form-label" style="font-weight:700;">Unit of Measurement (UOM) *</label>
-            <select class="form-select" id="add-material-uom" style="font-weight:600;"></select>
+            <label class="form-label">Labour Charges (₹)</label>
+            <input class="form-input igr-calc-trigger" type="number" step="0.01" id="igr-labour-charges"
+              placeholder="0.00">
           </div>
         </div>
-      </div>
 
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" id="cancel-add-material-modal">Cancel</button>
-      <button class="btn btn-primary" id="save-add-material-btn" style="display:inline-flex; align-items:center; gap:6px;">
-        <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-        <span>Save Material</span>
-      </button>
-    </div>
-  </div>
-</div>
+        <!-- Section: Invoicing Summary Breakdown -->
+        <div style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:12px 14px;">
+          <div
+            style="font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:8px; text-transform:uppercase; letter-spacing:0.5px;">
+            💰 Total Invoice Calculation</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; margin-bottom:10px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:0.72rem; color:#64748b;">Total Material (₹)</label>
+              <input class="form-input" type="number" step="0.01" id="igr-material-value" placeholder="0.00" readonly
+                style="background:#ffffff; font-weight:600;">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:0.72rem; color:#64748b;">Total Taxable (₹)</label>
+              <input class="form-input igr-calc-trigger" type="number" step="0.01" id="igr-taxable-value"
+                placeholder="0.00" style="background:#ffffff; font-weight:600;">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:0.72rem; color:#64748b;">Total IGST (₹)</label>
+              <input class="form-input igr-val-trigger" type="number" step="0.01" id="igr-igst" placeholder="0.00"
+                style="background:#ffffff;">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-size:0.72rem; color:#64748b;">Total CGST / SGST (₹)</label>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+                <input class="form-input igr-val-trigger" type="number" step="0.01" id="igr-cgst" placeholder="CGST"
+                  style="background:#ffffff; padding:6px 4px; font-size:0.8rem;" title="CGST">
+                <input class="form-input igr-val-trigger" type="number" step="0.01" id="igr-sgst" placeholder="SGST"
+                  style="background:#ffffff; padding:6px 4px; font-size:0.8rem;" title="SGST">
+              </div>
+            </div>
+          </div>
 
-<!-- ─── MODAL: Know the Rate (Supplier Enquiry) ────────────────────────── -->
-<div class="modal-backdrop hidden" id="modal-know-rate">
-  <div class="modal" style="max-width:540px;">
-    <div class="modal-header">
-      <div style="display:flex; align-items:center; gap:8px;">
-        <span style="font-size:1.3rem;">📧</span>
-        <h3 style="margin:0;" id="know-rate-modal-title">Know the Rate — Supplier Enquiry</h3>
-      </div>
-      <button class="modal-close" id="close-know-rate-modal">✕</button>
-    </div>
-    <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
-      
-      <div class="form-group">
-        <label class="form-label">Raw Material Name</label>
-        <input class="form-input" id="know-rate-material-name" readonly style="font-weight:700; background:#f8fafc; color:var(--text-primary);">
-      </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700; color:#1e293b;">Total Invoice Value (₹)</label>
+            <input class="form-input" type="number" step="0.01" id="igr-invoice-value" placeholder="0.00"
+              style="font-weight:700; font-size:1.05rem; color:var(--accent); background:#ffffff;">
+          </div>
+        </div>
 
-      <div class="form-group">
-        <label class="form-label">Choose Supplier *</label>
-        <select class="form-select" id="know-rate-supplier-select" style="font-weight:600;">
-          <option value="">Select Supplier...</option>
-        </select>
       </div>
-
-      <div class="form-group">
-        <label class="form-label">Supplier Email ID *</label>
-        <input class="form-input" type="email" id="know-rate-supplier-email" placeholder="e.g. sales@supplier.com">
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="cancel-add-igr-modal">Cancel</button>
+        <button class="btn btn-primary" id="save-igr-btn">Save IGR Entry</button>
       </div>
-
-      <div class="form-group">
-        <label class="form-label">Enquiry Message *</label>
-        <textarea class="form-input" id="know-rate-message" rows="4" style="font-size:0.88rem; line-height:1.4;" placeholder="Type your enquiry message here..."></textarea>
-      </div>
-
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" id="cancel-know-rate-modal">Cancel</button>
-      <button class="btn btn-primary" id="send-know-rate-btn" style="background:var(--accent); border-color:var(--accent);">
-        ✉️ Send Enquiry
-      </button>
     </div>
   </div>
-</div>
 
-<!-- ─── MODAL: View Sent Rate Enquiries History ─────────────────────── -->
-<div class="modal-backdrop hidden" id="modal-view-enquiries">
-  <div class="modal" style="max-width:800px; width:95%;">
-    <div class="modal-header">
-      <div style="display:flex; align-items:center; gap:8px;">
-        <span style="font-size:1.3rem;">📩</span>
-        <h3 style="margin:0;" id="enquiries-modal-title">Sent Rate Enquiries</h3>
+  <!-- ─── MODAL: Add BPR Entry ───────────────────────────────────────────── -->
+  <div class="modal-backdrop hidden" id="modal-add-bpr">
+    <div class="modal" style="max-width:720px;">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.3rem;">🔄</span>
+          <h3 style="margin:0;" id="bpr-modal-title">New BPR Entry</h3>
+        </div>
+        <button class="modal-close" id="close-add-bpr-modal">✕</button>
       </div>
-      <button class="modal-close" id="close-view-enquiries-modal">✕</button>
-    </div>
-    <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; min-height:280px;">
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; max-height:75vh; overflow-y:auto;">
 
-      <!-- Role Subtabs Bar -->
-      <div class="materials-subtabs-bar" id="enquiries-role-tabs-bar" style="margin:0 0 10px 0; background:#f1f5f9; padding:6px 10px; border-radius:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-right:4px;">FILTER BY ROLE:</span>
-        <button class="enquiry-role-tab-btn active" data-enquiry-role="myself" id="enquiry-tab-myself">
-          <span>👤 Myself</span>
-        </button>
-        <button class="enquiry-role-tab-btn" data-enquiry-role="manager" id="enquiry-tab-manager">
-          <span>👔 Manager</span>
-        </button>
-        <button class="enquiry-role-tab-btn" data-enquiry-role="purchase" id="enquiry-tab-purchase">
-          <span>🛍️ Purchase Department</span>
-        </button>
+        <div
+          style="display:grid; grid-template-columns:1fr 1fr; gap:12px; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px;">
+          <div>
+            <label class="form-label">SL NO (Auto-generated)</label>
+            <input class="form-input" id="bpr-sl-no-preview" value="Auto (#)" disabled style="font-weight:600;">
+          </div>
+          <div>
+            <label class="form-label">MONTH (Real-time)</label>
+            <input class="form-input" id="bpr-month-preview" value="Real-time" disabled style="font-weight:600;">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Date *</label>
+            <input class="form-input" type="date" id="bpr-date">
+          </div>
+          <div class="form-group">
+            <label class="form-label">BPR NO</label>
+            <input class="form-input" type="text" id="bpr-no" placeholder="e.g. APR001/24-25">
+          </div>
+        </div>
+
+        <!-- Contractor Name, Job Work, Supplier -->
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Contractor Name</label>
+            <input class="form-input" type="text" id="bpr-contractor-name" placeholder="e.g. Sanair Conditioners">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Job Work</label>
+            <input class="form-input" type="text" id="bpr-job-work" placeholder="e.g. Ducting / Piping Work">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Supplier</label>
+            <input class="form-input" type="text" id="bpr-supplier" list="supplier-datalist-options"
+              placeholder="Supplier name">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Invoice No &amp; Date</label>
+            <input class="form-input" type="text" id="bpr-invoice-no-date" placeholder="e.g. 1305">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Particulars</label>
+            <input class="form-input" type="text" id="bpr-particulars" placeholder="e.g. Labour Charges / Courier">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <input class="form-input" type="text" id="bpr-description"
+            placeholder="e.g. Air Compressor Copper Piping Work">
+        </div>
+
+        <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Taxable Value (₹)</label>
+            <input class="form-input bpr-calc-trigger" type="number" step="0.01" id="bpr-taxable-value"
+              placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tax Mode</label>
+            <select class="form-select" id="bpr-tax-mode">
+              <option value="igst18">IGST @ 18%</option>
+              <option value="cgst9_sgst9">CGST @ 9% + SGST @ 9%</option>
+              <option value="custom">Custom / Exempted</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">IGST (₹)</label>
+            <input class="form-input bpr-val-trigger" type="number" step="0.01" id="bpr-igst" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">CGST (₹)</label>
+            <input class="form-input bpr-val-trigger" type="number" step="0.01" id="bpr-cgst" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">SGST (₹)</label>
+            <input class="form-input bpr-val-trigger" type="number" step="0.01" id="bpr-sgst" placeholder="0.00">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Total Invoice Value (₹)</label>
+            <input class="form-input" type="number" step="0.01" id="bpr-invoice-value" placeholder="0.00"
+              style="font-weight:700; color:var(--accent);">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Remarks</label>
+            <input class="form-input" type="text" id="bpr-remarks" placeholder="Remarks / Notes">
+          </div>
+        </div>
+
       </div>
-
-      <div class="table-responsive" style="max-height:420px; overflow-y:auto;">
-        <table class="inventory-table">
-          <thead>
-            <tr>
-              <th style="width:50px;">SI NO</th>
-              <th style="width:180px;">RAW MATERIAL NAME</th>
-              <th style="width:160px;">SUPPLIER NAME</th>
-              <th>MESSAGE / ENQUIRY</th>
-            </tr>
-          </thead>
-          <tbody id="enquiries-table-tbody">
-            <!-- Dynamic Rows -->
-          </tbody>
-        </table>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="cancel-add-bpr-modal">Cancel</button>
+        <button class="btn btn-primary" id="save-bpr-btn">Save BPR Entry</button>
       </div>
-
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" id="close-enquiries-footer-btn">Close</button>
     </div>
   </div>
-</div>
 
-<datalist id="make-datalist-options"></datalist>
-<datalist id="rawmaterial-datalist-options"></datalist>
-<datalist id="supplier-datalist-options"></datalist>
-<div class="toast-container" id="toast-container"></div>
+  <!-- ─── MODAL: Add / Edit PO Entry ────────────────────────────────────── -->
+  <div class="modal-backdrop hidden" id="modal-add-po">
+    <div class="modal" style="max-width:920px;">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.3rem;">📋</span>
+          <h3 style="margin:0;" id="po-modal-title">New PO Entry</h3>
+        </div>
+        <button class="modal-close" id="close-add-po-modal">✕</button>
+      </div>
+      <div class="modal-body" style="max-height:78vh; overflow-y:auto; padding: 18px 24px;">
+        <p style="font-size:0.83rem; color:var(--text-muted); margin-bottom:16px;">
+          Official Purchase Order Format — Enter complete order details below. Generated PDF documents will use all
+          information entered here.
+        </p>
 
-<script src="/vendor/xlsx/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/purchase.js"></script>
+        <!-- Section 1: Basic PO Meta -->
+        <div
+          style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+          <div
+            style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">
+            📌 1. Basic Order Information</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label class="form-label">SL NO</label>
+              <input class="form-input" type="text" id="po-sl-no-preview" readonly value="#Auto"
+                style="font-weight:700;">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Date *</label>
+              <input class="form-input" type="date" id="po-date">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Month</label>
+              <input class="form-input" type="text" id="po-month-preview" readonly placeholder="Auto Month"
+                style="font-weight:700;">
+            </div>
+            <div class="form-group">
+              <label class="form-label">PO NO *</label>
+              <input class="form-input" type="text" id="po-no" placeholder="e.g. PO-0028/2026-27-">
+            </div>
+            <div class="form-group">
+              <label class="form-label">PO Date *</label>
+              <input class="form-input" type="date" id="po-date-input">
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Order To (Supplier Details) -->
+        <div
+          style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+          <div
+            style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">
+            🏢 2. Order To (Supplier Information)</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px;">
+            <div class="form-group">
+              <label class="form-label">Supplier Name *</label>
+              <select class="form-select" id="po-supplier-select" style="font-weight:600;">
+                <option value="">Select Supplier...</option>
+                <option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Supplier...</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Kind Attn</label>
+              <input class="form-input" type="text" id="po-kind-attn" placeholder="e.g. Mr. Ankush / 9066861960">
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1.2fr 1.8fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label class="form-label">Supplier Address</label>
+              <input class="form-input" type="text" id="po-supplier-address"
+                placeholder="e.g. Omkar House, No 8/1, 4th Cross Kalasipalyam, Bangalore">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Payment Terms *</label>
+              <div style="display: flex; gap: 6px;">
+                <select class="form-select" id="po-payment-terms-days"
+                  style="flex: 0 0 125px; min-width: 115px; font-weight: 600; padding: 6px 20px 6px 8px; font-size: 0.82rem;">
+                  <option value="">Select Days...</option>
+                  <option value="30 days">30 days</option>
+                  <option value="45 days">45 days</option>
+                  <option value="60 days">60 days</option>
+                  <option value="90 days">90 days</option>
+                  <option value="120 days">120 days</option>
+                </select>
+                <input class="form-input" type="text" id="po-payment-terms-text"
+                  placeholder="e.g. from invoice submission" style="flex: 1; min-width: 0; font-size: 0.82rem;">
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Warehouse</label>
+              <input class="form-input" type="text" id="po-warehouse" value="Camduct Warehouse"
+                placeholder="e.g. Camduct Warehouse">
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Billing & Delivery Details -->
+        <div
+          style="background:#f8fafc; border:1px solid #e2e8f0; padding:14px 16px; border-radius:8px; margin-bottom:16px;">
+          <div
+            style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:12px;">
+            📍 3. Billing & Delivery Details</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <!-- Billing Column -->
+            <div
+              style="background:#ffffff; border:1px solid #cbd5e1; padding:12px 14px; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
+              <div
+                style="font-size:0.75rem; font-weight:700; color:#334155; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+                <span>🏢</span> BILLING DETAILS
+              </div>
+              <div class="form-group" style="margin-bottom:10px;">
+                <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Billing
+                  Address</label>
+                <textarea class="form-input" id="po-billing-address" rows="3"
+                  style="font-size:0.83rem; line-height:1.45; resize:vertical; min-height:74px;">Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli, MALUR, Karnataka, 563130, India</textarea>
+              </div>
+              <div style="display:grid; grid-template-columns:1.2fr 1fr; gap:10px;">
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Contact
+                    Name</label>
+                  <input class="form-input" type="text" id="po-billing-name" value="Deepak KV"
+                    style="font-size:0.82rem;">
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Mobile</label>
+                  <input class="form-input" type="text" id="po-billing-mobile" value="9845013267"
+                    style="font-size:0.82rem;">
+                </div>
+              </div>
+            </div>
+            <!-- Delivery Column -->
+            <div
+              style="background:#ffffff; border:1px solid #cbd5e1; padding:12px 14px; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
+              <div
+                style="font-size:0.75rem; font-weight:700; color:#334155; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+                <span>🚚</span> DELIVERY DETAILS
+              </div>
+              <div class="form-group" style="margin-bottom:10px;">
+                <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Delivery
+                  Address</label>
+                <textarea class="form-input" id="po-delivery-address" rows="3"
+                  style="font-size:0.83rem; line-height:1.45; resize:vertical; min-height:74px;">Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli, MALUR, Karnataka, 563130, India</textarea>
+              </div>
+              <div style="display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:10px;">
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Contact
+                    Name</label>
+                  <input class="form-input" type="text" id="po-delivery-name" value="NAVEEN KUMAR S"
+                    style="font-size:0.82rem;">
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Mobile</label>
+                  <input class="form-input" type="text" id="po-delivery-mobile" value="9845595113"
+                    style="font-size:0.82rem;">
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Delivery
+                    Date</label>
+                  <input class="form-input" type="date" id="po-delivery-date" style="font-size:0.82rem;">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Item Details -->
+        <div
+          style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase;">📦 4. Item
+              Details & Specifications</div>
+            <button type="button" class="btn btn-outline btn-sm" id="po-add-item-btn"
+              style="font-weight:700; color:var(--accent); border-color:var(--accent); padding:4px 12px; font-size:0.8rem; display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+              ➕ Add Item
+            </button>
+          </div>
+          <div id="po-items-container" style="display:flex; flex-direction:column; gap:12px;"></div>
+        </div>
+
+        <!-- Section 5: Taxes, Charges & Total -->
+        <div
+          style="background:#f8fafc; border:1px solid #e2e8f0; padding:14px 16px; border-radius:8px; margin-bottom:16px;">
+          <div
+            style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:12px;">
+            💰 5. Tax, Freight & Invoicing Breakdown</div>
+
+          <!-- Row 1: Inputs (Tax %, Transportation, Round Off) -->
+          <div style="display:grid; grid-template-columns:1.5fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-weight:700; color:#334155;">TAX PERCENTAGE (GST %) *</label>
+              <select class="form-select po-calc-trigger" id="po-tax-rate" style="font-weight:600;">
+                <option value="18_intra" selected>18% GST (9% CGST + 9% SGST)</option>
+                <option value="18_inter">18% IGST (Integrated Tax)</option>
+                <option value="9_intra">9% GST (4.5% CGST + 4.5% SGST)</option>
+                <option value="9_inter">9% IGST (Integrated Tax)</option>
+                <option value="12_intra">12% GST (6% CGST + 6% SGST)</option>
+                <option value="12_inter">12% IGST (Integrated Tax)</option>
+                <option value="5_intra">5% GST (2.5% CGST + 2.5% SGST)</option>
+                <option value="5_inter">5% IGST (Integrated Tax)</option>
+                <option value="28_intra">28% GST (14% CGST + 14% SGST)</option>
+                <option value="28_inter">28% IGST (Integrated Tax)</option>
+                <option value="0">0% (Nil / Exempt)</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-weight:700; color:#334155;">TRANSPORTATION CHARGES (₹)</label>
+              <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-trans-as-invoice"
+                placeholder="0.00" value="0.00">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-weight:700; color:#334155;">ROUND OFF (₹)</label>
+              <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-round-off" placeholder="0.00"
+                value="0.00">
+            </div>
+          </div>
+
+          <!-- Row 2: Live Computed Breakdown & Grand Total -->
+          <div
+            style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; margin-top:8px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1fr 1.3fr; gap:10px; align-items:flex-end;">
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="font-size:0.72rem; color:#64748b;">TAXABLE BASE (₹)</label>
+                <input class="form-input" type="text" id="po-taxable-preview" readonly placeholder="0.00"
+                  style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="font-size:0.72rem; color:#64748b;">CGST (ICT) (₹)</label>
+                <input class="form-input" type="text" id="po-cgst" readonly placeholder="0.00"
+                  style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="font-size:0.72rem; color:#64748b;">SGST (IST) (₹)</label>
+                <input class="form-input" type="text" id="po-sgst" readonly placeholder="0.00"
+                  style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="font-size:0.72rem; color:#64748b;">IGST (₹)</label>
+                <input class="form-input" type="text" id="po-igst" readonly placeholder="0.00"
+                  style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="font-size:0.72rem; color:#64748b;">TRANS. / UNIT (₹)</label>
+                <input class="form-input" type="text" id="po-trans-unit-preview" readonly placeholder="0.0000"
+                  style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="color:var(--accent); font-weight:800; font-size:0.75rem;">TOTAL AMOUNT
+                  (₹)</label>
+                <input class="form-input" type="text" id="po-total-preview" readonly placeholder="0.00"
+                  style="font-weight:800; color:var(--accent); font-size:1.1rem; background:#f0fdf4; border:1.5px solid #86efac;">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 6: Remarks / Notes -->
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+          <div
+            style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:8px;">
+            📝 6. Notes & Special Remarks</div>
+          <div class="form-group" style="margin:0;">
+            <textarea class="form-input" id="po-remarks" rows="2"
+              placeholder="Additional notes or remarks for this purchase order..."></textarea>
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="cancel-add-po-modal">Cancel</button>
+        <button class="btn btn-primary" id="save-po-btn">Save PO Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── MODAL: Update Material Quantity & UOM ────────────────────────── -->
+  <div class="modal-backdrop hidden" id="modal-update-material">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.3rem;">⚖️</span>
+          <h3 style="margin:0;">Update Stock & UOM</h3>
+        </div>
+        <button class="modal-close" id="close-update-material-modal">✕</button>
+      </div>
+      <div class="modal-body" style="padding:16px 20px;">
+        <input type="hidden" id="edit-mat-category">
+        <input type="hidden" id="edit-mat-name">
+        <input type="hidden" id="edit-mat-spec">
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label class="form-label" style="font-weight:700;">Material Description</label>
+          <div id="edit-mat-desc-preview"
+            style="font-size:0.85rem; color:#1e293b; font-weight:600; padding:8px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px;">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label class="form-label">Quantity in Stock *</label>
+          <input class="form-input" type="number" step="0.01" id="edit-mat-qty" placeholder="Enter updated quantity">
+        </div>
+
+        <div class="form-group" style="margin-bottom:6px;">
+          <label class="form-label">Unit of Measurement (UOM) *</label>
+          <select class="form-select" id="edit-mat-uom" style="font-weight:600;">
+            <option value="Kgs">Kgs</option>
+            <option value="NOS">NOS</option>
+            <option value="Box">Box</option>
+            <option value="Set">Set</option>
+            <option value="Mtr">Mtr</option>
+            <option value="Meter">Meter</option>
+            <option value="Ltr">Ltr</option>
+            <option value="Sqmt">Sqmt</option>
+            <option value="Sqm">Sqm</option>
+            <option value="Rmt">Rmt</option>
+            <option value="Pair">Pair</option>
+            <option value="Pocket">Pocket</option>
+            <option value="Can">Can</option>
+            <option value="Tin">Tin</option>
+            <option value="Roll">Roll</option>
+            <option value="MT">MT</option>
+            <option value="Lumpsum">Lumpsum</option>
+          </select>
+          <p style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">Select from all available system units
+          </p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="cancel-update-material-modal">Cancel</button>
+        <button class="btn btn-primary" id="save-update-material-btn">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── MODAL: Add New Material Item ─────────────────────────────────── -->
+  <div class="modal-backdrop hidden" id="modal-add-material">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.3rem;" id="add-material-modal-icon">➕</span>
+          <h3 style="margin:0;" id="add-material-modal-title">Add New Material</h3>
+        </div>
+        <button class="modal-close" id="close-add-material-modal">✕</button>
+      </div>
+      <div class="modal-body" style="padding:18px 22px; display:flex; flex-direction:column; gap:14px;">
+        <input type="hidden" id="add-material-category">
+
+        <div class="form-group">
+          <label class="form-label" id="add-material-name-label" style="font-weight:700;">Material Name / Description
+            *</label>
+          <input class="form-input" type="text" id="add-material-name" placeholder="Enter material description"
+            required>
+        </div>
+
+        <!-- Specialized Fields for Raw Material -->
+        <div id="add-raw-material-fields" class="hidden">
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+            <div class="form-group">
+              <label class="form-label" style="font-size:0.75rem; font-weight:700;">Purchased Unit</label>
+              <select class="form-select" id="add-raw-purchased-unit"
+                style="font-size:0.82rem; font-weight:600;"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="font-size:0.75rem; font-weight:700;">Consumed Unit</label>
+              <select class="form-select" id="add-raw-consumed-unit"
+                style="font-size:0.82rem; font-weight:600;"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="font-size:0.75rem; font-weight:700;">Displayed Unit</label>
+              <select class="form-select" id="add-raw-displayed-unit"
+                style="font-size:0.82rem; font-weight:600;"></select>
+            </div>
+          </div>
+          <p style="font-size:0.75rem; color:var(--text-muted); margin-top:6px;">Define production conversions
+            (defaults: Kg's / Sqmt)</p>
+        </div>
+
+        <!-- Specialized Fields for Consumables, Electrical, Tools -->
+        <div id="add-standard-material-fields" class="hidden">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label class="form-label" style="font-weight:700;">Quantity in Stock *</label>
+              <input class="form-input" type="number" step="0.01" min="0" id="add-material-qty" value="0"
+                placeholder="0">
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="font-weight:700;">Unit of Measurement (UOM) *</label>
+              <select class="form-select" id="add-material-uom" style="font-weight:600;"></select>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="cancel-add-material-modal">Cancel</button>
+        <button class="btn btn-primary" id="save-add-material-btn"
+          style="display:inline-flex; align-items:center; gap:6px;">
+          <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          <span>Save Material</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── MODAL: Know the Rate (Supplier Enquiry) ────────────────────────── -->
+  <div class="modal-backdrop hidden" id="modal-know-rate">
+    <div class="modal" style="max-width:540px;">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.3rem;">📧</span>
+          <h3 style="margin:0;" id="know-rate-modal-title">Know the Rate — Supplier Enquiry</h3>
+        </div>
+        <button class="modal-close" id="close-know-rate-modal">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
+
+        <div class="form-group">
+          <label class="form-label">Raw Material Name</label>
+          <input class="form-input" id="know-rate-material-name" readonly
+            style="font-weight:700; background:#f8fafc; color:var(--text-primary);">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Choose Supplier *</label>
+          <select class="form-select" id="know-rate-supplier-select" style="font-weight:600;">
+            <option value="">Select Supplier...</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Supplier Email ID *</label>
+          <input class="form-input" type="email" id="know-rate-supplier-email" placeholder="e.g. sales@supplier.com">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Enquiry Message *</label>
+          <textarea class="form-input" id="know-rate-message" rows="4" style="font-size:0.88rem; line-height:1.4;"
+            placeholder="Type your enquiry message here..."></textarea>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="cancel-know-rate-modal">Cancel</button>
+        <button class="btn btn-primary" id="send-know-rate-btn"
+          style="background:var(--accent); border-color:var(--accent);">
+          ✉️ Send Enquiry
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── MODAL: View Sent Rate Enquiries History ─────────────────────── -->
+  <div class="modal-backdrop hidden" id="modal-view-enquiries">
+    <div class="modal" style="max-width:800px; width:95%;">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.3rem;">📩</span>
+          <h3 style="margin:0;" id="enquiries-modal-title">Sent Rate Enquiries</h3>
+        </div>
+        <button class="modal-close" id="close-view-enquiries-modal">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; min-height:280px;">
+
+        <!-- Role Subtabs Bar -->
+        <div class="materials-subtabs-bar" id="enquiries-role-tabs-bar"
+          style="margin:0 0 10px 0; background:#f1f5f9; padding:6px 10px; border-radius:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span
+            style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-right:4px;">FILTER
+            BY ROLE:</span>
+          <button class="enquiry-role-tab-btn active" data-enquiry-role="myself" id="enquiry-tab-myself">
+            <span>👤 Myself</span>
+          </button>
+          <button class="enquiry-role-tab-btn" data-enquiry-role="manager" id="enquiry-tab-manager">
+            <span>👔 Manager</span>
+          </button>
+          <button class="enquiry-role-tab-btn" data-enquiry-role="purchase" id="enquiry-tab-purchase">
+            <span>🛍️ Purchase Department</span>
+          </button>
+        </div>
+
+        <div class="table-responsive" style="max-height:420px; overflow-y:auto;">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th style="width:50px;">SI NO</th>
+                <th style="width:180px;">RAW MATERIAL NAME</th>
+                <th style="width:160px;">SUPPLIER NAME</th>
+                <th>MESSAGE / ENQUIRY</th>
+              </tr>
+            </thead>
+            <tbody id="enquiries-table-tbody">
+              <!-- Dynamic Rows -->
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="close-enquiries-footer-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="make-datalist-options"></datalist>
+  <datalist id="rawmaterial-datalist-options"></datalist>
+  <datalist id="supplier-datalist-options"></datalist>
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/vendor/xlsx/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/purchase.js"></script>
 </body>
+
 </html>
