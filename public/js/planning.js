@@ -1540,20 +1540,24 @@ function renderProjectCardGroup(group, serialNo) {
     let lockBadge = '';
     let lockActionBtn = '';
 
-    if (!isLocked) {
-      lockBadge = `<span style="font-size:0.75rem; font-weight:600; padding:3px 8px; border-radius:4px; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; display:inline-flex; align-items:center; gap:4px;" title="48-hour editable window from creation/unlock">✏️ Editable (${lockInfo.hoursLeft}h ${lockInfo.minsLeft}m left)</span>`;
-    } else {
-      lockBadge = `<span style="font-size:0.75rem; font-weight:600; padding:3px 8px; border-radius:4px; background:#fef2f2; color:#991b1b; border:1px solid #fecaca; display:inline-flex; align-items:center; gap:4px;">🔒 Locked</span>`;
-      
-      if (currentUser.role === 'planning') {
-        if (p.location_edit_requested) {
-          lockActionBtn = `<span style="font-size:0.75rem; padding:3px 10px; color:#15803d; border:1px solid #86efac; border-radius:6px; background:#f0fdf4; white-space:nowrap; font-weight:600;">✅ Request Sent</span>`;
-        } else {
-          lockActionBtn = `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-action="request-location-edit" style="font-size:0.75rem; padding:3px 10px; color:#b91c1c; border-color:#fca5a5; background:#fff; font-weight:600; cursor:pointer; white-space:nowrap;">🔒 Request for Edit</button>`;
-        }
-      } else if (currentUser.role === 'admin' || currentUser.role === 'manager' || currentUser.hasAdminPower) {
-        if (p.location_edit_requested) {
-          lockActionBtn = `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-action="unlock-location" style="font-size:0.75rem; padding:3px 12px; color:#047857; border-color:#6ee7b7; background:#ecfdf5; font-weight:700; cursor:pointer; white-space:nowrap;">🔓 Unlock</button>`;
+    const isJobRejected = (p.status === 'rejected' || group.status === 'rejected');
+
+    if (!isJobRejected) {
+      if (!isLocked) {
+        lockBadge = `<span style="font-size:0.75rem; font-weight:600; padding:3px 8px; border-radius:4px; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; display:inline-flex; align-items:center; gap:4px;" title="48-hour editable window from creation/unlock">✏️ Editable (${lockInfo.hoursLeft}h ${lockInfo.minsLeft}m left)</span>`;
+      } else {
+        lockBadge = `<span style="font-size:0.75rem; font-weight:600; padding:3px 8px; border-radius:4px; background:#fef2f2; color:#991b1b; border:1px solid #fecaca; display:inline-flex; align-items:center; gap:4px;">🔒 Locked</span>`;
+        
+        if (currentUser.role === 'planning') {
+          if (p.location_edit_requested) {
+            lockActionBtn = `<span style="font-size:0.75rem; padding:3px 10px; color:#15803d; border:1px solid #86efac; border-radius:6px; background:#f0fdf4; white-space:nowrap; font-weight:600;">✅ Request Sent</span>`;
+          } else {
+            lockActionBtn = `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-action="request-location-edit" style="font-size:0.75rem; padding:3px 10px; color:#b91c1c; border-color:#fca5a5; background:#fff; font-weight:600; cursor:pointer; white-space:nowrap;">🔒 Request for Edit</button>`;
+          }
+        } else if (currentUser.role === 'admin' || currentUser.role === 'manager' || currentUser.hasAdminPower) {
+          if (p.location_edit_requested) {
+            lockActionBtn = `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-action="unlock-location" style="font-size:0.75rem; padding:3px 12px; color:#047857; border-color:#6ee7b7; background:#ecfdf5; font-weight:700; cursor:pointer; white-space:nowrap;">🔓 Unlock</button>`;
+          }
         }
       }
     }

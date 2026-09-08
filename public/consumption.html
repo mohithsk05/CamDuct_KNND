@@ -89,24 +89,51 @@
           Manage Raw Material Consumption, Feed Quantities, Production Sheets and Scrap Tracking
         </p>
       </div>
+
+      <!-- Calendar-based & Job No Excel Download Group (Right-most side of header) -->
+      <div id="consumption-download-container" style="display:flex; align-items:center; margin-top:auto; margin-bottom:6px;">
+        <div class="inventory-subtabs-download-group" id="consumption-download-group" style="margin:0;">
+          <div class="export-date-field">
+            <label for="cons-export-from-date">📅 From:</label>
+            <input type="date" id="cons-export-from-date" title="Select From Date">
+          </div>
+          <div class="export-date-field">
+            <label for="cons-export-to-date">To:</label>
+            <input type="date" id="cons-export-to-date" title="Select To Date">
+          </div>
+          <div class="export-date-field" style="position:relative;">
+            <label for="cons-export-job-btn">🏢 Job No:</label>
+            <input type="hidden" id="cons-export-job-select" value="all" />
+            <div class="toolbar-searchable-container" id="toolbar-job-container">
+              <button type="button" id="cons-export-job-btn" class="toolbar-job-btn" title="Click to search and select Job Number">
+                <span id="cons-export-job-label">All Job Numbers</span>
+                <span class="toolbar-job-arrow">▼</span>
+              </button>
+              <div class="toolbar-job-dropdown" id="toolbar-job-dropdown" style="display:none;">
+                <div class="toolbar-job-search-wrap">
+                  <span style="font-size:0.75rem; color:#64748b;">🔍</span>
+                  <input type="text" id="toolbar-job-search" placeholder="Search Job No..." autocomplete="off" />
+                  <button type="button" id="toolbar-job-clear" style="display:none;">✕</button>
+                </div>
+                <div class="toolbar-job-list" id="toolbar-job-list">
+                  <!-- Dynamic items -->
+                </div>
+              </div>
+            </div>
+          </div>
+          <button class="btn-export-excel" id="cons-export-excel-btn" type="button" title="Download Excel (.xlsx) data">
+            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Download Excel (.xlsx)</span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- ─── Consumption Navigation Tabs ──────────────────────────────────── -->
-  <div class="consumption-tabs-container">
-    <div class="consumption-main-tabs">
-      <button class="consumption-tab-btn active" data-tab="production" id="tab-btn-production">
-        <span>📋 Production Sheet</span>
-      </button>
-      <button class="consumption-tab-btn" data-tab="balance" id="tab-btn-balance">
-        <span>⚖️ Balance</span>
-      </button>
-    </div>
-  </div>
-
-  <!-- ─── Tab Content Panels ────────────────────────────────────────────── -->
-
-  <!-- 1. Production Sheet Panel -->
+  <!-- ─── Tab Content Panel ────────────────────────────────────────────── -->
   <div class="consumption-content-panel" id="panel-production">
     <div class="consumption-card">
       <div class="consumption-card-header">
@@ -132,30 +159,11 @@
     </div>
   </div>
 
-  <!-- 2. Balance Panel -->
-  <div class="consumption-content-panel hidden" id="panel-balance">
-    <div class="consumption-card">
-      <div class="consumption-card-header">
-        <div class="consumption-card-title">
-          <div class="consumption-card-icon">⚖️</div>
-          <div>
-            <h3>Raw Materials Balance</h3>
-            <p id="consumption-balance-branch-subtitle">Raw Materials Balance &amp; Min Qty</p>
-          </div>
-        </div>
-      </div>
-      <div id="consumption-balance-container">
-        <div style="padding:40px; text-align:center; color:#64748b;">
-          <span class="spinner"></span> Loading balance records...
-        </div>
-      </div>
-    </div>
-  </div>
-
 </main>
 
 <div class="toast-container" id="toast-container"></div>
 
+<script src="/vendor/xlsx/xlsx.full.min.js"></script>
 <script src="/js/auth.js"></script>
 <script src="/js/consumption.js"></script>
 </body>

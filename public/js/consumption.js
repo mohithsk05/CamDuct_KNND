@@ -110,19 +110,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   setupUI();
-
-  // URL tab support (production vs balance)
-  const tabParam = urlParams.get('tab');
-  if (tabParam === 'balance') {
-    const balBtn = document.getElementById('tab-btn-balance');
-    if (balBtn) {
-      balBtn.click();
-    } else {
-      loadConsumptionBalance();
-    }
-  } else {
-    loadConsumptionEntries();
-  }
+  loadConsumptionEntries();
 });
 
 function setupUI() {
@@ -134,41 +122,6 @@ function setupUI() {
   if (userAvatar) userAvatar.textContent = (currentUser.full_name || currentUser.username || 'C')[0].toUpperCase();
   if (userName) userName.textContent = currentUser.full_name || currentUser.username || 'Consumption';
   if (branchPillText) branchPillText.textContent = `${currentBranch.toUpperCase()} BRANCH`;
-
-  // Tab switching (Production vs Balance)
-  const tabBtns = document.querySelectorAll('.consumption-tab-btn');
-  const panelProd = document.getElementById('panel-production');
-  const panelBal = document.getElementById('panel-balance');
-
-  tabBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const tab = btn.dataset.tab;
-      tabBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-
-      if (tab === 'production') {
-        if (panelProd) {
-          panelProd.classList.remove('hidden');
-          panelProd.style.display = 'block';
-        }
-        if (panelBal) {
-          panelBal.classList.add('hidden');
-          panelBal.style.display = 'none';
-        }
-        loadConsumptionEntries();
-      } else if (tab === 'balance') {
-        if (panelProd) {
-          panelProd.classList.add('hidden');
-          panelProd.style.display = 'none';
-        }
-        if (panelBal) {
-          panelBal.classList.remove('hidden');
-          panelBal.style.display = 'block';
-        }
-        loadConsumptionBalance();
-      }
-    });
-  });
 
   // Show "New Consumption Entry" button only for consumption role users
   const newEntryBtn = document.getElementById('btn-new-consumption');
@@ -215,8 +168,32 @@ function setupUI() {
   if (monthFilterSelect) {
     monthFilterSelect.addEventListener('change', (e) => {
       activeMonthFilter = e.target.value;
-      loadConsumptionEntries();
+      renderConsumptionTable();
     });
+  }
+
+  // Searchable Job No combobox setup (real-time workspace filter + Excel download filter)
+  setupToolbarJobCombobox();
+
+  // Date range filters (real-time workspace table filter)
+  const consFromDate = document.getElementById('cons-export-from-date');
+  if (consFromDate) {
+    consFromDate.addEventListener('change', () => {
+      renderConsumptionTable();
+    });
+  }
+
+  const consToDate = document.getElementById('cons-export-to-date');
+  if (consToDate) {
+    consToDate.addEventListener('change', () => {
+      renderConsumptionTable();
+    });
+  }
+
+  // Excel Download button
+  const consExportBtn = document.getElementById('cons-export-excel-btn');
+  if (consExportBtn) {
+    consExportBtn.addEventListener('click', exportConsumptionToExcel);
   }
 
   // New Consumption Entry button
@@ -254,7 +231,36 @@ function setupUI() {
   }
 }
 
+
+// ─── Helpers for string normalization & billing parsing ───────────────────
+const LOCK_DURATION_MS = 48 * 60 * 60 * 1000; // 48 hours
+
+function getConsumptionLockInfo(entry) {
+  if (!entry) return { isLocked: false, remainingHours: 48, status: 'editable' };
+  const refTime = entry.is_unlocked && entry.unlocked_at
+    ? new Date(entry.unlocked_at).getTime()
+    : new Date(entry.created_at || entry.date).getTime();
+
+  if (isNaN(refTime)) return { isLocked: false, remainingHours: 48, status: 'editable' };
+
+  const elapsed = Date.now() - refTime;
+  const isLocked = elapsed >= LOCK_DURATION_MS;
+  const remainingMs = Math.max(0, LOCK_DURATION_MS - elapsed);
+  const remainingHours = Math.ceil(remainingMs / (1000 * 60 * 60));
+
+  return {
+    isLocked,
+    remainingHours,
+    status: isLocked ? 'locked' : 'editable',
+    refTime
+  };
+}
+
 // ─── Load and Render Consumption Entries ──────────────────────────────────
+let cachedRawMaterials = [];
+let cachedPlanningProjects = [];
+let allConsumptionEntries = [];
+
 async function loadConsumptionEntries() {
   const listContainer = document.getElementById('consumption-list-container');
   if (!listContainer) return;
@@ -266,112 +272,30 @@ async function loadConsumptionEntries() {
   `;
 
   try {
-    const res = await apiFetch(`/consumption/entries?branch=${currentBranch}`);
+    const [res, matRes, planRes] = await Promise.all([
+      apiFetch(`/consumption/entries?branch=${currentBranch}`),
+      apiFetch(`/purchase/materials?branch=${currentBranch}`).catch(() => null),
+      apiFetch(`/planning/projects?branch=${currentBranch}`).catch(() => null)
+    ]);
+
     const data = res ? await res.json() : null;
 
     if (!data || !data.success) {
       throw new Error((data && data.error) || 'Failed to load consumption records');
     }
 
-    let entries = data.entries || [];
-
-    // Apply month filter
-    if (activeMonthFilter !== 'all') {
-      entries = entries.filter(e => e.month === activeMonthFilter);
+    if (matRes && matRes.ok) {
+      const mData = await matRes.json();
+      cachedRawMaterials = mData.raw_materials || [];
+      cachedRawMaterials.sort((a, b) => parseInt(a.id) - parseInt(b.id));
+    }
+    if (planRes && planRes.ok) {
+      cachedPlanningProjects = await planRes.json().catch(() => []);
     }
 
-    if (entries.length === 0) {
-      listContainer.innerHTML = `
-        <div class="consumption-empty-state">
-          <div class="consumption-empty-state-icon">📋</div>
-          <h4>No Consumption Records Found</h4>
-          <p>Click the 'New Consumption Entry' button to add one.</p>
-        </div>
-      `;
-    } else {
-      let totalFeed = 0, totalScrap = 0, totalPlanning = 0;
-      entries.forEach(e => {
-        totalFeed += parseFloat(e.feed_qty) || 0;
-        totalScrap += parseFloat(e.scrap_sqmt) || 0;
-        totalPlanning += parseFloat(e.planning_sqmt) || 0;
-      });
-
-      let tableHtml = `
-        <!-- Stats Row -->
-        <div class="consumption-stats-row">
-          <div class="consumption-stat-card">
-            <div class="consumption-stat-label">Total Entries</div>
-            <div class="consumption-stat-value accent">${entries.length}</div>
-          </div>
-          <div class="consumption-stat-card">
-            <div class="consumption-stat-label">Total Feed Qty</div>
-            <div class="consumption-stat-value">${totalFeed.toFixed(2)}</div>
-          </div>
-          <div class="consumption-stat-card">
-            <div class="consumption-stat-label">Total Scrap</div>
-            <div class="consumption-stat-value">${totalScrap.toFixed(2)}</div>
-          </div>
-          <div class="consumption-stat-card">
-            <div class="consumption-stat-label">Total Planning</div>
-            <div class="consumption-stat-value">${totalPlanning.toFixed(2)}</div>
-          </div>
-        </div>
-
-        <div class="consumption-table-responsive">
-          <table class="consumption-table">
-            <thead>
-              <tr>
-                <th>SI No</th>
-                <th>Month</th>
-                <th>Date</th>
-                <th>Cust. PO No</th>
-                <th>Job No</th>
-                <th>Customer Name</th>
-                <th>Project Name</th>
-                <th>Raw Material</th>
-                <th>Planning</th>
-                <th>S.Line</th>
-                <th>Vulcan</th>
-                <th>Bill Qty</th>
-                <th>Area+Fold</th>
-                <th>Fitting</th>
-                <th>Ratio</th>
-                <th>Feed Qty</th>
-                <th>Scrap</th>
-                <th>Created By</th>
-              </tr>
-            </thead>
-            <tbody>
-      `;
-
-      entries.forEach((e, idx) => {
-        tableHtml += `
-          <tr>
-            <td>${idx + 1}</td>
-            <td>${escapeHtml(e.month || '-')}</td>
-            <td>${escapeHtml(e.date || '-')}</td>
-            <td>${escapeHtml(e.cust_po_no || '-')}</td>
-            <td>${escapeHtml(e.job_no || '-')}</td>
-            <td>${escapeHtml(e.customer_name || '-')}</td>
-            <td>${escapeHtml(e.project_name || '-')}</td>
-            <td class="cell-material">${escapeHtml(e.raw_material || '-')}</td>
-            <td>${e.planning_sqmt || '0'}</td>
-            <td>${e.sline_rmt || '0'}</td>
-            <td>${e.vulcan_rmt || '0'}</td>
-            <td>${e.bill_qty_sqmt || '0'}</td>
-            <td>${e.area_fold || '0'}</td>
-            <td>${e.fitting || '0'}</td>
-            <td>${e.ratio || '0'}</td>
-            <td class="cell-feed">${e.feed_qty || '0'}</td>
-            <td class="cell-scrap">${e.scrap_sqmt || '0'}</td>
-            <td class="cell-muted">${escapeHtml(e.created_by_name || '-')}</td>
-          </tr>
-        `;
-      });
-
-      tableHtml += `</tbody></table></div>`;
-      listContainer.innerHTML = tableHtml;
-    }
+    allConsumptionEntries = data.entries || [];
+    populateConsumptionJobFilter(allConsumptionEntries, cachedPlanningProjects);
+    renderConsumptionTable();
   } catch (err) {
     listContainer.innerHTML = `
       <div class="consumption-error-state">
@@ -381,142 +305,304 @@ async function loadConsumptionEntries() {
   }
 }
 
-// ─── Load and Render Consumption Balance (Raw Materials) ──────────────────
-async function loadConsumptionBalance() {
-  const container = document.getElementById('consumption-balance-container');
-  const subTitle = document.getElementById('consumption-balance-branch-subtitle');
-  if (subTitle) {
-    subTitle.textContent = `${capitalize(currentBranch)} Branch — Raw Materials Balance & Min Qty Thresholds`;
-  }
-  if (!container) return;
+function renderConsumptionTable() {
+  const listContainer = document.getElementById('consumption-list-container');
+  if (!listContainer) return;
 
-  container.innerHTML = `
-    <div style="padding:40px; text-align:center; color:#64748b;">
-      <span class="spinner"></span> Loading balance records...
+  let entries = [...allConsumptionEntries];
+
+  // 1. Month filter
+  if (activeMonthFilter !== 'all') {
+    entries = entries.filter(e => e.month === activeMonthFilter);
+  }
+
+  // 2. Job Number filter (real-time filter from Job No dropdown)
+  const jobSelect = document.getElementById('cons-export-job-select');
+  const selectedJob = jobSelect ? jobSelect.value.trim() : 'all';
+  if (selectedJob && selectedJob !== 'all') {
+    entries = entries.filter(e => (e.job_no || '').trim().toLowerCase() === selectedJob.toLowerCase());
+  }
+
+  // 3. Date range filter (real-time filter from From / To date pickers)
+  const fromInput = document.getElementById('cons-export-from-date');
+  const toInput = document.getElementById('cons-export-to-date');
+  const fromDate = fromInput ? fromInput.value.trim() : '';
+  const toDate = toInput ? toInput.value.trim() : '';
+  if (fromDate || toDate) {
+    entries = entries.filter(e => {
+      const d = (e.date || e.created_at || '').split('T')[0];
+      if (!d) return false;
+      if (fromDate && d < fromDate) return false;
+      if (toDate && d > toDate) return false;
+      return true;
+    });
+  }
+
+  if (entries.length === 0) {
+    let emptyMsg = "Click the 'New Consumption Entry' button to add one.";
+    if (selectedJob !== 'all' || fromDate || toDate || activeMonthFilter !== 'all') {
+      emptyMsg = "No consumption records match the selected job number or date criteria.";
+    }
+    listContainer.innerHTML = `
+      <div class="consumption-empty-state">
+        <div class="consumption-empty-state-icon">📋</div>
+        <h4>No Consumption Records Found</h4>
+        <p>${emptyMsg}</p>
+      </div>
+    `;
+    return;
+  }
+
+  let totalFeed = 0, totalScrap = 0, totalPlanning = 0;
+  entries.forEach(e => {
+    totalFeed += parseFloat(e.feed_qty) || 0;
+    totalScrap += parseFloat(e.scrap_sqmt) || 0;
+    totalPlanning += parseFloat(e.planning_sqmt) || 0;
+  });
+
+  let tableHtml = `
+    <!-- Stats Row -->
+    <div class="consumption-stats-row">
+      <div class="consumption-stat-card">
+        <div class="consumption-stat-label">Total Entries</div>
+        <div class="consumption-stat-value accent">${entries.length}</div>
+      </div>
+      <div class="consumption-stat-card">
+        <div class="consumption-stat-label">Total Feed Qty</div>
+        <div class="consumption-stat-value">${totalFeed.toFixed(2)}</div>
+      </div>
+      <div class="consumption-stat-card">
+        <div class="consumption-stat-label">Total Scrap</div>
+        <div class="consumption-stat-value">${totalScrap.toFixed(2)}</div>
+      </div>
+      <div class="consumption-stat-card">
+        <div class="consumption-stat-label">Total Planning</div>
+        <div class="consumption-stat-value">${totalPlanning.toFixed(2)}</div>
+      </div>
     </div>
+
+    <div class="consumption-table-responsive">
+      <table class="consumption-table">
+        <thead>
+          <tr>
+            <th>SI No</th>
+            <th>Month</th>
+            <th>Date</th>
+            <th>Cust. PO No</th>
+            <th>Job No</th>
+            <th>Customer Name</th>
+            <th>Project Name</th>
+            <th>Location</th>
+            <th>Product</th>
+            <th>Raw Material</th>
+            <th>Planning</th>
+            <th>S.Line</th>
+            <th>Vulcan</th>
+            <th>Bill Qty</th>
+            <th>Area+Fold</th>
+            <th>Fitting</th>
+            <th>Ratio</th>
+            <th>Feed Qty</th>
+            <th>Scrap</th>
+            <th class="cell-actions-sticky" style="min-width:145px;">Actions &amp; Lock</th>
+          </tr>
+        </thead>
+        <tbody>
   `;
 
-  try {
-    const res = await apiFetch(`/purchase/materials?branch=${currentBranch}`);
-    if (!res || !res.ok) throw new Error('Failed to load raw materials');
-    const data = await res.json();
-    let materials = data.raw_materials || [];
-    materials.sort((a, b) => parseInt(a.id) - parseInt(b.id));
+  entries.forEach((e, idx) => {
+    const lock = getConsumptionLockInfo(e);
+    let actionsHtml = '';
 
-    if (materials.length === 0) {
-      container.innerHTML = `
-        <div class="consumption-empty-state">
-          <div class="consumption-empty-state-icon">⚖️</div>
-          <h4>No Raw Materials Found</h4>
-          <p>No materials available for ${capitalize(currentBranch)} branch.</p>
+    if (!lock.isLocked) {
+      // Within 48 hours — Editable
+      let editBtn = '';
+      if (currentUser.role === 'consumption' || currentUser.role === 'admin') {
+        editBtn = `<button class="btn btn-outline btn-sm edit-consumption-btn" data-id="${e.id}" style="padding:2px 8px; font-size:0.75rem; font-weight:600; cursor:pointer;">✏️ Edit</button>`;
+      }
+      actionsHtml = `
+        <div style="display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:0.75rem; font-weight:600; padding:2px 6px; border-radius:4px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;" title="Editable for next ${lock.remainingHours} hours">🔓 ${lock.remainingHours}h left</span>
+          ${editBtn}
         </div>
       `;
-      return;
-    }
-
-    let tableHtml = `
-      <div class="consumption-table-responsive">
-        <table class="consumption-table">
-          <thead>
-            <tr>
-              <th>SI No</th>
-              <th style="text-align:left;">Raw Material</th>
-              <th style="text-align:center;">Unit</th>
-              <th style="text-align:right;">Qty</th>
-              <th style="text-align:right;">Balance MT</th>
-              <th style="text-align:right;">Min Qty</th>
-            </tr>
-          </thead>
-          <tbody id="cons-balance-tbody">
-    `;
-
-    materials.forEach((mat, index) => {
-      const isKg = (mat.displayed_unit || mat.purchased_unit || '').toLowerCase().includes('kg');
-      const qty = parseFloat(mat.qty) || 0;
-      const hasMinQty = mat.min_qty !== undefined && mat.min_qty !== null && mat.min_qty !== '' && !isNaN(parseFloat(mat.min_qty)) && parseFloat(mat.min_qty) > 0;
-      const minQty = hasMinQty ? parseFloat(mat.min_qty) : 0;
-
-      let balanceMTDisplay = '';
-      if (isKg) {
-        const balanceMTVal = qty / 1000;
-        balanceMTDisplay = balanceMTVal.toFixed(2);
+    } else {
+      // Locked (> 48 hours)
+      let actionBtn = '';
+      if (e.edit_requested) {
+        if (currentUser.role === 'admin') {
+          // Admin can unlock for 48h
+          actionBtn = `<button class="btn btn-sm unlock-consumption-btn" data-id="${e.id}" style="padding:2px 8px; font-size:0.75rem; font-weight:600; background:#10b981; color:#fff; border:none; border-radius:4px; cursor:pointer;">🔓 Unlock (48h)</button>`;
+        } else {
+          // Manager & Consumption only see Request Sent (Manager cannot unlock)
+          actionBtn = `<span style="font-size:0.72rem; font-weight:600; padding:2px 6px; border-radius:4px; background:#fef3c7; color:#b45309; border:1px solid #fde68a;">⏳ Request Sent</span>`;
+        }
+      } else {
+        if (currentUser.role === 'consumption') {
+          // Consumption role can send Request Edit to Admin
+          actionBtn = `<button class="btn btn-sm request-edit-consumption-btn" data-id="${e.id}" style="padding:2px 8px; font-size:0.75rem; font-weight:600; background:#f59e0b; color:#fff; border:none; border-radius:4px; cursor:pointer;">📩 Request Edit</button>`;
+        } else if (currentUser.role === 'admin') {
+          actionBtn = `
+            <button class="btn btn-outline btn-sm edit-consumption-btn" data-id="${e.id}" style="padding:2px 6px; font-size:0.72rem; font-weight:600; cursor:pointer;">✏️ Edit</button>
+            <button class="btn btn-sm unlock-consumption-btn" data-id="${e.id}" style="padding:2px 6px; font-size:0.72rem; font-weight:600; background:#10b981; color:#fff; border:none; border-radius:4px; cursor:pointer;">🔓 Unlock</button>
+          `;
+        }
       }
 
-      const slNo = index + 1;
-      let minQtyInputHtml = `<span style="font-weight:600; color:var(--text-primary);">${minQty || 0}</span>`;
-      if (currentUser.role === 'consumption') {
-        minQtyInputHtml = `
-          <div style="display:flex; align-items:center; justify-content:flex-end; gap:6px;">
-            <input type="number" step="0.1" class="form-input" style="width:70px; text-align:right; padding:4px 6px; font-size:0.8rem; background:#ffffff !important; color:#1e293b !important; color-scheme:light !important;" value="${minQty || 0}" id="cons-minqty-${mat.id}" />
-            <button class="btn btn-primary btn-sm update-cons-minqty-btn" data-id="${mat.id}" style="padding:4px 8px; font-size:0.75rem;">Save</button>
-          </div>
-        `;
-      }
-
-      tableHtml += `
-        <tr>
-          <td style="text-align:center;">${slNo}</td>
-          <td style="font-weight:600; text-align:left;" class="cell-material">${escapeHtml(mat.name)}</td>
-          <td style="text-align:center;" class="cell-muted">${escapeHtml(mat.displayed_unit || mat.purchased_unit || '')}</td>
-          <td style="text-align:right; font-weight:700;" class="cell-feed">${qty.toLocaleString('en-IN')}</td>
-          <td style="text-align:right; font-weight:600;">${balanceMTDisplay}</td>
-          <td style="text-align:right;">${minQtyInputHtml}</td>
-        </tr>
+      actionsHtml = `
+        <div style="display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:0.75rem; font-weight:600; padding:2px 6px; border-radius:4px; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca;">🔒 Locked</span>
+          ${actionBtn}
+        </div>
       `;
-    });
+    }
 
     tableHtml += `
-          </tbody>
-        </table>
-      </div>
+      <tr>
+        <td>${idx + 1}</td>
+        <td>${escapeHtml(e.month || '-')}</td>
+        <td>${escapeHtml(e.date || '-')}</td>
+        <td>${escapeHtml(e.cust_po_no || '-')}</td>
+        <td><strong>${escapeHtml(e.job_no || '-')}</strong></td>
+        <td>${escapeHtml(e.customer_name || '-')}</td>
+        <td>${escapeHtml(e.project_name || '-')}</td>
+        <td><span style="font-size:0.78rem; font-weight:600; padding:3px 8px; border-radius:6px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">📍 ${escapeHtml(e.location || '-')}</span></td>
+        <td>${escapeHtml(e.product || '-')}</td>
+        <td class="cell-material">${escapeHtml(e.raw_material || '-')}</td>
+        <td>${e.planning_sqmt || '0'}</td>
+        <td>${e.sline_rmt || '0'}</td>
+        <td>${e.vulcan_rmt || '0'}</td>
+        <td><strong>${e.bill_qty_sqmt || '0'}</strong></td>
+        <td>${e.area_fold || '0'}</td>
+        <td>${e.fitting || '0'}</td>
+        <td>${e.ratio || '0'}</td>
+        <td class="cell-feed">${e.feed_qty || '0'}</td>
+        <td class="cell-scrap">${e.scrap_sqmt || '0'}</td>
+        <td class="cell-actions-sticky">${actionsHtml}</td>
+      </tr>
     `;
+  });
 
-    container.innerHTML = tableHtml;
+  tableHtml += `</tbody></table></div>`;
+  listContainer.innerHTML = tableHtml;
 
-    if (currentUser.role === 'consumption') {
-      container.querySelectorAll('.update-cons-minqty-btn').forEach(btn => {
-        btn.addEventListener('click', async (e) => {
-          const id = e.target.getAttribute('data-id');
-          const input = document.getElementById(`cons-minqty-${id}`);
-          if (!input) return;
-          const newMinQty = parseFloat(input.value) || 0;
-
-          btn.textContent = '...';
-          btn.disabled = true;
-
-          try {
-            const upRes = await apiFetch(`/purchase/materials/raw_materials/${id}?branch=${currentBranch}`, {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ min_qty: newMinQty, branch: currentBranch })
-            });
-
-            if (!upRes || !upRes.ok) {
-              const err = upRes ? await upRes.json().catch(() => ({})) : {};
-              throw new Error(err.error || 'Failed to update Min Qty');
-            }
-
-            showToast('Min Qty updated successfully', 'success');
-            loadConsumptionBalance();
-          } catch (err) {
-            showToast(err.message, 'error');
-            btn.textContent = 'Save';
-            btn.disabled = false;
-          }
-        });
-      });
-    }
-  } catch (err) {
-    container.innerHTML = `
-      <div class="consumption-error-state">
-        ${err.message}
-      </div>
-    `;
-  }
+  // Attach Actions event listeners
+  attachConsumptionActionListeners(entries);
 }
 
-// ─── Consumption Modal Logic ──────────────────────────────────────────────
-function openConsumptionModal(materials, branch, planningProjects = []) {
+function attachConsumptionActionListeners(entries) {
+  // Edit button
+  document.querySelectorAll('.edit-consumption-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-id');
+      const entry = entries.find(x => String(x.id) === String(id));
+      if (!entry) return;
+
+      const lock = getConsumptionLockInfo(entry);
+      if (currentUser.role === 'consumption' && lock.isLocked) {
+        showToast('🔒 This entry is locked (48-hour edit window expired). Request unlock from Admin to edit.', 'error');
+        return;
+      }
+
+      openConsumptionModal(cachedRawMaterials, currentBranch, cachedPlanningProjects, entry);
+    });
+  });
+
+  // Request Edit button (Consumption)
+  document.querySelectorAll('.request-edit-consumption-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      const id = btn.getAttribute('data-id');
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+
+      try {
+        const res = await apiFetch(`/consumption/entries/${id}/request-edit?branch=${currentBranch}`, {
+          method: 'POST'
+        });
+        if (!res || !res.ok) {
+          const err = res ? await res.json().catch(() => ({})) : {};
+          throw new Error(err.error || 'Failed to send edit request');
+        }
+        showToast('📩 Edit request sent to Admin in real time', 'success');
+        loadConsumptionEntries();
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = '📩 Request Edit';
+      }
+    });
+  });
+
+  // Unlock button (Admin only)
+  document.querySelectorAll('.unlock-consumption-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if (currentUser.role !== 'admin' && !currentUser.hasAdminPower) {
+        showToast('Only Admin can unlock consumption entries', 'error');
+        return;
+      }
+      const id = btn.getAttribute('data-id');
+      if (!confirm(`Unlock Consumption Entry #${id} for a 48-hour editing window?`)) return;
+
+      btn.disabled = true;
+      btn.textContent = 'Unlocking...';
+
+      try {
+        const res = await apiFetch(`/consumption/entries/${id}/unlock?branch=${currentBranch}`, {
+          method: 'POST'
+        });
+        if (!res || !res.ok) {
+          const err = res ? await res.json().catch(() => ({})) : {};
+          throw new Error(err.error || 'Failed to unlock entry');
+        }
+        showToast('🔓 Consumption entry unlocked for 48 hours', 'success');
+        loadConsumptionEntries();
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = '🔓 Unlock';
+      }
+    });
+  });
+}
+
+function normalizeStr(s) {
+  return (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function parseProjectBillingItems(p) {
+  if (!p) return [];
+  if (p.billing_items) {
+    try {
+      const parsed = typeof p.billing_items === 'string' ? JSON.parse(p.billing_items) : p.billing_items;
+      if (Array.isArray(parsed)) return parsed;
+    } catch (e) { }
+  }
+  if (p.billing_qty !== null && p.billing_qty !== undefined && p.billing_qty !== '') {
+    return [{ product: 'Billing Item', qty: Number(p.billing_qty), unit: p.billing_unit || '', material: '' }];
+  }
+  return [];
+}
+
+function findMatchingRawMaterialOption(selectEl, matString) {
+  if (!selectEl || !matString) return '';
+  const normTarget = normalizeStr(matString);
+  for (let i = 0; i < selectEl.options.length; i++) {
+    const val = selectEl.options[i].value;
+    if (val && normalizeStr(val) === normTarget) return val;
+  }
+  for (let i = 0; i < selectEl.options.length; i++) {
+    const val = selectEl.options[i].value;
+    if (val) {
+      const normVal = normalizeStr(val);
+      if (normVal.includes(normTarget) || normTarget.includes(normVal)) return val;
+    }
+  }
+  return '';
+}
+
+// ─── Consumption Modal Logic (Create & Edit) ──────────────────────────────
+function openConsumptionModal(materials, branch, planningProjects = [], editEntry = null) {
   let modal = document.getElementById('modal-consumption-entry');
   if (modal) {
     modal.remove();
@@ -527,18 +613,32 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
   modal.className = 'modal-backdrop';
   modal.style.display = 'none';
 
-  // Build options for Job No dropdown
-  let jobOptionsHtml = '<option value="">Select Job No...</option>';
-  const seenJobs = new Set();
+  const isEditing = !!editEntry;
+  const modalTitle = isEditing ? `✏️ Edit Consumption Entry (#${editEntry.id})` : 'New Consumption Entry';
+  const submitBtnText = isEditing ? 'Save Changes' : 'Save Entry';
+
+  // Prepare sorted unique Job list from planningProjects
+  const uniqueJobsMap = new Map();
   if (Array.isArray(planningProjects)) {
     planningProjects.forEach(p => {
-      if (p.job_no && !seenJobs.has(p.job_no.trim())) {
-        seenJobs.add(p.job_no.trim());
-        const label = p.project_name ? `${p.job_no.trim()} — ${p.project_name}${p.customer_name ? ' (' + p.customer_name + ')' : ''}` : p.job_no.trim();
-        jobOptionsHtml += `<option value="${escapeHtml(p.job_no.trim())}" style="background-color:#ffffff; color:#1e293b;">${escapeHtml(label)}</option>`;
+      if (p.job_no && p.job_no.trim()) {
+        const jn = p.job_no.trim();
+        const key = jn.toLowerCase();
+        if (!uniqueJobsMap.has(key)) {
+          uniqueJobsMap.set(key, {
+            job_no: jn,
+            project_name: (p.project_name || '').trim(),
+            customer_name: (p.customer_name || '').trim()
+          });
+        }
       }
     });
   }
+
+  // Sort jobs in clean, natural alphanumeric order (e.g. CD-KNND-26-001, CD-KNND-26-002, ...)
+  const sortedJobsList = Array.from(uniqueJobsMap.values()).sort((a, b) => {
+    return a.job_no.localeCompare(b.job_no, undefined, { numeric: true, sensitivity: 'base' });
+  });
 
   // Build options for Raw Material dropdown
   let rawMaterialOptionsHtml = '<option value="">Select Raw Material...</option>';
@@ -552,14 +652,14 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
     <div class="modal" style="max-width:920px; color-scheme:light !important; background:#ffffff !important;">
       <div class="modal-header">
         <div style="display:flex; align-items:center; gap:8px;">
-          <span style="font-size:1.3rem;">📋</span>
-          <h3 style="margin:0;" id="consumption-modal-title">New Consumption Entry</h3>
+          <span style="font-size:1.3rem;">${isEditing ? '✏️' : '📋'}</span>
+          <h3 style="margin:0;" id="consumption-modal-title">${escapeHtml(modalTitle)}</h3>
         </div>
         <button type="button" class="modal-close" onclick="document.getElementById('modal-consumption-entry').style.display='none'">✕</button>
       </div>
       <div class="modal-body" style="max-height:78vh; overflow-y:auto; padding: 18px 24px; color-scheme:light !important;">
         <p style="font-size:0.83rem; color:var(--text-muted); margin-bottom:16px;">
-          Enter complete consumption details below. Calculated fields will update automatically.
+          ${isEditing ? 'Modify consumption entry details below.' : 'Enter complete consumption details below. Selecting a floor filters products &amp; auto-fills planning billing quantities.'}
         </p>
 
         <form id="form-consumption-entry">
@@ -567,34 +667,58 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
           <!-- Section 1: Basic Info -->
           <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
             <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">📌 1. Basic Entry Information</div>
-            <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1fr; gap:12px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1.3fr; gap:12px;">
               <div class="form-group"><label class="form-label">Date *</label><input type="date" id="cons-date" required class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
               <div class="form-group"><label class="form-label">Month</label><input type="text" id="cons-month" readonly class="form-input" style="background-color:#f1f5f9; cursor:not-allowed;" /></div>
               <div class="form-group"><label class="form-label">PO Date</label><input type="date" id="cons-po-date" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
               <div class="form-group"><label class="form-label">Cust. PO No</label><input type="text" id="cons-cust-po" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
-              <div class="form-group">
-                <label class="form-label">Job No</label>
-                <select id="cons-job-no" class="form-select form-input" style="color-scheme:light !important; background-color:#ffffff !important; color:#1e293b !important;">
-                  ${jobOptionsHtml}
-                </select>
+              <div class="form-group" style="position:relative;">
+                <label class="form-label">Job No *</label>
+                <input type="hidden" id="cons-job-no" required value="" />
+                <div class="searchable-select-container" id="job-searchable-container">
+                  <button type="button" class="form-select form-input searchable-select-btn" id="job-select-btn" style="text-align:left; display:flex; justify-content:space-between; align-items:center; background:#ffffff !important; color:#1e293b !important; cursor:pointer; width:100%; font-weight:600;">
+                    <span id="job-select-label" style="color:#64748b; font-weight:normal; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Select Job No...</span>
+                    <span style="font-size:0.75rem; color:#64748b; margin-left:6px;">▼</span>
+                  </button>
+                  <div class="searchable-dropdown-panel" id="job-dropdown-panel" style="display:none;">
+                    <div class="searchable-search-wrapper">
+                      <span style="font-size:0.85rem; color:#64748b;">🔍</span>
+                      <input type="text" class="searchable-search-input" id="job-search-input" placeholder="Type Job No, Project or Customer..." autocomplete="off" />
+                      <button type="button" id="job-search-clear-btn" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:0.85rem; padding:0 4px; display:none;">✕</button>
+                    </div>
+                    <div class="searchable-options-list" id="job-options-list" role="listbox">
+                      <!-- Populated via JS -->
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- Section 2: Project Info -->
+          <!-- Section 2: Project Info & Cascading Location Mapping -->
           <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
-            <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">🏢 2. Project Information</div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase;">🏢 2. Project &amp; Location Information</div>
+              <span id="mapping-indicator" style="font-size:0.75rem; font-weight:600; color:#64748b; background:#e2e8f0; padding:2px 8px; border-radius:12px;">Select Job No to view Floors</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1.2fr; gap:12px; margin-bottom:12px;">
               <div class="form-group"><label class="form-label">Customer Name</label><input type="text" id="cons-customer" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
               <div class="form-group"><label class="form-label">Project Name</label><input type="text" id="cons-project" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
-            </div>
-            <div style="display:grid; grid-template-columns:1.2fr 1.4fr 0.8fr; gap:12px;">
               <div class="form-group">
-                <label class="form-label">Product</label>
-                <select id="cons-product" class="form-select form-input" style="color-scheme:light !important; background-color:#ffffff !important; color:#1e293b !important;">
-                  <option value="">Select Product...</option>
-                  <option value="__ADD_NEW__" style="font-weight:700; color:#4f46e5; background:#f5f3ff;">➕ [Add New Product Name...]</option>
-                  ${allProducts.map(p => `<option value="${escapeHtml(p)}" style="background-color:#ffffff; color:#1e293b;">${escapeHtml(p)}</option>`).join('')}
+                <label class="form-label">Floor / Location *</label>
+                <select id="cons-location" required class="form-select form-input" style="color-scheme:light !important; background-color:#ffffff !important; color:#1e293b !important; font-weight:600;">
+                  <option value="">Select Floor / Location...</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1.3fr 1.3fr 0.8fr; gap:12px;">
+              <div class="form-group">
+                <label class="form-label" style="display:flex; justify-content:space-between;">
+                  <span>Product *</span>
+                  <span id="product-filter-tag" style="font-size:0.68rem; color:#4338ca; font-weight:600;"></span>
+                </label>
+                <select id="cons-product" required class="form-select form-input" style="color-scheme:light !important; background-color:#ffffff !important; color:#1e293b !important; font-weight:600;">
+                  <option value="">Select Floor first...</option>
                 </select>
               </div>
               <div class="form-group">
@@ -617,7 +741,10 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
               <div class="form-group"><label class="form-label">Planning (Sqmt) *</label><input type="number" step="0.001" id="cons-planning" required class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
               <div class="form-group"><label class="form-label">S.LINE (Rmt)</label><input type="number" step="0.001" id="cons-sline" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
               <div class="form-group"><label class="form-label">VULCAN (Rmt)</label><input type="number" step="0.001" id="cons-vulcan" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
-              <div class="form-group"><label class="form-label">BILL Qty Sqmt</label><input type="number" step="0.001" id="cons-billqty" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
+              <div class="form-group">
+                <label class="form-label">BILL Qty Sqmt</label>
+                <input type="number" step="0.001" id="cons-billqty" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important; font-weight:700;" />
+              </div>
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
               <div class="form-group"><label class="form-label">Area+Fold</label><input type="number" step="0.001" id="cons-area-fold" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
@@ -637,7 +764,7 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
 
           <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
             <button type="button" class="btn btn-secondary" onclick="document.getElementById('modal-consumption-entry').style.display='none'">Cancel</button>
-            <button type="submit" class="btn btn-primary" id="btn-cons-submit">Save Entry</button>
+            <button type="submit" class="btn btn-primary" id="btn-cons-submit">${escapeHtml(submitBtnText)}</button>
           </div>
         </form>
       </div>
@@ -647,58 +774,17 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
 
   const form = document.getElementById('form-consumption-entry');
 
-  // Add Product Name handler
-  const productSelect = document.getElementById('cons-product');
-
-  const populateProductDropdown = (selectVal = '') => {
-    const list = getAllProducts();
-    let opts = '<option value="">Select Product...</option>';
-    opts += '<option value="__ADD_NEW__" style="font-weight:700; color:#4f46e5; background:#f5f3ff;">➕ [Add New Product Name...]</option>';
-    list.forEach(p => {
-      const isSel = (selectVal && p.toLowerCase() === selectVal.toLowerCase()) ? 'selected' : '';
-      opts += `<option value="${escapeHtml(p)}" ${isSel} style="background-color:#ffffff; color:#1e293b;">${escapeHtml(p)}</option>`;
-    });
-    productSelect.innerHTML = opts;
-    if (selectVal) productSelect.value = selectVal;
-  };
-
-  const promptAddProduct = () => {
-    const newName = prompt('Enter new product name:');
-    if (!newName || !newName.trim()) {
-      if (productSelect.value === '__ADD_NEW__') productSelect.value = '';
-      return;
-    }
-    const cleanName = newName.trim();
-    saveCustomProduct(cleanName);
-    populateProductDropdown(cleanName);
-    showToast(`Product "${cleanName}" added successfully!`, 'success');
-  };
-
-  if (productSelect) {
-    productSelect.addEventListener('change', () => {
-      if (productSelect.value === '__ADD_NEW__') {
-        promptAddProduct();
-      }
-    });
-  }
-
-  // Job No auto-fill logic from planning projects
+  // ─── Elements ─────────────────────────────────────────────────────────────
   const jobInput = document.getElementById('cons-job-no');
   const custInput = document.getElementById('cons-customer');
   const projInput = document.getElementById('cons-project');
-
-  const handleJobLookup = () => {
-    const val = (jobInput.value || '').trim().toLowerCase();
-    if (!val || !Array.isArray(planningProjects)) return;
-    const matched = planningProjects.find(p => p.job_no && p.job_no.trim().toLowerCase() === val);
-    if (matched) {
-      if (matched.customer_name) custInput.value = matched.customer_name;
-      if (matched.project_name) projInput.value = matched.project_name;
-    }
-  };
-
-  jobInput.addEventListener('input', handleJobLookup);
-  jobInput.addEventListener('change', handleJobLookup);
+  const locSelect = document.getElementById('cons-location');
+  const productSelect = document.getElementById('cons-product');
+  const productFilterTag = document.getElementById('product-filter-tag');
+  const rawMatSelect = document.getElementById('cons-raw-material');
+  const unitsInput = document.getElementById('cons-units');
+  const billQtyInput = document.getElementById('cons-billqty');
+  const mappingIndicator = document.getElementById('mapping-indicator');
 
   // Material to default Unit mapping helper
   const getUnitForMaterial = (matName) => {
@@ -713,15 +799,372 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
     return '';
   };
 
-  // When raw material is selected, automatically update unit (user can also manually type/change it)
-  const rawMatSelect = document.getElementById('cons-raw-material');
-  const unitsInput = document.getElementById('cons-units');
-  if (rawMatSelect && unitsInput) {
+  // ─── Step 1: Update Product Dropdown based on Selected Floor ─────────────
+  const updateProductDropdownForSelectedFloor = () => {
+    const selectedProjectId = locSelect.value;
+    const targetProject = (planningProjects || []).find(p => String(p.id) === String(selectedProjectId));
+
+    const floorBillingItems = targetProject ? parseProjectBillingItems(targetProject) : [];
+    const floorProducts = [];
+    const seen = new Set();
+
+    floorBillingItems.forEach(it => {
+      const prodName = (it.product || '').trim();
+      if (prodName && !seen.has(prodName.toLowerCase())) {
+        seen.add(prodName.toLowerCase());
+        floorProducts.push(prodName);
+      }
+    });
+
+    if (floorProducts.length > 0) {
+      if (productFilterTag) {
+        productFilterTag.textContent = `(${floorProducts.length} from Planning)`;
+      }
+      let opts = '<option value="">Select Product from this floor...</option>';
+      floorProducts.forEach(p => {
+        opts += `<option value="${escapeHtml(p)}" style="background-color:#ffffff; color:#1e293b; font-weight:600;">📦 ${escapeHtml(p)}</option>`;
+      });
+      productSelect.innerHTML = opts;
+
+      // If exactly 1 product exists in planning for this floor, pre-select it automatically!
+      if (floorProducts.length === 1 && !isEditing) {
+        productSelect.value = floorProducts[0];
+      }
+    } else {
+      if (productFilterTag) {
+        productFilterTag.textContent = `(All Products)`;
+      }
+      let opts = '<option value="">Select Product...</option>';
+      opts += '<option value="__ADD_NEW__" style="font-weight:700; color:#4f46e5; background:#f5f3ff;">➕ [Add New Product Name...]</option>';
+      getAllProducts().forEach(p => {
+        opts += `<option value="${escapeHtml(p)}" style="background-color:#ffffff; color:#1e293b;">${escapeHtml(p)}</option>`;
+      });
+      productSelect.innerHTML = opts;
+    }
+
+    if (!isEditing) {
+      resolveBillingMapping();
+    }
+  };
+
+  // ─── Step 2: Resolve Billing Mapping (Product + Material -> Bill Qty) ─────
+  const resolveBillingMapping = () => {
+    const selectedProjectId = locSelect.value;
+    const targetProject = (planningProjects || []).find(p => String(p.id) === String(selectedProjectId));
+
+    if (!targetProject) return;
+
+    const billingItems = parseProjectBillingItems(targetProject);
+    if (!billingItems || billingItems.length === 0) return;
+
+    const selectedProd = (productSelect.value || '').trim();
+    const selectedMat = (rawMatSelect.value || '').trim();
+    const normProd = normalizeStr(selectedProd);
+    const normMat = normalizeStr(selectedMat);
+
+    // 1. Try exact Product and Material match
+    let matchedItem = billingItems.find(it => normalizeStr(it.product) === normProd && normalizeStr(it.material) === normMat);
+
+    // 2. If Product is selected, find the item for this product
+    if (!matchedItem && normProd) {
+      matchedItem = billingItems.find(it => normalizeStr(it.product) === normProd);
+    }
+
+    // 3. If Material is selected without product
+    if (!matchedItem && normMat) {
+      matchedItem = billingItems.find(it => normalizeStr(it.material) === normMat);
+    }
+
+    // 4. Fallback if single billing item exists in this floor
+    if (!matchedItem && billingItems.length === 1) {
+      matchedItem = billingItems[0];
+    }
+
+    if (matchedItem) {
+      // If the matched item has a raw material and raw material isn't selected or needs matching
+      if (matchedItem.material && !isEditing) {
+        const matchingMatOption = findMatchingRawMaterialOption(rawMatSelect, matchedItem.material);
+        if (matchingMatOption && (!selectedMat || normMat !== normalizeStr(matchedItem.material))) {
+          rawMatSelect.value = matchingMatOption;
+        }
+      }
+
+      // Auto-fill Bill Qty
+      if (matchedItem.qty !== null && matchedItem.qty !== undefined && matchedItem.qty !== '' && !isEditing) {
+        billQtyInput.value = matchedItem.qty;
+        // Flash subtle green feedback
+        billQtyInput.style.transition = 'all 0.3s ease';
+        billQtyInput.style.borderColor = '#10b981';
+        billQtyInput.style.backgroundColor = '#ecfdf5';
+        setTimeout(() => {
+          billQtyInput.style.borderColor = '';
+          billQtyInput.style.backgroundColor = '#ffffff';
+        }, 1200);
+      }
+
+      if (matchedItem.unit && (!unitsInput.value || unitsInput.value === '') && !isEditing) {
+        unitsInput.value = matchedItem.unit;
+      }
+
+      calcFields();
+    }
+  };
+
+  // ─── Step 3: Handle Job No Selection & Populate All Floors ───────────────
+  const handleJobLookup = (targetLocationId = null, targetLocationText = null) => {
+    const val = (jobInput.value || '').trim().toLowerCase();
+    if (!val || !Array.isArray(planningProjects)) {
+      custInput.value = '';
+      projInput.value = '';
+      locSelect.innerHTML = '<option value="">Select Floor / Location...</option>';
+      productSelect.innerHTML = '<option value="">Select Floor first...</option>';
+      if (mappingIndicator) {
+        mappingIndicator.textContent = 'Select Job No to view Floors';
+        mappingIndicator.style.background = '#e2e8f0';
+        mappingIndicator.style.color = '#64748b';
+      }
+      return;
+    }
+
+    const matched = planningProjects.filter(p => p.job_no && p.job_no.trim().toLowerCase() === val);
+    if (matched.length > 0) {
+      if (matched[0].customer_name) custInput.value = matched[0].customer_name;
+      if (matched[0].project_name) projInput.value = matched[0].project_name;
+
+      // Count duplicate location names
+      const locNameCounts = {};
+      matched.forEach(p => {
+        const name = (p.location || 'Location').trim().toLowerCase();
+        locNameCounts[name] = (locNameCounts[name] || 0) + 1;
+      });
+
+      let locOptionsHtml = '<option value="">Select Floor / Location...</option>';
+      let defaultSelectId = '';
+      const matchIndices = {};
+
+      matched.forEach(p => {
+        const locName = (p.location || 'Location').trim();
+        const key = locName.toLowerCase();
+        matchIndices[key] = (matchIndices[key] || 0) + 1;
+        const isDuplicate = locNameCounts[key] > 1;
+
+        const bi = parseProjectBillingItems(p);
+        const biCount = bi.length;
+        const biSummary = biCount > 0 ? ` (${biCount} planning product${biCount > 1 ? 's' : ''})` : '';
+
+        let displayLabel = locName;
+        if (isDuplicate) {
+          displayLabel = `${locName} (Floor Entry #${matchIndices[key]}${p.zone ? ' — ' + p.zone : ''})${biSummary}`;
+        } else {
+          displayLabel = `${locName}${p.zone ? ' — ' + p.zone : ''}${biSummary}`;
+        }
+
+        locOptionsHtml += `<option value="${p.id}" data-location-name="${escapeHtml(locName)}" style="background-color:#ffffff; color:#1e293b;">📍 ${escapeHtml(displayLabel)}</option>`;
+
+        if (targetLocationId && String(p.id) === String(targetLocationId)) {
+          defaultSelectId = p.id;
+        } else if (targetLocationText && normalizeStr(locName) === normalizeStr(targetLocationText)) {
+          defaultSelectId = p.id;
+        } else if (!defaultSelectId && biCount > 0) {
+          defaultSelectId = p.id;
+        }
+      });
+
+      locSelect.innerHTML = locOptionsHtml;
+
+      if (matched.length > 0) {
+        if (defaultSelectId) {
+          locSelect.value = defaultSelectId;
+        } else if (matched.length === 1) {
+          locSelect.value = matched[0].id;
+        }
+
+        if (mappingIndicator) {
+          mappingIndicator.textContent = `✅ ${matched.length} Floor(s) Available`;
+          mappingIndicator.style.background = '#dcfce7';
+          mappingIndicator.style.color = '#15803d';
+        }
+
+        updateProductDropdownForSelectedFloor();
+      }
+    } else {
+      locSelect.innerHTML = '<option value="">Select Floor / Location...</option>';
+      productSelect.innerHTML = '<option value="">Select Floor first...</option>';
+      if (mappingIndicator) {
+        mappingIndicator.textContent = 'Job No not found in Planning';
+        mappingIndicator.style.background = '#fee2e2';
+        mappingIndicator.style.color = '#b91c1c';
+      }
+    }
+  };
+
+  // ─── Searchable Job No Dropdown Interaction ───────────────────────────────
+  const jobSelectBtn = document.getElementById('job-select-btn');
+  const jobSelectLabel = document.getElementById('job-select-label');
+  const jobDropdownPanel = document.getElementById('job-dropdown-panel');
+  const jobSearchInput = document.getElementById('job-search-input');
+  const jobSearchClearBtn = document.getElementById('job-search-clear-btn');
+  const jobOptionsList = document.getElementById('job-options-list');
+
+  const setJobSelection = (jobNo, triggerLookup = true) => {
+    jobInput.value = jobNo || '';
+    if (jobNo) {
+      jobSelectLabel.textContent = jobNo;
+      jobSelectLabel.style.color = '#1e293b';
+      jobSelectLabel.style.fontWeight = '700';
+    } else {
+      jobSelectLabel.textContent = 'Select Job No...';
+      jobSelectLabel.style.color = '#64748b';
+      jobSelectLabel.style.fontWeight = 'normal';
+    }
+    closeJobDropdown();
+    if (triggerLookup) {
+      handleJobLookup();
+    }
+  };
+
+  const renderJobOptions = (query = '') => {
+    const q = (query || '').toLowerCase().trim();
+    const filtered = sortedJobsList.filter(item => {
+      if (!q) return true;
+      return item.job_no.toLowerCase().includes(q) ||
+             item.project_name.toLowerCase().includes(q) ||
+             item.customer_name.toLowerCase().includes(q);
+    });
+
+    if (filtered.length === 0) {
+      jobOptionsList.innerHTML = `
+        <div style="padding:14px 12px; text-align:center; color:#94a3b8; font-size:0.82rem;">
+          No Job Number found matching "<strong>${escapeHtml(query)}</strong>"
+        </div>
+      `;
+      return;
+    }
+
+    let html = '';
+    filtered.forEach(item => {
+      const isSelected = (jobInput.value || '').toLowerCase() === item.job_no.toLowerCase();
+      const meta = [item.project_name, item.customer_name].filter(Boolean).join(' • ');
+      html += `
+        <div class="job-option-item ${isSelected ? 'selected' : ''}" data-job-no="${escapeHtml(item.job_no)}">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-weight:700; color:${isSelected ? '#4338ca' : '#1e293b'}; font-size:0.83rem;">${escapeHtml(item.job_no)}</span>
+            ${isSelected ? '<span style="font-size:0.75rem; color:#4f46e5; font-weight:700;">✓</span>' : ''}
+          </div>
+          ${meta ? `<div style="font-size:0.72rem; color:#64748b; margin-top:1px;">${escapeHtml(meta)}</div>` : ''}
+        </div>
+      `;
+    });
+
+    jobOptionsList.innerHTML = html;
+
+    jobOptionsList.querySelectorAll('.job-option-item').forEach(el => {
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const chosenJobNo = el.getAttribute('data-job-no');
+        setJobSelection(chosenJobNo, true);
+      });
+    });
+  };
+
+  const openJobDropdown = () => {
+    jobDropdownPanel.style.display = 'block';
+    jobSelectBtn.classList.add('active');
+    jobSearchInput.value = '';
+    if (jobSearchClearBtn) jobSearchClearBtn.style.display = 'none';
+    renderJobOptions('');
+    setTimeout(() => jobSearchInput.focus(), 60);
+  };
+
+  const closeJobDropdown = () => {
+    jobDropdownPanel.style.display = 'none';
+    jobSelectBtn.classList.remove('active');
+  };
+
+  jobSelectBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (jobDropdownPanel.style.display === 'none' || !jobDropdownPanel.style.display) {
+      openJobDropdown();
+    } else {
+      closeJobDropdown();
+    }
+  });
+
+  jobSearchInput.addEventListener('input', () => {
+    const q = jobSearchInput.value;
+    if (jobSearchClearBtn) {
+      jobSearchClearBtn.style.display = q ? 'block' : 'none';
+    }
+    renderJobOptions(q);
+  });
+
+  jobSearchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeJobDropdown();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const firstItem = jobOptionsList.querySelector('.job-option-item');
+      if (firstItem) {
+        const chosenJobNo = firstItem.getAttribute('data-job-no');
+        setJobSelection(chosenJobNo, true);
+      }
+    }
+  });
+
+  if (jobSearchClearBtn) {
+    jobSearchClearBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      jobSearchInput.value = '';
+      jobSearchClearBtn.style.display = 'none';
+      renderJobOptions('');
+      jobSearchInput.focus();
+    });
+  }
+
+  // Close dropdown when clicking outside
+  const handleOutsideClick = (e) => {
+    const container = document.getElementById('job-searchable-container');
+    if (container && !container.contains(e.target)) {
+      closeJobDropdown();
+    }
+  };
+  document.addEventListener('click', handleOutsideClick);
+
+  jobInput.addEventListener('input', () => handleJobLookup());
+  jobInput.addEventListener('change', () => handleJobLookup());
+
+  locSelect.addEventListener('change', () => {
+    updateProductDropdownForSelectedFloor();
+  });
+
+  if (productSelect) {
+    productSelect.addEventListener('change', () => {
+      if (productSelect.value === '__ADD_NEW__') {
+        const newName = prompt('Enter new product name:');
+        if (newName && newName.trim()) {
+          const cleanName = newName.trim();
+          saveCustomProduct(cleanName);
+          const opt = document.createElement('option');
+          opt.value = cleanName;
+          opt.textContent = cleanName;
+          opt.selected = true;
+          productSelect.appendChild(opt);
+          showToast(`Product "${cleanName}" added!`, 'success');
+        } else {
+          productSelect.value = '';
+        }
+      }
+      resolveBillingMapping();
+    });
+  }
+
+  if (rawMatSelect) {
     rawMatSelect.addEventListener('change', () => {
       const autoUnit = getUnitForMaterial(rawMatSelect.value);
       if (autoUnit) {
         unitsInput.value = autoUnit;
       }
+      resolveBillingMapping();
       calcFields();
     });
   }
@@ -748,7 +1191,7 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
     if (rawMat.includes('gsm')) {
       feedQty = (sline + vulcan) * 1.22;
     } else if (rawMat.includes('clamp')) {
-      feedQty = 0; // Handled specially in excel, default 0 unless manually overridden
+      feedQty = 0;
     } else {
       feedQty = planning;
     }
@@ -770,6 +1213,16 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
 
+    const selectedProjectId = locSelect.value;
+    const targetProject = (planningProjects || []).find(p => String(p.id) === String(selectedProjectId));
+    const locationVal = targetProject ? targetProject.location : (locSelect.options[locSelect.selectedIndex]?.getAttribute('data-location-name') || locSelect.value || '').trim();
+
+    if (!locationVal) {
+      showToast('Please select a Floor / Location for this consumption entry', 'error');
+      locSelect.focus();
+      return;
+    }
+
     const payload = {
       date: document.getElementById('cons-date').value,
       po_date: document.getElementById('cons-po-date').value,
@@ -777,6 +1230,8 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
       job_no: document.getElementById('cons-job-no').value,
       customer_name: document.getElementById('cons-customer').value,
       project_name: document.getElementById('cons-project').value,
+      location: locationVal,
+      project_id: targetProject ? targetProject.id : null,
       product: document.getElementById('cons-product').value,
       raw_material: document.getElementById('cons-raw-material').value,
       planning_sqmt: parseFloat(document.getElementById('cons-planning').value) || 0,
@@ -793,41 +1248,445 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
     };
 
     const btn = document.getElementById('btn-cons-submit');
-    btn.textContent = 'Saving...';
+    const origText = btn.textContent;
+    btn.textContent = isEditing ? 'Updating...' : 'Saving...';
     btn.disabled = true;
 
     try {
-      const res = await apiFetch(`/consumption/entry?branch=${branch}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      if (!res || !res.ok) {
-        const err = res ? await res.json().catch(()=>({})) : {};
-        throw new Error(err.error || 'Failed to save consumption entry');
+      let res;
+      if (isEditing) {
+        res = await apiFetch(`/consumption/entries/${editEntry.id}?branch=${branch}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } else {
+        res = await apiFetch(`/consumption/entry?branch=${branch}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
       }
 
-      showToast('Consumption entry saved successfully!', 'success');
+      if (!res || !res.ok) {
+        const err = res ? await res.json().catch(() => ({})) : {};
+        throw new Error(err.error || `Failed to ${isEditing ? 'update' : 'save'} consumption entry`);
+      }
+
+      showToast(`Consumption entry ${isEditing ? 'updated' : 'saved'} successfully!`, 'success');
       modal.style.display = 'none';
 
       // Refresh the entries list
       loadConsumptionEntries();
     } catch (err) {
       showToast(err.message, 'error');
-      btn.textContent = 'Save Entry';
+      btn.textContent = origText;
       btn.disabled = false;
     }
   });
 
-  // Set default date to today
-  document.getElementById('cons-date').value = new Date().toISOString().split('T')[0];
-  // Reset fields
-  document.getElementById('form-consumption-entry').reset();
-  document.getElementById('cons-date').value = new Date().toISOString().split('T')[0];
-  // Re-trigger calc
-  const ev = new Event('input');
-  document.getElementById('cons-date').dispatchEvent(ev);
+  // Pre-fill fields if in Edit mode
+  if (isEditing) {
+    document.getElementById('cons-date').value = editEntry.date || (editEntry.created_at ? editEntry.created_at.split('T')[0] : '');
+    document.getElementById('cons-po-date').value = editEntry.po_date || '';
+    document.getElementById('cons-cust-po').value = editEntry.cust_po_no || '';
+    setJobSelection(editEntry.job_no || '', false);
+    document.getElementById('cons-customer').value = editEntry.customer_name || '';
+    document.getElementById('cons-project').value = editEntry.project_name || '';
+
+    handleJobLookup(editEntry.project_id, editEntry.location);
+
+    if (editEntry.product) {
+      productSelect.value = editEntry.product;
+    }
+    if (editEntry.raw_material) {
+      rawMatSelect.value = editEntry.raw_material;
+    }
+    document.getElementById('cons-units').value = editEntry.units || '';
+    document.getElementById('cons-planning').value = editEntry.planning_sqmt ?? '';
+    document.getElementById('cons-sline').value = editEntry.sline_rmt ?? '';
+    document.getElementById('cons-vulcan').value = editEntry.vulcan_rmt ?? '';
+    document.getElementById('cons-billqty').value = editEntry.bill_qty_sqmt ?? '';
+    document.getElementById('cons-area-fold').value = editEntry.area_fold ?? '';
+    document.getElementById('cons-fitting').value = editEntry.fitting ?? '';
+    document.getElementById('cons-ratio').value = editEntry.ratio ?? '';
+    document.getElementById('cons-feedqty').value = editEntry.feed_qty ?? '';
+    document.getElementById('cons-scrap').value = editEntry.scrap_sqmt ?? '';
+
+    calcFields();
+  } else {
+    // Set default date to today for new entry
+    document.getElementById('cons-date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('form-consumption-entry').reset();
+    setJobSelection('', false);
+    document.getElementById('cons-date').value = new Date().toISOString().split('T')[0];
+    const ev = new Event('input');
+    document.getElementById('cons-date').dispatchEvent(ev);
+  }
 
   modal.style.display = 'flex';
 }
+
+// ─── Searchable Job Number Filter for Toolbar ──────────────────────────────
+let toolbarAvailableJobs = [];
+
+function populateConsumptionJobFilter(entries, planningProjects) {
+  const jobSet = new Set();
+  (entries || []).forEach(e => {
+    if (e.job_no && e.job_no.trim()) jobSet.add(e.job_no.trim());
+  });
+  (planningProjects || []).forEach(p => {
+    if (p.job_no && p.job_no.trim()) jobSet.add(p.job_no.trim());
+  });
+
+  toolbarAvailableJobs = Array.from(jobSet).sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+  );
+
+  const hiddenInput = document.getElementById('cons-export-job-select');
+  const labelSpan = document.getElementById('cons-export-job-label');
+  const currentVal = hiddenInput ? hiddenInput.value : 'all';
+
+  if (currentVal !== 'all' && !toolbarAvailableJobs.includes(currentVal)) {
+    if (hiddenInput) hiddenInput.value = 'all';
+    if (labelSpan) labelSpan.textContent = 'All Job Numbers';
+  } else if (labelSpan) {
+    labelSpan.textContent = currentVal === 'all' ? 'All Job Numbers' : currentVal;
+  }
+
+  renderToolbarJobOptions('');
+}
+
+function setupToolbarJobCombobox() {
+  const container = document.getElementById('toolbar-job-container');
+  const btn = document.getElementById('cons-export-job-btn');
+  const dropdown = document.getElementById('toolbar-job-dropdown');
+  const searchInput = document.getElementById('toolbar-job-search');
+  const clearBtn = document.getElementById('toolbar-job-clear');
+
+  if (!container || !btn || !dropdown) return;
+
+  const toggleDropdown = (show) => {
+    const isVisible = dropdown.style.display !== 'none';
+    const nextState = show !== undefined ? show : !isVisible;
+    if (nextState) {
+      dropdown.style.display = 'block';
+      btn.classList.add('active');
+      if (searchInput) {
+        searchInput.value = '';
+        if (clearBtn) clearBtn.style.display = 'none';
+        renderToolbarJobOptions('');
+        setTimeout(() => searchInput.focus(), 60);
+      }
+    } else {
+      dropdown.style.display = 'none';
+      btn.classList.remove('active');
+    }
+  };
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleDropdown();
+  });
+
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.trim();
+      if (clearBtn) clearBtn.style.display = q ? 'inline-block' : 'none';
+      renderToolbarJobOptions(q);
+    });
+
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        toggleDropdown(false);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const firstItem = dropdown.querySelector('.toolbar-job-item');
+        if (firstItem) {
+          selectToolbarJob(firstItem.dataset.value);
+          toggleDropdown(false);
+        }
+      }
+    });
+  }
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      searchInput.value = '';
+      clearBtn.style.display = 'none';
+      renderToolbarJobOptions('');
+      searchInput.focus();
+    });
+  }
+
+  // Close when clicking outside
+  document.addEventListener('click', (e) => {
+    if (!container.contains(e.target)) {
+      toggleDropdown(false);
+    }
+  });
+}
+
+function selectToolbarJob(val) {
+  const hiddenInput = document.getElementById('cons-export-job-select');
+  const labelSpan = document.getElementById('cons-export-job-label');
+  if (hiddenInput) {
+    hiddenInput.value = val;
+  }
+  if (labelSpan) {
+    labelSpan.textContent = val === 'all' ? 'All Job Numbers' : val;
+  }
+  renderToolbarJobOptions(document.getElementById('toolbar-job-search')?.value || '');
+  renderConsumptionTable();
+}
+
+function renderToolbarJobOptions(filterText = '') {
+  const listEl = document.getElementById('toolbar-job-list');
+  const hiddenInput = document.getElementById('cons-export-job-select');
+  if (!listEl) return;
+
+  const currentVal = hiddenInput ? hiddenInput.value : 'all';
+  const q = (filterText || '').toLowerCase().trim();
+
+  let html = '';
+
+  // "All Job Numbers" option
+  if (!q || 'all job numbers'.includes(q) || 'all'.includes(q)) {
+    const isSel = currentVal === 'all';
+    html += `
+      <div class="toolbar-job-item ${isSel ? 'selected' : ''}" data-value="all">
+        <span>All Job Numbers</span>
+        ${isSel ? '<span style="font-size:0.75rem; color:#4338ca;">✓</span>' : ''}
+      </div>
+    `;
+  }
+
+  // Filtered Job Numbers
+  const filtered = toolbarAvailableJobs.filter(j => !q || j.toLowerCase().includes(q));
+  filtered.forEach(j => {
+    const isSel = currentVal.toLowerCase() === j.toLowerCase();
+    html += `
+      <div class="toolbar-job-item ${isSel ? 'selected' : ''}" data-value="${escapeHtml(j)}">
+        <span>${escapeHtml(j)}</span>
+        ${isSel ? '<span style="font-size:0.75rem; color:#4338ca;">✓</span>' : ''}
+      </div>
+    `;
+  });
+
+  if (!html) {
+    html = `<div class="toolbar-job-item-empty">No matching job numbers</div>`;
+  }
+
+  listEl.innerHTML = html;
+
+  listEl.querySelectorAll('.toolbar-job-item').forEach(item => {
+    item.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const val = item.dataset.value;
+      selectToolbarJob(val);
+      const dropdown = document.getElementById('toolbar-job-dropdown');
+      const btn = document.getElementById('cons-export-job-btn');
+      if (dropdown) dropdown.style.display = 'none';
+      if (btn) btn.classList.remove('active');
+    });
+  });
+}
+
+
+// ─── Excel (.xlsx) Download Functionality ──────────────────────────────────
+async function exportConsumptionToExcel() {
+  if (typeof XLSX === 'undefined') {
+    try {
+      showToast('Loading Excel export engine...', 'info');
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Failed to load SheetJS library'));
+        document.head.appendChild(s);
+      });
+    } catch (e) {
+      showToast('Unable to load Excel engine. Please check your internet connection.', 'error');
+      return;
+    }
+  }
+
+  const fromDate = (document.getElementById('cons-export-from-date')?.value || '').trim();
+  const toDate = (document.getElementById('cons-export-to-date')?.value || '').trim();
+  const selectedJob = (document.getElementById('cons-export-job-select')?.value || 'all').trim();
+
+  let entriesToExport = [...allConsumptionEntries];
+
+  // 1. Filter by Date Range (or active month if no dates selected)
+  if (fromDate || toDate) {
+    entriesToExport = entriesToExport.filter(e => {
+      const d = (e.date || e.created_at || '').split('T')[0];
+      if (!d) return false;
+      if (fromDate && d < fromDate) return false;
+      if (toDate && d > toDate) return false;
+      return true;
+    });
+  } else if (activeMonthFilter && activeMonthFilter !== 'all') {
+    entriesToExport = entriesToExport.filter(e => e.month === activeMonthFilter);
+  }
+
+  // 2. Filter by Job Number
+  if (selectedJob !== 'all') {
+    entriesToExport = entriesToExport.filter(e =>
+      (e.job_no || '').trim().toLowerCase() === selectedJob.toLowerCase()
+    );
+  }
+
+  if (entriesToExport.length === 0) {
+    showToast('No consumption entries found for the selected criteria.', 'warning');
+    return;
+  }
+
+  const headers = [
+    'SI No',
+    'Month',
+    'Date',
+    'Cust. PO No',
+    'Job No',
+    'Customer Name',
+    'Project Name',
+    'Location',
+    'Product',
+    'Raw Material',
+    'Planning (Sqmt)',
+    'S.Line (Rmt)',
+    'Vulcan (Rmt)',
+    'Bill Qty (Sqmt)',
+    'Area+Fold',
+    'Fitting',
+    'Ratio',
+    'Feed Qty',
+    'Units',
+    'Scrap (Sqmt)'
+  ];
+
+  let sumPlanning = 0, sumSline = 0, sumVulcan = 0, sumBillQty = 0;
+  let sumAreaFold = 0, sumFitting = 0, sumFeed = 0, sumScrap = 0;
+
+  const dataRows = entriesToExport.map((e, idx) => {
+    const pSqmt = parseFloat(e.planning_sqmt) || 0;
+    const sRmt = parseFloat(e.sline_rmt) || 0;
+    const vRmt = parseFloat(e.vulcan_rmt) || 0;
+    const bSqmt = parseFloat(e.bill_qty_sqmt) || 0;
+    const af = parseFloat(e.area_fold) || 0;
+    const fit = parseFloat(e.fitting) || 0;
+    const fQty = parseFloat(e.feed_qty) || 0;
+    const scr = parseFloat(e.scrap_sqmt) || 0;
+
+    sumPlanning += pSqmt;
+    sumSline += sRmt;
+    sumVulcan += vRmt;
+    sumBillQty += bSqmt;
+    sumAreaFold += af;
+    sumFitting += fit;
+    sumFeed += fQty;
+    sumScrap += scr;
+
+    return [
+      idx + 1,
+      e.month || '',
+      e.date || '',
+      e.cust_po_no || '',
+      e.job_no || '',
+      e.customer_name || '',
+      e.project_name || '',
+      e.location || '',
+      e.product || '',
+      e.raw_material || '',
+      pSqmt,
+      sRmt,
+      vRmt,
+      bSqmt,
+      af,
+      fit,
+      e.ratio || '',
+      fQty,
+      e.units || 'Sqmt',
+      scr
+    ];
+  });
+
+  const totalsRow = [
+    'TOTALS',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    Number(sumPlanning.toFixed(2)),
+    Number(sumSline.toFixed(2)),
+    Number(sumVulcan.toFixed(2)),
+    Number(sumBillQty.toFixed(2)),
+    Number(sumAreaFold.toFixed(2)),
+    Number(sumFitting.toFixed(2)),
+    '',
+    Number(sumFeed.toFixed(2)),
+    '',
+    Number(sumScrap.toFixed(2))
+  ];
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...dataRows, totalsRow]);
+
+  ws['!cols'] = [
+    { wch: 8 },  // SI No
+    { wch: 12 }, // Month
+    { wch: 13 }, // Date
+    { wch: 16 }, // Cust. PO No
+    { wch: 14 }, // Job No
+    { wch: 22 }, // Customer Name
+    { wch: 22 }, // Project Name
+    { wch: 15 }, // Location
+    { wch: 24 }, // Product
+    { wch: 20 }, // Raw Material
+    { wch: 15 }, // Planning
+    { wch: 13 }, // S.Line
+    { wch: 13 }, // Vulcan
+    { wch: 14 }, // Bill Qty
+    { wch: 12 }, // Area+Fold
+    { wch: 12 }, // Fitting
+    { wch: 10 }, // Ratio
+    { wch: 12 }, // Feed Qty
+    { wch: 10 }, // Units
+    { wch: 13 }  // Scrap
+  ];
+
+  XLSX.utils.book_append_sheet(wb, ws, 'Consumption Registry');
+
+  function capitalizeStr(str) {
+    if (!str) return '';
+    return str.charAt(0).toUpperCase() + str.slice(1);
+  }
+
+  const parts = ['Consumption_Report', capitalizeStr(currentBranch)];
+  if (selectedJob !== 'all') {
+    parts.push(selectedJob.replace(/[^a-zA-Z0-9_-]/g, '_'));
+  } else {
+    parts.push('All_Jobs');
+  }
+
+  if (fromDate || toDate) {
+    parts.push(`${fromDate || 'Start'}_to_${toDate || 'End'}`);
+  } else if (activeMonthFilter && activeMonthFilter !== 'all') {
+    parts.push(activeMonthFilter);
+  }
+  parts.push(new Date().toISOString().split('T')[0]);
+
+  const filename = `${parts.join('_')}.xlsx`;
+  XLSX.writeFile(wb, filename);
+
+  showToast(`Downloaded ${entriesToExport.length} records as ${filename}`, 'success');
+}
+
+
+

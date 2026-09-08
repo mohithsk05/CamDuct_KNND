@@ -365,6 +365,9 @@ router.patch('/projects/:id/quantities', auth, upload.fields([
 router.post('/projects/:id/request-location-edit', auth, (req, res) => {
   const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id);
   if (!project) return res.status(404).json({ error: 'Project not found' });
+  if (project.status === 'rejected') {
+    return res.status(400).json({ error: 'Cannot request edit for a rejected job' });
+  }
 
   const msg = `⚠️ Location Edit Request: Planning requested permission to edit location "${project.location || 'Location'}" for Job #${project.job_no} (${(project.branch || '').toUpperCase()})`;
   // Notify Admin
