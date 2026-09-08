@@ -2805,11 +2805,96 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
       });
     }
 
+    function getUnitForMaterial(matName) {
+      const m = (matName || '').toLowerCase();
+      if (m.includes('gsm')) return 'Sqmt';
+      if (m.includes('tape')) return 'Roll';
+      if (m.includes('thermal') || m.includes('acou') || m.includes('ss') || m.includes('alu') || m.includes('pir')) return 'Sqmt';
+      if (m.includes('gasket') || m.includes('jtr')) return 'Rmt';
+      if (m.includes('cleats') || m.includes('tube') || m.includes('bracket') || m.includes('corner') || m.includes('clamp')) return "No's";
+      if (m.includes('ms') || m.includes('bucket') || m.includes('stretch')) return "Kg's";
+      if (m.includes('bubble')) return 'Roll';
+      return 'Sqmt';
+    }
+
+    function getMaterialFactor(matName) {
+      const m = (matName || '').toLowerCase();
+      if (m.includes('26')) return 3.925;
+      if (m.includes('24')) return 4.71;
+      if (m.includes('22')) return 6.28;
+      if (m.includes('20')) return 7.85;
+      if (m.includes('18')) return 9.42;
+      if (m.includes('16')) return 11.775;
+      if (m.includes('0.8mm')) return 2.2;
+      if (m.includes('1.2mm')) return 3.3;
+      if (m.includes('1mm')) return 2.75;
+      return 1;
+    }
+
+    function isNonMetalScrap(matName) {
+      const m = (matName || '').toLowerCase();
+      return m.includes('thermal') || m.includes('acou') || m.includes('ss') ||
+             m.includes('gasket') || m.includes('cleats') || m.includes('sealant') ||
+             m.includes('bracket') || m.includes('corner') || m.includes('bubble');
+    }
+
+    function computeConsumptionValues(data) {
+      if (!data) return {};
+      const rawMat = (data.raw_material || '').trim();
+      const rawMatLower = rawMat.toLowerCase();
+      const units = data.units || getUnitForMaterial(rawMat);
+      const isSqmt = units.toLowerCase() === 'sqmt';
+
+      const planning = parseFloat(data.planning_sqmt) || 0;
+      const sline = parseFloat(data.sline_rmt) || 0;
+      const vulcan = parseFloat(data.vulcan_rmt) || 0;
+      const billQty = parseFloat(data.bill_qty_sqmt) || 0;
+      const areaFold = parseFloat(data.area_fold) || 0;
+      const usedScrKg = parseFloat(data.used_scr_kg) || 0;
+
+      let feedQty = 0;
+      if (data.feed_qty !== undefined && data.feed_qty !== null && data.feed_qty !== '' && !isNaN(data.feed_qty) && (data.sline_rmt === undefined || (sline === 0 && vulcan === 0 && !rawMatLower.includes('gsm')))) {
+        feedQty = parseFloat(data.feed_qty) || 0;
+      } else if (rawMatLower.includes('gsm')) {
+        feedQty = (sline + vulcan) * 1.22;
+      } else if (rawMatLower.includes('clamp')) {
+        feedQty = 0;
+      } else {
+        feedQty = planning;
+      }
+
+      const scrapSqmt = isSqmt ? (feedQty - areaFold) : 0;
+      const foldSqmt = isSqmt ? ((feedQty - billQty) - scrapSqmt) : 0;
+      const factor = getMaterialFactor(rawMat);
+      const consumption = feedQty * factor;
+      const foldKg = foldSqmt * factor;
+      const scrapKg = isNonMetalScrap(rawMat) ? 0 : (scrapSqmt * factor);
+      const scrapPct = (isSqmt && feedQty > 0) ? ((scrapSqmt / feedQty) * 100) : 0;
+      const foldPct = (isSqmt && feedQty > 0) ? ((foldSqmt / feedQty) * 100) : 0;
+      const actScrapKg = scrapKg - usedScrKg;
+
+      return {
+        units,
+        feed_qty: feedQty,
+        scrap_sqmt: scrapSqmt,
+        fold_sqmt: foldSqmt,
+        consumption: consumption,
+        fold_kg: foldKg,
+        scrap_kg: scrapKg,
+        scrap_pct: scrapPct,
+        fold_pct: foldPct,
+        used_scr_kg: usedScrKg,
+        act_scrap_kg: actScrapKg,
+        remarks: data.remarks || '',
+        coil_number: data.coil_number || ''
+      };
+    }
+
     // Title
     const r1 = ws1.addRow([`CONSUMPTION DEPARTMENT PRODUCTION REGISTRY - ${overviewBranch.toUpperCase()} BRANCH`]);
     r1.height = 30;
     bannerRows1.add(r1.number);
-    ws1.mergeCells(r1.number, 1, r1.number, 20);
+    ws1.mergeCells(r1.number, 1, r1.number, 31);
     r1.getCell(1).font = titleFont;
     r1.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
 
@@ -2821,66 +2906,102 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
     r2.getCell(1).font = dateFont;
     ws1.addRow([]);
 
-    addBanner1('FABRICATION & MATERIAL CONSUMPTION ENTRIES', 20);
+    addBanner1('FABRICATION & MATERIAL CONSUMPTION ENTRIES', 31);
     const hdrs1 = [
-      'SL NO', 'DATE', 'MONTH', 'CUST PO NO', 'JOB NO', 'CUSTOMER NAME', 'PROJECT NAME',
-      'PRODUCT', 'RAW MATERIAL', 'PLANNING (SQMT)', 'S-LINE (RMT)', 'VULCAN (RMT)',
-      'BILL QTY (SQMT)', 'AREA+FOLD', 'FITTING', 'RATIO', 'FEED QTY', 'UNITS', 'SCRAP (SQMT)', 'OPERATOR'
+      'SI NO', 'MONTH', 'DATE', 'CUST. PO NO.', 'KNND JOB NO', 'PO DATE', 'CUSTOMER NAME', 'PROJECT NAME',
+      'LOCATION', 'PRODUCT', 'RAW MATERIAL', 'UNITS', 'PLANNING(Sqmt)', 'S.LINE (Rmt)', 'VULCAN (Rmt)',
+      'FEED QTY', 'BILL Qty Sqmt', 'Area+Fold', 'Fitting (Straight)', 'Ratio (Fitting)', 'SCRAP Sqmt', 'FOLD Sqmt',
+      'CONSUMPTION (Kg)', 'FOLD Kg', 'SCRAP Kg', 'SCRAP %', 'FOLD %', 'USED SCR Kg', 'Act SCRAP Kg',
+      'Remarks', 'Coil Number'
     ];
     const hRow1 = ws1.addRow(hdrs1);
     styleHdrRow(hRow1);
 
-    let sumPlanning = 0, sumSline = 0, sumVulcan = 0, sumBillQty = 0, sumAreaFold = 0, sumFitting = 0, sumFeed = 0, sumScrap = 0;
+    let sumPlanning = 0, sumSline = 0, sumVulcan = 0, sumFeed = 0, sumBillQty = 0;
+    let sumAreaFold = 0, sumFitting = 0, sumScrapSqmt = 0, sumFoldSqmt = 0;
+    let sumConsumption = 0, sumFoldKg = 0, sumScrapKg = 0, sumUsedScrKg = 0, sumActScrapKg = 0;
+    let scrapPctEntries = 0, sumScrapPct = 0, foldPctEntries = 0, sumFoldPct = 0;
 
     if (entries.length > 0) {
       entries.forEach((e, idx) => {
+        const c = computeConsumptionValues(e);
         const pSqmt = parseFloat(e.planning_sqmt) || 0;
         const sRmt = parseFloat(e.sline_rmt) || 0;
         const vRmt = parseFloat(e.vulcan_rmt) || 0;
         const bSqmt = parseFloat(e.bill_qty_sqmt) || 0;
         const af = parseFloat(e.area_fold) || 0;
         const fit = parseFloat(e.fitting) || 0;
-        const fQty = parseFloat(e.feed_qty) || 0;
-        const scr = parseFloat(e.scrap_sqmt) || 0;
 
         sumPlanning += pSqmt;
         sumSline += sRmt;
         sumVulcan += vRmt;
+        sumFeed += c.feed_qty;
         sumBillQty += bSqmt;
         sumAreaFold += af;
         sumFitting += fit;
-        sumFeed += fQty;
-        sumScrap += scr;
+        sumScrapSqmt += c.scrap_sqmt;
+        sumFoldSqmt += c.fold_sqmt;
+        sumConsumption += c.consumption;
+        sumFoldKg += c.fold_kg;
+        sumScrapKg += c.scrap_kg;
+        sumUsedScrKg += c.used_scr_kg;
+        sumActScrapKg += c.act_scrap_kg;
+
+        if (c.feed_qty > 0) {
+          sumScrapPct += c.scrap_pct;
+          scrapPctEntries++;
+          sumFoldPct += c.fold_pct;
+          foldPctEntries++;
+        }
 
         const row = ws1.addRow([
           idx + 1,
-          e.date || '-',
           e.month || '-',
+          e.date || '-',
           e.cust_po_no || '-',
           e.job_no || '-',
+          e.po_date || '-',
           e.customer_name || '-',
           e.project_name || '-',
+          e.location || '-',
           e.product || '-',
           e.raw_material || '-',
-          pSqmt,
-          sRmt,
-          vRmt,
-          bSqmt,
-          af,
+          c.units || 'Sqmt',
+          Number(pSqmt.toFixed(2)),
+          Number(sRmt.toFixed(2)),
+          Number(vRmt.toFixed(2)),
+          Number(c.feed_qty.toFixed(2)),
+          Number(bSqmt.toFixed(2)),
+          Number(af.toFixed(2)),
           fit,
           e.ratio || '-',
-          fQty,
-          e.units || 'Sqmt',
-          scr,
-          e.created_by_name || '-'
+          Number(c.scrap_sqmt.toFixed(2)),
+          Number(c.fold_sqmt.toFixed(2)),
+          Number(c.consumption.toFixed(2)),
+          Number(c.fold_kg.toFixed(2)),
+          Number(c.scrap_kg.toFixed(2)),
+          Number(c.scrap_pct.toFixed(2)),
+          Number(c.fold_pct.toFixed(2)),
+          c.used_scr_kg ? Number(c.used_scr_kg.toFixed(2)) : '-',
+          Number(c.act_scrap_kg.toFixed(2)),
+          c.remarks || '-',
+          c.coil_number || '-'
         ]);
         styleDataRow(row);
       });
 
+      const avgScrapPct = scrapPctEntries > 0 ? (sumScrapPct / scrapPctEntries) : 0;
+      const avgFoldPct = foldPctEntries > 0 ? (sumFoldPct / foldPctEntries) : 0;
+
       // Totals Row
       const totRow = ws1.addRow([
-        'TOTALS', '', '', '', '', '', '', '', '',
-        sumPlanning, sumSline, sumVulcan, sumBillQty, sumAreaFold, sumFitting, '', sumFeed, '', sumScrap, ''
+        'TOTALS', '', '', '', '', '', '', '', '', '', '', '',
+        Number(sumPlanning.toFixed(2)), Number(sumSline.toFixed(2)), Number(sumVulcan.toFixed(2)),
+        Number(sumFeed.toFixed(2)), Number(sumBillQty.toFixed(2)), Number(sumAreaFold.toFixed(2)),
+        Number(sumFitting.toFixed(2)), '', Number(sumScrapSqmt.toFixed(2)), Number(sumFoldSqmt.toFixed(2)),
+        Number(sumConsumption.toFixed(2)), Number(sumFoldKg.toFixed(2)), Number(sumScrapKg.toFixed(2)),
+        Number(avgScrapPct.toFixed(2)), Number(avgFoldPct.toFixed(2)),
+        Number(sumUsedScrKg.toFixed(2)), Number(sumActScrapKg.toFixed(2)), '', ''
       ]);
       totRow.height = 22;
       totRow.eachCell({ includeEmpty: false }, cell => {
@@ -2889,12 +3010,12 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
         cell.border = colHdrBorder;
       });
     } else {
-      const emptyRow = ws1.addRow(['No consumption entries found for the selected criteria.', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
+      const emptyRow = ws1.addRow(['No consumption entries found for the selected criteria.', ...Array(30).fill('')]);
       styleDataRow(emptyRow);
     }
 
     // Auto-fit column widths for Sheet 1
-    for (let c = 1; c <= 20; c++) {
+    for (let c = 1; c <= 31; c++) {
       const col = ws1.getColumn(c);
       let maxLen = 0;
       col.eachCell({ includeEmpty: false }, cell => {

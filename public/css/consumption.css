@@ -688,3 +688,46 @@ select option, datalist option {
   color: #94a3b8;
   text-align: center;
 }
+
+/* ─── Production Sheet Auto-Calculated (Orange) & Badge Styling ───────────── */
+.cell-calc-orange {
+  font-weight: 600;
+  color: #b45309;
+  background-color: rgba(254, 243, 199, 0.45);
+}
+
+.consumption-table tbody tr:hover .cell-calc-orange {
+  background-color: rgba(254, 243, 199, 0.75) !important;
+}
+
+.form-input-calc-orange {
+  background-color: #fffbeb !important;
+  border-color: #fcd34d !important;
+  color: #92400e !important;
+  font-weight: 600;
+  cursor: not-allowed;
+}
+
+.cell-badge-unit {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.field-badge-orange {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #b45309;
+  background: #fef3c7;
+  border: 1px solid #fde68a;
+  padding: 1px 6px;
+  border-radius: 10px;
+  margin-left: 6px;
+  text-transform: uppercase;
+}
+

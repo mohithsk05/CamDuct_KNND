@@ -256,6 +256,111 @@ function getConsumptionLockInfo(entry) {
   };
 }
 
+// ─── Production Sheet Calculation Helpers (Matching Excel Formulas) ─────────
+function getUnitForMaterial(matName) {
+  const m = (matName || '').toLowerCase();
+  if (m.includes('gsm')) return 'Sqmt';
+  if (m.includes('tape')) return 'Roll';
+  if (m.includes('thermal') || m.includes('acou') || m.includes('ss') || m.includes('alu') || m.includes('pir')) return 'Sqmt';
+  if (m.includes('gasket') || m.includes('jtr')) return 'Rmt';
+  if (m.includes('cleats') || m.includes('tube') || m.includes('bracket') || m.includes('corner') || m.includes('clamp')) return "No's";
+  if (m.includes('ms') || m.includes('bucket') || m.includes('stretch')) return "Kg's";
+  if (m.includes('bubble')) return 'Roll';
+  return 'Sqmt';
+}
+
+function getMaterialFactor(matName) {
+  const m = (matName || '').toLowerCase();
+  // EXACT EXCEL IF ORDER: 26, 24, 22, 20, 18, 16, 0.8mm, 1.2mm, 1mm
+  if (m.includes('26')) return 3.925;
+  if (m.includes('24')) return 4.71;
+  if (m.includes('22')) return 6.28;
+  if (m.includes('20')) return 7.85;
+  if (m.includes('18')) return 9.42;
+  if (m.includes('16')) return 11.775;
+  if (m.includes('0.8mm')) return 2.2;
+  if (m.includes('1.2mm')) return 3.3;
+  if (m.includes('1mm')) return 2.75;
+  return 1;
+}
+
+function isNonMetalScrap(matName) {
+  const m = (matName || '').toLowerCase();
+  return m.includes('thermal') || m.includes('acou') || m.includes('ss') ||
+         m.includes('gasket') || m.includes('cleats') || m.includes('sealant') ||
+         m.includes('bracket') || m.includes('corner') || m.includes('bubble');
+}
+
+function computeConsumptionValues(data) {
+  if (!data) return {};
+  const rawMat = (data.raw_material || '').trim();
+  const rawMatLower = rawMat.toLowerCase();
+  const units = data.units || getUnitForMaterial(rawMat);
+  const isSqmt = units.toLowerCase() === 'sqmt';
+
+  const planning = parseFloat(data.planning_sqmt) || 0;
+  const sline = parseFloat(data.sline_rmt) || 0;
+  const vulcan = parseFloat(data.vulcan_rmt) || 0;
+  const billQty = parseFloat(data.bill_qty_sqmt) || 0;
+  const areaFold = parseFloat(data.area_fold) || 0;
+  const usedScrKg = parseFloat(data.used_scr_kg) || 0;
+
+  // 1. Feed Qty (Orange)
+  let feedQty = 0;
+  if (data.feed_qty !== undefined && data.feed_qty !== null && data.feed_qty !== '' && !isNaN(data.feed_qty) && (data.sline_rmt === undefined || (sline === 0 && vulcan === 0 && !rawMatLower.includes('gsm')))) {
+    feedQty = parseFloat(data.feed_qty) || 0;
+  } else if (rawMatLower.includes('gsm')) {
+    feedQty = (sline + vulcan) * 1.22;
+  } else if (rawMatLower.includes('clamp')) {
+    feedQty = 0;
+  } else {
+    feedQty = planning;
+  }
+
+  // 2. Scrap Sqmt (Orange)
+  const scrapSqmt = isSqmt ? (feedQty - areaFold) : 0;
+
+  // 3. Fold Sqmt (Orange)
+  const foldSqmt = isSqmt ? ((feedQty - billQty) - scrapSqmt) : 0;
+
+  // 4. Gauge / Material factor
+  const factor = getMaterialFactor(rawMat);
+
+  // 5. Consumption (Kg) (Orange)
+  const consumption = feedQty * factor;
+
+  // 6. Fold Kg (Orange)
+  const foldKg = foldSqmt * factor;
+
+  // 7. Scrap Kg (Orange)
+  const scrapKg = isNonMetalScrap(rawMat) ? 0 : (scrapSqmt * factor);
+
+  // 8. Scrap % (Orange)
+  const scrapPct = (isSqmt && feedQty > 0) ? ((scrapSqmt / feedQty) * 100) : 0;
+
+  // 9. Fold % (Orange)
+  const foldPct = (isSqmt && feedQty > 0) ? ((foldSqmt / feedQty) * 100) : 0;
+
+  // 10. Act Scrap Kg (Orange)
+  const actScrapKg = scrapKg - usedScrKg;
+
+  return {
+    units,
+    feed_qty: feedQty,
+    scrap_sqmt: scrapSqmt,
+    fold_sqmt: foldSqmt,
+    consumption: consumption,
+    fold_kg: foldKg,
+    scrap_kg: scrapKg,
+    scrap_pct: scrapPct,
+    fold_pct: foldPct,
+    used_scr_kg: usedScrKg,
+    act_scrap_kg: actScrapKg,
+    remarks: data.remarks || '',
+    coil_number: data.coil_number || ''
+  };
+}
+
 // ─── Load and Render Consumption Entries ──────────────────────────────────
 let cachedRawMaterials = [];
 let cachedPlanningProjects = [];
@@ -353,11 +458,13 @@ function renderConsumptionTable() {
     return;
   }
 
-  let totalFeed = 0, totalScrap = 0, totalPlanning = 0;
+  let totalFeed = 0, totalScrap = 0, totalPlanning = 0, totalActScrap = 0;
   entries.forEach(e => {
-    totalFeed += parseFloat(e.feed_qty) || 0;
-    totalScrap += parseFloat(e.scrap_sqmt) || 0;
+    const c = computeConsumptionValues(e);
+    totalFeed += c.feed_qty;
+    totalScrap += c.scrap_sqmt;
     totalPlanning += parseFloat(e.planning_sqmt) || 0;
+    totalActScrap += c.act_scrap_kg;
   });
 
   let tableHtml = `
@@ -372,12 +479,16 @@ function renderConsumptionTable() {
         <div class="consumption-stat-value">${totalFeed.toFixed(2)}</div>
       </div>
       <div class="consumption-stat-card">
-        <div class="consumption-stat-label">Total Scrap</div>
+        <div class="consumption-stat-label">Total Scrap (Sqmt)</div>
         <div class="consumption-stat-value">${totalScrap.toFixed(2)}</div>
       </div>
       <div class="consumption-stat-card">
-        <div class="consumption-stat-label">Total Planning</div>
+        <div class="consumption-stat-label">Total Planning (Sqmt)</div>
         <div class="consumption-stat-value">${totalPlanning.toFixed(2)}</div>
+      </div>
+      <div class="consumption-stat-card">
+        <div class="consumption-stat-label">Total Act Scrap (Kg)</div>
+        <div class="consumption-stat-value" style="color:#b45309;">${totalActScrap.toFixed(2)}</div>
       </div>
     </div>
 
@@ -390,20 +501,32 @@ function renderConsumptionTable() {
             <th>Date</th>
             <th>Cust. PO No</th>
             <th>Job No</th>
+            <th>PO Date</th>
             <th>Customer Name</th>
             <th>Project Name</th>
             <th>Location</th>
             <th>Product</th>
             <th>Raw Material</th>
+            <th>Units</th>
             <th>Planning</th>
             <th>S.Line</th>
             <th>Vulcan</th>
+            <th>Feed Qty</th>
             <th>Bill Qty</th>
             <th>Area+Fold</th>
             <th>Fitting</th>
             <th>Ratio</th>
-            <th>Feed Qty</th>
-            <th>Scrap</th>
+            <th>Scrap (Sqmt)</th>
+            <th>Fold (Sqmt)</th>
+            <th>Consumption (Kg)</th>
+            <th>Fold (Kg)</th>
+            <th>Scrap (Kg)</th>
+            <th>Scrap %</th>
+            <th>Fold %</th>
+            <th>Used Scrap (Kg)</th>
+            <th>Act Scrap (Kg)</th>
+            <th>Remarks</th>
+            <th>Coil No</th>
             <th class="cell-actions-sticky" style="min-width:145px;">Actions &amp; Lock</th>
           </tr>
         </thead>
@@ -412,6 +535,7 @@ function renderConsumptionTable() {
 
   entries.forEach((e, idx) => {
     const lock = getConsumptionLockInfo(e);
+    const c = computeConsumptionValues(e);
     let actionsHtml = '';
 
     if (!lock.isLocked) {
@@ -464,20 +588,32 @@ function renderConsumptionTable() {
         <td>${escapeHtml(e.date || '-')}</td>
         <td>${escapeHtml(e.cust_po_no || '-')}</td>
         <td><strong>${escapeHtml(e.job_no || '-')}</strong></td>
+        <td>${escapeHtml(e.po_date || '-')}</td>
         <td>${escapeHtml(e.customer_name || '-')}</td>
         <td>${escapeHtml(e.project_name || '-')}</td>
         <td><span style="font-size:0.78rem; font-weight:600; padding:3px 8px; border-radius:6px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">📍 ${escapeHtml(e.location || '-')}</span></td>
         <td>${escapeHtml(e.product || '-')}</td>
         <td class="cell-material">${escapeHtml(e.raw_material || '-')}</td>
-        <td>${e.planning_sqmt || '0'}</td>
-        <td>${e.sline_rmt || '0'}</td>
-        <td>${e.vulcan_rmt || '0'}</td>
-        <td><strong>${e.bill_qty_sqmt || '0'}</strong></td>
-        <td>${e.area_fold || '0'}</td>
+        <td><span class="cell-badge-unit">${escapeHtml(c.units || '-')}</span></td>
+        <td>${Number(e.planning_sqmt || 0).toFixed(2)}</td>
+        <td>${Number(e.sline_rmt || 0).toFixed(2)}</td>
+        <td>${Number(e.vulcan_rmt || 0).toFixed(2)}</td>
+        <td class="cell-feed">${c.feed_qty.toFixed(2)}</td>
+        <td><strong>${Number(e.bill_qty_sqmt || 0).toFixed(2)}</strong></td>
+        <td>${Number(e.area_fold || 0).toFixed(2)}</td>
         <td>${e.fitting || '0'}</td>
         <td>${e.ratio || '0'}</td>
-        <td class="cell-feed">${e.feed_qty || '0'}</td>
-        <td class="cell-scrap">${e.scrap_sqmt || '0'}</td>
+        <td class="cell-scrap">${c.scrap_sqmt.toFixed(2)}</td>
+        <td class="cell-calc-orange">${c.fold_sqmt.toFixed(2)}</td>
+        <td class="cell-calc-orange"><strong>${c.consumption.toFixed(2)}</strong></td>
+        <td class="cell-calc-orange">${c.fold_kg.toFixed(2)}</td>
+        <td class="cell-calc-orange">${c.scrap_kg.toFixed(2)}</td>
+        <td class="cell-calc-orange">${c.scrap_pct.toFixed(2)}%</td>
+        <td class="cell-calc-orange">${c.fold_pct.toFixed(2)}%</td>
+        <td>${c.used_scr_kg ? c.used_scr_kg.toFixed(2) : '-'}</td>
+        <td class="cell-calc-orange"><strong>${c.act_scrap_kg.toFixed(2)}</strong></td>
+        <td>${escapeHtml(c.remarks || '-')}</td>
+        <td>${escapeHtml(c.coil_number || '-')}</td>
         <td class="cell-actions-sticky">${actionsHtml}</td>
       </tr>
     `;
@@ -734,9 +870,9 @@ function openConsumptionModal(materials, branch, planningProjects = [], editEntr
             </div>
           </div>
 
-          <!-- Section 3: Consumption Details -->
+          <!-- Section 3: Consumption Details & Inputs (Green Columns) -->
           <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
-            <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">📍 3. Consumption Details</div>
+            <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">📍 3. Consumption Details &amp; Scrap Inputs (From Production)</div>
             <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
               <div class="form-group"><label class="form-label">Planning (Sqmt) *</label><input type="number" step="0.001" id="cons-planning" required class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
               <div class="form-group"><label class="form-label">S.LINE (Rmt)</label><input type="number" step="0.001" id="cons-sline" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
@@ -746,19 +882,38 @@ function openConsumptionModal(materials, branch, planningProjects = [], editEntr
                 <input type="number" step="0.001" id="cons-billqty" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important; font-weight:700;" />
               </div>
             </div>
-            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
               <div class="form-group"><label class="form-label">Area+Fold</label><input type="number" step="0.001" id="cons-area-fold" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
               <div class="form-group"><label class="form-label">Fitting (Straight)</label><input type="number" step="0.001" id="cons-fitting" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
               <div class="form-group"><label class="form-label">Ratio (Fitting)</label><input type="number" step="0.001" id="cons-ratio" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
             </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1.5fr; gap:12px;">
+              <div class="form-group"><label class="form-label">USED SCR Kg</label><input type="number" step="0.001" id="cons-used-scr-kg" placeholder="0.00" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
+              <div class="form-group"><label class="form-label">Coil Number</label><input type="text" id="cons-coil-number" placeholder="Coil No." class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
+              <div class="form-group"><label class="form-label">Remarks</label><input type="text" id="cons-remarks" placeholder="Optional notes / remarks" class="form-input" style="color-scheme:light !important; background-color:#fff !important; color:#1e293b !important;" /></div>
+            </div>
           </div>
 
-          <!-- Section 4: Calculated -->
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
-            <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">⚙️ 4. Calculated Outputs</div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-              <div class="form-group"><label class="form-label">Feed Qty</label><input type="number" step="0.001" id="cons-feedqty" readonly class="form-input" style="background-color:#f1f5f9; cursor:not-allowed;" /></div>
-              <div class="form-group"><label class="form-label">Scrap Sqmt</label><input type="number" step="0.001" id="cons-scrap" readonly class="form-input" style="background-color:#f1f5f9; cursor:not-allowed;" /></div>
+          <!-- Section 4: Auto-Calculated Outputs (Orange Columns) -->
+          <div style="background:#fffbeb; border:1px solid #fde68a; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <div style="font-size:0.8rem; font-weight:700; color:#b45309; text-transform:uppercase;">⚙️ 4. Calculated Outputs (Auto-Calculated by Formula)</div>
+              <span style="font-size:0.72rem; font-weight:700; background:#fef3c7; color:#b45309; padding:2px 8px; border-radius:10px; border:1px solid #fde68a;">ORANGE FORMULAS</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Feed Qty <span class="field-badge-orange">AUTO</span></label><input type="number" step="0.001" id="cons-feedqty" readonly class="form-input form-input-calc-orange" /></div>
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Scrap Sqmt <span class="field-badge-orange">AUTO</span></label><input type="number" step="0.001" id="cons-scrap" readonly class="form-input form-input-calc-orange" /></div>
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Fold Sqmt <span class="field-badge-orange">AUTO</span></label><input type="number" step="0.001" id="cons-fold-sqmt" readonly class="form-input form-input-calc-orange" /></div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Consumption (Kg) <span class="field-badge-orange">AUTO</span></label><input type="number" step="0.001" id="cons-consumption" readonly class="form-input form-input-calc-orange" /></div>
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Fold Kg <span class="field-badge-orange">AUTO</span></label><input type="number" step="0.001" id="cons-fold-kg" readonly class="form-input form-input-calc-orange" /></div>
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Scrap Kg <span class="field-badge-orange">AUTO</span></label><input type="number" step="0.001" id="cons-scrap-kg" readonly class="form-input form-input-calc-orange" /></div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Scrap % <span class="field-badge-orange">AUTO</span></label><input type="number" step="0.01" id="cons-scrap-pct" readonly class="form-input form-input-calc-orange" /></div>
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Fold % <span class="field-badge-orange">AUTO</span></label><input type="number" step="0.01" id="cons-fold-pct" readonly class="form-input form-input-calc-orange" /></div>
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Act Scrap Kg <span class="field-badge-orange">AUTO</span></label><input type="number" step="0.001" id="cons-act-scrap-kg" readonly class="form-input form-input-calc-orange" style="font-weight:700;" /></div>
             </div>
           </div>
 
@@ -1169,7 +1324,7 @@ function openConsumptionModal(materials, branch, planningProjects = [], editEntr
     });
   }
 
-  // Auto-calculate logic
+  // Auto-calculate logic (Real-Time Reactive Calculation)
   const calcFields = () => {
     const dateVal = document.getElementById('cons-date').value;
     if (dateVal) {
@@ -1179,29 +1334,40 @@ function openConsumptionModal(materials, branch, planningProjects = [], editEntr
       document.getElementById('cons-month').value = '';
     }
 
-    const units = (document.getElementById('cons-units').value || '').trim();
-    const rawMat = (document.getElementById('cons-raw-material').value || '').toLowerCase();
+    const rawMat = (document.getElementById('cons-raw-material').value || '').trim();
+    let units = (document.getElementById('cons-units').value || '').trim();
+    if (!units && rawMat) {
+      units = getUnitForMaterial(rawMat);
+      document.getElementById('cons-units').value = units;
+    }
 
     const planning = parseFloat(document.getElementById('cons-planning').value) || 0;
     const sline = parseFloat(document.getElementById('cons-sline').value) || 0;
     const vulcan = parseFloat(document.getElementById('cons-vulcan').value) || 0;
+    const billQty = parseFloat(document.getElementById('cons-billqty').value) || 0;
     const areaFold = parseFloat(document.getElementById('cons-area-fold').value) || 0;
+    const usedScrKg = parseFloat(document.getElementById('cons-used-scr-kg').value) || 0;
 
-    let feedQty = 0;
-    if (rawMat.includes('gsm')) {
-      feedQty = (sline + vulcan) * 1.22;
-    } else if (rawMat.includes('clamp')) {
-      feedQty = 0;
-    } else {
-      feedQty = planning;
-    }
-    document.getElementById('cons-feedqty').value = feedQty ? feedQty.toFixed(3) : '';
+    const calc = computeConsumptionValues({
+      raw_material: rawMat,
+      units: units,
+      planning_sqmt: planning,
+      sline_rmt: sline,
+      vulcan_rmt: vulcan,
+      bill_qty_sqmt: billQty,
+      area_fold: areaFold,
+      used_scr_kg: usedScrKg
+    });
 
-    if (units.toLowerCase() === 'sqmt') {
-      document.getElementById('cons-scrap').value = (feedQty - areaFold).toFixed(3);
-    } else {
-      document.getElementById('cons-scrap').value = '';
-    }
+    document.getElementById('cons-feedqty').value = calc.feed_qty ? calc.feed_qty.toFixed(3) : '';
+    document.getElementById('cons-scrap').value = calc.scrap_sqmt ? calc.scrap_sqmt.toFixed(3) : '0.000';
+    document.getElementById('cons-fold-sqmt').value = calc.fold_sqmt ? calc.fold_sqmt.toFixed(3) : '0.000';
+    document.getElementById('cons-consumption').value = calc.consumption ? calc.consumption.toFixed(3) : '0.000';
+    document.getElementById('cons-fold-kg').value = calc.fold_kg ? calc.fold_kg.toFixed(3) : '0.000';
+    document.getElementById('cons-scrap-kg').value = calc.scrap_kg ? calc.scrap_kg.toFixed(3) : '0.000';
+    document.getElementById('cons-scrap-pct').value = calc.scrap_pct ? calc.scrap_pct.toFixed(2) : '0.00';
+    document.getElementById('cons-fold-pct').value = calc.fold_pct ? calc.fold_pct.toFixed(2) : '0.00';
+    document.getElementById('cons-act-scrap-kg').value = calc.act_scrap_kg ? calc.act_scrap_kg.toFixed(3) : '0.000';
   };
 
   const inputs = form.querySelectorAll('input, select');
@@ -1223,6 +1389,30 @@ function openConsumptionModal(materials, branch, planningProjects = [], editEntr
       return;
     }
 
+    const rawMat = document.getElementById('cons-raw-material').value;
+    let units = (document.getElementById('cons-units').value || '').trim();
+    if (!units && rawMat) {
+      units = getUnitForMaterial(rawMat);
+    }
+
+    const planning = parseFloat(document.getElementById('cons-planning').value) || 0;
+    const sline = parseFloat(document.getElementById('cons-sline').value) || 0;
+    const vulcan = parseFloat(document.getElementById('cons-vulcan').value) || 0;
+    const billQty = parseFloat(document.getElementById('cons-billqty').value) || 0;
+    const areaFold = parseFloat(document.getElementById('cons-area-fold').value) || 0;
+    const usedScrKg = parseFloat(document.getElementById('cons-used-scr-kg').value) || 0;
+
+    const calc = computeConsumptionValues({
+      raw_material: rawMat,
+      units: units,
+      planning_sqmt: planning,
+      sline_rmt: sline,
+      vulcan_rmt: vulcan,
+      bill_qty_sqmt: billQty,
+      area_fold: areaFold,
+      used_scr_kg: usedScrKg
+    });
+
     const payload = {
       date: document.getElementById('cons-date').value,
       po_date: document.getElementById('cons-po-date').value,
@@ -1233,18 +1423,28 @@ function openConsumptionModal(materials, branch, planningProjects = [], editEntr
       location: locationVal,
       project_id: targetProject ? targetProject.id : null,
       product: document.getElementById('cons-product').value,
-      raw_material: document.getElementById('cons-raw-material').value,
-      planning_sqmt: parseFloat(document.getElementById('cons-planning').value) || 0,
-      sline_rmt: parseFloat(document.getElementById('cons-sline').value) || 0,
-      vulcan_rmt: parseFloat(document.getElementById('cons-vulcan').value) || 0,
-      bill_qty_sqmt: parseFloat(document.getElementById('cons-billqty').value) || 0,
-      area_fold: parseFloat(document.getElementById('cons-area-fold').value) || 0,
+      raw_material: rawMat,
+      planning_sqmt: planning,
+      sline_rmt: sline,
+      vulcan_rmt: vulcan,
+      bill_qty_sqmt: billQty,
+      area_fold: areaFold,
       fitting: parseFloat(document.getElementById('cons-fitting').value) || 0,
       ratio: parseFloat(document.getElementById('cons-ratio').value) || 0,
       month: document.getElementById('cons-month').value,
-      units: document.getElementById('cons-units').value,
-      feed_qty: parseFloat(document.getElementById('cons-feedqty').value) || 0,
-      scrap_sqmt: parseFloat(document.getElementById('cons-scrap').value) || 0
+      units: calc.units,
+      feed_qty: Number(calc.feed_qty.toFixed(3)),
+      scrap_sqmt: Number(calc.scrap_sqmt.toFixed(3)),
+      fold_sqmt: Number(calc.fold_sqmt.toFixed(3)),
+      consumption: Number(calc.consumption.toFixed(3)),
+      fold_kg: Number(calc.fold_kg.toFixed(3)),
+      scrap_kg: Number(calc.scrap_kg.toFixed(3)),
+      scrap_pct: Number(calc.scrap_pct.toFixed(2)),
+      fold_pct: Number(calc.fold_pct.toFixed(2)),
+      used_scr_kg: Number(calc.used_scr_kg.toFixed(3)),
+      act_scrap_kg: Number(calc.act_scrap_kg.toFixed(3)),
+      remarks: (document.getElementById('cons-remarks').value || '').trim(),
+      coil_number: (document.getElementById('cons-coil-number').value || '').trim()
     };
 
     const btn = document.getElementById('btn-cons-submit');
@@ -1310,8 +1510,9 @@ function openConsumptionModal(materials, branch, planningProjects = [], editEntr
     document.getElementById('cons-area-fold').value = editEntry.area_fold ?? '';
     document.getElementById('cons-fitting').value = editEntry.fitting ?? '';
     document.getElementById('cons-ratio').value = editEntry.ratio ?? '';
-    document.getElementById('cons-feedqty').value = editEntry.feed_qty ?? '';
-    document.getElementById('cons-scrap').value = editEntry.scrap_sqmt ?? '';
+    document.getElementById('cons-used-scr-kg').value = editEntry.used_scr_kg ?? '';
+    document.getElementById('cons-coil-number').value = editEntry.coil_number || '';
+    document.getElementById('cons-remarks').value = editEntry.remarks || '';
 
     calcFields();
   } else {
@@ -1544,49 +1745,74 @@ async function exportConsumptionToExcel() {
   }
 
   const headers = [
-    'SI No',
-    'Month',
-    'Date',
-    'Cust. PO No',
-    'Job No',
-    'Customer Name',
-    'Project Name',
-    'Location',
-    'Product',
-    'Raw Material',
-    'Planning (Sqmt)',
-    'S.Line (Rmt)',
-    'Vulcan (Rmt)',
-    'Bill Qty (Sqmt)',
+    'SI NO',
+    'MONTH',
+    'DATE',
+    'CUST. PO NO.',
+    'KNND JOB NO',
+    'PO DATE',
+    'CUSTOMER NAME',
+    'PROJECT NAME',
+    'LOCATION',
+    'PRODUCT',
+    'RAW MATERIAL',
+    'UNITS',
+    'PLANNING(Sqmt)',
+    'S.LINE (Rmt)',
+    'VULCAN (Rmt)',
+    'FEED QTY',
+    'BILL Qty Sqmt',
     'Area+Fold',
-    'Fitting',
-    'Ratio',
-    'Feed Qty',
-    'Units',
-    'Scrap (Sqmt)'
+    'Fitting (Straight)',
+    'Ratio (Fitting)',
+    'SCRAP Sqmt',
+    'FOLD Sqmt',
+    'CONSUMPTION (Kg)',
+    'FOLD Kg',
+    'SCRAP Kg',
+    'SCRAP %',
+    'FOLD %',
+    'USED SCR Kg',
+    'Act SCRAP Kg',
+    'Remarks',
+    'Coil Number'
   ];
 
-  let sumPlanning = 0, sumSline = 0, sumVulcan = 0, sumBillQty = 0;
-  let sumAreaFold = 0, sumFitting = 0, sumFeed = 0, sumScrap = 0;
+  let sumPlanning = 0, sumSline = 0, sumVulcan = 0, sumFeed = 0, sumBillQty = 0;
+  let sumAreaFold = 0, sumFitting = 0, sumScrapSqmt = 0, sumFoldSqmt = 0;
+  let sumConsumption = 0, sumFoldKg = 0, sumScrapKg = 0, sumUsedScrKg = 0, sumActScrapKg = 0;
+  let scrapPctEntries = 0, sumScrapPct = 0, foldPctEntries = 0, sumFoldPct = 0;
 
   const dataRows = entriesToExport.map((e, idx) => {
+    const c = computeConsumptionValues(e);
     const pSqmt = parseFloat(e.planning_sqmt) || 0;
     const sRmt = parseFloat(e.sline_rmt) || 0;
     const vRmt = parseFloat(e.vulcan_rmt) || 0;
     const bSqmt = parseFloat(e.bill_qty_sqmt) || 0;
     const af = parseFloat(e.area_fold) || 0;
     const fit = parseFloat(e.fitting) || 0;
-    const fQty = parseFloat(e.feed_qty) || 0;
-    const scr = parseFloat(e.scrap_sqmt) || 0;
 
     sumPlanning += pSqmt;
     sumSline += sRmt;
     sumVulcan += vRmt;
+    sumFeed += c.feed_qty;
     sumBillQty += bSqmt;
     sumAreaFold += af;
     sumFitting += fit;
-    sumFeed += fQty;
-    sumScrap += scr;
+    sumScrapSqmt += c.scrap_sqmt;
+    sumFoldSqmt += c.fold_sqmt;
+    sumConsumption += c.consumption;
+    sumFoldKg += c.fold_kg;
+    sumScrapKg += c.scrap_kg;
+    sumUsedScrKg += c.used_scr_kg;
+    sumActScrapKg += c.act_scrap_kg;
+
+    if (c.feed_qty > 0) {
+      sumScrapPct += c.scrap_pct;
+      scrapPctEntries++;
+      sumFoldPct += c.fold_pct;
+      foldPctEntries++;
+    }
 
     return [
       idx + 1,
@@ -1594,23 +1820,37 @@ async function exportConsumptionToExcel() {
       e.date || '',
       e.cust_po_no || '',
       e.job_no || '',
+      e.po_date || '',
       e.customer_name || '',
       e.project_name || '',
       e.location || '',
       e.product || '',
       e.raw_material || '',
-      pSqmt,
-      sRmt,
-      vRmt,
-      bSqmt,
-      af,
+      c.units || 'Sqmt',
+      Number(pSqmt.toFixed(2)),
+      Number(sRmt.toFixed(2)),
+      Number(vRmt.toFixed(2)),
+      Number(c.feed_qty.toFixed(2)),
+      Number(bSqmt.toFixed(2)),
+      Number(af.toFixed(2)),
       fit,
       e.ratio || '',
-      fQty,
-      e.units || 'Sqmt',
-      scr
+      Number(c.scrap_sqmt.toFixed(2)),
+      Number(c.fold_sqmt.toFixed(2)),
+      Number(c.consumption.toFixed(2)),
+      Number(c.fold_kg.toFixed(2)),
+      Number(c.scrap_kg.toFixed(2)),
+      Number(c.scrap_pct.toFixed(2)),
+      Number(c.fold_pct.toFixed(2)),
+      c.used_scr_kg ? Number(c.used_scr_kg.toFixed(2)) : '',
+      Number(c.act_scrap_kg.toFixed(2)),
+      c.remarks || '',
+      c.coil_number || ''
     ];
   });
+
+  const avgScrapPct = scrapPctEntries > 0 ? (sumScrapPct / scrapPctEntries) : 0;
+  const avgFoldPct = foldPctEntries > 0 ? (sumFoldPct / foldPctEntries) : 0;
 
   const totalsRow = [
     'TOTALS',
@@ -1623,42 +1863,64 @@ async function exportConsumptionToExcel() {
     '',
     '',
     '',
+    '',
+    '',
     Number(sumPlanning.toFixed(2)),
     Number(sumSline.toFixed(2)),
     Number(sumVulcan.toFixed(2)),
+    Number(sumFeed.toFixed(2)),
     Number(sumBillQty.toFixed(2)),
     Number(sumAreaFold.toFixed(2)),
     Number(sumFitting.toFixed(2)),
     '',
-    Number(sumFeed.toFixed(2)),
+    Number(sumScrapSqmt.toFixed(2)),
+    Number(sumFoldSqmt.toFixed(2)),
+    Number(sumConsumption.toFixed(2)),
+    Number(sumFoldKg.toFixed(2)),
+    Number(sumScrapKg.toFixed(2)),
+    Number(avgScrapPct.toFixed(2)),
+    Number(avgFoldPct.toFixed(2)),
+    Number(sumUsedScrKg.toFixed(2)),
+    Number(sumActScrapKg.toFixed(2)),
     '',
-    Number(sumScrap.toFixed(2))
+    ''
   ];
 
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.aoa_to_sheet([headers, ...dataRows, totalsRow]);
 
   ws['!cols'] = [
-    { wch: 8 },  // SI No
-    { wch: 12 }, // Month
-    { wch: 13 }, // Date
-    { wch: 16 }, // Cust. PO No
-    { wch: 14 }, // Job No
-    { wch: 22 }, // Customer Name
-    { wch: 22 }, // Project Name
-    { wch: 15 }, // Location
-    { wch: 24 }, // Product
-    { wch: 20 }, // Raw Material
-    { wch: 15 }, // Planning
-    { wch: 13 }, // S.Line
-    { wch: 13 }, // Vulcan
-    { wch: 14 }, // Bill Qty
+    { wch: 8 },  // SI NO
+    { wch: 12 }, // MONTH
+    { wch: 13 }, // DATE
+    { wch: 16 }, // CUST. PO NO.
+    { wch: 15 }, // KNND JOB NO
+    { wch: 13 }, // PO DATE
+    { wch: 22 }, // CUSTOMER NAME
+    { wch: 24 }, // PROJECT NAME
+    { wch: 16 }, // LOCATION
+    { wch: 24 }, // PRODUCT
+    { wch: 20 }, // RAW MATERIAL
+    { wch: 10 }, // UNITS
+    { wch: 14 }, // PLANNING(Sqmt)
+    { wch: 13 }, // S.LINE (Rmt)
+    { wch: 13 }, // VULCAN (Rmt)
+    { wch: 12 }, // FEED QTY
+    { wch: 14 }, // BILL Qty Sqmt
     { wch: 12 }, // Area+Fold
-    { wch: 12 }, // Fitting
-    { wch: 10 }, // Ratio
-    { wch: 12 }, // Feed Qty
-    { wch: 10 }, // Units
-    { wch: 13 }  // Scrap
+    { wch: 15 }, // Fitting (Straight)
+    { wch: 14 }, // Ratio (Fitting)
+    { wch: 13 }, // SCRAP Sqmt
+    { wch: 13 }, // FOLD Sqmt
+    { wch: 17 }, // CONSUMPTION (Kg)
+    { wch: 12 }, // FOLD Kg
+    { wch: 12 }, // SCRAP Kg
+    { wch: 11 }, // SCRAP %
+    { wch: 11 }, // FOLD %
+    { wch: 13 }, // USED SCR Kg
+    { wch: 14 }, // Act SCRAP Kg
+    { wch: 20 }, // Remarks
+    { wch: 15 }  // Coil Number
   ];
 
   XLSX.utils.book_append_sheet(wb, ws, 'Consumption Registry');
@@ -1687,6 +1949,3 @@ async function exportConsumptionToExcel() {
 
   showToast(`Downloaded ${entriesToExport.length} records as ${filename}`, 'success');
 }
-
-
-

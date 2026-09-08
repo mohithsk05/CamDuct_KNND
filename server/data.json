@@ -526,6 +526,34 @@
   ],
   "notifications": [
     {
+      "id": 312,
+      "type": "CONSUMPTION_ENTRY",
+      "title": "New Consumption Entry",
+      "message": "A new consumption entry was added for 120gsm Slit 24G by consume_maalur.",
+      "branch": "maalur",
+      "is_read": 0,
+      "created_at": "2026-09-08T11:04:19.593Z"
+    },
+    {
+      "id": 311,
+      "sender_id": 7,
+      "sender_name": "consume_maalur",
+      "target_user_id": null,
+      "target_user_name": "Purchase Department",
+      "role": "purchase",
+      "dept": "purchase",
+      "branch": "maalur",
+      "type": "LOW_STOCK_ALERT",
+      "material_name": "120gsm Slit 24G",
+      "current_qty": -21.8,
+      "min_qty": 0,
+      "message": "⚠️ Low Stock Alert: Raw Material \"120gsm Slit 24G\" has dropped below minimum threshold (-21.80 Kg's remaining, Min: 0). Please place a purchase order.",
+      "validity": "1week",
+      "expires_at": "2026-09-15T11:04:19.593Z",
+      "is_read": 0,
+      "created_at": "2026-09-08T11:04:19.593Z"
+    },
+    {
       "id": 310,
       "type": "CONSUMPTION_ENTRY",
       "title": "New Consumption Entry",
@@ -1056,13 +1084,13 @@
   "autoInc": {
     "users": 17,
     "projects": 14,
-    "notifications": 311,
+    "notifications": 313,
     "power_grants": 27,
     "purchase_igr": 6,
     "purchase_bpr": 1,
     "purchase_po": 11,
     "rate_enquiries": 5,
-    "consumption_entries": 6
+    "consumption_entries": 7
   },
   "purchase_igr": [
     {
@@ -1877,7 +1905,9 @@
           "name": "120gsm Slit 24G",
           "purchased_unit": "Kg's",
           "consumed_unit": "Sqmt",
-          "displayed_unit": "Kg's"
+          "displayed_unit": "Kg's",
+          "qty": "-21.80",
+          "updated_at": "2026-09-08T11:04:19.593Z"
         },
         {
           "id": 21,
