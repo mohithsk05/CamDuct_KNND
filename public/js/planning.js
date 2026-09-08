@@ -70,6 +70,26 @@ function filterProjectsByMonthAndYear(projects, selectedMonth, selectedYear) {
   return filtered;
 }
 
+const LOCK_DURATION_MS = 48 * 60 * 60 * 1000; // 48 hours in milliseconds
+
+function getLocationLockInfo(p) {
+  if (!p) return { isLocked: false, hoursLeft: 0, minsLeft: 0, remaining: 0 };
+  const refTime = p.location_unlocked_at
+    ? new Date(p.location_unlocked_at).getTime()
+    : (p.created_at ? new Date(p.created_at).getTime() : Date.now());
+  const elapsed = Date.now() - refTime;
+  const remaining = LOCK_DURATION_MS - elapsed;
+  const isLocked = remaining <= 0;
+  
+  let hoursLeft = 0;
+  let minsLeft = 0;
+  if (!isLocked) {
+    hoursLeft = Math.floor(remaining / (1000 * 60 * 60));
+    minsLeft = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
+  }
+  return { isLocked, hoursLeft, minsLeft, remaining };
+}
+
 function populateYearFilter(projects) {
   const yearSelect = document.getElementById('year-filter-select');
   if (!yearSelect) return;
@@ -1464,124 +1484,77 @@ function renderProjectCardGroup(group, serialNo) {
         ? `<span class="drawing-pill" data-file="${p.po_file_path}" data-name="${escapeHtml(p.po_file_name)}" style="font-size:0.8rem; background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; padding:3px 10px; border-radius:4px; cursor:pointer; white-space:nowrap;">📄 PO Doc</span>`
         : `<span style="font-size:0.8rem; color:#9a3412; font-weight:600; padding:3px 10px; background:#fffbeb; border:1px solid #fde68a; border-radius:4px; white-space:nowrap;">⏳ Not Converted</span>`;
 
+      const billingContent = billingDoneItems
+        ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%;">
+             <div style="background:#f8fafc; padding:8px 14px; font-size:0.95rem; font-weight:700; color:#334155; border-bottom:1px solid #e2e8f0;">💼 Billing Quantity</div>
+             <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
+               ${buildItemsRows(billingItems, 'billing')}
+               <div style="margin-top:auto;">
+                 ${filePillsRow([areaListPill, numberingPill, poFilePill])}
+               </div>
+             </div>
+           </div>`
+        : (currentUser.role === 'planning'
+            ? `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc; height:100%;">
+                 <button class="btn btn-outline" data-id="${p.id}" data-job="${p.job_no}" data-action="billing" style="font-size:0.9rem;">💼 Enter Billing Qty</button>
+               </div>`
+            : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc; height:100%;">
+                 <span style="font-size:0.9rem; color:#64748b;">💼 Billing qty — <em>pending</em></span>
+               </div>`
+          );
+
+      const insulationContent = insulationDoneItems
+        ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%;">
+             <div style="background:#f8fafc; padding:8px 14px; font-size:0.95rem; font-weight:700; color:#334155; border-bottom:1px solid #e2e8f0;">🧱 Insulation Quantity</div>
+             <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
+               ${buildItemsRows(insulationItems, 'insulation')}
+             </div>
+           </div>`
+        : (currentUser.role === 'planning'
+            ? `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc; height:100%;">
+                 <button class="btn btn-outline" data-id="${p.id}" data-job="${p.job_no}" data-action="insulation" style="font-size:0.9rem;">🧱 Enter Insulation Qty</button>
+               </div>`
+            : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc; height:100%;">
+                 <span style="font-size:0.9rem; color:#64748b;">🧱 Insulation qty — <em>pending</em></span>
+               </div>`
+          );
+
+      qtyBar = `
+        <div class="qty-actions-bar" style="padding:16px 20px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; margin-top:12px;">
+          <div style="font-size:0.85rem; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:12px;">Quantities</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <div style="display:flex; flex-direction:column; min-width:0;">
+              ${billingContent}
+            </div>
+            <div style="display:flex; flex-direction:column; min-width:0;">
+              ${insulationContent}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    const lockInfo = getLocationLockInfo(p);
+    const isLocked = lockInfo.isLocked;
+
+    let lockBadge = '';
+    let lockActionBtn = '';
+
+    if (!isLocked) {
+      lockBadge = `<span style="font-size:0.75rem; font-weight:600; padding:3px 8px; border-radius:4px; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; display:inline-flex; align-items:center; gap:4px;" title="48-hour editable window from creation/unlock">✏️ Editable (${lockInfo.hoursLeft}h ${lockInfo.minsLeft}m left)</span>`;
+    } else {
+      lockBadge = `<span style="font-size:0.75rem; font-weight:600; padding:3px 8px; border-radius:4px; background:#fef2f2; color:#991b1b; border:1px solid #fecaca; display:inline-flex; align-items:center; gap:4px;">🔒 Locked</span>`;
+      
       if (currentUser.role === 'planning') {
-        // ── BILLING ──────────────────────────────────────────────────
-        let billingBtn = `<button class="btn btn-ghost btn-sm" data-id="${p.id}" data-field="billing" data-action="request-edit"
-             style="font-size:0.8rem; padding:4px 12px; color:#475569; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer; white-space:nowrap;">
-             🔒 Request Edit
-           </button>`;
-        if (p.billing_edit_requested) {
-          billingBtn = `<span style="font-size:0.8rem; padding:4px 12px; color:#15803d; border:1px solid #86efac; border-radius:6px; background:#f0fdf4; white-space:nowrap; font-weight:600;">✅ Asked Request</span>`;
+        if (p.location_edit_requested) {
+          lockActionBtn = `<span style="font-size:0.75rem; padding:3px 10px; color:#15803d; border:1px solid #86efac; border-radius:6px; background:#f0fdf4; white-space:nowrap; font-weight:600;">✅ Request Sent</span>`;
+        } else {
+          lockActionBtn = `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-action="request-location-edit" style="font-size:0.75rem; padding:3px 10px; color:#b91c1c; border-color:#fca5a5; background:#fff; font-weight:600; cursor:pointer; white-space:nowrap;">🔒 Request for Edit</button>`;
         }
-
-        const billingContent = billingDoneItems
-          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%;">
-               <div style="display:flex; align-items:center; justify-content:space-between; background:#f8fafc; padding:8px 14px; border-bottom:1px solid #e2e8f0;">
-                 <span style="font-size:0.95rem; font-weight:700; color:#334155;">💼 Billing Quantity</span>
-                 ${billingBtn}
-               </div>
-               <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
-                 ${buildItemsRows(billingItems, 'billing')}
-                 <div style="margin-top:auto;">
-                   ${filePillsRow([areaListPill, numberingPill, poFilePill])}
-                 </div>
-               </div>
-             </div>`
-          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc; height:100%;">
-               <button class="btn btn-outline" data-id="${p.id}" data-job="${p.job_no}" data-action="billing" style="font-size:0.9rem;">💼 Enter Billing Qty</button>
-             </div>`;
-
-        // ── INSULATION ───────────────────────────────────────────────
-        let insulationBtn = `<button class="btn btn-ghost btn-sm" data-id="${p.id}" data-field="insulation" data-action="request-edit"
-             style="font-size:0.8rem; padding:4px 12px; color:#475569; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer; white-space:nowrap;">
-             🔒 Request Edit
-           </button>`;
-        if (p.insulation_edit_requested) {
-          insulationBtn = `<span style="font-size:0.8rem; padding:4px 12px; color:#15803d; border:1px solid #86efac; border-radius:6px; background:#f0fdf4; white-space:nowrap; font-weight:600;">✅ Asked Request</span>`;
+      } else if (currentUser.role === 'admin' || currentUser.role === 'manager' || currentUser.hasAdminPower) {
+        if (p.location_edit_requested) {
+          lockActionBtn = `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-action="unlock-location" style="font-size:0.75rem; padding:3px 12px; color:#047857; border-color:#6ee7b7; background:#ecfdf5; font-weight:700; cursor:pointer; white-space:nowrap;">🔓 Unlock</button>`;
         }
-
-        const insulationContent = insulationDoneItems
-          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%;">
-               <div style="display:flex; align-items:center; justify-content:space-between; background:#f8fafc; padding:8px 14px; border-bottom:1px solid #e2e8f0;">
-                 <span style="font-size:0.95rem; font-weight:700; color:#334155;">🧱 Insulation Quantity</span>
-                 ${insulationBtn}
-               </div>
-               <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
-                 ${buildItemsRows(insulationItems, 'insulation')}
-               </div>
-             </div>`
-          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc; height:100%;">
-               <button class="btn btn-outline" data-id="${p.id}" data-job="${p.job_no}" data-action="insulation" style="font-size:0.9rem;">🧱 Enter Insulation Qty</button>
-             </div>`;
-
-        qtyBar = `
-          <div class="qty-actions-bar" style="padding:16px 20px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; margin-top:12px;">
-            <div style="font-size:0.85rem; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:12px;">Quantities</div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
-              <div style="display:flex; flex-direction:column; min-width:0;">
-                ${billingContent}
-              </div>
-              <div style="display:flex; flex-direction:column; min-width:0;">
-                ${insulationContent}
-              </div>
-            </div>
-          </div>
-        `;
-      } else {
-        // ── ADMIN / MANAGER VIEW ──────────────────────────────────────
-        const billingDisplay = billingDoneItems
-          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%;">
-               <div style="background:#f8fafc; padding:8px 14px; font-size:0.95rem; font-weight:700; color:#334155; border-bottom:1px solid #e2e8f0;">💼 Billing Quantity</div>
-               <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
-                 ${buildItemsRows(billingItems, 'billing')}
-                 <div style="margin-top:auto;">
-                   ${filePillsRow([areaListPill, numberingPill, poFilePill])}
-                 </div>
-               </div>
-             </div>`
-          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc; height:100%;">
-               <span style="font-size:0.9rem; color:#64748b;">💼 Billing qty — <em>pending</em></span>
-             </div>`;
-
-        const insulationDisplay = insulationDoneItems
-          ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%;">
-               <div style="background:#f8fafc; padding:8px 14px; font-size:0.95rem; font-weight:700; color:#334155; border-bottom:1px solid #e2e8f0;">🧱 Insulation Quantity</div>
-               <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
-                 ${buildItemsRows(insulationItems, 'insulation')}
-               </div>
-             </div>`
-          : `<div style="border:1px dashed #cbd5e1; border-radius:8px; padding:20px; display:flex; align-items:center; justify-content:center; background:#f8fafc; height:100%;">
-               <span style="font-size:0.9rem; color:#64748b;">🧱 Insulation qty — <em>pending</em></span>
-             </div>`;
-
-        const adminUnlockBillingBtn = (isAdminHolder && billingDoneItems && p.billing_edit_requested)
-          ? `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-field="billing" data-action="admin-unlock"
-               style="font-size:0.82rem; padding:6px 16px; border-radius:6px; color:#b91c1c; border-color:#fca5a5; background:#fef2f2; white-space:nowrap;">🔓 Unlock Billing</button>` : '';
-        
-        const adminUnlockInsulationBtn = (isAdminHolder && insulationDoneItems && p.insulation_edit_requested)
-          ? `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-field="insulation" data-action="admin-unlock"
-               style="font-size:0.82rem; padding:6px 16px; border-radius:6px; color:#b91c1c; border-color:#fca5a5; background:#fef2f2; white-space:nowrap;">🔓 Unlock Insulation</button>` : '';
-
-        const unlockRow = (adminUnlockBillingBtn || adminUnlockInsulationBtn)
-          ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:10px;">
-               <div style="display:flex; justify-content:center;">${adminUnlockBillingBtn}</div>
-               <div style="display:flex; justify-content:center;">${adminUnlockInsulationBtn}</div>
-             </div>` : '';
-
-        qtyBar = `
-          <div class="qty-actions-bar" style="padding:16px 20px; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; margin-top:12px;">
-            <div style="font-size:0.85rem; font-weight:800; color:#475569; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:12px;">Quantities</div>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
-              <div style="display:flex; flex-direction:column; min-width:0;">
-                ${billingDisplay}
-              </div>
-              <div style="display:flex; flex-direction:column; min-width:0;">
-                ${insulationDisplay}
-              </div>
-            </div>
-            ${unlockRow}
-          </div>
-        `;
       }
     }
 
@@ -1591,16 +1564,25 @@ function renderProjectCardGroup(group, serialNo) {
       ? `<div style="display:flex; flex-direction:column; gap:3px;">${poItemsSummary}</div>`
       : `<span style="font-size:0.8rem; color:var(--text-muted);">No PO items entered yet</span>`;
 
-    const showPoUpdateBtn = (p.status === 'approved') && (currentUser.role === 'planning' || currentUser.role === 'admin' || currentUser.hasAdminPower);
+    const showPoUpdateBtn = (p.status === 'approved') && (
+      currentUser.role === 'admin' || currentUser.role === 'manager' || currentUser.hasAdminPower ||
+      (currentUser.role === 'planning' && !isLocked)
+    );
     const poUpdateBtn = showPoUpdateBtn
       ? `<button class="btn btn-outline btn-sm" data-id="${p.id}" data-job="${p.job_no}" data-action="po-update" style="font-size:0.7rem; padding:2px 6px;">📝 Update</button>`
       : '';
 
     return `
       <div style="padding: 16px; border: 1.5px solid var(--border); border-radius: 8px; background: #ffffff; margin-bottom: 12px; box-shadow: var(--shadow-sm);">
-        <h4 style="margin: 0 0 10px; color: var(--accent); font-weight: 700; font-size: 0.92rem; display: flex; align-items: center; gap: 6px;">
-          📍 ${getRomanNumeral(uIdx + 1)}. ${escapeHtml(p.location || 'Location')}
-        </h4>
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+          <h4 style="margin: 0; color: var(--accent); font-weight: 700; font-size: 0.92rem; display: flex; align-items: center; gap: 6px;">
+            📍 ${getRomanNumeral(uIdx + 1)}. ${escapeHtml(p.location || 'Location')}
+          </h4>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            ${lockBadge}
+            ${lockActionBtn}
+          </div>
+        </div>
         <div class="project-detail-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px;">
           <div class="project-detail-item">
             <div class="project-detail-label" style="display:flex; justify-content:flex-start; align-items:center; gap:8px;">
@@ -2077,8 +2059,15 @@ function attachProjectCardEvents() {
     btn.addEventListener('click', (e) => {
       const el = e.currentTarget;
       currentProjectId = el.getAttribute('data-id');
-      document.getElementById('billing-job-no').textContent = '#' + el.getAttribute('data-job');
       const p = allProjects.find(x => String(x.id) === String(currentProjectId));
+      if (currentUser.role === 'planning' && p) {
+        const lockInfo = getLocationLockInfo(p);
+        if (lockInfo.isLocked) {
+          showToast('🔒 Location is locked (48-hour edit window expired). Please request unlock.', 'error');
+          return;
+        }
+      }
+      document.getElementById('billing-job-no').textContent = '#' + el.getAttribute('data-job');
       const existing = safeParseItems(p && p.billing_items, p && p.billing_qty, p && p.billing_unit, p && p.billing_rate, 'Billing Item');
       populateProductItems('billing-items-container', existing);
       if (existing.length === 0) addProductItemRow('billing-items-container');
@@ -2139,8 +2128,15 @@ function attachProjectCardEvents() {
     btn.addEventListener('click', (e) => {
       const el = e.currentTarget;
       currentProjectId = el.getAttribute('data-id');
-      document.getElementById('insulation-job-no').textContent = '#' + el.getAttribute('data-job');
       const p = allProjects.find(x => String(x.id) === String(currentProjectId));
+      if (currentUser.role === 'planning' && p) {
+        const lockInfo = getLocationLockInfo(p);
+        if (lockInfo.isLocked) {
+          showToast('🔒 Location is locked (48-hour edit window expired). Please request unlock.', 'error');
+          return;
+        }
+      }
+      document.getElementById('insulation-job-no').textContent = '#' + el.getAttribute('data-job');
       const existing = safeParseItems(p && p.insulation_items, p && p.insulation_qty, p && p.insulation_unit, p && p.insulation_rate, 'Insulation Item');
       populateProductItems('insulation-items-container', existing);
       if (existing.length === 0) addProductItemRow('insulation-items-container');
@@ -2160,8 +2156,15 @@ function attachProjectCardEvents() {
     btn.addEventListener('click', (e) => {
       const el = e.currentTarget;
       currentProjectId = el.getAttribute('data-id');
-      document.getElementById('po-update-job-no').textContent = '#' + el.getAttribute('data-job');
       const p = allProjects.find(x => String(x.id) === String(currentProjectId));
+      if (currentUser.role === 'planning' && p) {
+        const lockInfo = getLocationLockInfo(p);
+        if (lockInfo.isLocked) {
+          showToast('🔒 Location is locked (48-hour edit window expired). Please request unlock.', 'error');
+          return;
+        }
+      }
+      document.getElementById('po-update-job-no').textContent = '#' + el.getAttribute('data-job');
       const existing = safeParseItems(p && p.po_items, p && p.po_quantity, null, null, 'PO Item');
       populateProductItems('po-update-items-container', existing);
       if (existing.length === 0) addProductItemRow('po-update-items-container');
@@ -2217,42 +2220,36 @@ function attachProjectCardEvents() {
     });
   });
 
-  // Request quantity edit — visual feedback after click
-  document.querySelectorAll('[data-action="request-edit"]').forEach(btn => {
+  // Request location edit — visual feedback after click
+  document.querySelectorAll('[data-action="request-location-edit"]').forEach(btn => {
     btn.addEventListener('click', async (e) => {
       const el = e.currentTarget;
       // Prevent double-click
       if (el.disabled) return;
       const id = el.getAttribute('data-id');
-      const field = el.getAttribute('data-field');
-      const res = await apiFetch(`/planning/projects/${id}/request-edit`, {
+      const res = await apiFetch(`/planning/projects/${id}/request-location-edit`, {
         method: 'POST',
-        body: JSON.stringify({ field }),
       });
       if (res && res.ok) {
-        // Visual confirmation — button turns green and shows "Asked Request"
+        // Visual confirmation — button turns green and shows "Request Sent"
         el.disabled = true;
-        el.textContent = '✅ Asked Request';
-        el.style.cssText = 'font-size:0.8rem; padding:4px 12px; color:#15803d; border:1px solid #86efac; border-radius:6px; background:#f0fdf4; white-space:nowrap; font-weight:600; cursor:default;';
-        showToast('Edit permission request sent to Admin ✉️', 'info');
+        el.textContent = '✅ Request Sent';
+        el.style.cssText = 'font-size:0.75rem; padding:3px 10px; color:#15803d; border:1px solid #86efac; border-radius:6px; background:#f0fdf4; white-space:nowrap; font-weight:600; cursor:default;';
+        showToast('Location edit request sent to Admin, Manager & Accounts ✉️', 'info');
       }
     });
   });
 
-  // Admin Unlock Edit button (separate for billing and insulation)
-  document.querySelectorAll('[data-action="admin-unlock"]').forEach(btn => {
+  // Admin/Manager/Accounts Unlock Location button
+  document.querySelectorAll('[data-action="unlock-location"]').forEach(btn => {
     btn.addEventListener('click', async (e) => {
-      const el = e.currentTarget;
-      const id = el.getAttribute('data-id');
-      const field = el.getAttribute('data-field') || 'all'; // 'billing' | 'insulation' | 'all'
-      const label = field === 'billing' ? 'billing' : field === 'insulation' ? 'insulation' : 'all quantity';
-      if (!confirm(`Unlock ${label} editing for the Planning department?`)) return;
-      const res = await apiFetch(`/planning/projects/${id}/unlock-edit`, {
+      const id = e.currentTarget.getAttribute('data-id');
+      if (!confirm('Unlock this location for a 48-hour editing window?')) return;
+      const res = await apiFetch(`/planning/projects/${id}/unlock-location`, {
         method: 'POST',
-        body: JSON.stringify({ field }),
       });
       if (res && res.ok) {
-        showToast(`🔓 ${field === 'billing' ? 'Billing' : field === 'insulation' ? 'Insulation' : 'Quantity'} editing unlocked for Planning department`, 'success');
+        showToast('🔓 Location unlocked for 48 hours', 'success');
         await loadProjects();
       }
     });

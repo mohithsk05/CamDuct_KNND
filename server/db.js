@@ -50,6 +50,12 @@ if (fs.existsSync(DATA_FILE)) {
       if (item.edit_requested === undefined) item.edit_requested = false;
     });
 
+    // Sanitize projects: add location lock fields
+    data.projects.forEach(p => {
+      if (p.location_edit_requested === undefined) p.location_edit_requested = false;
+      if (p.location_unlocked_at === undefined) p.location_unlocked_at = null;
+    });
+
     // Ensure purchase_materials is separated by branch
     const seedPath = path.join(__dirname, 'materials_seed.json');
     let seedData = { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
@@ -522,50 +528,50 @@ function executeMutation(sql, args) {
   }
 
   // Projects quantities reset (unlock edit)
-  if (sql.includes('UPDATE projects SET billing_items = NULL, billing_qty = NULL, billing_unit = NULL, billing_rate = NULL, billing_edit_requested = 0, insulation_items = NULL')) {
+  if (sql.includes('UPDATE projects SET billing_items = NULL, billing_qty = NULL, billing_unit = NULL, billing_rate = NULL, insulation_items = NULL')) {
     const id = args[args.length - 1];
     const p = data.projects.find(x => x.id == id);
     if (p) {
-      p.billing_items = null; p.billing_qty = null; p.billing_unit = null; p.billing_rate = null; p.billing_edit_requested = 0;
-      p.insulation_items = null; p.insulation_qty = null; p.insulation_unit = null; p.insulation_rate = null; p.insulation_edit_requested = 0;
+      p.billing_items = null; p.billing_qty = null; p.billing_unit = null; p.billing_rate = null;
+      p.insulation_items = null; p.insulation_qty = null; p.insulation_unit = null; p.insulation_rate = null;
       p.updated_at = now;
     }
     saveData();
     return { changes: 1 };
   }
-  if (sql.includes('UPDATE projects SET billing_items = NULL, billing_qty = NULL, billing_unit = NULL, billing_rate = NULL, billing_edit_requested = 0')) {
+  if (sql.includes('UPDATE projects SET billing_items = NULL, billing_qty = NULL, billing_unit = NULL, billing_rate = NULL') && !sql.includes('insulation')) {
     const id = args[args.length - 1];
     const p = data.projects.find(x => x.id == id);
     if (p) {
-      p.billing_items = null; p.billing_qty = null; p.billing_unit = null; p.billing_rate = null; p.billing_edit_requested = 0;
+      p.billing_items = null; p.billing_qty = null; p.billing_unit = null; p.billing_rate = null;
       p.updated_at = now;
     }
     saveData();
     return { changes: 1 };
   }
-  if (sql.includes('UPDATE projects SET insulation_items = NULL, insulation_qty = NULL, insulation_unit = NULL, insulation_rate = NULL, insulation_edit_requested = 0')) {
+  if (sql.includes('UPDATE projects SET insulation_items = NULL, insulation_qty = NULL, insulation_unit = NULL, insulation_rate = NULL')) {
     const id = args[args.length - 1];
     const p = data.projects.find(x => x.id == id);
     if (p) {
-      p.insulation_items = null; p.insulation_qty = null; p.insulation_unit = null; p.insulation_rate = null; p.insulation_edit_requested = 0;
+      p.insulation_items = null; p.insulation_qty = null; p.insulation_unit = null; p.insulation_rate = null;
       p.updated_at = now;
     }
     saveData();
     return { changes: 1 };
   }
 
-  // Edit request flags
-  if (sql.includes('UPDATE projects SET billing_edit_requested = 1')) {
+  // Location-level edit lock flags
+  if (sql.includes('UPDATE projects SET location_edit_requested = 1')) {
     const id = args[args.length - 1];
     const p = data.projects.find(x => x.id == id);
-    if (p) { p.billing_edit_requested = 1; p.updated_at = now; }
+    if (p) { p.location_edit_requested = 1; p.updated_at = now; }
     saveData();
     return { changes: 1 };
   }
-  if (sql.includes('UPDATE projects SET insulation_edit_requested = 1')) {
-    const id = args[args.length - 1];
+  if (sql.includes('UPDATE projects SET location_edit_requested = 0, location_unlocked_at')) {
+    const [unlocked_at, id] = args;
     const p = data.projects.find(x => x.id == id);
-    if (p) { p.insulation_edit_requested = 1; p.updated_at = now; }
+    if (p) { p.location_edit_requested = 0; p.location_unlocked_at = unlocked_at; p.updated_at = now; }
     saveData();
     return { changes: 1 };
   }
@@ -586,9 +592,17 @@ function executeMutation(sql, args) {
     } else if (sql.includes("VALUES ('planning'")) {
       const [branch, message, project_id] = args;
       n = { id, role: 'planning', branch: (branch || '').toLowerCase(), type: 'review', message, project_id, is_read: 0, created_at: now };
+    } else if (sql.includes("VALUES ('accounts'")) {
+      const [branch, message, project_id] = args;
+      n = { id, role: 'accounts', branch: (branch || '').toLowerCase(), type: 'planning', message, project_id, is_read: 0, created_at: now };
     } else {
-      const [role, branch, type, message, project_id] = args;
-      n = { id, role, branch, type, message, project_id, is_read: 0, created_at: now };
+      if (args.length === 3) {
+        const [branch, message, project_id] = args;
+        n = { id, role: 'system', branch: (branch || '').toLowerCase(), type: 'info', message, project_id, is_read: 0, created_at: now };
+      } else {
+        const [role, branch, type, message, project_id] = args;
+        n = { id, role, branch, type, message, project_id, is_read: 0, created_at: now };
+      }
     }
     if (n) data.notifications.push(n);
     saveData();

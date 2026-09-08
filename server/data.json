@@ -176,7 +176,9 @@
       "billing_rate": null,
       "insulation_qty": null,
       "insulation_unit": null,
-      "insulation_rate": null
+      "insulation_rate": null,
+      "location_edit_requested": false,
+      "location_unlocked_at": null
     },
     {
       "id": 2,
@@ -198,7 +200,9 @@
       "submitted_by": 5,
       "reviewed_by": null,
       "created_at": "2026-08-12T07:09:45.254Z",
-      "updated_at": "2026-08-12T07:09:45.254Z"
+      "updated_at": "2026-08-12T07:09:45.254Z",
+      "location_edit_requested": false,
+      "location_unlocked_at": null
     },
     {
       "id": 3,
@@ -232,7 +236,9 @@
       "billing_rate": null,
       "insulation_qty": null,
       "insulation_unit": null,
-      "insulation_rate": null
+      "insulation_rate": null,
+      "location_edit_requested": false,
+      "location_unlocked_at": null
     },
     {
       "id": 4,
@@ -255,7 +261,9 @@
       "submitted_by": 5,
       "reviewed_by": 3,
       "created_at": "2026-08-13T04:40:49.772Z",
-      "updated_at": "2026-08-13T04:43:40.422Z"
+      "updated_at": "2026-08-13T04:43:40.422Z",
+      "location_edit_requested": false,
+      "location_unlocked_at": null
     },
     {
       "id": 6,
@@ -278,7 +286,9 @@
       "submitted_by": 5,
       "reviewed_by": null,
       "created_at": "2026-08-13T07:48:42.374Z",
-      "updated_at": "2026-08-13T07:48:42.374Z"
+      "updated_at": "2026-08-13T07:48:42.374Z",
+      "location_edit_requested": false,
+      "location_unlocked_at": null
     },
     {
       "id": 7,
@@ -301,7 +311,7 @@
       "submitted_by": 5,
       "reviewed_by": null,
       "created_at": "2026-08-13T07:49:50.759Z",
-      "updated_at": "2026-08-13T12:10:51.462Z",
+      "updated_at": "2026-09-08T05:50:38.093Z",
       "area_list_path": "/uploads/1786623050765_Area_sheet.xlsx",
       "area_list_name": "Area_sheet.xlsx",
       "numbering_drawing_path": "/uploads/1786623050781_OTF.xlsx",
@@ -311,7 +321,9 @@
       "po_file_name": "drawing.png",
       "billing_qty": 120,
       "billing_unit": "rmt",
-      "billing_rate": null
+      "billing_rate": null,
+      "location_edit_requested": 0,
+      "location_unlocked_at": "2026-09-08T05:50:38.093Z"
     },
     {
       "id": 8,
@@ -334,7 +346,9 @@
       "submitted_by": 5,
       "reviewed_by": null,
       "created_at": "2026-08-13T07:55:09.712Z",
-      "updated_at": "2026-08-13T07:55:09.712Z"
+      "updated_at": "2026-09-08T05:43:31.188Z",
+      "location_edit_requested": 0,
+      "location_unlocked_at": "2026-09-08T05:43:31.188Z"
     },
     {
       "id": 9,
@@ -357,7 +371,9 @@
       "submitted_by": 5,
       "reviewed_by": null,
       "created_at": "2026-08-13T08:05:13.077Z",
-      "updated_at": "2026-08-13T08:05:13.077Z"
+      "updated_at": "2026-08-13T08:05:13.077Z",
+      "location_edit_requested": false,
+      "location_unlocked_at": null
     },
     {
       "id": 10,
@@ -393,7 +409,9 @@
       "insulation_unit": null,
       "insulation_rate": null,
       "po_file_path": "/uploads/1786947252243_Area_sheet.xlsx",
-      "po_file_name": "Area_sheet.xlsx"
+      "po_file_name": "Area_sheet.xlsx",
+      "location_edit_requested": false,
+      "location_unlocked_at": null
     },
     {
       "id": 11,
@@ -416,7 +434,9 @@
       "submitted_by": 5,
       "reviewed_by": 2,
       "created_at": "2026-08-18T09:06:34.733Z",
-      "updated_at": "2026-08-18T09:13:45.459Z"
+      "updated_at": "2026-08-18T09:13:45.459Z",
+      "location_edit_requested": false,
+      "location_unlocked_at": null
     },
     {
       "id": 12,
@@ -449,7 +469,9 @@
       "po_file_name": "OTF.xlsx",
       "billing_qty": 12,
       "billing_unit": "nos",
-      "billing_rate": null
+      "billing_rate": null,
+      "location_edit_requested": false,
+      "location_unlocked_at": null
     },
     {
       "id": 13,
@@ -472,7 +494,7 @@
       "submitted_by": 5,
       "reviewed_by": null,
       "created_at": "2026-08-24T05:13:57.840Z",
-      "updated_at": "2026-08-31T07:52:22.835Z",
+      "updated_at": "2026-09-08T05:49:31.435Z",
       "area_list_path": "/uploads/1787548479961_Area_sheet.xlsx",
       "area_list_name": "Area_sheet.xlsx",
       "numbering_drawing_path": "/uploads/1787548480002_Commercial_Data_Sheet.xlsx",
@@ -487,7 +509,9 @@
       "insulation_unit": "nos",
       "insulation_rate": null,
       "billing_edit_requested": 1,
-      "insulation_edit_requested": 1
+      "insulation_edit_requested": 1,
+      "location_edit_requested": 0,
+      "location_unlocked_at": "2026-09-08T05:49:31.435Z"
     }
   ],
   "notifications": [
@@ -532,7 +556,7 @@
       "message": "[Materials Update (MAALUR)] Consumption - Maalur updated raw materials item \"120gsm 26G\": Qty = undefined, UOM = undefined, Min Qty = 4",
       "sender_id": 7,
       "sender_name": "Consumption - Maalur",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-09-07T07:26:07.032Z"
     },
     {
@@ -550,7 +574,7 @@
       "message": "📑 Draft PO Downloaded: Admin / Owner (Maalur) downloaded Draft PO #PO-010/2026 (Supplier: Ananth Technodes, Value: ₹1,04,485.5)",
       "validity": "1week",
       "expires_at": "2026-09-14T07:58:02.973Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-09-07T07:58:02.944Z"
     },
     {
@@ -568,7 +592,7 @@
       "message": "📑 Draft PO Downloaded: Admin / Owner (Maalur) downloaded Draft PO #PO-010/2026 (Supplier: Ananth Technodes, Value: ₹1,04,485.5)",
       "validity": "1week",
       "expires_at": "2026-09-14T07:58:02.973Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-09-07T07:58:02.944Z"
     },
     {
@@ -586,7 +610,7 @@
       "message": "📑 Draft PO Downloaded: Admin / Owner (Maalur) downloaded Draft PO #PO-010/2026 (Supplier: Ananth Technodes, Value: ₹1,04,485.5)",
       "validity": "1week",
       "expires_at": "2026-09-14T07:58:47.818Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-09-07T07:58:47.818Z"
     },
     {
@@ -604,7 +628,7 @@
       "message": "📑 Draft PO Downloaded: Admin / Owner (Maalur) downloaded Draft PO #PO-010/2026 (Supplier: Ananth Technodes, Value: ₹1,04,485.5)",
       "validity": "1week",
       "expires_at": "2026-09-14T07:58:47.818Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-09-07T07:58:47.818Z"
     },
     {
@@ -622,6 +646,212 @@
       "message": "✅ Approved: PO #PO-011/2026 (Weld Phile Technology) has been approved by Admin",
       "is_read": 1,
       "created_at": "2026-09-07T08:35:41.851Z"
+    },
+    {
+      "id": 271,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "⚠️ Location Edit Request: Planning requested permission to edit location \"2-FLR\" for Job #CD-KNND-26-007 (MAALUR)",
+      "project_id": 13,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:38:41.972Z"
+    },
+    {
+      "id": 272,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "⚠️ Location Edit Request: Planning requested permission to edit location \"2-FLR\" for Job #CD-KNND-26-007 (MAALUR)",
+      "project_id": 13,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:38:41.977Z"
+    },
+    {
+      "id": 273,
+      "role": "maalur",
+      "branch": "⚠️ Location Edit Request: Planning requested permission to edit location \"2-FLR\" for Job #CD-KNND-26-007 (MAALUR)",
+      "type": 13,
+      "is_read": 0,
+      "created_at": "2026-09-08T05:38:41.979Z"
+    },
+    {
+      "id": 274,
+      "role": "planning",
+      "branch": "maalur",
+      "type": "review",
+      "message": "🔓 Location \"2-FLR\" for Job #CD-KNND-26-007 has been unlocked for 48h by Accounts - Maalur",
+      "project_id": 13,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:38:41.993Z"
+    },
+    {
+      "id": 275,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "🔓 Location \"2-FLR\" for Job #CD-KNND-26-007 unlocked by Accounts - Maalur",
+      "project_id": 13,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:38:41.995Z"
+    },
+    {
+      "id": 276,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "🔓 Location \"2-FLR\" for Job #CD-KNND-26-007 unlocked by Accounts - Maalur",
+      "project_id": 13,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:38:41.998Z"
+    },
+    {
+      "id": 277,
+      "role": "planning",
+      "branch": "maalur",
+      "type": "review",
+      "message": "🔓 Location \"Ground Floor\" for Job #CD-KNND-26-001 has been unlocked for 48h by Manager - Maalur",
+      "project_id": 8,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:43:31.195Z"
+    },
+    {
+      "id": 278,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "🔓 Location \"Ground Floor\" for Job #CD-KNND-26-001 unlocked by Manager - Maalur",
+      "project_id": 8,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:43:31.206Z"
+    },
+    {
+      "id": 279,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "🔓 Location \"Ground Floor\" for Job #CD-KNND-26-001 unlocked by Manager - Maalur",
+      "project_id": 8,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:43:31.214Z"
+    },
+    {
+      "id": 280,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "⚠️ Location Edit Request: Planning requested permission to edit location \"Ground Floor\" for Job #CD-KNND-26-003 (MAALUR)",
+      "project_id": 7,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:44:34.476Z"
+    },
+    {
+      "id": 281,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "⚠️ Location Edit Request: Planning requested permission to edit location \"Ground Floor\" for Job #CD-KNND-26-003 (MAALUR)",
+      "project_id": 7,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:44:34.481Z"
+    },
+    {
+      "id": 282,
+      "role": "maalur",
+      "branch": "⚠️ Location Edit Request: Planning requested permission to edit location \"Ground Floor\" for Job #CD-KNND-26-003 (MAALUR)",
+      "type": 7,
+      "is_read": 0,
+      "created_at": "2026-09-08T05:44:34.487Z"
+    },
+    {
+      "id": 283,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "⚠️ Location Edit Request: Planning requested permission to edit location \"2-FLR\" for Job #CD-KNND-26-007 (MAALUR)",
+      "project_id": 13,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:49:31.396Z"
+    },
+    {
+      "id": 284,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "⚠️ Location Edit Request: Planning requested permission to edit location \"2-FLR\" for Job #CD-KNND-26-007 (MAALUR)",
+      "project_id": 13,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:49:31.402Z"
+    },
+    {
+      "id": 285,
+      "role": "accounts",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "⚠️ Location Edit Request: Planning requested permission to edit location \"2-FLR\" for Job #CD-KNND-26-007 (MAALUR)",
+      "project_id": 13,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:49:31.410Z"
+    },
+    {
+      "id": 286,
+      "role": "planning",
+      "branch": "maalur",
+      "type": "review",
+      "message": "🔓 Location \"2-FLR\" for Job #CD-KNND-26-007 has been unlocked for 48h by Accounts - Maalur",
+      "project_id": 13,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:49:31.442Z"
+    },
+    {
+      "id": 287,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "🔓 Location \"2-FLR\" for Job #CD-KNND-26-007 unlocked by Accounts - Maalur",
+      "project_id": 13,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:49:31.448Z"
+    },
+    {
+      "id": 288,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "🔓 Location \"2-FLR\" for Job #CD-KNND-26-007 unlocked by Accounts - Maalur",
+      "project_id": 13,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:49:31.454Z"
+    },
+    {
+      "id": 289,
+      "role": "planning",
+      "branch": "maalur",
+      "type": "review",
+      "message": "🔓 Location \"Ground Floor\" for Job #CD-KNND-26-003 has been unlocked for 48h by Manager - Maalur",
+      "project_id": 7,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:50:38.114Z"
+    },
+    {
+      "id": 290,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "🔓 Location \"Ground Floor\" for Job #CD-KNND-26-003 unlocked by Manager - Maalur",
+      "project_id": 7,
+      "is_read": 1,
+      "created_at": "2026-09-08T05:50:38.150Z"
+    },
+    {
+      "id": 291,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "🔓 Location \"Ground Floor\" for Job #CD-KNND-26-003 unlocked by Manager - Maalur",
+      "project_id": 7,
+      "is_read": 0,
+      "created_at": "2026-09-08T05:50:38.170Z"
     }
   ],
   "power_grants": [
@@ -645,7 +875,7 @@
   "autoInc": {
     "users": 17,
     "projects": 14,
-    "notifications": 271,
+    "notifications": 292,
     "power_grants": 27,
     "purchase_igr": 6,
     "purchase_bpr": 1,

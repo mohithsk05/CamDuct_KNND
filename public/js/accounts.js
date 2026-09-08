@@ -1,5 +1,5 @@
 /**
- * accounts.js — Accounts Department Logic & Tab Management
+ * accounts.js — Accounts Department Logic, Tab Management & Planning Requests
  */
 
 let currentUser = null;
@@ -30,7 +30,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   setupUI();
+  setupNotifications();
   setupTabHandlers();
+  setupPlanningRequests();
+  checkPlanningRequests();
 });
 
 function setupUI() {
@@ -149,5 +152,151 @@ function switchSubTab(subtab) {
   if (monthFilterSelect) {
     const key = `${activeMainTab}_${activeSubTab}`;
     monthFilterSelect.value = tabMonthFilters[key] || 'all';
+  }
+}
+
+// ─── Planning Requests Handling ─────────────────────────────────────────────
+
+function setupPlanningRequests() {
+  const reqBtn = document.getElementById('planning-requests-btn');
+  const modal = document.getElementById('planning-requests-modal');
+  const closeBtn = document.getElementById('close-planning-requests-modal');
+  const footerCloseBtn = document.getElementById('planning-requests-close-btn');
+
+  if (reqBtn && modal) {
+    reqBtn.addEventListener('click', () => {
+      openPlanningRequestsModal();
+    });
+  }
+
+  const closeModal = () => {
+    if (modal) modal.classList.add('hidden');
+  };
+
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  if (footerCloseBtn) footerCloseBtn.addEventListener('click', closeModal);
+
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+  }
+}
+
+async function checkPlanningRequests() {
+  try {
+    const res = await apiFetch(`/planning/location-edit-requests?branch=${currentBranch}`);
+    if (res && res.ok) {
+      const requests = await res.json();
+      updatePlanningBadge(requests.length);
+    }
+  } catch (err) {
+    console.error('Error checking planning requests:', err);
+  }
+}
+
+function updatePlanningBadge(count) {
+  const badge = document.getElementById('planning-req-badge');
+  if (badge) {
+    if (count > 0) {
+      badge.textContent = count;
+      badge.style.display = 'inline-block';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+}
+
+async function openPlanningRequestsModal() {
+  const modal = document.getElementById('planning-requests-modal');
+  if (modal) modal.classList.remove('hidden');
+  await loadPlanningRequests();
+}
+
+async function loadPlanningRequests() {
+  const tbody = document.getElementById('planning-requests-tbody');
+  const emptyState = document.getElementById('planning-requests-empty');
+  const tableWrapper = document.getElementById('planning-requests-table-wrapper');
+  const countLabel = document.getElementById('planning-requests-count-label');
+
+  if (tbody) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#64748b;">Loading planning requests...</td></tr>`;
+  }
+
+  try {
+    const res = await apiFetch(`/planning/location-edit-requests?branch=${currentBranch}`);
+    if (!res || !res.ok) {
+      if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#ef4444;">Failed to load planning requests</td></tr>`;
+      return;
+    }
+
+    const requests = await res.json();
+    updatePlanningBadge(requests.length);
+
+    if (countLabel) {
+      countLabel.textContent = `${requests.length} pending request${requests.length === 1 ? '' : 's'}`;
+    }
+
+    if (!requests || requests.length === 0) {
+      if (tableWrapper) tableWrapper.classList.add('hidden');
+      if (emptyState) emptyState.classList.remove('hidden');
+      return;
+    }
+
+    if (tableWrapper) tableWrapper.classList.remove('hidden');
+    if (emptyState) emptyState.classList.add('hidden');
+
+    if (tbody) {
+      tbody.innerHTML = requests.map((req, idx) => `
+        <tr style="border-bottom: 1px solid #e2e8f0; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+          <td style="padding: 12px 14px; font-weight: 700; color: #475569;">${idx + 1}</td>
+          <td style="padding: 12px 14px; font-family: monospace; font-weight: 700; color: var(--accent, #2563eb);">#${escapeHtml(req.job_no)}</td>
+          <td style="padding: 12px 14px; font-weight: 600;">🏢 ${escapeHtml(req.customer_name)}</td>
+          <td style="padding: 12px 14px; color: #64748b;">📅 ${new Date(req.created_at).toLocaleDateString('en-IN')}</td>
+          <td style="padding: 12px 14px;"><span class="badge" style="background:#e0e7ff; color:#4338ca; font-weight:700; text-transform:uppercase; font-size:0.75rem; padding:3px 8px; border-radius:4px;">${escapeHtml((req.branch || '').toUpperCase())}</span></td>
+          <td style="padding: 12px 14px; color: #334155;">📁 ${escapeHtml(req.project_name || '—')}<br><small style="color:#64748b;">📍 ${escapeHtml(req.place || '—')}</small></td>
+          <td style="padding: 12px 14px; font-weight: 600; color: #0f172a;">📍 ${escapeHtml(req.location || 'Location')}</td>
+          <td style="padding: 12px 14px; text-align: center;">
+            <button class="btn btn-outline btn-sm unlock-loc-btn" data-id="${req.id}" data-job="${req.job_no}" data-loc="${escapeHtml(req.location || 'Location')}"
+              style="color:#047857; border-color:#6ee7b7; background:#ecfdf5; font-weight:700; padding:5px 12px; border-radius:6px; cursor:pointer;">
+              🔓 Unlock
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      // Wire unlock button click handlers
+      tbody.querySelectorAll('.unlock-loc-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const id = btn.getAttribute('data-id');
+          const job = btn.getAttribute('data-job');
+          const loc = btn.getAttribute('data-loc');
+          if (!confirm(`Unlock location "${loc}" for Job #${job} (grants 48h editing)?`)) return;
+
+          btn.disabled = true;
+          btn.textContent = 'Unlocking...';
+
+          try {
+            const res = await apiFetch(`/planning/projects/${id}/unlock-location`, { method: 'POST' });
+            if (res && res.ok) {
+              showToast(`🔓 Location "${loc}" unlocked for 48 hours`, 'success');
+              await loadPlanningRequests();
+            } else {
+              showToast('Failed to unlock location', 'error');
+              btn.disabled = false;
+              btn.textContent = '🔓 Unlock';
+            }
+          } catch (err) {
+            console.error('Unlock error:', err);
+            showToast('Error unlocking location', 'error');
+            btn.disabled = false;
+            btn.textContent = '🔓 Unlock';
+          }
+        });
+      });
+    }
+  } catch (err) {
+    console.error('Error loading planning requests:', err);
+    if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#ef4444;">Error loading planning requests</td></tr>`;
   }
 }

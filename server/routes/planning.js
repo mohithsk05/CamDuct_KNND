@@ -38,6 +38,21 @@ function notifyAdminAndManagers(projectId, branch, message) {
   db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('manager', ?, 'planning', ?, ?)`).run(branch, message, projectId);
 }
 
+// ─── Location Lock Helper ─────────────────────────────────────────────────
+const LOCK_DURATION_MS = 48 * 60 * 60 * 1000; // 48 hours in milliseconds
+
+function isLocationLocked(project) {
+  if (!project || !project.created_at) return false;
+  
+  // Determine the reference time: either the unlock timestamp (if previously unlocked) or the created_at
+  const refTime = project.location_unlocked_at
+    ? new Date(project.location_unlocked_at).getTime()
+    : new Date(project.created_at).getTime();
+  
+  const elapsed = Date.now() - refTime;
+  return elapsed >= LOCK_DURATION_MS;
+}
+
 // ─── Routes ──────────────────────────────────────────────────────────────
 
 // GET /api/planning/next-job-no — Generate next sequence or reuse existing job number
@@ -228,6 +243,11 @@ router.patch('/projects/:id/po', auth, (req, res) => {
   const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id);
   if (!project) return res.status(404).json({ error: 'Project not found' });
 
+  // Location lock enforcement (planning only — admin/manager bypass)
+  if (isLocationLocked(project) && req.user.role === 'planning') {
+    return res.status(403).json({ error: 'Location is locked (48-hour edit window expired). Request unlock to edit.' });
+  }
+
   const { po_items } = req.body;
   if (!po_items) return res.status(400).json({ error: 'po_items are required' });
 
@@ -260,17 +280,14 @@ router.patch('/projects/:id/quantities', auth, upload.fields([
     return res.status(400).json({ error: 'Project must be approved before setting quantities' });
   }
 
+  // Location-level lock enforcement (planning only — admin/manager bypass)
+  if (isLocationLocked(project) && req.user.role === 'planning') {
+    return res.status(403).json({ error: 'Location is locked (48-hour edit window expired). Request unlock to edit.' });
+  }
+
   const billing_items_raw = req.body.billing_items;
   const insulation_items_raw = req.body.insulation_items;
   const conversion_status = req.body.conversion_status;
-
-  // Edit locking validation
-  if (billing_items_raw !== undefined && project.billing_items && project.billing_items !== '[]') {
-    return res.status(403).json({ error: 'Billing quantities are locked. Click "Request Edit" to modify.' });
-  }
-  if (insulation_items_raw !== undefined && project.insulation_items && project.insulation_items !== '[]') {
-    return res.status(403).json({ error: 'Insulation quantities are locked. Click "Request Edit" to modify.' });
-  }
 
   if (billing_items_raw !== undefined || conversion_status !== undefined) {
     let billing_items = [];
@@ -344,49 +361,84 @@ router.patch('/projects/:id/quantities', auth, upload.fields([
   res.json({ success: true, project: updated });
 });
 
-// POST /api/planning/projects/:id/request-edit — Request edit permission from Admin
-router.post('/projects/:id/request-edit', auth, (req, res) => {
-  const { field } = req.body; // 'billing' or 'insulation' or 'all'
+// POST /api/planning/projects/:id/request-location-edit — Planning requests location unlock
+router.post('/projects/:id/request-location-edit', auth, (req, res) => {
   const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id);
   if (!project) return res.status(404).json({ error: 'Project not found' });
 
-  const msg = `⚠️ Edit Request: Planning requested permission to edit ${field || 'quantity'} for Job #${project.job_no} (${(project.branch || '').toUpperCase()})`;
+  const msg = `⚠️ Location Edit Request: Planning requested permission to edit location "${project.location || 'Location'}" for Job #${project.job_no} (${(project.branch || '').toUpperCase()})`;
+  // Notify Admin
   db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('admin', NULL, 'planning', ?, ?)`).run(msg, project.id);
+  // Notify branch Manager
   db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('manager', ?, 'planning', ?, ?)`).run(project.branch, msg, project.id);
+  // Notify branch Accounts
+  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('accounts', ?, 'planning', ?, ?)`).run(project.branch, msg, project.id);
 
-  if (field === 'billing') {
-    db.prepare(`UPDATE projects SET billing_edit_requested = 1 WHERE id = ?`).run(project.id);
-  } else if (field === 'insulation') {
-    db.prepare(`UPDATE projects SET insulation_edit_requested = 1 WHERE id = ?`).run(project.id);
-  }
+  db.prepare(`UPDATE projects SET location_edit_requested = 1 WHERE id = ?`).run(project.id);
 
-  res.json({ success: true, message: 'Edit request sent to Admin' });
+  res.json({ success: true, message: 'Location edit request sent to Admin, Manager & Accounts' });
 });
 
-// POST /api/planning/projects/:id/unlock-edit — Admin unlocks quantity edit
-router.post('/projects/:id/unlock-edit', auth, (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin only' });
-  const { field } = req.body;
+// POST /api/planning/projects/:id/unlock-location — Admin/Manager/Accounts unlocks location edit (grants 48h)
+router.post('/projects/:id/unlock-location', auth, (req, res) => {
+  if (!['admin', 'manager', 'accounts'].includes(req.user.role)) {
+    return res.status(403).json({ error: 'Only Admin, Manager, or Accounts can unlock location edit' });
+  }
   const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id);
   if (!project) return res.status(404).json({ error: 'Project not found' });
 
-  if (field === 'billing') {
-    db.prepare(`UPDATE projects SET billing_items = NULL, billing_qty = NULL, billing_unit = NULL, billing_rate = NULL, billing_edit_requested = 0, updated_at = datetime('now') WHERE id = ?`).run(project.id);
-  } else if (field === 'insulation') {
-    db.prepare(`UPDATE projects SET insulation_items = NULL, insulation_qty = NULL, insulation_unit = NULL, insulation_rate = NULL, insulation_edit_requested = 0, updated_at = datetime('now') WHERE id = ?`).run(project.id);
-  } else {
-    db.prepare(`UPDATE projects SET billing_items = NULL, billing_qty = NULL, billing_unit = NULL, billing_rate = NULL, billing_edit_requested = 0, insulation_items = NULL, insulation_qty = NULL, insulation_unit = NULL, insulation_rate = NULL, insulation_edit_requested = 0, updated_at = datetime('now') WHERE id = ?`).run(project.id);
-  }
+  const now = new Date().toISOString();
+  db.prepare(`UPDATE projects SET location_edit_requested = 0, location_unlocked_at = ? WHERE id = ?`).run(now, project.id);
 
+  const roleName = req.user.full_name || req.user.role;
   db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('planning', ?, 'review', ?, ?)`).run(
-    project.branch, `🔓 Admin unlocked quantity edit for Job #${project.job_no}`, project.id
+    project.branch, `🔓 Location "${project.location || 'Location'}" for Job #${project.job_no} has been unlocked for 48h by ${roleName}`, project.id
+  );
+  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('admin', NULL, 'planning', ?, ?)`).run(
+    `🔓 Location "${project.location || 'Location'}" for Job #${project.job_no} unlocked by ${roleName}`, project.id
   );
   db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('manager', ?, 'planning', ?, ?)`).run(
-    project.branch, `🔓 Admin unlocked quantity edit for Job #${project.job_no}`, project.id
+    project.branch, `🔓 Location "${project.location || 'Location'}" for Job #${project.job_no} unlocked by ${roleName}`, project.id
   );
 
-  res.json({ success: true, message: 'Quantities unlocked for edit' });
+  res.json({ success: true, message: 'Location unlocked for 48 hours' });
 });
+
+// GET /api/planning/location-edit-requests — Get pending location edit requests (for Accounts)
+router.get('/location-edit-requests', auth, (req, res) => {
+  if (!['admin', 'manager', 'accounts'].includes(req.user.role)) {
+    return res.status(403).json({ error: 'Access denied' });
+  }
+  const userBranch = (req.query.branch || req.user.branch || 'maalur').toLowerCase();
+
+  // Get all projects with location_edit_requested = true, scoped by branch
+  let projects;
+  if (req.user.role === 'admin') {
+    projects = db.data.projects.filter(p => p.location_edit_requested);
+  } else {
+    projects = db.data.projects.filter(p => p.location_edit_requested && (p.branch || '').toLowerCase() === userBranch);
+  }
+
+  const result = projects.map(p => {
+    const sub = db.data.users.find(u => u.id == p.submitted_by);
+    return {
+      id: p.id,
+      job_no: p.job_no,
+      customer_name: p.customer_name,
+      project_name: p.project_name,
+      place: p.place,
+      location: p.location,
+      zone: p.zone,
+      branch: p.branch,
+      created_at: p.created_at,
+      submitted_by_name: sub ? sub.full_name : null
+    };
+  });
+
+  res.json(result);
+});
+
+
 
 // GET /api/planning/download/:id — Download project details
 router.get('/download/:id', auth, (req, res) => {
