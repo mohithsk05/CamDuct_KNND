@@ -217,7 +217,13 @@ router.post('/igr', auth, (req, res) => {
 
     const parsedItems = Array.isArray(items) ? items.map(it => ({
       description: it.description ? String(it.description).trim() : '',
-      material_value: parseFloat(it.material_value) || 0
+      qty: (it.qty !== undefined && it.qty !== null && it.qty !== '' && !isNaN(it.qty)) ? (parseFloat(it.qty) || 0) : null,
+      material_value: parseFloat(it.material_value) || 0,
+      taxable_value: parseFloat(it.taxable_value) || (parseFloat(it.material_value) || 0),
+      tax_mode: it.tax_mode ? String(it.tax_mode).trim() : '',
+      igst: parseFloat(it.igst) || 0,
+      cgst: parseFloat(it.cgst) || 0,
+      sgst: parseFloat(it.sgst) || 0
     })) : [];
 
     const computedMatVal = parsedItems.length > 0
@@ -354,7 +360,13 @@ router.put('/igr/:id', auth, (req, res) => {
     if (items !== undefined && Array.isArray(items)) {
       entry.items = items.map(it => ({
         description: it.description ? String(it.description).trim() : '',
-        material_value: parseFloat(it.material_value) || 0
+        qty: (it.qty !== undefined && it.qty !== null && it.qty !== '' && !isNaN(it.qty)) ? (parseFloat(it.qty) || 0) : null,
+        material_value: parseFloat(it.material_value) || 0,
+        taxable_value: parseFloat(it.taxable_value) || (parseFloat(it.material_value) || 0),
+        tax_mode: it.tax_mode ? String(it.tax_mode).trim() : '',
+        igst: parseFloat(it.igst) || 0,
+        cgst: parseFloat(it.cgst) || 0,
+        sgst: parseFloat(it.sgst) || 0
       }));
       entry.description = entry.items.map(x => x.description).filter(Boolean).join(', ');
       entry.material_value = entry.items.reduce((acc, x) => acc + (x.material_value || 0), 0);

@@ -233,6 +233,10 @@ router.post('/entries/:id/unlock', auth, (req, res) => {
       return res.status(404).json({ error: 'Consumption entry not found' });
     }
 
+    if (!entry.edit_requested) {
+      return res.status(400).json({ error: 'Consumption department has not requested unlock for this entry' });
+    }
+
     const now = new Date().toISOString();
     entry.is_unlocked = true;
     entry.unlocked_at = now;

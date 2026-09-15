@@ -2806,7 +2806,7 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
     }
 
     function getUnitForMaterial(matName) {
-      const m = (matName || '').toLowerCase();
+      const m = (matName || '').toLowerCase().trim();
       if (m.includes('gsm')) return 'Sqmt';
       if (m.includes('tape')) return 'Roll';
       if (m.includes('thermal') || m.includes('acou') || m.includes('ss') || m.includes('alu') || m.includes('pir')) return 'Sqmt';
@@ -2817,33 +2817,106 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
       return 'Sqmt';
     }
 
-    function getMaterialFactor(matName) {
-      const m = (matName || '').toLowerCase();
+    function getUnitForMaterial(matName) {
+      if (!matName) return 'Sqmt';
+      const rawMat = matName.toLowerCase().trim();
+      if (rawMat.includes('tape') || rawMat.includes('bubble')) return 'Roll';
+      if (rawMat.includes('gasket') || rawMat.includes('jtr')) return 'Rmt';
+      if (rawMat.includes('cleats') || rawMat.includes('tube') || rawMat.includes('bracket') || rawMat.includes('corner') || rawMat.includes('clamp')) return "No's";
+      if (rawMat.includes('ms') || rawMat.includes('bucket') || rawMat.includes('stretch') || rawMat.includes('rod')) return "Kg's";
+      return 'Sqmt';
+    }
+
+    function getConsumptionFactor(matName) {
+      if (!matName) return 1;
+      const m = matName.toLowerCase().trim();
+
+      // 1. Insulation & Non-metal consumables (Multiplier = 1)
+      if (m.includes('thermal') || m.includes('acou') || m.includes('insu') || 
+          m.includes('superlon') || m.includes('kflex') || m.includes('supreme') || 
+          m.includes('armaflex') || m.includes('aerocell') || m.includes('foil') ||
+          m.includes('gasket') || m.includes('cleats') || m.includes('sealant') ||
+          m.includes('bracket') || m.includes('corner') || m.includes('bubble') ||
+          m.includes('tape') || m.includes('jtr') || m.includes('clamp') ||
+          m.includes('bucket') || m.includes('stretch') || m.includes('ms') || m.includes('rod')) {
+        return 1;
+      }
+
+      // 2. Aluminium
+      if (m.includes('alu') || m.includes('aluminium')) {
+        if (m.includes('0.8')) return 2.2;
+        if (m.includes('1.2')) return 3.3;
+        if (m.includes('1') || m.includes('1.0')) return 2.75;
+        return 2.75;
+      }
+
+      // 3. GI & SS Gauges / Thicknesses (Kg per Sqmt)
+      if (/\b26\s*g\b/i.test(m) || m.includes('26g') || m.includes('26 gauge') || m.includes('0.55') || m.includes('0.50')) return 3.925;
+      if (/\b24\s*g\b/i.test(m) || m.includes('24g') || m.includes('24 gauge') || m.includes('0.63')) return 4.71;
+      if (/\b22\s*g\b/i.test(m) || m.includes('22g') || m.includes('22 gauge') || m.includes('0.80') || m.includes('0.8 mm') || m.includes('0.8mm')) return 6.28;
+      if (/\b20\s*g\b/i.test(m) || m.includes('20g') || m.includes('20 gauge') || m.includes('1.00') || m.includes('1.0 mm') || m.includes('1.0mm')) return 7.85;
+      if (/\b18\s*g\b/i.test(m) || m.includes('18g') || m.includes('18 gauge') || m.includes('1.20') || m.includes('1.2 mm') || m.includes('1.2mm')) return 9.42;
+      if (/\b16\s*g\b/i.test(m) || m.includes('16g') || m.includes('16 gauge') || m.includes('1.60') || m.includes('1.6 mm') || m.includes('1.6mm')) return 11.775;
+
+      // Fallback for simple gauge numbers
       if (m.includes('26')) return 3.925;
       if (m.includes('24')) return 4.71;
       if (m.includes('22')) return 6.28;
       if (m.includes('20')) return 7.85;
       if (m.includes('18')) return 9.42;
       if (m.includes('16')) return 11.775;
-      if (m.includes('0.8mm')) return 2.2;
-      if (m.includes('1.2mm')) return 3.3;
-      if (m.includes('1mm')) return 2.75;
+
       return 1;
     }
 
-    function isNonMetalScrap(matName) {
-      const m = (matName || '').toLowerCase();
-      return m.includes('thermal') || m.includes('acou') || m.includes('ss') ||
-             m.includes('gasket') || m.includes('cleats') || m.includes('sealant') ||
-             m.includes('bracket') || m.includes('corner') || m.includes('bubble');
+    function getScrapKgFactor(matName) {
+      if (!matName) return null;
+      const m = matName.toLowerCase().trim();
+
+      // Insulation and consumables have NO Scrap Kg in production data
+      if (m.includes('thermal') || m.includes('acou') || m.includes('insu') || 
+          m.includes('superlon') || m.includes('kflex') || m.includes('supreme') || 
+          m.includes('armaflex') || m.includes('aerocell') || m.includes('foil') ||
+          m.includes('gasket') || m.includes('cleats') || m.includes('sealant') ||
+          m.includes('bracket') || m.includes('corner') || m.includes('bubble') ||
+          m.includes('tape') || m.includes('jtr') || m.includes('clamp') ||
+          m.includes('bucket') || m.includes('stretch') || m.includes('ms') || m.includes('rod')) {
+        return null;
+      }
+
+      // Aluminium
+      if (m.includes('alu') || m.includes('aluminium')) {
+        if (m.includes('0.8')) return 2.2;
+        if (m.includes('1.2')) return 3.3;
+        if (m.includes('1') || m.includes('1.0')) return 2.75;
+        return 2.75;
+      }
+
+      // GI & SS Gauges
+      if (/\b26\s*g\b/i.test(m) || m.includes('26g') || m.includes('26 gauge') || m.includes('0.55') || m.includes('0.50')) return 3.925;
+      if (/\b24\s*g\b/i.test(m) || m.includes('24g') || m.includes('24 gauge') || m.includes('0.63')) return 4.71;
+      if (/\b22\s*g\b/i.test(m) || m.includes('22g') || m.includes('22 gauge') || m.includes('0.80') || m.includes('0.8 mm') || m.includes('0.8mm')) return 6.28;
+      if (/\b20\s*g\b/i.test(m) || m.includes('20g') || m.includes('20 gauge') || m.includes('1.00') || m.includes('1.0 mm') || m.includes('1.0mm')) return 7.85;
+      if (/\b18\s*g\b/i.test(m) || m.includes('18g') || m.includes('18 gauge') || m.includes('1.20') || m.includes('1.2 mm') || m.includes('1.2mm')) return 9.42;
+      if (/\b16\s*g\b/i.test(m) || m.includes('16g') || m.includes('16 gauge') || m.includes('1.60') || m.includes('1.6 mm') || m.includes('1.6mm')) return 11.775;
+
+      if (m.includes('26')) return 3.925;
+      if (m.includes('24')) return 4.71;
+      if (m.includes('22')) return 6.28;
+      if (m.includes('20')) return 7.85;
+      if (m.includes('18')) return 9.42;
+      if (m.includes('16')) return 11.775;
+
+      return null;
     }
 
     function computeConsumptionValues(data) {
       if (!data) return {};
       const rawMat = (data.raw_material || '').trim();
       const rawMatLower = rawMat.toLowerCase();
-      const units = data.units || getUnitForMaterial(rawMat);
-      const isSqmt = units.toLowerCase() === 'sqmt';
+      let units = (data.units || getUnitForMaterial(rawMat) || 'Sqmt').trim();
+      if (!units) units = 'Sqmt';
+      const isSqmt = (units.toLowerCase() === 'sqmt');
 
       const planning = parseFloat(data.planning_sqmt) || 0;
       const sline = parseFloat(data.sline_rmt) || 0;
@@ -2852,26 +2925,81 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
       const areaFold = parseFloat(data.area_fold) || 0;
       const usedScrKg = parseFloat(data.used_scr_kg) || 0;
 
+      // 1. Feed Qty
       let feedQty = 0;
-      if (data.feed_qty !== undefined && data.feed_qty !== null && data.feed_qty !== '' && !isNaN(data.feed_qty) && (data.sline_rmt === undefined || (sline === 0 && vulcan === 0 && !rawMatLower.includes('gsm')))) {
+      if (sline > 0 || vulcan > 0 || rawMatLower.includes('gsm') || rawMatLower.includes('slit') || rawMatLower.includes('gi') || rawMatLower.includes('sheet') || rawMatLower.includes('coil')) {
+        if (sline > 0 || vulcan > 0) {
+          feedQty = (sline + vulcan) * 1.22;
+        } else if (data.feed_qty !== undefined && data.feed_qty !== null && data.feed_qty !== '' && !isNaN(data.feed_qty) && parseFloat(data.feed_qty) > 0) {
+          feedQty = parseFloat(data.feed_qty) || 0;
+        } else {
+          feedQty = planning;
+        }
+      } else if (data.feed_qty !== undefined && data.feed_qty !== null && data.feed_qty !== '' && !isNaN(data.feed_qty)) {
         feedQty = parseFloat(data.feed_qty) || 0;
-      } else if (rawMatLower.includes('gsm')) {
-        feedQty = (sline + vulcan) * 1.22;
       } else if (rawMatLower.includes('clamp')) {
         feedQty = 0;
       } else {
         feedQty = planning;
       }
 
-      const scrapSqmt = isSqmt ? (feedQty - areaFold) : 0;
-      const foldSqmt = isSqmt ? ((feedQty - billQty) - scrapSqmt) : 0;
-      const factor = getMaterialFactor(rawMat);
-      const consumption = feedQty * factor;
-      const foldKg = foldSqmt * factor;
-      const scrapKg = isNonMetalScrap(rawMat) ? 0 : (scrapSqmt * factor);
-      const scrapPct = (isSqmt && feedQty > 0) ? ((scrapSqmt / feedQty) * 100) : 0;
-      const foldPct = (isSqmt && feedQty > 0) ? ((foldSqmt / feedQty) * 100) : 0;
-      const actScrapKg = scrapKg - usedScrKg;
+      // 2. Scrap Sqmt (Column T in Production Sheet: Feed Qty - Area+Fold)
+      let scrapSqmt = null;
+      if (isSqmt) {
+        if (areaFold > 0) {
+          scrapSqmt = feedQty - areaFold;
+        } else if (data.scrap_sqmt !== undefined && data.scrap_sqmt !== null && data.scrap_sqmt !== '' && !isNaN(data.scrap_sqmt)) {
+          scrapSqmt = parseFloat(data.scrap_sqmt) || 0;
+        } else if (feedQty > 0) {
+          scrapSqmt = feedQty;
+        } else {
+          scrapSqmt = 0;
+        }
+      }
+
+      // 3. Fold Sqmt (Column U in Production Sheet: (Feed Qty - Bill Qty) - Scrap Sqmt = Area+Fold - Bill Qty)
+      let foldSqmt = null;
+      if (isSqmt) {
+        if (areaFold > 0) {
+          foldSqmt = areaFold - billQty;
+        } else {
+          foldSqmt = (feedQty - billQty) - (scrapSqmt !== null ? scrapSqmt : 0);
+        }
+      }
+
+      // 4. Consumption Factor & Value (Column V in Production Sheet: Feed Qty * Conversion Factor)
+      const consFactor = getConsumptionFactor(rawMat);
+      const consumption = (feedQty > 0) ? (feedQty * consFactor) : (feedQty === 0 ? 0 : null);
+
+      // 5. Fold Kg (Column W in Production Sheet: Fold Sqmt * Conversion Factor)
+      let foldKg = null;
+      if (isSqmt && foldSqmt !== null) {
+        foldKg = foldSqmt * consFactor;
+      }
+
+      // 6. Scrap Kg (Column X in Production Sheet: Scrap Sqmt * Scrap Conversion Factor)
+      let scrapKg = null;
+      if (isSqmt && scrapSqmt !== null) {
+        const scrapFactor = getScrapKgFactor(rawMat);
+        if (scrapFactor !== null) {
+          scrapKg = scrapSqmt * scrapFactor;
+        }
+      }
+
+      // 7. Scrap % (Column Y in Production Sheet: (Scrap Sqmt / Feed Qty) * 100)
+      let scrapPct = null;
+      if (isSqmt && feedQty > 0 && scrapSqmt !== null) {
+        scrapPct = (scrapSqmt / feedQty) * 100;
+      }
+
+      // 8. Fold % (Column Z in Production Sheet: (Fold Sqmt / Feed Qty) * 100)
+      let foldPct = null;
+      if (isSqmt && feedQty > 0 && foldSqmt !== null) {
+        foldPct = (foldSqmt / feedQty) * 100;
+      }
+
+      // 9. Act Scrap Kg (Column AB in Production Sheet: Scrap Kg - Used Scr Kg)
+      const actScrapKg = (scrapKg !== null && scrapKg !== undefined) ? (scrapKg - usedScrKg) : null;
 
       return {
         units,
@@ -2935,23 +3063,27 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
         sumPlanning += pSqmt;
         sumSline += sRmt;
         sumVulcan += vRmt;
-        sumFeed += c.feed_qty;
+        sumFeed += c.feed_qty || 0;
         sumBillQty += bSqmt;
         sumAreaFold += af;
         sumFitting += fit;
-        sumScrapSqmt += c.scrap_sqmt;
-        sumFoldSqmt += c.fold_sqmt;
-        sumConsumption += c.consumption;
-        sumFoldKg += c.fold_kg;
-        sumScrapKg += c.scrap_kg;
-        sumUsedScrKg += c.used_scr_kg;
-        sumActScrapKg += c.act_scrap_kg;
+        sumScrapSqmt += c.scrap_sqmt || 0;
+        sumFoldSqmt += c.fold_sqmt || 0;
+        if (c.consumption !== null) sumConsumption += c.consumption;
+        if (c.fold_kg !== null) sumFoldKg += c.fold_kg;
+        if (c.scrap_kg !== null) sumScrapKg += c.scrap_kg;
+        if (c.used_scr_kg !== null) sumUsedScrKg += c.used_scr_kg;
+        if (c.act_scrap_kg !== null) sumActScrapKg += c.act_scrap_kg;
 
         if (c.feed_qty > 0) {
-          sumScrapPct += c.scrap_pct;
-          scrapPctEntries++;
-          sumFoldPct += c.fold_pct;
-          foldPctEntries++;
+          if (c.scrap_pct !== null) {
+            sumScrapPct += c.scrap_pct;
+            scrapPctEntries++;
+          }
+          if (c.fold_pct !== null) {
+            sumFoldPct += c.fold_pct;
+            foldPctEntries++;
+          }
         }
 
         const row = ws1.addRow([
@@ -2975,15 +3107,15 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
           Number(af.toFixed(2)),
           fit,
           e.ratio || '-',
-          Number(c.scrap_sqmt.toFixed(2)),
-          Number(c.fold_sqmt.toFixed(2)),
-          Number(c.consumption.toFixed(2)),
-          Number(c.fold_kg.toFixed(2)),
-          Number(c.scrap_kg.toFixed(2)),
-          Number(c.scrap_pct.toFixed(2)),
-          Number(c.fold_pct.toFixed(2)),
+          c.scrap_sqmt !== null && c.scrap_sqmt !== undefined ? Number(c.scrap_sqmt.toFixed(2)) : '-',
+          c.fold_sqmt !== null && c.fold_sqmt !== undefined ? Number(c.fold_sqmt.toFixed(2)) : '-',
+          c.consumption !== null && c.consumption !== undefined ? Number(c.consumption.toFixed(2)) : '-',
+          c.fold_kg !== null && c.fold_kg !== undefined ? Number(c.fold_kg.toFixed(2)) : '-',
+          c.scrap_kg !== null && c.scrap_kg !== undefined ? Number(c.scrap_kg.toFixed(2)) : '-',
+          c.scrap_pct !== null && c.scrap_pct !== undefined ? Number(c.scrap_pct.toFixed(2)) : '-',
+          c.fold_pct !== null && c.fold_pct !== undefined ? Number(c.fold_pct.toFixed(2)) : '-',
           c.used_scr_kg ? Number(c.used_scr_kg.toFixed(2)) : '-',
-          Number(c.act_scrap_kg.toFixed(2)),
+          c.act_scrap_kg !== null && c.act_scrap_kg !== undefined ? Number(c.act_scrap_kg.toFixed(2)) : '-',
           c.remarks || '-',
           c.coil_number || '-'
         ]);
@@ -3146,7 +3278,7 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
     const slinePct = totalRmt > 0 ? ((sumSline / totalRmt) * 100).toFixed(1) + '%' : '0.0%';
     const vulcanPct = totalRmt > 0 ? ((sumVulcan / totalRmt) * 100).toFixed(1) + '%' : '0.0%';
     const scrapBase = sumBillQty > 0 ? sumBillQty : (sumFeed > 0 ? sumFeed : 1);
-    const scrapPct = ((sumScrap / scrapBase) * 100).toFixed(1) + '%';
+    const scrapPct = ((sumScrapSqmt / scrapBase) * 100).toFixed(1) + '%';
     const lowStockCount = rawMaterials.filter(m => {
       const curQty = parseFloat(m.qty) || 0;
       const minQty = parseFloat(m.min_qty) || 0;
@@ -3160,7 +3292,7 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
       ['Total Material Feed Quantity', Number(sumFeed.toFixed(2)).toLocaleString('en-IN'), 'Units / Kg', '-', 'ACTIVE', 'Gross raw material fed into machines'],
       ['Total Finished Production Output (Bill Qty)', Number(sumBillQty.toFixed(2)).toLocaleString('en-IN'), 'Sqmt', '-', 'ACTIVE', 'Finished manufactured ducting area'],
       ['Total Planned Fabrication Area', Number(sumPlanning.toFixed(2)).toLocaleString('en-IN'), 'Sqmt', '-', 'ACTIVE', 'Initial engineering planned surface area'],
-      ['Total Scrap Generated', Number(sumScrap.toFixed(2)).toLocaleString('en-IN'), 'Sqmt', scrapPct, sumScrap > 0 ? 'MONITORED' : 'OPTIMAL', 'Sheet metal & material offcut loss'],
+      ['Total Scrap Generated', Number(sumScrapSqmt.toFixed(2)).toLocaleString('en-IN'), 'Sqmt', scrapPct, sumScrapSqmt > 0 ? 'MONITORED' : 'OPTIMAL', 'Sheet metal & material offcut loss'],
       ['S-Line Machinery Output', Number(sumSline.toFixed(2)).toLocaleString('en-IN'), 'Run Meters (RMT)', slinePct, 'OPERATIONAL', 'Production output from Straight Line duct machine'],
       ['Vulcan Machinery Output', Number(sumVulcan.toFixed(2)).toLocaleString('en-IN'), 'Run Meters (RMT)', vulcanPct, 'OPERATIONAL', 'Production output from Vulcan plasma machine'],
       ['Total Combined Run Meters', Number(totalRmt.toFixed(2)).toLocaleString('en-IN'), 'Run Meters (RMT)', '100%', 'OPERATIONAL', 'Combined fabrication line run meters'],

@@ -1203,6 +1203,7 @@ function addIGRItemRow(itemData = {}) {
   card.style.cssText = 'background:#ffffff; border:1.5px solid #e2e8f0; border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:10px; box-shadow:0 1px 3px rgba(0,0,0,0.03); position:relative;';
 
   const desc = escapeHtml(itemData.description || '');
+  const qtyVal = (itemData.qty !== undefined && itemData.qty !== null && itemData.qty !== '') ? itemData.qty : '';
   const matVal = (itemData.material_value !== undefined && itemData.material_value !== null && itemData.material_value !== '') ? itemData.material_value : '';
   const taxableVal = (itemData.taxable_value !== undefined && itemData.taxable_value !== null && itemData.taxable_value !== '') ? itemData.taxable_value : (matVal || '');
   const taxMode = itemData.tax_mode || '18_intra';
@@ -1216,10 +1217,14 @@ function addIGRItemRow(itemData = {}) {
       <button type="button" class="btn-remove-igr-row" style="background:#fee2e2; color:#ef4444; border:1px solid #fca5a5; border-radius:6px; padding:2px 8px; font-size:0.75rem; cursor:pointer; font-weight:700; transition:all 0.15s ease;" title="Remove this description">✕ Remove</button>
     </div>
     
-    <div style="display:grid; grid-template-columns: 2fr 1fr; gap:10px;">
+    <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:10px;">
       <div class="form-group" style="margin:0;">
         <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Description *</label>
-        <input class="form-input igr-item-desc" type="text" placeholder="e.g. Supreme 9mm - 528 Sqm" value="${desc}">
+        <input class="form-input igr-item-desc" type="text" placeholder="e.g. Supreme 9mm" value="${desc}">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Qty</label>
+        <input class="form-input igr-item-qty" type="number" step="0.01" placeholder="0.00" value="${qtyVal}">
       </div>
       <div class="form-group" style="margin:0;">
         <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Material Value (₹)</label>
@@ -1277,6 +1282,7 @@ function addIGRItemRow(itemData = {}) {
       calculateIGRForm();
     } else {
       card.querySelector('.igr-item-desc').value = '';
+      if (card.querySelector('.igr-item-qty')) card.querySelector('.igr-item-qty').value = '';
       card.querySelector('.igr-item-mat').value = '';
       card.querySelector('.igr-item-taxable').value = '';
       card.querySelector('.igr-item-igst').value = '';
@@ -1371,6 +1377,8 @@ function getIGRItemsData() {
   const items = [];
   cards.forEach(card => {
     const desc = card.querySelector('.igr-item-desc')?.value.trim() || '';
+    const qtyRaw = card.querySelector('.igr-item-qty')?.value;
+    const qty = (qtyRaw !== undefined && qtyRaw !== null && qtyRaw !== '' && !isNaN(qtyRaw)) ? parseFloat(qtyRaw) : null;
     const matVal = parseFloat(card.querySelector('.igr-item-mat')?.value) || 0;
     const taxableVal = parseFloat(card.querySelector('.igr-item-taxable')?.value) || matVal;
     const taxMode = card.querySelector('.igr-item-tax-mode')?.value || '18_intra';
@@ -1378,9 +1386,10 @@ function getIGRItemsData() {
     const cgst = parseFloat(card.querySelector('.igr-item-cgst')?.value) || 0;
     const sgst = parseFloat(card.querySelector('.igr-item-sgst')?.value) || 0;
 
-    if (desc || matVal > 0) {
+    if (desc || matVal > 0 || (qty !== null && qty > 0)) {
       items.push({
         description: desc,
+        qty: qty !== null && !isNaN(qty) ? qty : null,
         material_value: matVal,
         taxable_value: taxableVal,
         tax_mode: taxMode,
@@ -2498,11 +2507,14 @@ function renderBPRActionsHtml(item) {
 function renderIGRDescriptionsHtml(item) {
   if (Array.isArray(item.items) && item.items.length > 0) {
     if (item.items.length === 1) {
-      return escapeHtml(item.items[0].description || item.description || '—');
+      const it = item.items[0];
+      const qtyStr = (it.qty !== undefined && it.qty !== null && it.qty !== '') ? ` [Qty: ${it.qty}]` : '';
+      return escapeHtml((it.description || item.description || '—') + qtyStr);
     }
     return item.items.map((it, i) => `
       <div style="font-size:0.83rem; margin-bottom:3px; line-height:1.35;">
         <span style="color:#64748b; font-weight:700;">${i + 1}.</span> ${escapeHtml(it.description || '—')} 
+        ${(it.qty !== undefined && it.qty !== null && it.qty !== '') ? `<span style="color:#0284c7; font-weight:600; font-size:0.75rem;">(Qty: ${it.qty})</span>` : ''}
         ${it.material_value ? `<span style="color:var(--accent); font-weight:600; font-size:0.75rem;">(₹${Number(it.material_value).toLocaleString('en-IN', { minimumFractionDigits: 2 })})</span>` : ''}
       </div>
     `).join('');
@@ -2621,6 +2633,7 @@ function openEditIGRModal(id) {
       item.items.forEach(it => {
         addIGRItemRow({
           description: it.description || '',
+          qty: it.qty !== undefined && it.qty !== null ? it.qty : '',
           material_value: it.material_value !== undefined ? it.material_value : '',
           taxable_value: it.taxable_value !== undefined ? it.taxable_value : it.material_value,
           tax_mode: it.tax_mode || item.tax_mode || '18_intra',
@@ -2632,6 +2645,7 @@ function openEditIGRModal(id) {
     } else {
       addIGRItemRow({
         description: item.description || '',
+        qty: item.qty !== undefined && item.qty !== null ? item.qty : '',
         material_value: item.material_value !== undefined ? item.material_value : '',
         taxable_value: item.taxable_value !== undefined ? item.taxable_value : item.material_value,
         tax_mode: item.tax_mode || '18_intra',
