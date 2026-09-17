@@ -149,6 +149,103 @@ function getBranchMaterials(branch) {
   return db.data.purchase_materials[b];
 }
 
+// ─── MATERIAL & INVENTORY STOCK HELPERS ──────────────────────────────────────
+
+function normalizeMatName(str) {
+  if (!str) return '';
+  return String(str).toLowerCase().replace(/[\s\-_.,()'/]/g, '').trim();
+}
+
+function matchMaterial(rawList, queryName) {
+  if (!rawList || !Array.isArray(rawList) || !queryName) return null;
+  const qClean = String(queryName).trim().toLowerCase();
+  const qNorm = normalizeMatName(queryName);
+  if (!qClean) return null;
+
+  // 1. Exact match
+  let target = rawList.find(m => (m.name || '').trim().toLowerCase() === qClean);
+  if (target) return target;
+
+  // 2. Normalized match (ignoring spaces, punctuation)
+  target = rawList.find(m => normalizeMatName(m.name) === qNorm);
+  if (target) return target;
+
+  // 3. Substring inclusion
+  target = rawList.find(m => {
+    const mNorm = normalizeMatName(m.name);
+    return (mNorm.length >= 3 && qNorm.includes(mNorm)) || (qNorm.length >= 3 && mNorm.includes(qNorm));
+  });
+  return target;
+}
+
+function extractPoItems(entry) {
+  if (!entry) return [];
+  if (Array.isArray(entry.items) && entry.items.length > 0) {
+    return entry.items.map(it => ({
+      raw_material: (it.raw_material || it.item_description || it.description || '').trim(),
+      qty: (it.qty !== undefined && it.qty !== null && !isNaN(parseFloat(it.qty))) ? parseFloat(it.qty) : 0
+    })).filter(it => it.raw_material && it.qty > 0);
+  }
+  if (entry.raw_material && entry.raw_material !== '—') {
+    return [{
+      raw_material: String(entry.raw_material).trim(),
+      qty: (entry.qty !== undefined && entry.qty !== null && !isNaN(parseFloat(entry.qty))) ? parseFloat(entry.qty) : 0
+    }].filter(it => it.raw_material && it.qty > 0);
+  }
+  return [];
+}
+
+function extractIgrItems(entry) {
+  if (!entry) return [];
+  if (Array.isArray(entry.items) && entry.items.length > 0) {
+    return entry.items.map(it => ({
+      raw_material: (it.raw_material || it.description || '').trim(),
+      qty: (it.qty !== undefined && it.qty !== null && !isNaN(parseFloat(it.qty))) ? parseFloat(it.qty) : 0
+    })).filter(it => it.raw_material && it.qty > 0);
+  }
+  if (entry.raw_material && entry.raw_material !== '—') {
+    return [{
+      raw_material: String(entry.raw_material).trim(),
+      qty: (entry.qty !== undefined && entry.qty !== null && !isNaN(parseFloat(entry.qty))) ? parseFloat(entry.qty) : 0
+    }].filter(it => it.raw_material && it.qty > 0);
+  }
+  if (entry.description) {
+    return [{
+      raw_material: String(entry.description).trim(),
+      qty: (entry.qty !== undefined && entry.qty !== null && !isNaN(parseFloat(entry.qty))) ? parseFloat(entry.qty) : 0
+    }].filter(it => it.raw_material && it.qty > 0);
+  }
+  return [];
+}
+
+function adjustMaterialStock(branch, items, isAddition = true) {
+  if (!items) return;
+  const itemList = Array.isArray(items) ? items : [items];
+  if (itemList.length === 0) return;
+  const targetBranch = (branch || 'maalur').toLowerCase();
+  ensureDbCollections();
+  const branchData = getBranchMaterials(targetBranch);
+  if (!branchData || !Array.isArray(branchData.raw_materials)) return;
+
+  const rawList = branchData.raw_materials;
+  itemList.forEach(item => {
+    const rawName = (item.raw_material || item.name || '').trim();
+    const qty = parseFloat(item.qty) || 0;
+    if (!rawName || qty <= 0) return;
+
+    const target = matchMaterial(rawList, rawName);
+    if (target) {
+      const current = parseFloat(target.qty) || 0;
+      if (isAddition) {
+        target.qty = (current + qty).toFixed(2);
+      } else {
+        target.qty = Math.max(0, current - qty).toFixed(2);
+      }
+      target.updated_at = new Date().toISOString();
+    }
+  });
+}
+
 // ─── IGR ROUTES ─────────────────────────────────────────────────────────────
 
 // GET /api/purchase/igr?branch=...&month=...
@@ -262,6 +359,7 @@ router.post('/igr', auth, (req, res) => {
     };
 
     db.data.purchase_igr.push(newEntry);
+    adjustMaterialStock(targetBranch, extractIgrItems(newEntry), true);
 
     // Department-specific notifications for Admin and Manager
     const now = new Date().toISOString();
@@ -328,6 +426,9 @@ router.put('/igr/:id', auth, (req, res) => {
       return res.status(403).json({ error: 'Entry is locked (48-hour edit window has expired). Please request edit access from Admin.' });
     }
 
+    const oldItems = extractIgrItems(entry);
+    adjustMaterialStock(entry.branch || 'maalur', oldItems, false);
+
     const {
       date,
       igr_no,
@@ -386,6 +487,9 @@ router.put('/igr/:id', auth, (req, res) => {
     if (invoice_value !== undefined) entry.invoice_value = parseFloat(invoice_value) || 0;
 
     entry.updated_at = new Date().toISOString();
+
+    const newItems = extractIgrItems(entry);
+    adjustMaterialStock(entry.branch || 'maalur', newItems, true);
 
     // Department-specific update notifications for Admin and Manager
     const now = new Date().toISOString();
@@ -657,6 +761,8 @@ router.delete('/igr/:id', auth, (req, res) => {
     }
 
     const deletedEntry = db.data.purchase_igr[idx];
+    const oldItems = extractIgrItems(deletedEntry);
+    adjustMaterialStock(deletedEntry.branch || 'maalur', oldItems, false);
     db.data.purchase_igr.splice(idx, 1);
 
     const notifMsg = `🗑️ IGR Entry Deleted: Purchase Dept (${capitalize(deletedEntry.branch || 'maalur')}) deleted IGR Entry #${deletedEntry.igr_no || deletedEntry.id} (Supplier: ${deletedEntry.supplier_name || 'N/A'})`;
@@ -1368,51 +1474,7 @@ function computeUnitForRawMaterial(rawMaterial) {
   return "NOS";
 }
 
-function extractPoItems(entry) {
-  if (!entry) return [];
-  if (Array.isArray(entry.items) && entry.items.length > 0) {
-    return entry.items.map(it => ({ raw_material: it.raw_material, qty: it.qty }));
-  }
-  if (entry.raw_material && entry.raw_material !== '—') {
-    return [{ raw_material: entry.raw_material, qty: entry.qty }];
-  }
-  return [];
-}
-
-function adjustMaterialStock(branch, items, isAddition = true) {
-  if (!items) return;
-  const itemList = Array.isArray(items) ? items : [items];
-  if (itemList.length === 0) return;
-  const targetBranch = (branch || 'maalur').toLowerCase();
-  ensureDbCollections();
-  const branchData = getBranchMaterials(targetBranch);
-  if (!branchData || !Array.isArray(branchData.raw_materials)) return;
-
-  const rawList = branchData.raw_materials;
-  itemList.forEach(item => {
-    const rawName = (item.raw_material || item.name || '').trim();
-    const qty = parseFloat(item.qty) || 0;
-    if (!rawName || qty <= 0) return;
-
-    let target = rawList.find(m => (m.name || '').trim().toLowerCase() === rawName.toLowerCase());
-    if (!target) {
-      target = rawList.find(m => {
-        const mName = (m.name || '').trim().toLowerCase();
-        return rawName.toLowerCase().includes(mName) || mName.includes(rawName.toLowerCase());
-      });
-    }
-
-    if (target) {
-      const current = parseFloat(target.qty) || 0;
-      if (isAddition) {
-        target.qty = (current + qty).toFixed(2);
-      } else {
-        target.qty = Math.max(0, current - qty).toFixed(2);
-      }
-      target.updated_at = new Date().toISOString();
-    }
-  });
-}
+// Helper function to auto-assign unit based on Raw Material name
 
 // GET /api/purchase/po?branch=...&month=...
 router.get('/po', auth, (req, res) => {
@@ -1556,7 +1618,6 @@ router.post('/po', auth, (req, res) => {
     };
 
     db.data.purchase_po.push(newEntry);
-    adjustMaterialStock(targetBranch, extractPoItems(newEntry), true);
     db.saveData();
 
     res.status(201).json(newEntry);
@@ -1580,9 +1641,6 @@ router.put('/po/:id', auth, (req, res) => {
     if (!isEntryEditable(entry, req.user) && req.user.role !== 'admin') {
       return res.status(403).json({ error: 'Editing window closed (48h limit). Request unlock from admin.' });
     }
-
-    const oldItems = extractPoItems(entry);
-    adjustMaterialStock(entry.branch || 'maalur', oldItems, false);
 
     const {
       date,
@@ -1665,9 +1723,6 @@ router.put('/po/:id', auth, (req, res) => {
     entry.updated_at = new Date().toISOString();
     entry.moderation_status = 'pending'; // reset status to pending on save/update
 
-    const newItems = extractPoItems(entry);
-    adjustMaterialStock(entry.branch || 'maalur', newItems, true);
-
     db.saveData();
     res.json(entry);
   } catch (err) {
@@ -1688,8 +1743,10 @@ router.delete('/po/:id', auth, (req, res) => {
     }
 
     const entry = db.data.purchase_po[idx];
-    const oldItems = extractPoItems(entry);
-    adjustMaterialStock(entry.branch || 'maalur', oldItems, false);
+    entry.updated_at = new Date().toISOString();
+    entry.moderation_status = 'pending'; // reset status to pending on save/update
+
+    db.saveData();
     db.data.purchase_po.splice(idx, 1);
     db.saveData();
     res.json({ message: 'PO entry deleted successfully' });
@@ -1943,7 +2000,70 @@ router.get('/materials', auth, (req, res) => {
         }
       });
     }
-    res.json(branchMaterials);
+
+    // Enrich raw_materials with dynamic PO, IGR and Balance statistics
+    const poList = (db.data.purchase_po || []).filter(item => (item.branch || 'maalur').toLowerCase() === branch);
+    const igrList = (db.data.purchase_igr || []).filter(item => (item.branch || 'maalur').toLowerCase() === branch);
+
+    // Map aggregated PO quantities by material
+    const poQtyMap = {};
+    poList.forEach(entry => {
+      const items = extractPoItems(entry);
+      items.forEach(it => {
+        if (!it.raw_material || !(it.qty > 0)) return;
+        const target = matchMaterial(branchMaterials.raw_materials || [], it.raw_material);
+        const matKey = target ? target.id : it.raw_material.trim().toLowerCase();
+        poQtyMap[matKey] = (poQtyMap[matKey] || 0) + (parseFloat(it.qty) || 0);
+      });
+    });
+
+    // Map aggregated IGR quantities by material
+    const igrQtyMap = {};
+    igrList.forEach(entry => {
+      const items = extractIgrItems(entry);
+      items.forEach(it => {
+        if (!it.raw_material || !(it.qty > 0)) return;
+        const target = matchMaterial(branchMaterials.raw_materials || [], it.raw_material);
+        const matKey = target ? target.id : it.raw_material.trim().toLowerCase();
+        igrQtyMap[matKey] = (igrQtyMap[matKey] || 0) + (parseFloat(it.qty) || 0);
+      });
+    });
+
+    const enrichedRawMaterials = (branchMaterials.raw_materials || []).map(mat => {
+      const matKey = mat.id;
+      const qtyOrdered = poQtyMap[matKey] || 0;
+      const qtyInward = igrQtyMap[matKey] || 0;
+      const qtyYetToArrive = Math.max(0, qtyOrdered - qtyInward);
+      const qtyInstock = parseFloat(mat.qty) || 0;
+      const minQty = (mat.min_qty !== undefined && mat.min_qty !== null && mat.min_qty !== '' && !isNaN(parseFloat(mat.min_qty)))
+        ? parseFloat(mat.min_qty)
+        : 0;
+
+      const isKg = (mat.displayed_unit || mat.purchased_unit || '').toLowerCase().includes('kg');
+      const balanceMTVal = isKg ? (qtyInstock / 1000) : qtyInstock;
+      let isLowStock = false;
+      if (minQty > 0) {
+        isLowStock = (isKg && minQty < 100) ? (balanceMTVal < minQty || qtyInstock < minQty) : (qtyInstock < minQty);
+      } else {
+        isLowStock = (qtyInstock <= 0);
+      }
+
+      return {
+        ...mat,
+        qty: qtyInstock,
+        qty_ordered: parseFloat(qtyOrdered.toFixed(2)),
+        qty_inward: parseFloat(qtyInward.toFixed(2)),
+        qty_yet_to_arrive: parseFloat(qtyYetToArrive.toFixed(2)),
+        qty_instock: parseFloat(qtyInstock.toFixed(2)),
+        min_qty: minQty,
+        is_low_stock: isLowStock
+      };
+    });
+
+    res.json({
+      ...branchMaterials,
+      raw_materials: enrichedRawMaterials
+    });
   } catch (err) {
     console.error('Error fetching materials:', err);
     res.status(500).json({ error: 'Failed to fetch materials: ' + err.message });

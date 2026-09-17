@@ -526,15 +526,6 @@
   ],
   "notifications": [
     {
-      "id": 323,
-      "type": "CONSUMPTION_ENTRY",
-      "title": "New Consumption Entry",
-      "message": "A new consumption entry was added for 120gsm 18G by consume_maalur.",
-      "branch": "maalur",
-      "is_read": 0,
-      "created_at": "2026-09-15T06:35:09.888Z"
-    },
-    {
       "id": 322,
       "sender_id": 7,
       "sender_name": "consume_maalur",
@@ -554,22 +545,6 @@
       "created_at": "2026-09-15T06:35:09.888Z"
     },
     {
-      "id": 321,
-      "sender_id": 2,
-      "sender_name": "Admin / Owner",
-      "target_user_id": null,
-      "target_user_name": "Consumption Dept",
-      "role": "consumption",
-      "dept": "consumption",
-      "branch": "maalur",
-      "type": "consumption_unlocked",
-      "message": "🔓 Entry #8 (CD-KNND-26-003) has been UNLOCKED for 48 hours of editing by Admin.",
-      "validity": "2days",
-      "expires_at": "2026-09-17T04:26:21.307Z",
-      "is_read": 0,
-      "created_at": "2026-09-15T04:26:21.307Z"
-    },
-    {
       "id": 320,
       "sender_id": 7,
       "sender_name": "consume_maalur",
@@ -584,44 +559,6 @@
       "expires_at": "2026-09-22T04:26:08.897Z",
       "is_read": 1,
       "created_at": "2026-09-15T04:26:08.897Z"
-    },
-    {
-      "id": 315,
-      "sender_id": 7,
-      "sender_name": "consume_maalur",
-      "target_user_id": null,
-      "target_user_name": "Purchase Department",
-      "role": "purchase",
-      "dept": "purchase",
-      "branch": "maalur",
-      "type": "LOW_STOCK_ALERT",
-      "material_name": "120gsm 18G",
-      "current_qty": -117.12,
-      "min_qty": 0,
-      "message": "⚠️ Low Stock Alert: Raw Material \"120gsm 18G\" has dropped below minimum threshold (-117.12 Kg's remaining, Min: 0). Please place a purchase order.",
-      "validity": "1week",
-      "expires_at": "2026-09-16T05:19:55.265Z",
-      "is_read": 1,
-      "created_at": "2026-09-09T05:19:55.264Z"
-    },
-    {
-      "id": 313,
-      "sender_id": 7,
-      "sender_name": "consume_maalur",
-      "target_user_id": null,
-      "target_user_name": "Purchase Department",
-      "role": "purchase",
-      "dept": "purchase",
-      "branch": "maalur",
-      "type": "LOW_STOCK_ALERT",
-      "material_name": "120gsm 18G",
-      "current_qty": -43.92,
-      "min_qty": 0,
-      "message": "⚠️ Low Stock Alert: Raw Material \"120gsm 18G\" has dropped below minimum threshold (-43.92 Kg's remaining, Min: 0). Please place a purchase order.",
-      "validity": "1week",
-      "expires_at": "2026-09-16T05:18:28.053Z",
-      "is_read": 1,
-      "created_at": "2026-09-09T05:18:28.053Z"
     }
   ],
   "power_grants": [

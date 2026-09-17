@@ -3165,7 +3165,7 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
     const ws2 = workbook.addWorksheet('Raw Material Balance', { views: [{ showGridLines: true }] });
     const bannerRows2 = new Set();
 
-    function addBanner2(title, colSpan = 7) {
+    function addBanner2(title, colSpan = 10) {
       const row = ws2.addRow([title]);
       row.height = 28;
       bannerRows2.add(row.number);
@@ -3177,10 +3177,10 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
       return row;
     }
 
-    const mTitle = ws2.addRow([`RAW MATERIAL STOCK BALANCE & AUDIT - ${overviewBranch.toUpperCase()} BRANCH`]);
+    const mTitle = ws2.addRow([`RAW MATERIAL STOCK BALANCE & PROCUREMENT AUDIT - ${overviewBranch.toUpperCase()} BRANCH`]);
     mTitle.height = 30;
     bannerRows2.add(mTitle.number);
-    ws2.mergeCells(mTitle.number, 1, mTitle.number, 7);
+    ws2.mergeCells(mTitle.number, 1, mTitle.number, 10);
     mTitle.getCell(1).font = titleFont;
     mTitle.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
 
@@ -3190,15 +3190,19 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
     mSub.getCell(1).font = dateFont;
     ws2.addRow([]);
 
-    addBanner2('RAW MATERIAL INVENTORY & MINIMUM THRESHOLDS', 7);
-    const hdrs2 = ['SL NO', 'RAW MATERIAL NAME', 'CURRENT STOCK', 'MIN THRESHOLD', 'UNIT (UOM)', 'STOCK HEALTH STATUS', 'ACTION / REMARKS'];
+    addBanner2('RAW MATERIAL INVENTORY & PROCUREMENT BALANCE', 10);
+    const hdrs2 = ['SL NO', 'RAW MATERIAL NAME', 'UNIT (UOM)', 'QTY ORDERED (PO)', 'QTY INWARD (IGR)', 'QTY YET TO ARRIVE', 'QTY IN STOCK (BALANCE)', 'MIN THRESHOLD', 'STOCK HEALTH STATUS', 'ACTION / REMARKS'];
     const hRow2 = ws2.addRow(hdrs2);
     styleHdrRow(hRow2);
 
     rawMaterials.forEach((m, idx) => {
-      const curQty = parseFloat(m.qty) || 0;
+      const curQty = (m.qty_instock !== undefined) ? parseFloat(m.qty_instock) : (parseFloat(m.qty) || 0);
       const minQty = parseFloat(m.min_qty) || 0;
       const uom = m.displayed_unit || m.purchased_unit || 'KG';
+      const ordQty = parseFloat(m.qty_ordered) || 0;
+      const inwQty = parseFloat(m.qty_inward) || 0;
+      const yetQty = (m.qty_yet_to_arrive !== undefined) ? parseFloat(m.qty_yet_to_arrive) : Math.max(0, ordQty - inwQty);
+
       const isKg = uom.toLowerCase().includes('kg');
       const balanceMTVal = isKg ? (curQty / 1000) : curQty;
       const compVal = (isKg && minQty < 100) ? balanceMTVal : curQty;
@@ -3210,23 +3214,34 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
       const row = ws2.addRow([
         idx + 1,
         m.name || '-',
+        uom,
+        ordQty,
+        inwQty,
+        yetQty,
         curQty,
         minQty,
-        uom,
         statusText,
         remarks
       ]);
       styleDataRow(row);
 
+      row.getCell(4).alignment = { horizontal: 'right' };
+      row.getCell(5).alignment = { horizontal: 'right' };
+      row.getCell(6).alignment = { horizontal: 'right' };
+      row.getCell(7).alignment = { horizontal: 'right' };
+      row.getCell(8).alignment = { horizontal: 'right' };
+
       if (isLowStock) {
-        row.getCell(6).font = { bold: true, color: { argb: 'FFC00000' } };
-        row.getCell(6).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+        row.getCell(7).font = { bold: true, color: { argb: 'FFC00000' } };
+        row.getCell(9).font = { bold: true, color: { argb: 'FFC00000' } };
+        row.getCell(9).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
       } else {
-        row.getCell(6).font = { bold: true, color: { argb: 'FF276A3C' } };
+        row.getCell(7).font = { bold: true, color: { argb: 'FF276A3C' } };
+        row.getCell(9).font = { bold: true, color: { argb: 'FF276A3C' } };
       }
     });
 
-    for (let c = 1; c <= 7; c++) {
+    for (let c = 1; c <= 10; c++) {
       const col = ws2.getColumn(c);
       let maxLen = 0;
       col.eachCell({ includeEmpty: false }, cell => {
@@ -3235,7 +3250,7 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
           if (valStr.length > maxLen) maxLen = valStr.length;
         }
       });
-      col.width = Math.max(maxLen + 4, 15);
+      col.width = Math.max(maxLen + 4, 14);
     }
 
     // ═══════════════════════════════════════════════════
@@ -4144,80 +4159,98 @@ function renderPowerModalList(targetDept) {
 async function renderBalancePanel(container, role, user) {
   const scopedBranch = (currentBranch || user.branch || 'maalur').toLowerCase();
   const isPurchase = (user && user.role === 'purchase');
-  const tableColspan = isPurchase ? 7 : 6;
+  const isConsumption = (user && user.role === 'consumption');
+  const showOrderReqCol = !isConsumption;
+  const tableColspan = showOrderReqCol ? 9 : 8;
 
   container.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px; flex-wrap:wrap; gap:16px;">
       <div>
-        <h3 style="margin-bottom:3px; color:var(--text-primary);">Raw Materials Balance</h3>
-        <p style="font-size:0.8rem; color:var(--text-second);">${capitalize(scopedBranch)} Branch</p>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:1.6rem;">⚖️</span>
+          <div>
+            <h3 style="margin:0; font-size:1.35rem; color:var(--text-primary); font-weight:800; letter-spacing:-0.01em;">Raw Materials Balance & Procurement Stock</h3>
+            <p style="margin:2px 0 0; font-size:0.84rem; color:var(--text-second); font-weight:500;">
+              ${capitalize(scopedBranch)} Branch • Real-time tracking of PO Orders, Inward Receipts, Consumption & Stock
+            </p>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div style="position:relative;">
+          <input type="text" id="balance-search-input" placeholder="🔍 Search Raw Material..." style="width:230px; padding:7px 12px; font-size:0.83rem; border:1px solid #cbd5e1; border-radius:6px; background:#ffffff; color:#1e293b;" />
+        </div>
+        <button id="export-balance-excel-btn" class="btn btn-outline btn-sm" style="padding:7px 12px; font-size:0.8rem; font-weight:700; color:#0f766e; border-color:#99f6e4; background:#f0fdfa; display:inline-flex; align-items:center; gap:6px; cursor:pointer;" title="Download Excel (.xlsx) Balance Sheet">
+          📥 Export Excel
+        </button>
+        <button id="refresh-balance-btn" class="btn btn-sm" style="padding:7px 12px; font-size:0.8rem; font-weight:600; color:#475569; background:#f8fafc; border:1px solid #cbd5e1; cursor:pointer;" title="Refresh balance data">
+          🔄 Refresh
+        </button>
       </div>
     </div>
+
+    <!-- Data Table -->
     <div class="table-responsive" style="background:#fff; border-radius:8px; border:1px solid var(--border); box-shadow:var(--shadow-sm); overflow-x:auto;">
-      <table class="data-table" style="width:100%; min-width:800px; border-collapse:collapse;">
-        <thead style="background:#f1f5f9; border-bottom:2px solid #e2e8f0;">
+      <table class="data-table" style="width:100%; min-width:960px; border-collapse:collapse;">
+        <thead style="background:#f1f5f9; border-bottom:2px solid #cbd5e1;">
           <tr>
-            <th style="padding:12px; text-align:center; font-weight:700; color:#475569;">Sl</th>
-            <th style="padding:12px; text-align:left; font-weight:700; color:#475569;">Raw Material</th>
-            <th style="padding:12px; text-align:center; font-weight:700; color:#475569;">Unit</th>
-            <th style="padding:12px; text-align:right; font-weight:700; color:#475569;">Qty</th>
-            <th style="padding:12px; text-align:right; font-weight:700; color:#475569;">Balance MT</th>
-            <th style="padding:12px; text-align:right; font-weight:700; color:#475569;">Min Qty</th>
-            ${isPurchase ? '<th style="padding:12px; text-align:center; font-weight:700; color:#475569;">Order Req</th>' : ''}
+            <th style="padding:11px 12px; text-align:center; font-weight:700; color:#334155; width:55px; font-size:0.8rem; text-transform:uppercase;">Sl No</th>
+            <th style="padding:11px 12px; text-align:left; font-weight:700; color:#334155; font-size:0.8rem; text-transform:uppercase;">Raw Material Name</th>
+            <th style="padding:11px 12px; text-align:center; font-weight:700; color:#334155; width:75px; font-size:0.8rem; text-transform:uppercase;">Unit</th>
+            <th style="padding:11px 12px; text-align:right; font-weight:700; color:#1e40af; width:120px; font-size:0.8rem; text-transform:uppercase; background:#eff6ff;">Qty Ordered</th>
+            <th style="padding:11px 12px; text-align:right; font-weight:700; color:#065f46; width:115px; font-size:0.8rem; text-transform:uppercase; background:#ecfdf5;">Qty Inward</th>
+            <th style="padding:11px 12px; text-align:right; font-weight:700; color:#92400e; width:130px; font-size:0.8rem; text-transform:uppercase; background:#fffbeb;">Qty Yet to Arrive</th>
+            <th style="padding:11px 12px; text-align:right; font-weight:700; color:#0f172a; width:130px; font-size:0.8rem; text-transform:uppercase;">Qty In Stock</th>
+            <th style="padding:11px 12px; text-align:right; font-weight:700; color:#334155; width:115px; font-size:0.8rem; text-transform:uppercase;">Min Qty</th>
+            ${showOrderReqCol ? '<th style="padding:11px 12px; text-align:center; font-weight:700; color:#334155; width:130px; font-size:0.8rem; text-transform:uppercase;">Order Req</th>' : ''}
           </tr>
         </thead>
         <tbody id="balance-tbody">
-          <tr><td colspan="${tableColspan}" style="text-align:center; padding:24px;"><span class="spinner"></span> Loading balance...</td></tr>
+          <tr><td colspan="${tableColspan}" style="text-align:center; padding:32px; color:#64748b;"><span class="spinner"></span> Loading balance...</td></tr>
         </tbody>
       </table>
     </div>
   `;
 
-  try {
-    const res = await apiFetch(`/purchase/materials?branch=${scopedBranch}`);
-    if (!res || !res.ok) throw new Error('Failed to load raw materials');
-    let data = await res.json();
-    let materials = data.raw_materials || [];
-    
-    materials.sort((a, b) => parseInt(a.id) - parseInt(b.id));
+  let allMaterials = [];
 
+  function renderTableRows(list) {
     const tbody = document.getElementById('balance-tbody');
-    if (!materials || materials.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="${tableColspan}" style="text-align:center; padding:20px; color:#64748b;">No raw materials found.</td></tr>`;
+    if (!tbody) return;
+
+    if (!list || list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="${tableColspan}" style="text-align:center; padding:28px; color:#64748b; font-size:0.9rem;">No matching raw materials found.</td></tr>`;
       return;
     }
 
-    let html = '';
-    materials.forEach((mat, index) => {
-      const isKg = (mat.displayed_unit || mat.purchased_unit || '').toLowerCase().includes('kg');
-      const qty = parseFloat(mat.qty) || 0;
-      const hasMinQty = mat.min_qty !== undefined && mat.min_qty !== null && mat.min_qty !== '' && !isNaN(parseFloat(mat.min_qty)) && parseFloat(mat.min_qty) > 0;
-      const minQty = hasMinQty ? parseFloat(mat.min_qty) : 0;
-      
-      let balanceMTDisplay = '';
-      let balanceMTVal = 0;
-      if (isKg) {
-        balanceMTVal = qty / 1000;
-        balanceMTDisplay = balanceMTVal.toFixed(2);
-      }
+    const btnStyle = `background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; padding:4px 10px; font-weight:700; font-size:0.75rem; cursor:pointer; border-radius:4px; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(220,38,38,0.1);`;
 
-      const comparisonVal = (isKg && minQty < 100) ? balanceMTVal : qty;
-      const isLowStock = hasMinQty ? (comparisonVal < minQty) : (qty === 0);
-      
-      const btnStyle = `background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; padding:4px 10px; font-weight:700; font-size:0.75rem; cursor:pointer; border-radius:4px; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(220,38,38,0.1);`;
-
-      let orderReqHtml = '';
-      if (isPurchase) {
-        if (isLowStock) {
-          orderReqHtml = `<button type="button" class="btn btn-sm btn-place-order" data-branch="${escapeHtml(scopedBranch)}" data-material="${escapeHtml(mat.name)}" data-unit="${escapeHtml(mat.displayed_unit || mat.purchased_unit || '')}" style="${btnStyle}" title="Place Purchase Order for ${escapeHtml(mat.name)}">🛒 Place Order</button>`;
-        } else {
-          orderReqHtml = `<span style="display:inline-block; font-size:0.75rem; color:#10b981; font-weight:600; padding:2px 8px; background:#ecfdf5; border-radius:4px; border:1px solid #a7f3d0;">✓ In Stock</span>`;
-        }
-      }
-
+    tbody.innerHTML = list.map((mat, index) => {
       const slNo = index + 1;
-      let minQtyInputHtml = `<span style="color:var(--text-primary); font-weight:600;">${minQty || 0}</span>`;
-      
+      const unitStr = mat.displayed_unit || mat.purchased_unit || 'NOS';
+      const qtyOrdered = parseFloat(mat.qty_ordered) || 0;
+      const qtyInward = parseFloat(mat.qty_inward) || 0;
+      const qtyYetToArrive = (mat.qty_yet_to_arrive !== undefined) ? parseFloat(mat.qty_yet_to_arrive) : Math.max(0, qtyOrdered - qtyInward);
+      const qtyInstock = (mat.qty_instock !== undefined) ? parseFloat(mat.qty_instock) : (parseFloat(mat.qty) || 0);
+      const minQty = parseFloat(mat.min_qty) || 0;
+
+      const isKg = (mat.displayed_unit || mat.purchased_unit || '').toLowerCase().includes('kg');
+      const balanceMTVal = isKg ? (qtyInstock / 1000) : qtyInstock;
+      let isLowStock = false;
+      if (minQty > 0) {
+        isLowStock = (isKg && minQty < 100) ? (balanceMTVal < minQty || qtyInstock < minQty) : (qtyInstock < minQty);
+      } else {
+        isLowStock = (qtyInstock <= 0);
+      }
+
+      const orderedDisplay = qtyOrdered > 0 ? qtyOrdered.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '<span style="color:#94a3b8;">0</span>';
+      const inwardDisplay = qtyInward > 0 ? qtyInward.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '<span style="color:#94a3b8;">0</span>';
+      const yetToArriveDisplay = qtyYetToArrive > 0 ? `<strong style="color:#d97706;">${qtyYetToArrive.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>` : '<span style="color:#94a3b8;">0</span>';
+      const instockDisplay = isLowStock
+        ? `<strong style="color:#dc2626; font-size:0.92rem;">${qtyInstock.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>`
+        : `<strong style="color:#16a34a; font-size:0.92rem;">${qtyInstock.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>`;
+
+      let minQtyInputHtml = `<span style="color:#334155; font-weight:600;">${minQty > 0 ? minQty.toLocaleString('en-IN') : '<span style="color:#94a3b8;">0</span>'}</span>`;
       if (user.role === 'consumption') {
         minQtyInputHtml = `
           <div style="display:flex; align-items:center; justify-content:flex-end; gap:6px;">
@@ -4227,22 +4260,37 @@ async function renderBalancePanel(container, role, user) {
         `;
       }
 
-      html += `
-        <tr style="border-bottom:1px solid #e2e8f0; ${index % 2 === 0 ? 'background:#fafaf9;' : 'background:#ffffff;'}">
-          <td style="padding:10px; text-align:center; font-size:0.85rem; color:#64748b;">${slNo}</td>
-          <td style="padding:10px; font-size:0.85rem; font-weight:600; color:#334155;">${escapeHtml(mat.name)}</td>
-          <td style="padding:10px; text-align:center; font-size:0.8rem; color:#64748b;">${escapeHtml(mat.displayed_unit || mat.purchased_unit || '')}</td>
-          <td style="padding:10px; text-align:right; font-size:0.85rem; font-weight:600; color:#334155;">${qty.toLocaleString('en-IN')}</td>
-          <td style="padding:10px; text-align:right; font-size:0.85rem; font-weight:600; color:#334155;">${balanceMTDisplay}</td>
-          <td style="padding:10px; text-align:right;">${minQtyInputHtml}</td>
-          ${isPurchase ? `<td style="padding:10px; text-align:center;">${orderReqHtml}</td>` : ''}
+      let orderReqHtml = '';
+      if (isPurchase) {
+        if (isLowStock) {
+          orderReqHtml = `<button type="button" class="btn btn-sm btn-place-order" data-branch="${escapeHtml(scopedBranch)}" data-material="${escapeHtml(mat.name)}" data-unit="${escapeHtml(unitStr)}" style="${btnStyle}" title="Place Purchase Order for ${escapeHtml(mat.name)}">🛒 Place Order</button>`;
+        } else {
+          orderReqHtml = `<span style="display:inline-block; font-size:0.75rem; color:#10b981; font-weight:600; padding:2px 8px; background:#ecfdf5; border-radius:4px; border:1px solid #a7f3d0;">✓ In Stock</span>`;
+        }
+      } else {
+        if (isLowStock) {
+          orderReqHtml = `<span style="display:inline-block; font-size:0.75rem; color:#dc2626; font-weight:700; padding:2px 8px; background:#fef2f2; border-radius:4px; border:1px solid #fecaca;">⚠️ Low Stock</span>`;
+        } else {
+          orderReqHtml = `<span style="display:inline-block; font-size:0.75rem; color:#10b981; font-weight:600; padding:2px 8px; background:#ecfdf5; border-radius:4px; border:1px solid #a7f3d0;">✓ Healthy</span>`;
+        }
+      }
+
+      return `
+        <tr style="border-bottom:1px solid #e2e8f0; ${index % 2 === 0 ? 'background:#fcfcfd;' : 'background:#ffffff;'}; ${isLowStock ? 'border-left:3px solid #ef4444;' : ''}">
+          <td style="padding:10px 12px; text-align:center; font-size:0.83rem; color:#64748b; font-weight:600;">${slNo}</td>
+          <td style="padding:10px 12px; font-size:0.85rem; font-weight:700; color:#1e293b;">${escapeHtml(mat.name)}</td>
+          <td style="padding:10px 12px; text-align:center; font-size:0.8rem; color:#64748b; font-weight:600;">${escapeHtml(unitStr)}</td>
+          <td style="padding:10px 12px; text-align:right; font-size:0.85rem; color:#1e40af; font-weight:600; background:#f8fbff;">${orderedDisplay}</td>
+          <td style="padding:10px 12px; text-align:right; font-size:0.85rem; color:#065f46; font-weight:600; background:#f7fefb;">${inwardDisplay}</td>
+          <td style="padding:10px 12px; text-align:right; font-size:0.85rem; background:#fffdf5;">${yetToArriveDisplay}</td>
+          <td style="padding:10px 12px; text-align:right; font-size:0.85rem;">${instockDisplay}</td>
+          <td style="padding:10px 12px; text-align:right;">${minQtyInputHtml}</td>
+          ${showOrderReqCol ? `<td style="padding:10px 12px; text-align:center;">${orderReqHtml}</td>` : ''}
         </tr>
       `;
-    });
+    }).join('');
 
-    tbody.innerHTML = html;
-
-    // Attach Place Order event listeners safely
+    // Reattach event listeners
     if (isPurchase) {
       tbody.querySelectorAll('.btn-place-order').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -4256,13 +4304,13 @@ async function renderBalancePanel(container, role, user) {
     }
 
     if (user.role === 'consumption') {
-      document.querySelectorAll('.update-minqty-btn').forEach(btn => {
+      tbody.querySelectorAll('.update-minqty-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           const id = e.target.getAttribute('data-id');
           const input = document.getElementById(`minqty-${id}`);
           if (!input) return;
           const newMinQty = parseFloat(input.value) || 0;
-          
+
           btn.textContent = '...';
           btn.disabled = true;
 
@@ -4277,7 +4325,7 @@ async function renderBalancePanel(container, role, user) {
               const err = upRes ? await upRes.json().catch(()=>({})) : {};
               throw new Error(err.error || 'Failed to update Min Qty');
             }
-            
+
             showToast('Min Qty updated successfully', 'success');
             renderBalancePanel(container, role, user);
           } catch (err) {
@@ -4288,8 +4336,147 @@ async function renderBalancePanel(container, role, user) {
         });
       });
     }
+  }
+
+  try {
+    const res = await apiFetch(`/purchase/materials?branch=${scopedBranch}`);
+    if (!res || !res.ok) throw new Error('Failed to load raw materials');
+    let data = await res.json();
+    allMaterials = data.raw_materials || [];
+    
+    allMaterials.sort((a, b) => parseInt(a.id) - parseInt(b.id));
+
+    renderTableRows(allMaterials);
+
+    const searchInput = document.getElementById('balance-search-input');
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        const q = e.target.value.toLowerCase().trim();
+        const filtered = q
+          ? allMaterials.filter(m => (m.name || '').toLowerCase().includes(q))
+          : allMaterials;
+        renderTableRows(filtered);
+      });
+    }
+
+    const refreshBtn = document.getElementById('refresh-balance-btn');
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', () => {
+        renderBalancePanel(container, role, user);
+      });
+    }
+
+    const exportBtn = document.getElementById('export-balance-excel-btn');
+    if (exportBtn) {
+      exportBtn.addEventListener('click', () => {
+        exportBalanceTableToExcel(allMaterials, scopedBranch);
+      });
+    }
+
   } catch (err) {
-    container.innerHTML = `<div style="padding:20px; color:#ef4444; font-weight:600;">${err.message}</div>`;
+    container.innerHTML = `<div style="padding:20px; color:#ef4444; font-weight:600;">Failed to load balance: ${err.message}</div>`;
+  }
+}
+
+async function exportBalanceTableToExcel(materials, branch) {
+  try {
+    if (typeof ExcelJS === 'undefined') {
+      showToast('Excel exporter library not ready, please try again in a moment', 'info');
+      return;
+    }
+    const workbook = new ExcelJS.Workbook();
+    const ws = workbook.addWorksheet('Raw Material Balance', { views: [{ showGridLines: true }] });
+
+    const titleRow = ws.addRow([`RAW MATERIAL BALANCE & PROCUREMENT STOCK - ${branch.toUpperCase()} BRANCH`]);
+    titleRow.height = 28;
+    ws.mergeCells(1, 1, 1, 9);
+    titleRow.getCell(1).font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+    titleRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    titleRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+    const subRow = ws.addRow([`Generated on: ${new Date().toLocaleString('en-IN')}`]);
+    subRow.height = 18;
+    ws.mergeCells(2, 1, 2, 9);
+    subRow.getCell(1).font = { italic: true, size: 9, color: { argb: 'FF64748B' } };
+    subRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.addRow([]);
+
+    const headers = ['SL NO', 'RAW MATERIAL NAME', 'UNIT', 'QTY ORDERED (PO)', 'QTY INWARD (IGR)', 'QTY YET TO ARRIVE', 'QTY IN STOCK (BALANCE)', 'MIN QTY', 'STATUS'];
+    const hRow = ws.addRow(headers);
+    hRow.height = 24;
+    hRow.eachCell(cell => {
+      cell.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF334155' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'medium' }, right: { style: 'thin' } };
+    });
+
+    materials.forEach((m, idx) => {
+      const uom = m.displayed_unit || m.purchased_unit || 'NOS';
+      const ord = parseFloat(m.qty_ordered) || 0;
+      const inw = parseFloat(m.qty_inward) || 0;
+      const pen = (m.qty_yet_to_arrive !== undefined) ? parseFloat(m.qty_yet_to_arrive) : Math.max(0, ord - inw);
+      const stk = (m.qty_instock !== undefined) ? parseFloat(m.qty_instock) : (parseFloat(m.qty) || 0);
+      const min = parseFloat(m.min_qty) || 0;
+      const status = m.is_low_stock ? 'LOW STOCK' : 'HEALTHY';
+
+      const row = ws.addRow([
+        idx + 1,
+        m.name || '—',
+        uom,
+        ord,
+        inw,
+        pen,
+        stk,
+        min,
+        status
+      ]);
+      row.height = 20;
+      row.getCell(1).alignment = { horizontal: 'center' };
+      row.getCell(2).alignment = { horizontal: 'left' };
+      row.getCell(3).alignment = { horizontal: 'center' };
+      row.getCell(4).alignment = { horizontal: 'right' };
+      row.getCell(5).alignment = { horizontal: 'right' };
+      row.getCell(6).alignment = { horizontal: 'right' };
+      row.getCell(7).alignment = { horizontal: 'right' };
+      row.getCell(8).alignment = { horizontal: 'right' };
+      row.getCell(9).alignment = { horizontal: 'center' };
+
+      if (m.is_low_stock) {
+        row.getCell(7).font = { bold: true, color: { argb: 'FFDC2626' } };
+        row.getCell(9).font = { bold: true, color: { argb: 'FFDC2626' } };
+        row.getCell(9).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+      } else {
+        row.getCell(7).font = { bold: true, color: { argb: 'FF16A34A' } };
+        row.getCell(9).font = { bold: true, color: { argb: 'FF16A34A' } };
+        row.getCell(9).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+      }
+    });
+
+    for (let c = 1; c <= 9; c++) {
+      const col = ws.getColumn(c);
+      let maxLen = 0;
+      col.eachCell({ includeEmpty: false }, cell => {
+        const valStr = cell.value ? cell.value.toString() : '';
+        if (valStr.length > maxLen) maxLen = valStr.length;
+      });
+      col.width = Math.max(maxLen + 4, 13);
+    }
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Raw_Material_Balance_${branch}_${new Date().toISOString().split('T')[0]}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Balance Excel exported successfully', 'success');
+  } catch (err) {
+    console.error('Failed to export balance table:', err);
+    showToast('Failed to export Balance table: ' + err.message, 'error');
   }
 }
 
