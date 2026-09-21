@@ -5,7 +5,36 @@ const API = '/api';
 
 /** Get stored auth token */
 function getToken() {
-  return sessionStorage.getItem('auth_token');
+  return sessionStorage.getItem('auth_token') || localStorage.getItem('auth_token');
+}
+
+/** Set stored auth credentials in both sessionStorage and localStorage for refresh resilience */
+function setAuthSession(token, user) {
+  try {
+    if (token) {
+      sessionStorage.setItem('auth_token', token);
+      localStorage.setItem('auth_token', token);
+    }
+    if (user) {
+      const userStr = typeof user === 'string' ? user : JSON.stringify(user);
+      sessionStorage.setItem('auth_user', userStr);
+      localStorage.setItem('auth_user', userStr);
+    }
+  } catch (e) {
+    console.warn('Failed saving auth session to storage:', e);
+  }
+}
+
+/** Clear all auth credentials from storage */
+function clearAuthSession() {
+  try {
+    sessionStorage.removeItem('auth_token');
+    sessionStorage.removeItem('auth_user');
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_user');
+  } catch (e) {
+    console.warn('Failed clearing auth session:', e);
+  }
 }
 
 /** Escape HTML special characters */
@@ -21,7 +50,7 @@ function escapeHtml(str) {
 
 /** Get current user object */
 function getUser() {
-  const raw = sessionStorage.getItem('auth_user');
+  const raw = sessionStorage.getItem('auth_user') || localStorage.getItem('auth_user');
   if (!raw) return null;
   try { return JSON.parse(raw); } catch { return null; }
 }
@@ -38,13 +67,12 @@ async function refreshUser() {
     if (res && res.ok) {
       const freshUser = await res.json();
       // Always save fresh server data (includes updated role and hasAdminPower)
-      sessionStorage.setItem('auth_user', JSON.stringify(freshUser));
+      setAuthSession(token, freshUser);
       return freshUser;
     }
     // 401 = token expired/invalid - clear storage
     if (res && res.status === 401) {
-      sessionStorage.removeItem('auth_token');
-      sessionStorage.removeItem('auth_user');
+      clearAuthSession();
     }
     return null;
   } catch (e) {
@@ -70,8 +98,7 @@ async function apiFetch(path, options = {}) {
   const res = await fetch(`${API}${path}`, { ...options, headers });
   if (res.status === 401) {
     // Token expired — redirect to portal
-    sessionStorage.removeItem('auth_token');
-    sessionStorage.removeItem('auth_user');
+    clearAuthSession();
     window.location.href = '/portal.html';
     return;
   }
@@ -83,6 +110,7 @@ function requireAuth(allowedRoles) {
   const token = getToken();
   const user = getUser();
   if (!token || !user) {
+    clearAuthSession();
     window.location.href = '/portal.html';
     return null;
   }
@@ -152,8 +180,7 @@ function setupLogout() {
   const btn = document.getElementById('logout-btn');
   if (btn) {
     btn.addEventListener('click', () => {
-      sessionStorage.removeItem('auth_token');
-      sessionStorage.removeItem('auth_user');
+      clearAuthSession();
       window.location.href = '/portal.html';
     });
   }

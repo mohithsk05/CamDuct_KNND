@@ -113,8 +113,12 @@
 
     // Role → page routing
     function routeUser(user) {
-      // Save full user to sessionStorage
-      sessionStorage.setItem('auth_user', JSON.stringify(user));
+      // Save full user to sessionStorage & localStorage
+      try {
+        const userStr = JSON.stringify(user);
+        sessionStorage.setItem('auth_user', userStr);
+        localStorage.setItem('auth_user', userStr);
+      } catch (e) {}
 
       if (user.role === 'admin') {
         window.location.href = '/admin-dashboard.html';
@@ -152,7 +156,10 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Invalid credentials');
 
-        sessionStorage.setItem('auth_token', data.token);
+        try {
+          sessionStorage.setItem('auth_token', data.token);
+          localStorage.setItem('auth_token', data.token);
+        } catch (e) {}
         routeUser(data.user);
       } catch (err) {
         errMsg.textContent = err.message;

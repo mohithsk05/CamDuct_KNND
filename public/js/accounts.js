@@ -7,6 +7,31 @@ let currentBranch = 'maalur';
 let activeMainTab = 'ledger';
 let activeSubTab = 'ap';
 
+function syncAccountsURLState() {
+  try {
+    const url = new URL(window.location.href);
+    if (currentBranch) {
+      url.searchParams.set('branch', currentBranch);
+    }
+    url.searchParams.set('tab', activeMainTab);
+    if (activeMainTab === 'ledger') {
+      url.searchParams.set('subtab', activeSubTab);
+    } else {
+      url.searchParams.delete('subtab');
+    }
+
+    sessionStorage.setItem('accounts_active_tab', activeMainTab);
+    sessionStorage.setItem('accounts_active_subtab', activeSubTab);
+    sessionStorage.setItem('active_branch', currentBranch);
+
+    localStorage.setItem('accounts_active_tab', activeMainTab);
+    localStorage.setItem('accounts_active_subtab', activeSubTab);
+    localStorage.setItem('active_branch', currentBranch);
+
+    window.history.replaceState({}, '', url.toString());
+  } catch (e) {}
+}
+
 // Month & Year filters
 const tabMonthFilters = {
   ledger_ap: 'all',
@@ -20,24 +45,39 @@ const tabYearFilters = {
 document.addEventListener('DOMContentLoaded', async () => {
   currentUser = await refreshUser();
   if (!currentUser) {
-    window.location.href = '/';
+    window.location.href = '/portal.html';
     return;
   }
 
   // Branch setup
   const urlParams = new URLSearchParams(window.location.search);
-  const branchParam = urlParams.get('branch');
+  const branchParam = urlParams.get('branch') || sessionStorage.getItem('active_branch') || localStorage.getItem('active_branch');
   if (branchParam) {
     currentBranch = branchParam.toLowerCase();
   } else if (currentUser.branch) {
     currentBranch = currentUser.branch.toLowerCase();
   }
+  sessionStorage.setItem('active_branch', currentBranch);
+  localStorage.setItem('active_branch', currentBranch);
 
   setupUI();
   setupNotifications();
   setupTabHandlers();
   setupPlanningRequests();
   checkPlanningRequests();
+
+  // Restore active tab and subtab from URL or storage
+  const initialTab = urlParams.get('tab') || sessionStorage.getItem('accounts_active_tab') || localStorage.getItem('accounts_active_tab');
+  const initialSubTab = urlParams.get('subtab') || sessionStorage.getItem('accounts_active_subtab') || localStorage.getItem('accounts_active_subtab');
+
+  if (initialTab) {
+    switchMainTab(initialTab);
+    if (initialSubTab && initialTab === 'ledger') {
+      switchSubTab(initialSubTab);
+    }
+  } else {
+    syncAccountsURLState();
+  }
 });
 
 function setupUI() {
@@ -149,6 +189,8 @@ function switchMainTab(tab) {
   if (yearFilterSelect) {
     yearFilterSelect.value = tabYearFilters[key] || 'all';
   }
+
+  syncAccountsURLState();
 }
 
 function switchSubTab(subtab) {
@@ -176,6 +218,8 @@ function switchSubTab(subtab) {
   if (yearFilterSelect) {
     yearFilterSelect.value = tabYearFilters[key] || 'all';
   }
+
+  syncAccountsURLState();
 }
 
 // ─── Planning Requests Handling ─────────────────────────────────────────────

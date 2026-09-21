@@ -202,8 +202,11 @@
           <button class="materials-subtab-btn" data-subtab="consumable_items" id="subtab-btn-consumable_items">
             <span>🧰 Consumable Items</span>
           </button>
-          <button class="materials-subtab-btn" data-subtab="electric_materials_tools" id="subtab-btn-electric_materials_tools">
-            <span>⚡ Electric Materials &amp; Tools</span>
+          <button class="materials-subtab-btn" data-subtab="electric_materials" id="subtab-btn-electric_materials">
+            <span>⚡ Electric Materials</span>
+          </button>
+          <button class="materials-subtab-btn" data-subtab="tools" id="subtab-btn-tools">
+            <span>🛠️ Tools</span>
           </button>
         </div>
       </div>
@@ -801,35 +804,30 @@
         </div>
       </div>
 
-      <!-- Subpanel 3: Electric Materials & Tools -->
-      <div class="materials-subpanel hidden" id="materials-subpanel-electric_materials_tools">
+      <!-- Subpanel 3: Electric Materials -->
+      <div class="materials-subpanel hidden" id="materials-subpanel-electric_materials">
         <div class="purchase-card">
           <div class="purchase-card-header"
             style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
             <div class="purchase-card-title">
               <div class="purchase-card-icon">⚡</div>
               <div>
-                <h3>Electric Materials &amp; Tools Inventory</h3>
-                <p>Relays, MCBs, wires, cables, tools, cutters, grinders, and workshop assets</p>
+                <h3>Electric Materials Inventory</h3>
+                <p>Relays, MCBs, wires, cables, contactors, push buttons and electrical components</p>
               </div>
             </div>
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-              <select id="electric-tools-filter" class="form-select" style="font-size:0.84rem; padding:6px 10px; width:auto; border-radius:6px;">
-                <option value="all">All (Electric &amp; Tools)</option>
-                <option value="electric_materials">⚡ Electric Materials Only</option>
-                <option value="tools">🛠️ Tools Only</option>
-              </select>
-              <input type="text" id="electric-tools-search" class="form-input" placeholder="🔍 Search Electric &amp; Tools..."
+              <input type="text" id="electric-materials-search" class="form-input" placeholder="🔍 Search Electric Materials..."
                 style="width:240px; font-size:0.84rem; padding:6px 12px;">
-              <span class="purchase-tag-pill" id="electric-tools-count-pill">0 Items</span>
-              <button class="btn btn-primary" id="btn-add-electric-tools-item" type="button"
+              <span class="purchase-tag-pill" id="electric-materials-count-pill">0 Items</span>
+              <button class="btn btn-primary" id="btn-add-electric-material" type="button"
                 style="padding:4px 12px; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
                 <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                 </svg>
-                <span>Add Item</span>
+                <span>Add New Electric Item</span>
               </button>
-              <button class="btn-export-excel" id="export-electric-tools-excel-btn" type="button"
+              <button class="btn-export-excel" id="export-electric-materials-excel-btn" type="button"
                 title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
                 <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                   <path stroke-linecap="round" stroke-linejoin="round"
@@ -846,13 +844,65 @@
                 <tr>
                   <th style="width:60px;">SI NO</th>
                   <th>DESCRIPTION</th>
-                  <th style="text-align:center; width:120px;">CATEGORY</th>
                   <th style="text-align:right; width:100px;">QTY</th>
                   <th style="text-align:center; width:100px;">UOM</th>
                   <th style="text-align:center; width:140px;">ACTION</th>
                 </tr>
               </thead>
-              <tbody id="electric-tools-tbody">
+              <tbody id="electric-materials-tbody">
+                <!-- Dynamic Rows -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Subpanel 4: Tools -->
+      <div class="materials-subpanel hidden" id="materials-subpanel-tools">
+        <div class="purchase-card">
+          <div class="purchase-card-header"
+            style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+            <div class="purchase-card-title">
+              <div class="purchase-card-icon">🛠️</div>
+              <div>
+                <h3>Tools Inventory</h3>
+                <p>Cutters, grinders, drill bits, spanners, pliers, safety tools and workshop machinery assets</p>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <input type="text" id="tools-search" class="form-input" placeholder="🔍 Search Tools..."
+                style="width:240px; font-size:0.84rem; padding:6px 12px;">
+              <span class="purchase-tag-pill" id="tools-count-pill">0 Items</span>
+              <button class="btn btn-primary" id="btn-add-tool" type="button"
+                style="padding:4px 12px; font-size:0.8rem; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Add New Tool</span>
+              </button>
+              <button class="btn-export-excel" id="export-tools-excel-btn" type="button"
+                title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
+                <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Download Excel (.xlsx)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="inventory-table">
+              <thead>
+                <tr>
+                  <th style="width:60px;">SI NO</th>
+                  <th>DESCRIPTION</th>
+                  <th style="text-align:right; width:100px;">QTY</th>
+                  <th style="text-align:center; width:100px;">UOM</th>
+                  <th style="text-align:center; width:140px;">ACTION</th>
+                </tr>
+              </thead>
+              <tbody id="tools-tbody">
                 <!-- Dynamic Rows -->
               </tbody>
             </table>

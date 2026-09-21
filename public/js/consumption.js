@@ -122,18 +122,27 @@ function getAllProducts() {
 document.addEventListener('DOMContentLoaded', async () => {
   currentUser = await refreshUser();
   if (!currentUser) {
-    window.location.href = '/';
+    window.location.href = '/portal.html';
     return;
   }
 
   // Branch setup
   const urlParams = new URLSearchParams(window.location.search);
-  const branchParam = urlParams.get('branch');
+  const branchParam = urlParams.get('branch') || sessionStorage.getItem('active_branch') || localStorage.getItem('active_branch');
   if (branchParam) {
     currentBranch = branchParam.toLowerCase();
   } else if (currentUser.branch) {
     currentBranch = currentUser.branch.toLowerCase();
   }
+
+  sessionStorage.setItem('active_branch', currentBranch);
+  localStorage.setItem('active_branch', currentBranch);
+
+  try {
+    const url = new URL(window.location.href);
+    if (currentBranch) url.searchParams.set('branch', currentBranch);
+    window.history.replaceState({}, '', url.toString());
+  } catch (e) {}
 
   setupUI();
   loadConsumptionEntries();

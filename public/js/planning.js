@@ -676,9 +676,17 @@ async function initPlanning() {
 
   // Branch pill
   const branchFromQuery = new URLSearchParams(window.location.search).get('branch');
-  const storedBranch = sessionStorage.getItem('active_branch');
+  const storedBranch = sessionStorage.getItem('active_branch') || localStorage.getItem('active_branch');
   currentBranch = (branchFromQuery || storedBranch || currentUser.branch || 'maalur').toLowerCase();
   sessionStorage.setItem('active_branch', currentBranch);
+  localStorage.setItem('active_branch', currentBranch);
+
+  try {
+    const url = new URL(window.location.href);
+    if (currentBranch) url.searchParams.set('branch', currentBranch);
+    window.history.replaceState({}, '', url.toString());
+  } catch (e) {}
+
   const pillText = document.getElementById('branch-pill-text');
   if (pillText) pillText.textContent = capitalize(currentBranch || '—');
 

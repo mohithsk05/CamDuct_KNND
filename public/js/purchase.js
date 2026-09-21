@@ -7,6 +7,38 @@ let currentUser = null;
 let currentBranch = 'maalur';
 let activeMainTab = 'po';
 let activeSubTab = 'igr';
+let activeMaterialsSubTab = 'raw_materials';
+
+function syncPurchaseURLState() {
+  try {
+    const url = new URL(window.location.href);
+    if (currentBranch) {
+      url.searchParams.set('branch', currentBranch);
+    }
+    url.searchParams.set('tab', activeMainTab);
+    if (activeMainTab === 'inventory') {
+      url.searchParams.set('subtab', activeSubTab);
+    } else if (activeMainTab === 'materials') {
+      url.searchParams.set('subtab', activeMaterialsSubTab);
+    } else {
+      url.searchParams.delete('subtab');
+    }
+
+    sessionStorage.setItem('purchase_active_tab', activeMainTab);
+    sessionStorage.setItem('purchase_active_inventory_subtab', activeSubTab);
+    sessionStorage.setItem('purchase_active_materials_subtab', activeMaterialsSubTab);
+    sessionStorage.setItem('active_branch', currentBranch);
+
+    localStorage.setItem('purchase_active_tab', activeMainTab);
+    localStorage.setItem('purchase_active_inventory_subtab', activeSubTab);
+    localStorage.setItem('purchase_active_materials_subtab', activeMaterialsSubTab);
+    localStorage.setItem('active_branch', currentBranch);
+
+    window.history.replaceState({}, '', url.toString());
+  } catch (e) {
+    // ignore
+  }
+}
 
 let currentPOEntries = [];
 let currentIGREntries = [];
@@ -690,11 +722,13 @@ async function initPurchase() {
   currentUser = requireAuth(allowedRoles);
   if (!currentUser) return;
 
-  const urlBranch = new URLSearchParams(window.location.search).get('branch');
-  const storedBranch = sessionStorage.getItem('active_branch');
+  const params = new URLSearchParams(window.location.search);
+  const urlBranch = params.get('branch');
+  const storedBranch = sessionStorage.getItem('active_branch') || localStorage.getItem('active_branch');
   currentBranch = (urlBranch || storedBranch || (currentUser && currentUser.branch) || 'maalur').toLowerCase();
 
   sessionStorage.setItem('active_branch', currentBranch);
+  localStorage.setItem('active_branch', currentBranch);
 
   populateTopbar(currentUser);
   setupLogout();
@@ -735,13 +769,26 @@ async function initPurchase() {
     }
   }, 30000);
 
-  // Trigger URL specified tab if present (e.g., tab=low_stock)
-  const urlTab = new URLSearchParams(window.location.search).get('tab');
+  // Trigger URL or stored specified tab/subtab on reload / refresh
+  const urlTab = params.get('tab') || sessionStorage.getItem('purchase_active_tab') || localStorage.getItem('purchase_active_tab');
+  const urlSubTab = params.get('subtab') || (urlTab === 'materials' 
+    ? (sessionStorage.getItem('purchase_active_materials_subtab') || localStorage.getItem('purchase_active_materials_subtab'))
+    : (sessionStorage.getItem('purchase_active_inventory_subtab') || localStorage.getItem('purchase_active_inventory_subtab')));
+
   if (urlTab) {
     const targetTabBtn = document.querySelector(`.purchase-tab-btn[data-tab="${urlTab}"]`);
     if (targetTabBtn) {
       targetTabBtn.click();
+      if (urlSubTab) {
+        if (urlTab === 'inventory') {
+          switchInventorySubTab(urlSubTab);
+        } else if (urlTab === 'materials') {
+          switchMaterialsSubTab(urlSubTab);
+        }
+      }
     }
+  } else {
+    syncPurchaseURLState();
   }
 
   // Trigger New PO modal if action=newPO query parameter is present
@@ -1059,6 +1106,8 @@ function setupPurchaseTabs() {
         materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
         updateMonthFilterVisibility();
       }
+
+      syncPurchaseURLState();
     });
   });
 
@@ -1110,6 +1159,8 @@ function switchInventorySubTab(subtabKey) {
   if (subtabKey === 'abstract') {
     loadAbstractSummary();
   }
+
+  syncPurchaseURLState();
 }
 
 // ─── MODALS & CALCULATION LOGIC ─────────────────────────────────────────────
@@ -3965,7 +4016,6 @@ window.exportInventoryToExcel = exportInventoryToExcel;
 
 // ─── MATERIALS MODULE LOGIC ──────────────────────────────────────────────────
 let materialsData = { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
-let activeMaterialsSubTab = 'raw_materials';
 
 async function fetchWithAuth(url, options = {}) {
   const token = (typeof getToken === 'function' ? getToken() : null) || sessionStorage.getItem('auth_token');
@@ -4033,8 +4083,8 @@ function renderAllMaterialsTables() {
   updateMaterialsActionVisibility();
   renderRawMaterialsTable();
   renderConsumableItemsTable();
-  renderConsumableItemsTable();
-  renderElectricToolsTable();
+  renderElectricMaterialsTable();
+  renderToolsTable();
   renderLowStockTable();
 }
 
@@ -4059,14 +4109,14 @@ function setupMaterialsSubTabs() {
     conSearch.addEventListener('input', () => renderConsumableItemsTable());
   }
 
-  const eleToolSearch = document.getElementById('electric-tools-search');
-  if (eleToolSearch) {
-    eleToolSearch.addEventListener('input', () => renderElectricToolsTable());
+  const eleSearch = document.getElementById('electric-materials-search');
+  if (eleSearch) {
+    eleSearch.addEventListener('input', () => renderElectricMaterialsTable());
   }
 
-  const eleToolFilter = document.getElementById('electric-tools-filter');
-  if (eleToolFilter) {
-    eleToolFilter.addEventListener('change', () => renderElectricToolsTable());
+  const toolSearch = document.getElementById('tools-search');
+  if (toolSearch) {
+    toolSearch.addEventListener('input', () => renderToolsTable());
   }
 
   // Setup Modal listeners
@@ -4175,11 +4225,8 @@ function setupMaterialsSubTabs() {
   // Setup Add New Material Button Listeners
   document.getElementById('btn-add-raw-material')?.addEventListener('click', () => openAddMaterialModal('raw_materials'));
   document.getElementById('btn-add-consumable-item')?.addEventListener('click', () => openAddMaterialModal('consumable_items'));
-  document.getElementById('btn-add-electric-tools-item')?.addEventListener('click', () => {
-    const selCat = document.getElementById('electric-tools-filter')?.value;
-    const cat = (selCat === 'tools') ? 'tools' : 'electric_materials';
-    openAddMaterialModal(cat);
-  });
+  document.getElementById('btn-add-electric-material')?.addEventListener('click', () => openAddMaterialModal('electric_materials'));
+  document.getElementById('btn-add-tool')?.addEventListener('click', () => openAddMaterialModal('tools'));
 
   // Setup Add Material Modal listeners
   const closeAddMatModalBtn = document.getElementById('close-add-material-modal');
@@ -4207,10 +4254,8 @@ function setupMaterialsSubTabs() {
   // Setup Excel Download listeners for Materials subtabs
   document.getElementById('export-raw-materials-excel-btn')?.addEventListener('click', () => exportMaterialSubTabToExcel('raw_materials'));
   document.getElementById('export-consumables-excel-btn')?.addEventListener('click', () => exportMaterialSubTabToExcel('consumable_items'));
-  document.getElementById('export-electric-tools-excel-btn')?.addEventListener('click', () => {
-    const sel = document.getElementById('electric-tools-filter')?.value || 'all';
-    exportMaterialSubTabToExcel(sel === 'tools' ? 'tools' : (sel === 'electric_materials' ? 'electric_materials' : 'electric_materials_tools'));
-  });
+  document.getElementById('export-electric-materials-excel-btn')?.addEventListener('click', () => exportMaterialSubTabToExcel('electric_materials'));
+  document.getElementById('export-tools-excel-btn')?.addEventListener('click', () => exportMaterialSubTabToExcel('tools'));
 }
 
 function switchMaterialsSubTab(subtabKey) {
@@ -4230,6 +4275,7 @@ function switchMaterialsSubTab(subtabKey) {
   }
 
   renderAllMaterialsTables();
+  syncPurchaseURLState();
 }
 
 function renderActiveMaterialsTable() {
@@ -4646,54 +4692,83 @@ function renderConsumableItemsTable() {
   `).join('');
 }
 
-function renderElectricToolsTable() {
-  const tbody = document.getElementById('electric-tools-tbody');
-  const countPill = document.getElementById('electric-tools-count-pill');
+function renderElectricMaterialsTable() {
+  const tbody = document.getElementById('electric-materials-tbody');
+  const countPill = document.getElementById('electric-materials-count-pill');
   if (!tbody) return;
 
   const showAction = isPurchaseUserRole();
-  const filterCat = document.getElementById('electric-tools-filter')?.value || 'all';
-  const query = (document.getElementById('electric-tools-search')?.value || '').toLowerCase().trim();
-
-  let combined = [];
-  if (filterCat === 'all' || filterCat === 'electric_materials') {
-    (materialsData.electric_materials || []).forEach(it => {
-      combined.push({ ...it, category: 'electric_materials', categoryName: '⚡ Electric' });
-    });
-  }
-  if (filterCat === 'all' || filterCat === 'tools') {
-    (materialsData.tools || []).forEach(it => {
-      combined.push({ ...it, category: 'tools', categoryName: '🛠️ Tool' });
-    });
-  }
+  let list = materialsData.electric_materials || [];
+  const query = (document.getElementById('electric-materials-search')?.value || '').toLowerCase().trim();
 
   if (query) {
-    combined = combined.filter(item => item.name && item.name.toLowerCase().includes(query));
+    list = list.filter(item => item.name && item.name.toLowerCase().includes(query));
   }
 
-  if (countPill) countPill.textContent = `${combined.length} Items`;
+  if (countPill) countPill.textContent = `${list.length} Items`;
 
-  const colspan = showAction ? 6 : 5;
-  if (combined.length === 0) {
+  const colspan = showAction ? 5 : 4;
+  if (list.length === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="${colspan}" style="text-align:center; padding:32px; color:var(--text-muted);">
-          No items found matching criteria.
+          No electric material items found.
         </td>
       </tr>`;
     return;
   }
 
-  tbody.innerHTML = combined.map((item, idx) => `
+  tbody.innerHTML = list.map((item, idx) => `
     <tr>
       <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
       <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
-      <td style="text-align:center;"><span class="unit-badge" style="background:#e0e7ff; color:#3730a3; font-weight:700;">${escapeHtml(item.categoryName)}</span></td>
       <td style="text-align:right; font-weight:700; color:var(--accent);">${item.qty !== undefined ? item.qty : 0}</td>
       <td style="text-align:center;"><span class="unit-badge">${escapeHtml(item.uom || 'NOS')}</span></td>
       ${showAction ? `
       <td style="text-align:center;">
-        <button class="btn-update-item" data-category="${item.category}" data-id="${item.id}" onclick="openUpdateMaterialModal('${item.category}', ${item.id})">
+        <button class="btn-update-item" data-category="electric_materials" data-id="${item.id}" onclick="openUpdateMaterialModal('electric_materials', ${item.id})">
+          ✏️ Edit
+        </button>
+      </td>` : ''}
+    </tr>
+  `).join('');
+}
+
+function renderToolsTable() {
+  const tbody = document.getElementById('tools-tbody');
+  const countPill = document.getElementById('tools-count-pill');
+  if (!tbody) return;
+
+  const showAction = isPurchaseUserRole();
+  let list = materialsData.tools || [];
+  const query = (document.getElementById('tools-search')?.value || '').toLowerCase().trim();
+
+  if (query) {
+    list = list.filter(item => item.name && item.name.toLowerCase().includes(query));
+  }
+
+  if (countPill) countPill.textContent = `${list.length} Items`;
+
+  const colspan = showAction ? 5 : 4;
+  if (list.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="${colspan}" style="text-align:center; padding:32px; color:var(--text-muted);">
+          No tool items found.
+        </td>
+      </tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map((item, idx) => `
+    <tr>
+      <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
+      <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
+      <td style="text-align:right; font-weight:700; color:var(--accent);">${item.qty !== undefined ? item.qty : 0}</td>
+      <td style="text-align:center;"><span class="unit-badge">${escapeHtml(item.uom || 'NOS')}</span></td>
+      ${showAction ? `
+      <td style="text-align:center;">
+        <button class="btn-update-item" data-category="tools" data-id="${item.id}" onclick="openUpdateMaterialModal('tools', ${item.id})">
           ✏️ Edit
         </button>
       </td>` : ''}
@@ -5227,7 +5302,7 @@ function exportMaterialSubTabToExcel(category) {
   const searchInputIds = {
     raw_materials: 'raw-materials-search',
     consumable_items: 'consumable-search',
-    electric_materials: 'electric-search',
+    electric_materials: 'electric-materials-search',
     tools: 'tools-search'
   };
 
