@@ -719,17 +719,21 @@ async function initPurchase() {
   await loadAbstractSummary();
   await loadMaterialsData();
 
-  // Real-time periodic auto-refresh every 5 seconds to sync lock/unlock states dynamically
+  // Real-time periodic auto-refresh every 30 seconds to sync lock/unlock states dynamically
   setInterval(async () => {
     if (document.visibilityState === 'visible') {
+      const isModalOpen = !!document.querySelector('.modal-backdrop:not(.hidden), .purchase-modal-backdrop:not(.hidden)');
       await loadPOEntries(true);
       await loadIGREntries(true);
       await loadBPREntries(true);
-      if (activeMainTab === 'materials' || activeMainTab === 'low_stock') {
-        await loadMaterialsData(true);
+      if ((activeMainTab === 'materials' || activeMainTab === 'low_stock') && !isModalOpen) {
+        const checkedLowStockCount = document.querySelectorAll('#low-stock-tbody .low-stock-row-checkbox:checked').length;
+        if (checkedLowStockCount === 0) {
+          await loadMaterialsData(true);
+        }
       }
     }
-  }, 5000);
+  }, 30000);
 
   // Trigger URL specified tab if present (e.g., tab=low_stock)
   const urlTab = new URLSearchParams(window.location.search).get('tab');
@@ -4440,6 +4444,11 @@ function renderLowStockTable() {
 
   if (!tbody) return;
 
+  // Preserve any currently checked raw material names across table re-renders
+  const previouslyCheckedNames = new Set(
+    Array.from(tbody.querySelectorAll('.low-stock-row-checkbox:checked')).map(cb => cb.getAttribute('data-name'))
+  );
+
   const query = (document.getElementById('low-stock-search')?.value || '').toLowerCase().trim();
   let displayList = lowStockList;
   if (query) {
@@ -4476,12 +4485,13 @@ function renderLowStockTable() {
     const balanceMTStr = item.isKg ? `${item.balanceMTVal.toFixed(2)} MT` : '—';
     const minQtyStr = item.hasMinQty ? `${item.minQty.toLocaleString('en-IN')} ${unitStr}` : 'Not Set';
     const deficitVal = item.deficit > 0 ? item.deficit.toFixed(2) : '';
+    const isChecked = previouslyCheckedNames.has(item.name);
 
     return `
       <tr style="border-bottom:1px solid #fee2e2; background:#ffffff;">
         <td style="text-align:center;">
           <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
-            <input type="checkbox" class="low-stock-row-checkbox" data-name="${escapeHtml(item.name)}" data-unit="${escapeHtml(unitStr)}" data-deficit="${deficitVal}" style="cursor:pointer; width:15px; height:15px;">
+            <input type="checkbox" class="low-stock-row-checkbox" ${isChecked ? 'checked' : ''} data-name="${escapeHtml(item.name)}" data-unit="${escapeHtml(unitStr)}" data-deficit="${deficitVal}" style="cursor:pointer; width:15px; height:15px;">
             <span style="font-weight:700; color:#b91c1c;">${idx + 1}</span>
           </div>
         </td>
