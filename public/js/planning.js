@@ -97,8 +97,8 @@ function populateYearFilter(projects) {
   const previousSelection = yearSelect.value || 'all';
 
   const yearsSet = new Set();
-  // Include all years from 2024 to 2050
-  for (let y = 2024; y <= 2050; y++) {
+  // Include all years from 2024 to 2075
+  for (let y = 2024; y <= 2075; y++) {
     yearsSet.add(y);
   }
 
@@ -110,7 +110,7 @@ function populateYearFilter(projects) {
     }
   });
 
-  const sortedYears = Array.from(yearsSet).sort((a, b) => b - a);
+  const sortedYears = Array.from(yearsSet).sort((a, b) => a - b);
 
   let optionsHtml = '<option value="all">All Years</option>';
   sortedYears.forEach(yr => {

@@ -7,8 +7,12 @@ let currentBranch = 'maalur';
 let activeMainTab = 'ledger';
 let activeSubTab = 'ap';
 
-// Month filters
+// Month & Year filters
 const tabMonthFilters = {
+  ledger_ap: 'all',
+  ledger_ar: 'all'
+};
+const tabYearFilters = {
   ledger_ap: 'all',
   ledger_ar: 'all'
 };
@@ -87,7 +91,18 @@ function setupUI() {
       const selectedMonth = e.target.value;
       const key = `${activeMainTab}_${activeSubTab}`;
       tabMonthFilters[key] = selectedMonth;
-      console.log(`Month filter changed to: ${selectedMonth} for ${key}`);
+      showToast(`Filtered by ${selectedMonth === 'all' ? 'All Months' : selectedMonth}`, 'info');
+    });
+  }
+
+  // Year filter select
+  const yearFilterSelect = document.getElementById('year-filter-select');
+  if (yearFilterSelect) {
+    yearFilterSelect.addEventListener('change', (e) => {
+      const selectedYear = e.target.value;
+      const key = `${activeMainTab}_${activeSubTab}`;
+      tabYearFilters[key] = selectedYear;
+      showToast(`Filtered by year ${selectedYear === 'all' ? 'All Years' : selectedYear}`, 'info');
     });
   }
 }
@@ -124,11 +139,15 @@ function switchMainTab(tab) {
     ledgerSubtabsBar.classList.toggle('hidden', tab !== 'ledger');
   }
 
-  // Sync Month Filter
+  // Sync Month & Year Filters
+  const key = `${activeMainTab}_${activeSubTab}`;
   const monthFilterSelect = document.getElementById('month-filter-select');
   if (monthFilterSelect) {
-    const key = `${activeMainTab}_${activeSubTab}`;
     monthFilterSelect.value = tabMonthFilters[key] || 'all';
+  }
+  const yearFilterSelect = document.getElementById('year-filter-select');
+  if (yearFilterSelect) {
+    yearFilterSelect.value = tabYearFilters[key] || 'all';
   }
 }
 
@@ -147,11 +166,15 @@ function switchSubTab(subtab) {
   if (subpanelAp) subpanelAp.classList.toggle('hidden', subtab !== 'ap');
   if (subpanelAr) subpanelAr.classList.toggle('hidden', subtab !== 'ar');
 
-  // Sync Month Filter
+  // Sync Month & Year Filters
+  const key = `${activeMainTab}_${activeSubTab}`;
   const monthFilterSelect = document.getElementById('month-filter-select');
   if (monthFilterSelect) {
-    const key = `${activeMainTab}_${activeSubTab}`;
     monthFilterSelect.value = tabMonthFilters[key] || 'all';
+  }
+  const yearFilterSelect = document.getElementById('year-filter-select');
+  if (yearFilterSelect) {
+    yearFilterSelect.value = tabYearFilters[key] || 'all';
   }
 }
 
@@ -163,10 +186,21 @@ function setupPlanningRequests() {
   const closeBtn = document.getElementById('close-planning-requests-modal');
   const footerCloseBtn = document.getElementById('planning-requests-close-btn');
 
-  if (reqBtn && modal) {
-    reqBtn.addEventListener('click', () => {
-      openPlanningRequestsModal();
-    });
+  // STRICT ACCESS: Only present in the Accounts department login!
+  const isAccountsUser = (currentUser && currentUser.role === 'accounts');
+  if (!isAccountsUser) {
+    if (reqBtn) reqBtn.style.display = 'none';
+    if (modal) modal.remove();
+    return;
+  }
+
+  if (reqBtn) {
+    reqBtn.style.display = 'inline-flex';
+    if (modal) {
+      reqBtn.addEventListener('click', () => {
+        openPlanningRequestsModal();
+      });
+    }
   }
 
   const closeModal = () => {
@@ -184,6 +218,7 @@ function setupPlanningRequests() {
 }
 
 async function checkPlanningRequests() {
+  if (!currentUser || currentUser.role !== 'accounts') return;
   try {
     const res = await apiFetch(`/planning/location-edit-requests?branch=${currentBranch}`);
     if (res && res.ok) {

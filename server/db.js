@@ -19,6 +19,25 @@ let data = {
   autoInc: { users: 1, projects: 1, notifications: 1, power_grants: 1, purchase_po: 1, purchase_igr: 1, purchase_bpr: 1, rate_enquiries: 1, consumption_entries: 1 }
 };
 
+const DEFAULT_PASSWORDS = {
+  'gate': 'camduct@2024',
+  'admin': 'admin@2024',
+  'manager_maalur': 'mgr_maalur@24',
+  'manager_haryana': 'mgr_haryana@24',
+  'plan_maalur': 'plan@24',
+  'purchase_maalur': 'purchase@24',
+  'consume_maalur': 'consume@24',
+  'dispatch_maalur': 'dispatch@24',
+  'accounts_maalur': 'accounts@24',
+  'security_maalur': 'security@24',
+  'plan_haryana': 'plan@24h',
+  'purchase_haryana': 'purchase@24h',
+  'consume_haryana': 'consume@24h',
+  'dispatch_haryana': 'dispatch@24h',
+  'accounts_haryana': 'accounts@24h',
+  'security_haryana': 'security@24h'
+};
+
 // Load data if exists
 if (fs.existsSync(DATA_FILE)) {
   try {
@@ -36,6 +55,15 @@ if (fs.existsSync(DATA_FILE)) {
     if (!data.autoInc.rate_enquiries) data.autoInc.rate_enquiries = 1;
     if (!data.autoInc.consumption_entries) data.autoInc.consumption_entries = 1;
     
+    // Ensure plain_password field exists for existing users
+    if (Array.isArray(data.users)) {
+      data.users.forEach(u => {
+        if (!u.plain_password) {
+          u.plain_password = DEFAULT_PASSWORDS[u.username] || '';
+        }
+      });
+    }
+
     // Sanitize purchase_igr entries
     data.purchase_igr.forEach(item => {
       if (!item.created_at) item.created_at = item.date ? new Date(item.date).toISOString() : new Date().toISOString();
@@ -208,10 +236,13 @@ function executeQuery(sql, args) {
     const [branch] = args;
     return data.users
       .filter(u => u.role !== 'gate' && u.branch === branch)
+      .map(u => ({ ...u, plain_password: u.plain_password || DEFAULT_PASSWORDS[u.username] || '' }))
       .sort((a, b) => a.role.localeCompare(b.role));
   }
   if (sql.includes('FROM users')) {
-    return [...data.users.filter(u => u.role !== 'gate')].sort((a,b) => (a.branch || '').localeCompare(b.branch || ''));
+    return [...data.users.filter(u => u.role !== 'gate')]
+      .map(u => ({ ...u, plain_password: u.plain_password || DEFAULT_PASSWORDS[u.username] || '' }))
+      .sort((a,b) => (a.branch || '').localeCompare(b.branch || ''));
   }
 
   // admin_authority queries
@@ -381,8 +412,8 @@ function executeMutation(sql, args) {
       const obj = args[0];
       user = { id, ...obj, created_at: now };
     } else {
-      const [username, password, role, branch, full_name] = args;
-      user = { id, username, password, role, branch, full_name, created_at: now };
+      const [username, password, role, branch, full_name, plain_password] = args;
+      user = { id, username, password, role, branch, full_name, plain_password: plain_password || '', created_at: now };
     }
     data.users.push(user);
     saveData();
@@ -401,7 +432,9 @@ function executeMutation(sql, args) {
   if (sql.includes('UPDATE users SET password = ? WHERE id = ?')) {
     const [password, id] = args;
     const u = data.users.find(x => x.id == id);
-    if (u) u.password = password;
+    if (u) {
+      u.password = password;
+    }
     saveData();
     return { changes: 1 };
   }
@@ -692,8 +725,9 @@ function seedUsers() {
 
   for (const u of defaultUsers) {
     const id = data.autoInc.users++;
-    u.password = bcrypt.hashSync(u.password, 10);
-    data.users.push({ id, ...u, created_at: new Date().toISOString() });
+    const plain = u.password;
+    u.password = bcrypt.hashSync(plain, 10);
+    data.users.push({ id, ...u, plain_password: plain, created_at: new Date().toISOString() });
   }
   saveData();
   console.log('✅ Default users seeded to JSON database');
@@ -703,5 +737,6 @@ seedUsers();
 
 db.data = data;
 db.saveData = saveData;
+db.DEFAULT_PASSWORDS = DEFAULT_PASSWORDS;
 
 module.exports = db;

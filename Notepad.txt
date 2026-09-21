@@ -50,3 +50,10 @@ so basically in the raw materials subtab i want these raw materials to be listed
 
 
 nothin except feed qty is being calculated properly , fix it , refer production data sheet in Documents for the conversions and formulas 
+
+
+
+
+To do list:
+it is too fancy and not ethical 
+keep it simple and standard

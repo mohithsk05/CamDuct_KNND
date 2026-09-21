@@ -12,9 +12,20 @@ router.get('/', auth, (req, res) => {
 
   if (!isAdmin && !isManager) return res.status(403).json({ error: 'Not authorized' });
 
+  const formatUser = (u) => ({
+    id: u.id,
+    username: u.username,
+    role: u.role,
+    branch: u.branch,
+    full_name: u.full_name,
+    created_at: u.created_at,
+    plain_password: u.plain_password || (db.DEFAULT_PASSWORDS && db.DEFAULT_PASSWORDS[u.username]) || ''
+  });
+
   // Elevated manager: return only their branch users
   if (isElevatedManager && req.user.branch) {
-    const users = db.prepare("SELECT id, username, role, branch, full_name, created_at FROM users WHERE role != 'gate' AND branch = ? ORDER BY role").all(req.user.branch);
+    const rawUsers = db.prepare("SELECT id, username, role, branch, full_name, created_at FROM users WHERE role != 'gate' AND branch = ? ORDER BY role").all(req.user.branch);
+    const users = rawUsers.map(formatUser);
     return res.json({ maalur: [], haryana: [], admins: [], [req.user.branch]: users });
   }
 
@@ -22,12 +33,14 @@ router.get('/', auth, (req, res) => {
   if (isManager) {
     const grant = db.prepare('SELECT * FROM power_grants WHERE granted_to_role = ? AND granted_branch = ? AND granted_dept = ?').get('manager', req.user.branch, 'users');
     if (!grant) return res.status(403).json({ error: 'Users view not permitted for this branch manager. Contact Admin.' });
-    const users = db.prepare("SELECT id, username, role, branch, full_name, created_at FROM users WHERE role != 'gate' AND branch = ? ORDER BY role").all(req.user.branch);
+    const rawUsers = db.prepare("SELECT id, username, role, branch, full_name, created_at FROM users WHERE role != 'gate' AND branch = ? ORDER BY role").all(req.user.branch);
+    const users = rawUsers.map(formatUser);
     return res.json({ [req.user.branch]: users });
   }
 
   // True Admin: return all users
-  const users = db.prepare("SELECT id, username, role, branch, full_name, created_at FROM users WHERE role != 'gate' ORDER BY branch, role").all();
+  const rawUsers = db.prepare("SELECT id, username, role, branch, full_name, created_at FROM users WHERE role != 'gate' ORDER BY branch, role").all();
+  const users = rawUsers.map(formatUser);
   const maalur = users.filter(u => u.branch === 'maalur');
   const haryana = users.filter(u => u.branch === 'haryana');
   const admins = users.filter(u => !u.branch);
@@ -43,7 +56,12 @@ router.post('/', auth, (req, res) => {
   }
   try {
     const hashed = bcrypt.hashSync(password, 10);
-    const result = db.prepare(`INSERT INTO users (username, password, role, branch, full_name) VALUES (?,?,?,?,?)`).run(username, hashed, role, branch || null, full_name);
+    const result = db.prepare(`INSERT INTO users (username, password, role, branch, full_name, plain_password) VALUES (?,?,?,?,?,?)`).run(username, hashed, role, branch || null, full_name, password);
+    const createdUser = (db.data.users || []).find(u => u.id == result.lastInsertRowid);
+    if (createdUser) {
+      createdUser.plain_password = password;
+      db.saveData();
+    }
     res.json({ success: true, id: result.lastInsertRowid });
   } catch (e) {
     if (e.message.includes('UNIQUE')) return res.status(409).json({ error: 'Username already exists' });
@@ -65,6 +83,11 @@ router.patch('/:id/password', auth, (req, res) => {
   if (!password) return res.status(400).json({ error: 'Password required' });
   const hashed = bcrypt.hashSync(password, 10);
   db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashed, req.params.id);
+  const u = (db.data.users || []).find(x => x.id == req.params.id);
+  if (u) {
+    u.plain_password = password;
+    db.saveData();
+  }
   res.json({ success: true });
 });
 

@@ -356,13 +356,14 @@ function setupDeptTiles(user) {
   });
 }
 
-// ─── Open Department Panel ──────────────────────────────────────────────────
 function openDeptPanel(dept, role, user) {
   activePanelDept = dept;
   const mainDash = document.getElementById('main-dashboard');
   const panel = document.getElementById('content-panel');
   const titleEl = document.getElementById('panel-title');
   const contentEl = document.getElementById('panel-content');
+  const monthFilterContainer = document.getElementById('panel-month-filter-container');
+  const yearFilterContainer = document.getElementById('panel-year-filter-container');
 
   if (!panel || !contentEl) return;
 
@@ -374,6 +375,14 @@ function openDeptPanel(dept, role, user) {
 
   const backBtn = document.getElementById('back-btn');
   if (backBtn) backBtn.classList.remove('hidden');
+
+  if (dept === 'dispatch') {
+    if (monthFilterContainer) monthFilterContainer.style.display = 'flex';
+    if (yearFilterContainer) yearFilterContainer.style.display = 'flex';
+  } else {
+    if (monthFilterContainer) monthFilterContainer.style.display = 'none';
+    if (yearFilterContainer) yearFilterContainer.style.display = 'none';
+  }
 
   // Route to department-specific content
   switch (dept) {
@@ -397,6 +406,9 @@ function openDeptPanel(dept, role, user) {
       break;
     case 'consumption':
       renderConsumptionRedirect(contentEl, role, user);
+      break;
+    case 'dispatch':
+      renderDispatchPanel(contentEl, role, user);
       break;
     default:
       renderComingSoon(contentEl, info);
@@ -471,6 +483,25 @@ async function renderUsersPanel(container, role, user) {
     }
     const data = await res.json();
 
+    const SYSTEM_USER_PASSWORDS = {
+      'gate': 'camduct@2024',
+      'admin': 'admin@2024',
+      'manager_maalur': 'mgr_maalur@24',
+      'manager_haryana': 'mgr_haryana@24',
+      'plan_maalur': 'plan@24',
+      'purchase_maalur': 'purchase@24',
+      'consume_maalur': 'consume@24',
+      'dispatch_maalur': 'dispatch@24',
+      'accounts_maalur': 'accounts@24',
+      'security_maalur': 'security@24',
+      'plan_haryana': 'plan@24h',
+      'purchase_haryana': 'purchase@24h',
+      'consume_haryana': 'consume@24h',
+      'dispatch_haryana': 'dispatch@24h',
+      'accounts_haryana': 'accounts@24h',
+      'security_haryana': 'security@24h'
+    };
+
     const renderTable = (users, label) => {
       if (!users || users.length === 0) return `<p style="font-size:0.82rem; color:var(--text-muted); padding:8px 0;">No users in this branch.</p>`;
       return `
@@ -478,19 +509,40 @@ async function renderUsersPanel(container, role, user) {
           <h3>${label}</h3>
           <div class="card">
             <table class="users-table">
-              <thead><tr><th>Full Name</th><th>Username</th><th>Role</th><th>Joined</th>${isAdmin ? '<th>Actions</th>' : ''}</tr></thead>
+              <thead>
+                <tr>
+                  <th>Full Name</th>
+                  <th>Username</th>
+                  <th>Role</th>
+                  <th>Joined</th>
+                  <th>Passwords</th>
+                  ${isAdmin ? '<th>Actions</th>' : ''}
+                </tr>
+              </thead>
               <tbody>
-                ${users.map(u => `
-                  <tr>
-                    <td><strong>${u.full_name}</strong></td>
-                    <td style="font-family:monospace; font-size:0.8rem; color:var(--text-second);">${u.username}</td>
-                    <td><span class="role-badge">${capitalize(u.role)}</span></td>
-                    <td style="color:var(--text-muted); font-size:0.78rem;">${formatDate(u.created_at)}</td>
-                    ${isAdmin ? `<td>
-                      <button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id})" style="font-size:0.72rem;">Remove</button>
-                    </td>` : ''}
-                  </tr>
-                `).join('')}
+                ${users.map(u => {
+                  const unameLower = (u.username || '').toLowerCase();
+                  const rawPwd = u.plain_password || SYSTEM_USER_PASSWORDS[u.username] || SYSTEM_USER_PASSWORDS[unameLower] || '';
+                  return `
+                    <tr>
+                      <td><strong>${escapeHtml(u.full_name)}</strong></td>
+                      <td style="font-family:monospace; font-size:0.8rem; color:var(--text-second);">${escapeHtml(u.username)}</td>
+                      <td><span class="role-badge">${capitalize(u.role)}</span></td>
+                      <td style="color:var(--text-muted); font-size:0.78rem;">${formatDate(u.created_at)}</td>
+                      <td>
+                        <div class="user-pwd-container" style="display:inline-flex; align-items:center; gap:8px; background:#f8fafc; border:1px solid #e2e8f0; padding:4px 10px; border-radius:6px; min-width:145px; justify-content:space-between;">
+                          <span class="user-pwd-text" data-username="${escapeHtml(u.username)}" data-password="${escapeHtml(rawPwd)}" data-masked="true" style="font-family:monospace; font-size:0.82rem; font-weight:700; color:#64748b; letter-spacing:1.5px; user-select:none;">••••••••</span>
+                          <button type="button" class="btn-toggle-pwd" style="background:none; border:none; cursor:pointer; padding:0 2px; color:#64748b; font-size:0.95rem; display:flex; align-items:center; line-height:1;" title="Show Password">
+                            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                          </button>
+                        </div>
+                      </td>
+                      ${isAdmin ? `<td>
+                        <button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id})" style="font-size:0.72rem;">Remove</button>
+                      </td>` : ''}
+                    </tr>
+                  `;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -509,6 +561,43 @@ async function renderUsersPanel(container, role, user) {
       document.getElementById('users-panel').innerHTML =
         renderTable(branchUsers, '👥 ' + capitalize(user.branch) + ' Branch Users');
     }
+
+    const SVG_EYE_SHOW = `<svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>`;
+    const SVG_EYE_HIDE = `<svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>`;
+
+    // Attach eye toggle event listeners for passwords
+    document.querySelectorAll('.btn-toggle-pwd').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const wrapper = btn.closest('.user-pwd-container');
+        if (!wrapper) return;
+        const textSpan = wrapper.querySelector('.user-pwd-text');
+        if (!textSpan) return;
+        const isMasked = textSpan.getAttribute('data-masked') === 'true';
+        let rawPwd = textSpan.getAttribute('data-password') || '';
+        const uname = (textSpan.getAttribute('data-username') || '').toLowerCase();
+        if (!rawPwd || rawPwd === '(empty)' || rawPwd === 'undefined' || rawPwd === 'null') {
+          rawPwd = SYSTEM_USER_PASSWORDS[uname] || '';
+        }
+        if (isMasked) {
+          textSpan.textContent = rawPwd || '••••••••';
+          textSpan.style.letterSpacing = 'normal';
+          textSpan.style.color = '#0f172a';
+          textSpan.style.userSelect = 'text';
+          textSpan.setAttribute('data-masked', 'false');
+          btn.innerHTML = SVG_EYE_HIDE;
+          btn.title = 'Hide Password';
+        } else {
+          textSpan.textContent = '••••••••';
+          textSpan.style.letterSpacing = '1.5px';
+          textSpan.style.color = '#64748b';
+          textSpan.style.userSelect = 'none';
+          textSpan.setAttribute('data-masked', 'true');
+          btn.innerHTML = SVG_EYE_SHOW;
+          btn.title = 'Show Password';
+        }
+      });
+    });
 
     const addBtn = document.getElementById('add-user-btn');
     if (addBtn) addBtn.addEventListener('click', () => showAddUserModal());
@@ -724,8 +813,12 @@ async function renderOverviewPanel(container, role, user) {
   await loadDeptOverview('planning');
 }
 
-async function downloadAllPlanningDataExcel(overviewBranch, fromDate = '', toDate = '') {
-  const dateMsg = (fromDate || toDate) ? ` for ${fromDate || 'Start'} to ${toDate || 'Present'}` : '';
+async function downloadAllPlanningDataExcel(overviewBranch, fromDate = '', toDate = '', monthFilter = 'all', yearFilter = 'all') {
+  const filterParts = [];
+  if (monthFilter && monthFilter !== 'all') filterParts.push(`Month: ${monthFilter}`);
+  if (yearFilter && yearFilter !== 'all') filterParts.push(`Year: ${yearFilter}`);
+  if (fromDate || toDate) filterParts.push(`${fromDate || 'Start'} to ${toDate || 'Present'}`);
+  const dateMsg = filterParts.length > 0 ? ` for ${filterParts.join(', ')}` : '';
   showToast(`Preparing planning Excel report${dateMsg}...`, 'info');
 
   try {
@@ -756,9 +849,38 @@ async function downloadAllPlanningDataExcel(overviewBranch, fromDate = '', toDat
     const res = await apiFetch(`/planning/projects?branch=${overviewBranch}`);
     const rawProjects = (res && res.ok) ? await res.json() : [];
 
-    // Filter by calendar dates against project created_at
-    function isDateInRange(dateStr) {
+    const MONTH_NAMES_LIST = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    function getProjMonth(p) {
+      if (p.month && MONTH_NAMES_LIST.includes(p.month)) return p.month;
+      const dateStr = p.created_at || p.date || p.updated_at;
+      if (dateStr) {
+        const d = new Date(dateStr);
+        if (!isNaN(d.getTime())) return MONTH_NAMES_LIST[d.getMonth()];
+      }
+      return MONTH_NAMES_LIST[new Date().getMonth()];
+    }
+    function getProjYear(p) {
+      if (p.year) return String(p.year);
+      const dateStr = p.created_at || p.date || p.updated_at;
+      if (dateStr) {
+        const d = new Date(dateStr);
+        if (!isNaN(d.getTime())) return String(d.getFullYear());
+      }
+      return String(new Date().getFullYear());
+    }
+
+    // Filter by calendar dates, month, and year against project
+    function isDateInRange(p) {
+      if (monthFilter && monthFilter !== 'all') {
+        const m = getProjMonth(p);
+        if (m.toLowerCase() !== monthFilter.toLowerCase()) return false;
+      }
+      if (yearFilter && yearFilter !== 'all') {
+        const y = getProjYear(p);
+        if (y !== String(yearFilter)) return false;
+      }
       if (!fromDate && !toDate) return true;
+      const dateStr = p.created_at || p.date;
       if (!dateStr) return true;
       const d = dateStr.split('T')[0];
       if (fromDate && d < fromDate) return false;
@@ -766,7 +888,7 @@ async function downloadAllPlanningDataExcel(overviewBranch, fromDate = '', toDat
       return true;
     }
 
-    const projects = rawProjects.filter(p => isDateInRange(p.created_at));
+    const projects = rawProjects.filter(p => isDateInRange(p));
 
     const totalProjects = projects.length;
     const approvedCount = projects.filter(p => p.status === 'approved').length;
@@ -1367,19 +1489,100 @@ async function downloadAllPlanningDataExcel(overviewBranch, fromDate = '', toDat
 }
 
 async function renderPlanningOverview(container, overviewBranch) {
+  let activeMonth = 'all';
+  let activeYear = 'all';
+  let activeFrom = '';
+  let activeTo = '';
+
   container.innerHTML = `
-    <!-- Date Range Export -->
+    <!-- Date & Month/Year Range Export -->
     <div class="card" style="margin-bottom:24px;">
       <div class="card-header"><h4>📥 Export Planning Data — ${capitalize(overviewBranch)} Branch</h4></div>
       <div class="card-body">
         <div class="download-controls" style="display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap;">
           <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 Month</label>
+            <select id="planning-overview-month" class="form-select" style="width:auto; min-width:140px; padding:6px 10px; font-size:0.85rem;">
+              <option value="all">All Months</option>
+              <option value="January">January</option>
+              <option value="February">February</option>
+              <option value="March">March</option>
+              <option value="April">April</option>
+              <option value="May">May</option>
+              <option value="June">June</option>
+              <option value="July">July</option>
+              <option value="August">August</option>
+              <option value="September">September</option>
+              <option value="October">October</option>
+              <option value="November">November</option>
+              <option value="December">December</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 Year</label>
+            <select id="planning-overview-year" class="form-select" style="width:auto; min-width:120px; padding:6px 10px; font-size:0.85rem;">
+              <option value="all">All Years</option>
+              <option value="2024">2024</option>
+              <option value="2025">2025</option>
+              <option value="2026">2026</option>
+              <option value="2027">2027</option>
+              <option value="2028">2028</option>
+              <option value="2029">2029</option>
+              <option value="2030">2030</option>
+              <option value="2031">2031</option>
+              <option value="2032">2032</option>
+              <option value="2033">2033</option>
+              <option value="2034">2034</option>
+              <option value="2035">2035</option>
+              <option value="2036">2036</option>
+              <option value="2037">2037</option>
+              <option value="2038">2038</option>
+              <option value="2039">2039</option>
+              <option value="2040">2040</option>
+              <option value="2041">2041</option>
+              <option value="2042">2042</option>
+              <option value="2043">2043</option>
+              <option value="2044">2044</option>
+              <option value="2045">2045</option>
+              <option value="2046">2046</option>
+              <option value="2047">2047</option>
+              <option value="2048">2048</option>
+              <option value="2049">2049</option>
+              <option value="2050">2050</option>
+              <option value="2051">2051</option>
+              <option value="2052">2052</option>
+              <option value="2053">2053</option>
+              <option value="2054">2054</option>
+              <option value="2055">2055</option>
+              <option value="2056">2056</option>
+              <option value="2057">2057</option>
+              <option value="2058">2058</option>
+              <option value="2059">2059</option>
+              <option value="2060">2060</option>
+              <option value="2061">2061</option>
+              <option value="2062">2062</option>
+              <option value="2063">2063</option>
+              <option value="2064">2064</option>
+              <option value="2065">2065</option>
+              <option value="2066">2066</option>
+              <option value="2067">2067</option>
+              <option value="2068">2068</option>
+              <option value="2069">2069</option>
+              <option value="2070">2070</option>
+              <option value="2071">2071</option>
+              <option value="2072">2072</option>
+              <option value="2073">2073</option>
+              <option value="2074">2074</option>
+              <option value="2075">2075</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 From Date</label>
-            <input type="date" id="planning-export-from" class="form-input" style="width:auto; min-width:160px; padding:6px 10px; font-size:0.85rem;">
+            <input type="date" id="planning-export-from" class="form-input" style="width:auto; min-width:140px; padding:6px 10px; font-size:0.85rem;">
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 To Date</label>
-            <input type="date" id="planning-export-to" class="form-input" style="width:auto; min-width:160px; padding:6px 10px; font-size:0.85rem;">
+            <input type="date" id="planning-export-to" class="form-input" style="width:auto; min-width:140px; padding:6px 10px; font-size:0.85rem;">
           </div>
           <div class="form-group" style="margin-bottom:0; display:flex; gap:8px;">
             <button class="btn btn-primary" id="planning-export-excel-btn" style="display:flex; align-items:center; gap:8px; padding:7px 16px;">
@@ -1387,7 +1590,7 @@ async function renderPlanningOverview(container, overviewBranch) {
               Download Planning Summary (.xlsx)
             </button>
             <button class="btn btn-outline" id="planning-export-reset-btn" type="button" title="Reset date filters" style="padding:7px 12px; font-size:0.82rem;">
-              Reset Dates
+              Reset
             </button>
           </div>
         </div>
@@ -1400,208 +1603,281 @@ async function renderPlanningOverview(container, overviewBranch) {
     </div>
   `;
 
-  document.getElementById('planning-export-excel-btn').addEventListener('click', () => {
-    const fromDate = document.getElementById('planning-export-from')?.value || '';
-    const toDate = document.getElementById('planning-export-to')?.value || '';
-    downloadAllPlanningDataExcel(overviewBranch, fromDate, toDate);
+  const MONTH_NAMES_LIST = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function getProjMonth(p) {
+    if (p.month && MONTH_NAMES_LIST.includes(p.month)) return p.month;
+    const dateStr = p.created_at || p.date || p.updated_at;
+    if (dateStr) {
+      const d = new Date(dateStr);
+      if (!isNaN(d.getTime())) return MONTH_NAMES_LIST[d.getMonth()];
+    }
+    return MONTH_NAMES_LIST[new Date().getMonth()];
+  }
+  function getProjYear(p) {
+    if (p.year) return String(p.year);
+    const dateStr = p.created_at || p.date || p.updated_at;
+    if (dateStr) {
+      const d = new Date(dateStr);
+      if (!isNaN(d.getTime())) return String(d.getFullYear());
+    }
+    return String(new Date().getFullYear());
+  }
+
+  async function loadAndDisplayPlanning() {
+    const contentBox = document.getElementById('planning-overview-content-container');
+    if (!contentBox) return;
+    contentBox.innerHTML = `<div style="text-align:center; padding:24px;"><span class="spinner"></span> Loading planning overview...</div>`;
+
+    try {
+      const res = await apiFetch(`/planning/projects?branch=${overviewBranch}`);
+      if (!res || !res.ok) return;
+      const rawProjects = await res.json();
+
+      const projects = rawProjects.filter(p => {
+        if (activeMonth !== 'all') {
+          const m = getProjMonth(p);
+          if (m.toLowerCase() !== activeMonth.toLowerCase()) return false;
+        }
+        if (activeYear !== 'all') {
+          const y = getProjYear(p);
+          if (y !== String(activeYear)) return false;
+        }
+        if (!activeFrom && !activeTo) return true;
+        const dateStr = p.created_at || p.date;
+        if (!dateStr) return true;
+        const d = dateStr.split('T')[0];
+        if (activeFrom && d < activeFrom) return false;
+        if (activeTo && d > activeTo) return false;
+        return true;
+      });
+
+      const pending = projects.filter(p => p.status === 'pending').length;
+      const approved = projects.filter(p => p.status === 'approved').length;
+      const rejected = projects.filter(p => p.status === 'rejected').length;
+      const revised = projects.filter(p => p.status === 'revised').length;
+      const totalPoQty = projects.reduce((acc, p) => acc + (parseFloat(p.po_quantity) || 0), 0);
+
+      contentBox.innerHTML = `
+        <!-- Section 1: KPI Stats -->
+        <div class="overview-group">
+          <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+            <span>📐</span> Project Pipeline KPIs
+          </h4>
+          <div class="overview-stats">
+            <div class="stat-card">
+              <div class="stat-card-label">TOTAL PROJECTS</div>
+              <div class="stat-card-value">${projects.length}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">APPROVED</div>
+              <div class="stat-card-value" style="color:var(--success);">${approved}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">PENDING REVIEW</div>
+              <div class="stat-card-value" style="color:var(--warning);">${pending}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">REVISION PENDING</div>
+              <div class="stat-card-value" style="color:var(--revise);">${revised}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">REJECTED</div>
+              <div class="stat-card-value" style="color:var(--danger);">${rejected}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">TOTAL PO QUANTITY</div>
+              <div class="stat-card-value" style="color:var(--primary); font-size:1.15rem;">${totalPoQty.toLocaleString('en-IN')}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Real-time Live Charts -->
+        <div class="overview-group" style="margin-top:8px;">
+          <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 16px 0; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+            <span style="display:flex; align-items:center; gap:8px;">📊 Real-time Visual Charts</span>
+            <span style="font-size:0.75rem; color:var(--success); font-weight:600; background:rgba(34,197,94,0.1); padding:2px 8px; border-radius:12px;">● Live Synced</span>
+          </h4>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:20px;">
+            <div class="card" style="padding:16px; min-height:280px;">
+              <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🎯 Project Status Distribution</h5>
+              <div style="position:relative; height:220px;"><canvas id="planning-chart-status"></canvas></div>
+            </div>
+            <div class="card" style="padding:16px; min-height:280px;">
+              <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🏢 Top Customers by Project Volume</h5>
+              <div style="position:relative; height:220px;"><canvas id="planning-chart-customers"></canvas></div>
+            </div>
+            <div class="card" style="padding:16px; min-height:280px;">
+              <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🏷️ Customer Category Breakdown</h5>
+              <div style="position:relative; height:220px;"><canvas id="planning-chart-category"></canvas></div>
+            </div>
+            <div class="card" style="padding:16px; min-height:280px;">
+              <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">📈 Monthly Inflow Trajectory</h5>
+              <div style="position:relative; height:220px;"><canvas id="planning-chart-monthly"></canvas></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      if (typeof Chart === 'undefined') {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';
+          s.onload = resolve;
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+      }
+
+      // Chart 1: Status Distribution
+      const ctxStatus = document.getElementById('planning-chart-status')?.getContext('2d');
+      if (ctxStatus) {
+        new Chart(ctxStatus, {
+          type: 'doughnut',
+          data: {
+            labels: ['Approved', 'Pending', 'Revision Pending', 'Rejected'],
+            datasets: [{
+              data: [approved, pending, revised, rejected],
+              backgroundColor: ['#4EA72E', '#FFC000', '#7030A0', '#C00000']
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'right' } }
+          }
+        });
+      }
+
+      // Chart 2: Top Customers
+      const ctxCust = document.getElementById('planning-chart-customers')?.getContext('2d');
+      if (ctxCust) {
+        const clientMap = {};
+        projects.forEach(p => { const c = p.customer_name || 'Unknown'; clientMap[c] = (clientMap[c] || 0) + 1; });
+        const topClients = Object.entries(clientMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        new Chart(ctxCust, {
+          type: 'bar',
+          data: {
+            labels: topClients.length > 0 ? topClients.map(([c]) => c.length > 15 ? c.substring(0, 15) + '...' : c) : ['No Data'],
+            datasets: [{
+              label: 'Projects',
+              data: topClients.length > 0 ? topClients.map(([, v]) => v) : [0],
+              backgroundColor: '#1F4E79',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true } }
+          }
+        });
+      }
+
+      // Chart 3: Customer Category
+      const ctxCat = document.getElementById('planning-chart-category')?.getContext('2d');
+      if (ctxCat) {
+        const knndCount = projects.filter(p => p.customer_type === 'knnd').length;
+        const othersCount = projects.filter(p => p.customer_type !== 'knnd').length;
+        new Chart(ctxCat, {
+          type: 'pie',
+          data: {
+            labels: ['KNND Internal', 'External / Others'],
+            datasets: [{
+              data: [knndCount, othersCount],
+              backgroundColor: ['#1F4E79', '#ED7D31']
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'right' } }
+          }
+        });
+      }
+
+      // Chart 4: Monthly Trajectory
+      const ctxMon = document.getElementById('planning-chart-monthly')?.getContext('2d');
+      if (ctxMon) {
+        const monthMap = {};
+        projects.forEach(p => {
+          const m = p.created_at ? new Date(p.created_at).toLocaleString('en-IN', { month: 'short', year: 'numeric' }) : 'Unknown';
+          monthMap[m] = (monthMap[m] || 0) + 1;
+        });
+        const months = Object.keys(monthMap);
+        new Chart(ctxMon, {
+          type: 'line',
+          data: {
+            labels: months.length > 0 ? months : ['No Data'],
+            datasets: [{
+              label: 'Submissions',
+              data: months.length > 0 ? months.map(m => monthMap[m]) : [0],
+              borderColor: '#1F4E79',
+              backgroundColor: 'rgba(31,78,121,0.15)',
+              fill: true,
+              tension: 0.3
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true } }
+          }
+        });
+      }
+    } catch (e) {
+      console.error('Error rendering planning overview:', e);
+    }
+  }
+
+  document.getElementById('planning-overview-month')?.addEventListener('change', (e) => {
+    activeMonth = e.target.value;
+    loadAndDisplayPlanning();
+  });
+  document.getElementById('planning-overview-year')?.addEventListener('change', (e) => {
+    activeYear = e.target.value;
+    loadAndDisplayPlanning();
+  });
+  document.getElementById('planning-export-from')?.addEventListener('change', (e) => {
+    activeFrom = e.target.value;
+    loadAndDisplayPlanning();
+  });
+  document.getElementById('planning-export-to')?.addEventListener('change', (e) => {
+    activeTo = e.target.value;
+    loadAndDisplayPlanning();
+  });
+
+  document.getElementById('planning-export-excel-btn')?.addEventListener('click', () => {
+    downloadAllPlanningDataExcel(overviewBranch, activeFrom, activeTo, activeMonth, activeYear);
   });
 
   document.getElementById('planning-export-reset-btn')?.addEventListener('click', () => {
+    activeMonth = 'all';
+    activeYear = 'all';
+    activeFrom = '';
+    activeTo = '';
+    const mSelect = document.getElementById('planning-overview-month');
+    const ySelect = document.getElementById('planning-overview-year');
     const fromInput = document.getElementById('planning-export-from');
     const toInput = document.getElementById('planning-export-to');
+    if (mSelect) mSelect.value = 'all';
+    if (ySelect) ySelect.value = 'all';
     if (fromInput) fromInput.value = '';
     if (toInput) toInput.value = '';
-    showToast('Date filters reset to All-Time', 'info');
+    showToast('Filters reset to All-Time', 'info');
+    loadAndDisplayPlanning();
   });
 
-  try {
-    const res = await apiFetch(`/planning/projects?branch=${overviewBranch}`);
-    if (!res || !res.ok) return;
-    const projects = await res.json();
-
-    const pending = projects.filter(p => p.status === 'pending').length;
-    const approved = projects.filter(p => p.status === 'approved').length;
-    const rejected = projects.filter(p => p.status === 'rejected').length;
-    const revised = projects.filter(p => p.status === 'revised').length;
-    const totalPoQty = projects.reduce((acc, p) => acc + (parseFloat(p.po_quantity) || 0), 0);
-
-    document.getElementById('planning-overview-content-container').innerHTML = `
-      <!-- Section 1: KPI Stats -->
-      <div class="overview-group">
-        <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
-          <span>📐</span> Project Pipeline KPIs
-        </h4>
-        <div class="overview-stats">
-          <div class="stat-card">
-            <div class="stat-card-label">TOTAL PROJECTS</div>
-            <div class="stat-card-value">${projects.length}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-label">APPROVED</div>
-            <div class="stat-card-value" style="color:var(--success);">${approved}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-label">PENDING REVIEW</div>
-            <div class="stat-card-value" style="color:var(--warning);">${pending}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-label">REVISION PENDING</div>
-            <div class="stat-card-value" style="color:var(--revise);">${revised}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-label">REJECTED</div>
-            <div class="stat-card-value" style="color:var(--danger);">${rejected}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-label">TOTAL PO QUANTITY</div>
-            <div class="stat-card-value" style="color:var(--primary); font-size:1.15rem;">${totalPoQty.toLocaleString('en-IN')}</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Section 2: Real-time Live Charts -->
-      <div class="overview-group" style="margin-top:8px;">
-        <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 16px 0; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
-          <span style="display:flex; align-items:center; gap:8px;">📊 Real-time Visual Charts</span>
-          <span style="font-size:0.75rem; color:var(--success); font-weight:600; background:rgba(34,197,94,0.1); padding:2px 8px; border-radius:12px;">● Live Synced</span>
-        </h4>
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:20px;">
-          <div class="card" style="padding:16px; min-height:280px;">
-            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🎯 Project Status Distribution</h5>
-            <div style="position:relative; height:220px;"><canvas id="planning-chart-status"></canvas></div>
-          </div>
-          <div class="card" style="padding:16px; min-height:280px;">
-            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🏢 Top Customers by Project Volume</h5>
-            <div style="position:relative; height:220px;"><canvas id="planning-chart-customers"></canvas></div>
-          </div>
-          <div class="card" style="padding:16px; min-height:280px;">
-            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🏷️ Customer Category Breakdown</h5>
-            <div style="position:relative; height:220px;"><canvas id="planning-chart-category"></canvas></div>
-          </div>
-          <div class="card" style="padding:16px; min-height:280px;">
-            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">📈 Monthly Inflow Trajectory</h5>
-            <div style="position:relative; height:220px;"><canvas id="planning-chart-monthly"></canvas></div>
-          </div>
-        </div>
-      </div>
-    `;
-
-    // Ensure Chart.js is loaded
-    if (typeof Chart === 'undefined') {
-      await new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';
-        s.onload = resolve;
-        s.onerror = reject;
-        document.head.appendChild(s);
-      });
-    }
-
-    // 1. Chart: Status Distribution
-    const ctxStatus = document.getElementById('planning-chart-status')?.getContext('2d');
-    if (ctxStatus) {
-      new Chart(ctxStatus, {
-        type: 'doughnut',
-        data: {
-          labels: ['Approved', 'Pending', 'Revision Pending', 'Rejected'],
-          datasets: [{
-            data: [approved, pending, revised, rejected],
-            backgroundColor: ['#4EA72E', '#FFC000', '#7030A0', '#C00000']
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'right' } }
-        }
-      });
-    }
-
-    // 2. Chart: Top Customers
-    const ctxCust = document.getElementById('planning-chart-customers')?.getContext('2d');
-    if (ctxCust) {
-      const clientMap = {};
-      projects.forEach(p => { const c = p.customer_name || 'Unknown'; clientMap[c] = (clientMap[c] || 0) + 1; });
-      const topClients = Object.entries(clientMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
-      new Chart(ctxCust, {
-        type: 'bar',
-        data: {
-          labels: topClients.length > 0 ? topClients.map(([c]) => c.length > 15 ? c.substring(0, 15) + '...' : c) : ['No Data'],
-          datasets: [{
-            label: 'Projects',
-            data: topClients.length > 0 ? topClients.map(([, v]) => v) : [0],
-            backgroundColor: '#1F4E79',
-            borderRadius: 6
-          }]
-        },
-        options: {
-          indexAxis: 'y',
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { x: { beginAtZero: true } }
-        }
-      });
-    }
-
-    // 3. Chart: Customer Category
-    const ctxCat = document.getElementById('planning-chart-category')?.getContext('2d');
-    if (ctxCat) {
-      const knndCount = projects.filter(p => p.customer_type === 'knnd').length;
-      const othersCount = projects.filter(p => p.customer_type !== 'knnd').length;
-      new Chart(ctxCat, {
-        type: 'pie',
-        data: {
-          labels: ['KNND Internal', 'External / Others'],
-          datasets: [{
-            data: [knndCount, othersCount],
-            backgroundColor: ['#1F4E79', '#ED7D31']
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'right' } }
-        }
-      });
-    }
-
-    // 4. Chart: Monthly Trajectory
-    const ctxMon = document.getElementById('planning-chart-monthly')?.getContext('2d');
-    if (ctxMon) {
-      const monthMap = {};
-      projects.forEach(p => {
-        const m = p.created_at ? new Date(p.created_at).toLocaleString('en-IN', { month: 'short', year: 'numeric' }) : 'Unknown';
-        monthMap[m] = (monthMap[m] || 0) + 1;
-      });
-      const months = Object.keys(monthMap);
-      new Chart(ctxMon, {
-        type: 'line',
-        data: {
-          labels: months.length > 0 ? months : ['No Data'],
-          datasets: [{
-            label: 'Submissions',
-            data: months.length > 0 ? months.map(m => monthMap[m]) : [0],
-            borderColor: '#1F4E79',
-            backgroundColor: 'rgba(31,78,121,0.15)',
-            fill: true,
-            tension: 0.3
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: { y: { beginAtZero: true } }
-        }
-      });
-    }
-  } catch (e) {
-    console.error('Error rendering planning overview:', e);
-  }
+  await loadAndDisplayPlanning();
 }
 
-async function downloadAllPurchaseDataExcel(overviewBranch, fromDate = '', toDate = '') {
-  const dateMsg = (fromDate || toDate) ? ` for ${fromDate || 'Start'} to ${toDate || 'Present'}` : '';
+async function downloadAllPurchaseDataExcel(overviewBranch, fromDate = '', toDate = '', monthFilter = 'all', yearFilter = 'all') {
+  const filterParts = [];
+  if (monthFilter && monthFilter !== 'all') filterParts.push(`Month: ${monthFilter}`);
+  if (yearFilter && yearFilter !== 'all') filterParts.push(`Year: ${yearFilter}`);
+  if (fromDate || toDate) filterParts.push(`${fromDate || 'Start'} to ${toDate || 'Present'}`);
+  const dateMsg = filterParts.length > 0 ? ` for ${filterParts.join(', ')}` : '';
   showToast(`Preparing purchase Excel report${dateMsg}...`, 'info');
 
   try {
@@ -1641,9 +1917,38 @@ async function downloadAllPurchaseDataExcel(overviewBranch, fromDate = '', toDat
     const rawBprList = (resBpr && resBpr.ok) ? await resBpr.json() : [];
     const matData = (resMat && resMat.ok) ? await resMat.json() : { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
 
-    // Helper: Filter records by selected calendar date range
-    function isDateInRange(dateStr) {
+    const MONTH_NAMES_LIST = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    function getEntryMonth(x) {
+      if (x.month && MONTH_NAMES_LIST.includes(x.month)) return x.month;
+      const dateStr = x.date || x.po_date || x.created_at;
+      if (dateStr) {
+        const d = new Date(dateStr);
+        if (!isNaN(d.getTime())) return MONTH_NAMES_LIST[d.getMonth()];
+      }
+      return MONTH_NAMES_LIST[new Date().getMonth()];
+    }
+    function getEntryYear(x) {
+      if (x.year) return String(x.year);
+      const dateStr = x.date || x.po_date || x.created_at;
+      if (dateStr) {
+        const d = new Date(dateStr);
+        if (!isNaN(d.getTime())) return String(d.getFullYear());
+      }
+      return String(new Date().getFullYear());
+    }
+
+    // Helper: Filter records by selected calendar date range, month and year
+    function isDateInRange(x) {
+      if (monthFilter && monthFilter !== 'all') {
+        const m = getEntryMonth(x);
+        if (m.toLowerCase() !== monthFilter.toLowerCase()) return false;
+      }
+      if (yearFilter && yearFilter !== 'all') {
+        const y = getEntryYear(x);
+        if (y !== String(yearFilter)) return false;
+      }
       if (!fromDate && !toDate) return true;
+      const dateStr = x.date || x.po_date || x.created_at;
       if (!dateStr) return true;
       const d = dateStr.split('T')[0];
       if (fromDate && d < fromDate) return false;
@@ -1651,9 +1956,9 @@ async function downloadAllPurchaseDataExcel(overviewBranch, fromDate = '', toDat
       return true;
     }
 
-    const poList = rawPoList.filter(x => isDateInRange(x.date || x.po_date));
-    const igrList = rawIgrList.filter(x => isDateInRange(x.date));
-    const bprList = rawBprList.filter(x => isDateInRange(x.date));
+    const poList = rawPoList.filter(x => isDateInRange(x));
+    const igrList = rawIgrList.filter(x => isDateInRange(x));
+    const bprList = rawBprList.filter(x => isDateInRange(x));
 
     const rawMats = matData.raw_materials || [];
     const consumables = matData.consumable_items || [];
@@ -2403,19 +2708,100 @@ async function downloadAllPurchaseDataExcel(overviewBranch, fromDate = '', toDat
 }
 
 async function renderPurchaseOverview(container, overviewBranch) {
+  let activeMonth = 'all';
+  let activeYear = 'all';
+  let activeFrom = '';
+  let activeTo = '';
+
   container.innerHTML = `
-    <!-- Date Range Export -->
+    <!-- Date Range & Month/Year Export -->
     <div class="card" style="margin-bottom:24px;">
       <div class="card-header"><h4>📥 Export Purchase Data — ${capitalize(overviewBranch)} Branch</h4></div>
       <div class="card-body">
         <div class="download-controls" style="display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap;">
           <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 Month</label>
+            <select id="purchase-overview-month" class="form-select" style="width:auto; min-width:140px; padding:6px 10px; font-size:0.85rem;">
+              <option value="all">All Months</option>
+              <option value="January">January</option>
+              <option value="February">February</option>
+              <option value="March">March</option>
+              <option value="April">April</option>
+              <option value="May">May</option>
+              <option value="June">June</option>
+              <option value="July">July</option>
+              <option value="August">August</option>
+              <option value="September">September</option>
+              <option value="October">October</option>
+              <option value="November">November</option>
+              <option value="December">December</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 Year</label>
+            <select id="purchase-overview-year" class="form-select" style="width:auto; min-width:120px; padding:6px 10px; font-size:0.85rem;">
+              <option value="all">All Years</option>
+              <option value="2024">2024</option>
+              <option value="2025">2025</option>
+              <option value="2026">2026</option>
+              <option value="2027">2027</option>
+              <option value="2028">2028</option>
+              <option value="2029">2029</option>
+              <option value="2030">2030</option>
+              <option value="2031">2031</option>
+              <option value="2032">2032</option>
+              <option value="2033">2033</option>
+              <option value="2034">2034</option>
+              <option value="2035">2035</option>
+              <option value="2036">2036</option>
+              <option value="2037">2037</option>
+              <option value="2038">2038</option>
+              <option value="2039">2039</option>
+              <option value="2040">2040</option>
+              <option value="2041">2041</option>
+              <option value="2042">2042</option>
+              <option value="2043">2043</option>
+              <option value="2044">2044</option>
+              <option value="2045">2045</option>
+              <option value="2046">2046</option>
+              <option value="2047">2047</option>
+              <option value="2048">2048</option>
+              <option value="2049">2049</option>
+              <option value="2050">2050</option>
+              <option value="2051">2051</option>
+              <option value="2052">2052</option>
+              <option value="2053">2053</option>
+              <option value="2054">2054</option>
+              <option value="2055">2055</option>
+              <option value="2056">2056</option>
+              <option value="2057">2057</option>
+              <option value="2058">2058</option>
+              <option value="2059">2059</option>
+              <option value="2060">2060</option>
+              <option value="2061">2061</option>
+              <option value="2062">2062</option>
+              <option value="2063">2063</option>
+              <option value="2064">2064</option>
+              <option value="2065">2065</option>
+              <option value="2066">2066</option>
+              <option value="2067">2067</option>
+              <option value="2068">2068</option>
+              <option value="2069">2069</option>
+              <option value="2070">2070</option>
+              <option value="2071">2071</option>
+              <option value="2072">2072</option>
+              <option value="2073">2073</option>
+              <option value="2074">2074</option>
+              <option value="2075">2075</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 From Date</label>
-            <input type="date" id="purchase-export-from" class="form-input" style="width:auto; min-width:160px; padding:6px 10px; font-size:0.85rem;">
+            <input type="date" id="purchase-export-from" class="form-input" style="width:auto; min-width:140px; padding:6px 10px; font-size:0.85rem;">
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 To Date</label>
-            <input type="date" id="purchase-export-to" class="form-input" style="width:auto; min-width:160px; padding:6px 10px; font-size:0.85rem;">
+            <input type="date" id="purchase-export-to" class="form-input" style="width:auto; min-width:140px; padding:6px 10px; font-size:0.85rem;">
           </div>
           <div class="form-group" style="margin-bottom:0; display:flex; gap:8px;">
             <button class="btn btn-primary" id="purchase-export-excel-btn" style="display:flex; align-items:center; gap:8px; padding:7px 16px;">
@@ -2423,7 +2809,7 @@ async function renderPurchaseOverview(container, overviewBranch) {
               Download Purchase Summary (.xlsx)
             </button>
             <button class="btn btn-outline" id="purchase-export-reset-btn" type="button" title="Reset date filters" style="padding:7px 12px; font-size:0.82rem;">
-              Reset Dates
+              Reset
             </button>
           </div>
         </div>
@@ -2436,268 +2822,346 @@ async function renderPurchaseOverview(container, overviewBranch) {
     </div>
   `;
 
-  document.getElementById('purchase-export-excel-btn').addEventListener('click', () => {
-    const fromDate = document.getElementById('purchase-export-from')?.value || '';
-    const toDate = document.getElementById('purchase-export-to')?.value || '';
-    downloadAllPurchaseDataExcel(overviewBranch, fromDate, toDate);
+  const MONTH_NAMES_LIST = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function getEntryMonth(x) {
+    if (x.month && MONTH_NAMES_LIST.includes(x.month)) return x.month;
+    const dateStr = x.date || x.po_date || x.created_at;
+    if (dateStr) {
+      const d = new Date(dateStr);
+      if (!isNaN(d.getTime())) return MONTH_NAMES_LIST[d.getMonth()];
+    }
+    return MONTH_NAMES_LIST[new Date().getMonth()];
+  }
+  function getEntryYear(x) {
+    if (x.year) return String(x.year);
+    const dateStr = x.date || x.po_date || x.created_at;
+    if (dateStr) {
+      const d = new Date(dateStr);
+      if (!isNaN(d.getTime())) return String(d.getFullYear());
+    }
+    return String(new Date().getFullYear());
+  }
+
+  function filterEntry(x) {
+    if (activeMonth !== 'all') {
+      const m = getEntryMonth(x);
+      if (m.toLowerCase() !== activeMonth.toLowerCase()) return false;
+    }
+    if (activeYear !== 'all') {
+      const y = getEntryYear(x);
+      if (y !== String(activeYear)) return false;
+    }
+    if (!activeFrom && !activeTo) return true;
+    const dateStr = x.date || x.po_date || x.created_at;
+    if (!dateStr) return true;
+    const d = dateStr.split('T')[0];
+    if (activeFrom && d < activeFrom) return false;
+    if (activeTo && d > activeTo) return false;
+    return true;
+  }
+
+  async function loadAndDisplayPurchase() {
+    const statsContainer = document.getElementById('purchase-overview-stats-container');
+    if (!statsContainer) return;
+    statsContainer.innerHTML = `<div style="text-align:center; padding:24px;"><span class="spinner"></span> Loading all tabs stats...</div>`;
+
+    try {
+      const [resPo, resIgr, resBpr, resMat] = await Promise.all([
+        apiFetch(`/purchase/po?branch=${overviewBranch}`),
+        apiFetch(`/purchase/igr?branch=${overviewBranch}`),
+        apiFetch(`/purchase/bpr?branch=${overviewBranch}`),
+        apiFetch(`/purchase/materials?branch=${overviewBranch}`)
+      ]);
+
+      const rawPoData = (resPo && resPo.ok) ? await resPo.json() : [];
+      const rawIgrData = (resIgr && resIgr.ok) ? await resIgr.json() : [];
+      const rawBprData = (resBpr && resBpr.ok) ? await resBpr.json() : [];
+      const matData = (resMat && resMat.ok) ? await resMat.json() : { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
+
+      const poData = rawPoData.filter(filterEntry);
+      const igrData = rawIgrData.filter(filterEntry);
+      const bprData = rawBprData.filter(filterEntry);
+
+      const totalPoVal = poData.reduce((acc, x) => acc + (parseFloat(x.total) || 0), 0);
+      const totalIgrVal = igrData.reduce((acc, x) => acc + (parseFloat(x.invoice_value) || 0), 0);
+      const totalBprVal = bprData.reduce((acc, x) => acc + (parseFloat(x.invoice_value) || 0), 0);
+
+      const totalMaterials = 
+        (matData.raw_materials ? matData.raw_materials.length : 0) +
+        (matData.consumable_items ? matData.consumable_items.length : 0) +
+        (matData.electric_materials ? matData.electric_materials.length : 0) +
+        (matData.tools ? matData.tools.length : 0);
+
+      statsContainer.innerHTML = `
+        <!-- Section 1: Orders (PO & WO) -->
+        <div class="overview-group">
+          <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+            <span>📑</span> Orders (PO &amp; WO)
+          </h4>
+          <div class="overview-stats">
+            <div class="stat-card">
+              <div class="stat-card-label">📑 PO Total Entries</div>
+              <div class="stat-card-value">${poData.length}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">📑 PO Total Value</div>
+              <div class="stat-card-value" style="color:var(--primary); font-size:1.15rem;">₹${totalPoVal.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">🛠️ WO Total Entries</div>
+              <div class="stat-card-value" style="color:var(--text-muted);">0</div>
+              <div class="stat-card-sub">(WO Tab Placeholder)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Inventory Workspace (IGR & BPR) -->
+        <div class="overview-group" style="margin-top:8px;">
+          <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+            <span>📦</span> Inventory Workspace (IGR &amp; BPR)
+          </h4>
+          <div class="overview-stats">
+            <div class="stat-card">
+              <div class="stat-card-label">📥 IGR Total Entries</div>
+              <div class="stat-card-value">${igrData.length}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">📥 IGR Total Value</div>
+              <div class="stat-card-value" style="color:var(--primary); font-size:1.15rem;">₹${totalIgrVal.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">🔄 BPR Total Entries</div>
+              <div class="stat-card-value">${bprData.length}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">🔄 BPR Total Value</div>
+              <div class="stat-card-value" style="color:var(--accent); font-size:1.15rem;">₹${totalBprVal.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">📦 Combined Total</div>
+              <div class="stat-card-value" style="color:var(--success); font-size:1.15rem;">₹${(totalIgrVal + totalBprVal).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Operations & Registries -->
+        <div class="overview-group" style="margin-top:8px;">
+          <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+            <span>⚙️</span> Operations &amp; Registries
+          </h4>
+          <div class="overview-stats">
+            <div class="stat-card">
+              <div class="stat-card-label">🧱 Materials Registered</div>
+              <div class="stat-card-value">${totalMaterials}</div>
+              <div class="stat-card-sub">(Total Seeded Items)</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">⚠️ Low Stock Alerts</div>
+              <div class="stat-card-value" style="color:var(--text-muted);">0</div>
+              <div class="stat-card-sub">(Low Stock Placeholder)</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-card-label">🕒 Attendance Check-Ins</div>
+              <div class="stat-card-value" style="color:var(--text-muted);">0</div>
+              <div class="stat-card-sub">(Attendance Placeholder)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Live Interactive Charts -->
+        <div class="overview-group" style="margin-top:16px;">
+          <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 16px 0; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
+            <span style="display:flex; align-items:center; gap:8px;">📊 Real-time Visual Charts</span>
+            <span style="font-size:0.75rem; color:var(--success); font-weight:600; background:rgba(34,197,94,0.1); padding:2px 8px; border-radius:12px;">● Live Synced</span>
+          </h4>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:20px;">
+            <div class="card" style="padding:16px; min-height:280px;">
+              <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">💰 Module Value Distribution</h5>
+              <div style="position:relative; height:220px;"><canvas id="live-chart-values"></canvas></div>
+            </div>
+            <div class="card" style="padding:16px; min-height:280px;">
+              <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🧱 Materials Category Breakdown</h5>
+              <div style="position:relative; height:220px;"><canvas id="live-chart-materials"></canvas></div>
+            </div>
+            <div class="card" style="padding:16px; min-height:280px;">
+              <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🏢 PO Value by Top Suppliers</h5>
+              <div style="position:relative; height:220px;"><canvas id="live-chart-suppliers"></canvas></div>
+            </div>
+            <div class="card" style="padding:16px; min-height:280px;">
+              <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">📈 Monthly Value Trajectory</h5>
+              <div style="position:relative; height:220px;"><canvas id="live-chart-monthly"></canvas></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Ensure Chart.js is loaded for real-time web rendering
+      if (typeof Chart === 'undefined') {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';
+          s.onload = resolve;
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+      }
+
+      // Chart 1: Value breakdown across modules (Bar)
+      const ctxVal = document.getElementById('live-chart-values')?.getContext('2d');
+      if (ctxVal) {
+        new Chart(ctxVal, {
+          type: 'bar',
+          data: {
+            labels: ['PO Orders', 'Work Orders', 'IGR Inward', 'BPR Returns'],
+            datasets: [{
+              label: 'Total Value (₹)',
+              data: [totalPoVal, 0, totalIgrVal, totalBprVal],
+              backgroundColor: ['#1F4E79', '#5B9BD5', '#4EA72E', '#ED7D31'],
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true } }
+          }
+        });
+      }
+
+      // Chart 2: Materials count (Doughnut)
+      const ctxMat = document.getElementById('live-chart-materials')?.getContext('2d');
+      if (ctxMat) {
+        new Chart(ctxMat, {
+          type: 'doughnut',
+          data: {
+            labels: ['Raw Materials', 'Consumable Items', 'Electric Materials', 'Tools'],
+            datasets: [{
+              data: [
+                matData.raw_materials?.length || 0,
+                matData.consumable_items?.length || 0,
+                matData.electric_materials?.length || 0,
+                matData.tools?.length || 0
+              ],
+              backgroundColor: ['#1F4E79', '#2E75B6', '#4EA72E', '#ED7D31']
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'right' } }
+          }
+        });
+      }
+
+      // Chart 3: Top Suppliers by PO Value (Horizontal Bar)
+      const ctxSup = document.getElementById('live-chart-suppliers')?.getContext('2d');
+      if (ctxSup) {
+        const supMap = {};
+        poData.forEach(po => {
+          const s = po.supplier || 'Unknown';
+          supMap[s] = (supMap[s] || 0) + (parseFloat(po.total) || 0);
+        });
+        const topSup = Object.entries(supMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        new Chart(ctxSup, {
+          type: 'bar',
+          data: {
+            labels: topSup.length > 0 ? topSup.map(([s]) => s.length > 15 ? s.substring(0, 15) + '...' : s) : ['No Data'],
+            datasets: [{
+              label: 'PO Value (₹)',
+              data: topSup.length > 0 ? topSup.map(([, v]) => v) : [0],
+              backgroundColor: '#1F4E79',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true } }
+          }
+        });
+      }
+
+      // Chart 4: Monthly PO Trends (Line)
+      const ctxMon = document.getElementById('live-chart-monthly')?.getContext('2d');
+      if (ctxMon) {
+        const monthMap = {};
+        poData.forEach(po => {
+          const m = po.date ? new Date(po.date).toLocaleString('en-IN', { month: 'short', year: 'numeric' }) : 'Unknown';
+          monthMap[m] = (monthMap[m] || 0) + (parseFloat(po.total) || 0);
+        });
+        const months = Object.keys(monthMap);
+        new Chart(ctxMon, {
+          type: 'line',
+          data: {
+            labels: months.length > 0 ? months : ['No Data'],
+            datasets: [{
+              label: 'PO Value (₹)',
+              data: months.length > 0 ? months.map(m => monthMap[m]) : [0],
+              borderColor: '#1F4E79',
+              backgroundColor: 'rgba(31,78,121,0.1)',
+              fill: true,
+              tension: 0.3
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true } }
+          }
+        });
+      }
+    } catch (e) {
+      console.error('Error rendering purchase overview stats:', e);
+    }
+  }
+
+  document.getElementById('purchase-overview-month')?.addEventListener('change', (e) => {
+    activeMonth = e.target.value;
+    loadAndDisplayPurchase();
+  });
+  document.getElementById('purchase-overview-year')?.addEventListener('change', (e) => {
+    activeYear = e.target.value;
+    loadAndDisplayPurchase();
+  });
+  document.getElementById('purchase-export-from')?.addEventListener('change', (e) => {
+    activeFrom = e.target.value;
+    loadAndDisplayPurchase();
+  });
+  document.getElementById('purchase-export-to')?.addEventListener('change', (e) => {
+    activeTo = e.target.value;
+    loadAndDisplayPurchase();
+  });
+
+  document.getElementById('purchase-export-excel-btn')?.addEventListener('click', () => {
+    downloadAllPurchaseDataExcel(overviewBranch, activeFrom, activeTo, activeMonth, activeYear);
   });
 
   document.getElementById('purchase-export-reset-btn')?.addEventListener('click', () => {
+    activeMonth = 'all';
+    activeYear = 'all';
+    activeFrom = '';
+    activeTo = '';
+    const mSelect = document.getElementById('purchase-overview-month');
+    const ySelect = document.getElementById('purchase-overview-year');
     const fromInput = document.getElementById('purchase-export-from');
     const toInput = document.getElementById('purchase-export-to');
+    if (mSelect) mSelect.value = 'all';
+    if (ySelect) ySelect.value = 'all';
     if (fromInput) fromInput.value = '';
     if (toInput) toInput.value = '';
-    showToast('Date filters reset to All-Time', 'info');
+    showToast('Filters reset to All-Time', 'info');
+    loadAndDisplayPurchase();
   });
 
-  try {
-    const [resPo, resIgr, resBpr, resMat] = await Promise.all([
-      apiFetch(`/purchase/po?branch=${overviewBranch}`),
-      apiFetch(`/purchase/igr?branch=${overviewBranch}`),
-      apiFetch(`/purchase/bpr?branch=${overviewBranch}`),
-      apiFetch(`/purchase/materials?branch=${overviewBranch}`)
-    ]);
-
-    const poData = (resPo && resPo.ok) ? await resPo.json() : [];
-    const igrData = (resIgr && resIgr.ok) ? await resIgr.json() : [];
-    const bprData = (resBpr && resBpr.ok) ? await resBpr.json() : [];
-    const matData = (resMat && resMat.ok) ? await resMat.json() : { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
-
-    const totalPoVal = poData.reduce((acc, x) => acc + (parseFloat(x.total) || 0), 0);
-    const totalIgrVal = igrData.reduce((acc, x) => acc + (parseFloat(x.invoice_value) || 0), 0);
-    const totalBprVal = bprData.reduce((acc, x) => acc + (parseFloat(x.invoice_value) || 0), 0);
-
-    const totalMaterials = 
-      (matData.raw_materials ? matData.raw_materials.length : 0) +
-      (matData.consumable_items ? matData.consumable_items.length : 0) +
-      (matData.electric_materials ? matData.electric_materials.length : 0) +
-      (matData.tools ? matData.tools.length : 0);
-
-    document.getElementById('purchase-overview-stats-container').innerHTML = `
-      <!-- Section 1: Orders (PO & WO) -->
-      <div class="overview-group">
-        <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
-          <span>📑</span> Orders (PO &amp; WO)
-        </h4>
-        <div class="overview-stats">
-          <div class="stat-card">
-            <div class="stat-card-label">📑 PO Total Entries</div>
-            <div class="stat-card-value">${poData.length}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-label">📑 PO Total Value</div>
-            <div class="stat-card-value" style="color:var(--primary); font-size:1.15rem;">₹${totalPoVal.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-label">🛠️ WO Total Entries</div>
-            <div class="stat-card-value" style="color:var(--text-muted);">0</div>
-            <div class="stat-card-sub">(WO Tab Placeholder)</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Section 2: Inventory Workspace (IGR & BPR) -->
-      <div class="overview-group" style="margin-top:8px;">
-        <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
-          <span>📦</span> Inventory Workspace (IGR &amp; BPR)
-        </h4>
-        <div class="overview-stats">
-          <div class="stat-card">
-            <div class="stat-card-label">📥 IGR Total Entries</div>
-            <div class="stat-card-value">${igrData.length}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-label">📥 IGR Total Value</div>
-            <div class="stat-card-value" style="color:var(--primary); font-size:1.15rem;">₹${totalIgrVal.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-label">🔄 BPR Total Entries</div>
-            <div class="stat-card-value">${bprData.length}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-label">🔄 BPR Total Value</div>
-            <div class="stat-card-value" style="color:var(--accent); font-size:1.15rem;">₹${totalBprVal.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-label">📦 Combined Total</div>
-            <div class="stat-card-value" style="color:var(--success); font-size:1.15rem;">₹${(totalIgrVal + totalBprVal).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Section 3: Operations & Registries -->
-      <div class="overview-group" style="margin-top:8px;">
-        <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 12px 0; display:flex; align-items:center; gap:8px; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
-          <span>⚙️</span> Operations &amp; Registries
-        </h4>
-        <div class="overview-stats">
-          <div class="stat-card">
-            <div class="stat-card-label">🧱 Materials Registered</div>
-            <div class="stat-card-value">${totalMaterials}</div>
-            <div class="stat-card-sub">(Total Seeded Items)</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-label">⚠️ Low Stock Alerts</div>
-            <div class="stat-card-value" style="color:var(--text-muted);">0</div>
-            <div class="stat-card-sub">(Low Stock Placeholder)</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-card-label">🕒 Attendance Check-Ins</div>
-            <div class="stat-card-value" style="color:var(--text-muted);">0</div>
-            <div class="stat-card-sub">(Attendance Placeholder)</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Section 4: Live Interactive Charts -->
-      <div class="overview-group" style="margin-top:16px;">
-        <h4 style="font-size:0.95rem; font-weight:700; color:var(--text-second); margin:0 0 16px 0; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border-light); padding-bottom:6px;">
-          <span style="display:flex; align-items:center; gap:8px;">📊 Real-time Visual Charts</span>
-          <span style="font-size:0.75rem; color:var(--success); font-weight:600; background:rgba(34,197,94,0.1); padding:2px 8px; border-radius:12px;">● Live Synced</span>
-        </h4>
-        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap:20px;">
-          <div class="card" style="padding:16px; min-height:280px;">
-            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">💰 Module Value Distribution</h5>
-            <div style="position:relative; height:220px;"><canvas id="live-chart-values"></canvas></div>
-          </div>
-          <div class="card" style="padding:16px; min-height:280px;">
-            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🧱 Materials Category Breakdown</h5>
-            <div style="position:relative; height:220px;"><canvas id="live-chart-materials"></canvas></div>
-          </div>
-          <div class="card" style="padding:16px; min-height:280px;">
-            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">🏢 PO Value by Top Suppliers</h5>
-            <div style="position:relative; height:220px;"><canvas id="live-chart-suppliers"></canvas></div>
-          </div>
-          <div class="card" style="padding:16px; min-height:280px;">
-            <h5 style="font-size:0.85rem; font-weight:700; color:var(--text-primary); margin:0 0 12px 0;">📈 Monthly Value Trajectory</h5>
-            <div style="position:relative; height:220px;"><canvas id="live-chart-monthly"></canvas></div>
-          </div>
-        </div>
-      </div>
-    `;
-
-    // Ensure Chart.js is loaded for real-time web rendering
-    if (typeof Chart === 'undefined') {
-      await new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js';
-        s.onload = resolve;
-        s.onerror = reject;
-        document.head.appendChild(s);
-      });
-    }
-
-    // 1. Live Chart: Values Bar
-    const ctxVal = document.getElementById('live-chart-values')?.getContext('2d');
-    if (ctxVal) {
-      new Chart(ctxVal, {
-        type: 'bar',
-        data: {
-          labels: ['PO Total', 'IGR Total', 'BPR Total', 'Combined Inv'],
-          datasets: [{
-            label: 'Total Value (₹)',
-            data: [totalPoVal, totalIgrVal, totalBprVal, totalIgrVal + totalBprVal],
-            backgroundColor: ['#1F4E79', '#4EA72E', '#ED7D31', '#2E75B6'],
-            borderRadius: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { y: { beginAtZero: true, ticks: { callback: v => '₹' + v.toLocaleString('en-IN') } } }
-        }
-      });
-    }
-
-    // 2. Live Chart: Materials Pie
-    const ctxMat = document.getElementById('live-chart-materials')?.getContext('2d');
-    if (ctxMat) {
-      new Chart(ctxMat, {
-        type: 'doughnut',
-        data: {
-          labels: ['Raw Materials', 'Consumables', 'Electric', 'Tools'],
-          datasets: [{
-            data: [
-              matData.raw_materials ? matData.raw_materials.length : 0,
-              matData.consumable_items ? matData.consumable_items.length : 0,
-              matData.electric_materials ? matData.electric_materials.length : 0,
-              matData.tools ? matData.tools.length : 0
-            ],
-            backgroundColor: ['#1F4E79', '#2E75B6', '#4EA72E', '#ED7D31']
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { position: 'right' } }
-        }
-      });
-    }
-
-    // 3. Live Chart: Top Suppliers
-    const ctxSup = document.getElementById('live-chart-suppliers')?.getContext('2d');
-    if (ctxSup) {
-      const supplierMap = {};
-      poData.forEach(po => {
-        const s = po.supplier || 'Unknown';
-        supplierMap[s] = (supplierMap[s] || 0) + (parseFloat(po.total) || 0);
-      });
-      const topSups = Object.entries(supplierMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
-      new Chart(ctxSup, {
-        type: 'bar',
-        data: {
-          labels: topSups.length > 0 ? topSups.map(([s]) => s.length > 15 ? s.substring(0, 15) + '...' : s) : ['No Data'],
-          datasets: [{
-            label: 'PO Value (₹)',
-            data: topSups.length > 0 ? topSups.map(([, v]) => v) : [0],
-            backgroundColor: '#1F4E79',
-            borderRadius: 6
-          }]
-        },
-        options: {
-          indexAxis: 'y',
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { x: { beginAtZero: true, ticks: { callback: v => '₹' + v.toLocaleString('en-IN') } } }
-        }
-      });
-    }
-
-    // 4. Live Chart: Monthly Trajectory
-    const ctxMon = document.getElementById('live-chart-monthly')?.getContext('2d');
-    if (ctxMon) {
-      const monthMap = {};
-      poData.forEach(po => { const m = po.month || 'Unknown'; if (!monthMap[m]) monthMap[m] = { po: 0, igr: 0, bpr: 0 }; monthMap[m].po += parseFloat(po.total) || 0; });
-      igrData.forEach(igr => { const m = igr.month || 'Unknown'; if (!monthMap[m]) monthMap[m] = { po: 0, igr: 0, bpr: 0 }; monthMap[m].igr += parseFloat(igr.invoice_value) || 0; });
-      bprData.forEach(bpr => { const m = bpr.month || 'Unknown'; if (!monthMap[m]) monthMap[m] = { po: 0, igr: 0, bpr: 0 }; monthMap[m].bpr += parseFloat(bpr.invoice_value) || 0; });
-      const months = Object.keys(monthMap);
-      new Chart(ctxMon, {
-        type: 'line',
-        data: {
-          labels: months.length > 0 ? months : ['No Data'],
-          datasets: [
-            { label: 'PO Value', data: months.length > 0 ? months.map(m => monthMap[m].po) : [0], borderColor: '#1F4E79', backgroundColor: 'rgba(31,78,121,0.1)', fill: true, tension: 0.3 },
-            { label: 'IGR Value', data: months.length > 0 ? months.map(m => monthMap[m].igr) : [0], borderColor: '#4EA72E', backgroundColor: 'rgba(78,167,46,0.1)', fill: true, tension: 0.3 },
-            { label: 'BPR Value', data: months.length > 0 ? months.map(m => monthMap[m].bpr) : [0], borderColor: '#ED7D31', backgroundColor: 'rgba(237,125,49,0.1)', fill: true, tension: 0.3 }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: { y: { beginAtZero: true, ticks: { callback: v => '₹' + v.toLocaleString('en-IN') } } }
-        }
-      });
-    }
-  } catch (e) {
-    console.error('Error rendering purchase overview stats:', e);
-  }
+  await loadAndDisplayPurchase();
 }
 
 let isDownloadingConsumptionExcel = false;
 
-async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', toDate = '') {
+async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', toDate = '', monthFilter = 'all', yearFilter = 'all') {
   if (isDownloadingConsumptionExcel) {
     showToast('Download already in progress. Please wait...', 'info');
     return;
@@ -2713,7 +3177,11 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
     exportBtn.innerHTML = `<span class="spinner" style="width:13px;height:13px;border-width:2px;display:inline-block;vertical-align:middle;margin-right:6px;"></span> Downloading...`;
   }
 
-  const dateMsg = (fromDate || toDate) ? ` for ${fromDate || 'Start'} to ${toDate || 'Present'}` : '';
+  const filterParts = [];
+  if (monthFilter && monthFilter !== 'all') filterParts.push(`Month: ${monthFilter}`);
+  if (yearFilter && yearFilter !== 'all') filterParts.push(`Year: ${yearFilter}`);
+  if (fromDate || toDate) filterParts.push(`${fromDate || 'Start'} to ${toDate || 'Present'}`);
+  const dateMsg = filterParts.length > 0 ? ` for ${filterParts.join(', ')}` : '';
   showToast(`Preparing consumption Excel report${dateMsg}...`, 'info');
 
   try {
@@ -2740,9 +3208,38 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
     const rawEntries = entryData.entries || [];
     const rawMaterials = matData.raw_materials || [];
 
-    // Filter by calendar dates
-    function isDateInRange(dateStr) {
+    const MONTH_NAMES_LIST = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    function getConsEntryMonth(e) {
+      if (e.month && MONTH_NAMES_LIST.includes(e.month)) return e.month;
+      const dateStr = e.date || e.created_at;
+      if (dateStr) {
+        const d = new Date(dateStr);
+        if (!isNaN(d.getTime())) return MONTH_NAMES_LIST[d.getMonth()];
+      }
+      return MONTH_NAMES_LIST[new Date().getMonth()];
+    }
+    function getConsEntryYear(e) {
+      if (e.year) return String(e.year);
+      const dateStr = e.date || e.created_at;
+      if (dateStr) {
+        const d = new Date(dateStr);
+        if (!isNaN(d.getTime())) return String(d.getFullYear());
+      }
+      return String(new Date().getFullYear());
+    }
+
+    // Filter by calendar dates, month, and year
+    function isDateInRange(e) {
+      if (monthFilter && monthFilter !== 'all') {
+        const m = getConsEntryMonth(e);
+        if (m.toLowerCase() !== monthFilter.toLowerCase()) return false;
+      }
+      if (yearFilter && yearFilter !== 'all') {
+        const y = getConsEntryYear(e);
+        if (y !== String(yearFilter)) return false;
+      }
       if (!fromDate && !toDate) return true;
+      const dateStr = e.date || e.created_at;
       if (!dateStr) return true;
       const d = dateStr.split('T')[0];
       if (fromDate && d < fromDate) return false;
@@ -2750,7 +3247,7 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
       return true;
     }
 
-    const entries = rawEntries.filter(e => isDateInRange(e.date || e.created_at));
+    const entries = rawEntries.filter(e => isDateInRange(e));
 
     // Style definitions
     const headingFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E79' } };
@@ -3401,8 +3898,13 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
 }
 
 async function renderConsumptionOverview(container, overviewBranch) {
+  let activeMonth = 'all';
+  let activeYear = 'all';
+  let activeFrom = '';
+  let activeTo = '';
+
   container.innerHTML = `
-    <!-- Date Range Export Card -->
+    <!-- Date & Month/Year Range Export Card -->
     <div class="card" style="margin-bottom:24px;">
       <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
         <h4 style="margin:0;">📥 Export Consumption Data — ${capitalize(overviewBranch)} Branch</h4>
@@ -3410,12 +3912,88 @@ async function renderConsumptionOverview(container, overviewBranch) {
       <div class="card-body">
         <div class="download-controls" style="display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap;">
           <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 Month</label>
+            <select id="consumption-overview-month" class="form-select" style="width:auto; min-width:140px; padding:6px 10px; font-size:0.85rem;">
+              <option value="all">All Months</option>
+              <option value="January">January</option>
+              <option value="February">February</option>
+              <option value="March">March</option>
+              <option value="April">April</option>
+              <option value="May">May</option>
+              <option value="June">June</option>
+              <option value="July">July</option>
+              <option value="August">August</option>
+              <option value="September">September</option>
+              <option value="October">October</option>
+              <option value="November">November</option>
+              <option value="December">December</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 Year</label>
+            <select id="consumption-overview-year" class="form-select" style="width:auto; min-width:120px; padding:6px 10px; font-size:0.85rem;">
+              <option value="all">All Years</option>
+              <option value="2024">2024</option>
+              <option value="2025">2025</option>
+              <option value="2026">2026</option>
+              <option value="2027">2027</option>
+              <option value="2028">2028</option>
+              <option value="2029">2029</option>
+              <option value="2030">2030</option>
+              <option value="2031">2031</option>
+              <option value="2032">2032</option>
+              <option value="2033">2033</option>
+              <option value="2034">2034</option>
+              <option value="2035">2035</option>
+              <option value="2036">2036</option>
+              <option value="2037">2037</option>
+              <option value="2038">2038</option>
+              <option value="2039">2039</option>
+              <option value="2040">2040</option>
+              <option value="2041">2041</option>
+              <option value="2042">2042</option>
+              <option value="2043">2043</option>
+              <option value="2044">2044</option>
+              <option value="2045">2045</option>
+              <option value="2046">2046</option>
+              <option value="2047">2047</option>
+              <option value="2048">2048</option>
+              <option value="2049">2049</option>
+              <option value="2050">2050</option>
+              <option value="2051">2051</option>
+              <option value="2052">2052</option>
+              <option value="2053">2053</option>
+              <option value="2054">2054</option>
+              <option value="2055">2055</option>
+              <option value="2056">2056</option>
+              <option value="2057">2057</option>
+              <option value="2058">2058</option>
+              <option value="2059">2059</option>
+              <option value="2060">2060</option>
+              <option value="2061">2061</option>
+              <option value="2062">2062</option>
+              <option value="2063">2063</option>
+              <option value="2064">2064</option>
+              <option value="2065">2065</option>
+              <option value="2066">2066</option>
+              <option value="2067">2067</option>
+              <option value="2068">2068</option>
+              <option value="2069">2069</option>
+              <option value="2070">2070</option>
+              <option value="2071">2071</option>
+              <option value="2072">2072</option>
+              <option value="2073">2073</option>
+              <option value="2074">2074</option>
+              <option value="2075">2075</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 From Date</label>
-            <input type="date" id="consumption-export-from" class="form-input" style="width:auto; min-width:160px; padding:6px 10px; font-size:0.85rem;">
+            <input type="date" id="consumption-export-from" class="form-input" style="width:auto; min-width:140px; padding:6px 10px; font-size:0.85rem;">
           </div>
           <div class="form-group" style="margin-bottom:0;">
             <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 To Date</label>
-            <input type="date" id="consumption-export-to" class="form-input" style="width:auto; min-width:160px; padding:6px 10px; font-size:0.85rem;">
+            <input type="date" id="consumption-export-to" class="form-input" style="width:auto; min-width:140px; padding:6px 10px; font-size:0.85rem;">
           </div>
           <div class="form-group" style="margin-bottom:0; display:flex; gap:8px;">
             <button class="btn btn-primary" id="consumption-export-excel-btn" style="display:flex; align-items:center; gap:8px; padding:7px 16px;">
@@ -3423,7 +4001,7 @@ async function renderConsumptionOverview(container, overviewBranch) {
               Download Consumption Summary (.xlsx)
             </button>
             <button class="btn btn-outline" id="consumption-export-reset-btn" type="button" title="Reset date filters" style="padding:7px 12px; font-size:0.82rem;">
-              Reset Dates
+              Reset
             </button>
           </div>
         </div>
@@ -3442,9 +4020,7 @@ async function renderConsumptionOverview(container, overviewBranch) {
     exportBtnEl.onclick = (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const fromDate = document.getElementById('consumption-export-from')?.value || '';
-      const toDate = document.getElementById('consumption-export-to')?.value || '';
-      downloadAllConsumptionDataExcel(overviewBranch, fromDate, toDate);
+      downloadAllConsumptionDataExcel(overviewBranch, activeFrom, activeTo, activeMonth, activeYear);
     };
   }
 
@@ -3454,28 +4030,64 @@ async function renderConsumptionOverview(container, overviewBranch) {
     resetBtnEl.onclick = (e) => {
       e.preventDefault();
       e.stopPropagation();
+      activeMonth = 'all';
+      activeYear = 'all';
+      activeFrom = '';
+      activeTo = '';
+      const mSelect = document.getElementById('consumption-overview-month');
+      const ySelect = document.getElementById('consumption-overview-year');
       const fromInput = document.getElementById('consumption-export-from');
       const toInput = document.getElementById('consumption-export-to');
+      if (mSelect) mSelect.value = 'all';
+      if (ySelect) ySelect.value = 'all';
       if (fromInput) fromInput.value = '';
       if (toInput) toInput.value = '';
-      showToast('Date filters reset to All-Time', 'info');
-      loadAndDisplayData('', '');
+      showToast('Filters reset to All-Time', 'info');
+      loadAndDisplayData();
     };
   }
 
-  // Attach Live Date Filter change listeners
-  const fromInput = document.getElementById('consumption-export-from');
-  const toInput = document.getElementById('consumption-export-to');
-  fromInput?.addEventListener('change', () => {
-    loadAndDisplayData(fromInput.value, toInput?.value || '');
+  // Attach Live Date & Month/Year Filter change listeners
+  document.getElementById('consumption-overview-month')?.addEventListener('change', (e) => {
+    activeMonth = e.target.value;
+    loadAndDisplayData();
   });
-  toInput?.addEventListener('change', () => {
-    loadAndDisplayData(fromInput?.value || '', toInput.value);
+  document.getElementById('consumption-overview-year')?.addEventListener('change', (e) => {
+    activeYear = e.target.value;
+    loadAndDisplayData();
+  });
+  document.getElementById('consumption-export-from')?.addEventListener('change', (e) => {
+    activeFrom = e.target.value;
+    loadAndDisplayData();
+  });
+  document.getElementById('consumption-export-to')?.addEventListener('change', (e) => {
+    activeTo = e.target.value;
+    loadAndDisplayData();
   });
 
   let activeCharts = [];
 
-  async function loadAndDisplayData(fromDate, toDate) {
+  const MONTH_NAMES_LIST = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function getConsEntryMonth(e) {
+    if (e.month && MONTH_NAMES_LIST.includes(e.month)) return e.month;
+    const dateStr = e.date || e.created_at;
+    if (dateStr) {
+      const d = new Date(dateStr);
+      if (!isNaN(d.getTime())) return MONTH_NAMES_LIST[d.getMonth()];
+    }
+    return MONTH_NAMES_LIST[new Date().getMonth()];
+  }
+  function getConsEntryYear(e) {
+    if (e.year) return String(e.year);
+    const dateStr = e.date || e.created_at;
+    if (dateStr) {
+      const d = new Date(dateStr);
+      if (!isNaN(d.getTime())) return String(d.getFullYear());
+    }
+    return String(new Date().getFullYear());
+  }
+
+  async function loadAndDisplayData() {
     const statsContainer = document.getElementById('consumption-overview-content-container');
     if (!statsContainer) return;
 
@@ -3492,13 +4104,21 @@ async function renderConsumptionOverview(container, overviewBranch) {
       const rawEntries = entryData.entries || [];
       const rawMaterials = matData.raw_materials || [];
 
-      // Filter entries by date
+      // Filter entries by date, month, and year
       const entries = rawEntries.filter(e => {
-        if (!fromDate && !toDate) return true;
+        if (activeMonth !== 'all') {
+          const m = getConsEntryMonth(e);
+          if (m.toLowerCase() !== activeMonth.toLowerCase()) return false;
+        }
+        if (activeYear !== 'all') {
+          const y = getConsEntryYear(e);
+          if (y !== String(activeYear)) return false;
+        }
+        if (!activeFrom && !activeTo) return true;
         const d = (e.date || (e.created_at ? e.created_at.split('T')[0] : ''));
         if (!d) return true;
-        if (fromDate && d < fromDate) return false;
-        if (toDate && d > toDate) return false;
+        if (activeFrom && d < activeFrom) return false;
+        if (activeTo && d > activeTo) return false;
         return true;
       });
 
@@ -3949,6 +4569,82 @@ function renderGenericDeptOverview(container, dept, overviewBranch) {
   `;
 }
 
+
+// ─── Dispatch Panel ──────────────────────────────────────────────────────────
+let activeDispatchMonth = 'all';
+let activeDispatchYear = 'all';
+
+async function renderDispatchPanel(container, role, user) {
+  const scopedBranch = (currentBranch || (user && user.branch) || 'maalur').toLowerCase();
+
+  const monthSelect = document.getElementById('panel-month-filter-select');
+  const yearSelect = document.getElementById('panel-year-filter-select');
+
+  if (monthSelect) {
+    monthSelect.value = activeDispatchMonth;
+    monthSelect.onchange = () => {
+      activeDispatchMonth = monthSelect.value;
+      updateDispatchContent();
+    };
+  }
+  if (yearSelect) {
+    yearSelect.value = activeDispatchYear;
+    yearSelect.onchange = () => {
+      activeDispatchYear = yearSelect.value;
+      updateDispatchContent();
+    };
+  }
+
+  function updateDispatchContent() {
+    const filterDesc = (activeDispatchMonth !== 'all' || activeDispatchYear !== 'all')
+      ? `Filtered for <strong>${activeDispatchMonth !== 'all' ? activeDispatchMonth : 'All Months'} ${activeDispatchYear !== 'all' ? activeDispatchYear : 'All Years'}</strong>`
+      : 'Viewing All Records';
+
+    container.innerHTML = `
+      <div class="card" style="margin-bottom:24px; padding:24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:16px;">
+          <div>
+            <h3 style="margin:0 0 4px 0; color:var(--text-primary);">🚚 Dispatch &amp; Shipment Tracking</h3>
+            <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
+              Branch: <strong>${capitalize(scopedBranch)}</strong> • ${filterDesc}
+            </p>
+          </div>
+        </div>
+
+        <div class="overview-stats" style="margin-top:16px; display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:16px;">
+          <div class="stat-card">
+            <div class="stat-card-label">TOTAL DISPATCHES</div>
+            <div class="stat-card-value" style="font-size:1.4rem; color:var(--primary);">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">IN TRANSIT</div>
+            <div class="stat-card-value" style="font-size:1.4rem; color:var(--warning);">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">DELIVERED</div>
+            <div class="stat-card-value" style="font-size:1.4rem; color:var(--success);">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">ACTIVE BRANCH</div>
+            <div class="stat-card-value" style="font-size:1.1rem;">${capitalize(scopedBranch)}</div>
+          </div>
+        </div>
+
+        <div style="margin-top:24px; border-top:1px solid var(--border-light, #e2e8f0); padding-top:20px;">
+          <div class="empty-state" style="padding:48px 16px; text-align:center;">
+            <div class="empty-state-icon" style="font-size:2.4rem; margin-bottom:12px;">📦</div>
+            <h4 style="margin:0 0 6px 0; color:var(--text-primary);">No Dispatch Records Found</h4>
+            <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
+              No shipment or delivery dispatches logged for ${activeDispatchMonth !== 'all' ? activeDispatchMonth : ''} ${activeDispatchYear !== 'all' ? activeDispatchYear : 'this period'}.
+            </p>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  updateDispatchContent();
+}
 
 // ─── Coming Soon Panel ──────────────────────────────────────────────────────
 function renderComingSoon(container, info) {
@@ -4828,11 +5524,21 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
           </div>
 
           <!-- Section 4: Calculated -->
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
-            <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">⚙️ 4. Calculated Outputs</div>
+          <div style="background:#fffbeb; border:1px solid #fde68a; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+            <div style="font-size:0.8rem; font-weight:700; color:#b45309; text-transform:uppercase; margin-bottom:10px;">⚙️ 4. Calculated Outputs (Auto-Calculated by Formula)</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Feed Qty</label><input type="number" step="0.001" id="cons-feedqty" readonly class="form-input" style="background-color:#fef3c7; font-weight:700;" /></div>
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Scrap Sqmt</label><input type="number" step="0.001" id="cons-scrap" readonly class="form-input" style="background-color:#fef3c7;" /></div>
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Fold Sqmt</label><input type="number" step="0.001" id="cons-fold-sqmt" readonly class="form-input" style="background-color:#fef3c7;" /></div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Consumption (Kg)</label><input type="number" step="0.001" id="cons-consumption" readonly class="form-input" style="background-color:#fef3c7; font-weight:700;" /></div>
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Fold Kg</label><input type="number" step="0.001" id="cons-fold-kg" readonly class="form-input" style="background-color:#fef3c7;" /></div>
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Scrap Kg</label><input type="number" step="0.001" id="cons-scrap-kg" readonly class="form-input" style="background-color:#fef3c7;" /></div>
+            </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-              <div class="form-group"><label class="form-label">Feed Qty</label><input type="number" step="0.001" id="cons-feedqty" readonly class="form-input" style="background-color:#f1f5f9; cursor:not-allowed;" /></div>
-              <div class="form-group"><label class="form-label">Scrap Sqmt</label><input type="number" step="0.001" id="cons-scrap" readonly class="form-input" style="background-color:#f1f5f9; cursor:not-allowed;" /></div>
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Scrap %</label><input type="number" step="0.01" id="cons-scrap-pct" readonly class="form-input" style="background-color:#fef3c7;" /></div>
+              <div class="form-group"><label class="form-label" style="color:#92400e;">Fold %</label><input type="number" step="0.01" id="cons-fold-pct" readonly class="form-input" style="background-color:#fef3c7;" /></div>
             </div>
           </div>
 
@@ -4860,28 +5566,22 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
       opts += `<option value="${escapeHtml(p)}" ${isSel} style="background-color:#ffffff; color:#1e293b;">${escapeHtml(p)}</option>`;
     });
     productSelect.innerHTML = opts;
-    if (selectVal) productSelect.value = selectVal;
   };
+  populateProductDropdown();
 
-  const promptAddProduct = () => {
-    const newName = prompt('Enter new product name:');
-    if (!newName || !newName.trim()) {
-      if (productSelect.value === '__ADD_NEW__') productSelect.value = '';
-      return;
-    }
-    const cleanName = newName.trim();
-    saveCustomConsumptionProduct(cleanName);
-    populateProductDropdown(cleanName);
-    showToast(`Product "${cleanName}" added successfully!`, 'success');
-  };
-
-  if (productSelect) {
-    productSelect.addEventListener('change', () => {
-      if (productSelect.value === '__ADD_NEW__') {
-        promptAddProduct();
+  productSelect.addEventListener('change', () => {
+    if (productSelect.value === '__ADD_NEW__') {
+      const newName = prompt('Enter new Product Name:');
+      if (newName && newName.trim()) {
+        const trimmed = newName.trim();
+        saveCustomConsumptionProduct(trimmed);
+        populateProductDropdown(trimmed);
+        productSelect.value = trimmed;
+      } else {
+        productSelect.value = '';
       }
-    });
-  }
+    }
+  });
 
   // Job No auto-fill logic from planning projects
   const jobInput = document.getElementById('cons-job-no');
@@ -4900,19 +5600,6 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
 
   jobInput.addEventListener('input', handleJobLookup);
   jobInput.addEventListener('change', handleJobLookup);
-
-  // Material to default Unit mapping helper
-  const getUnitForMaterial = (matName) => {
-    const rawMat = (matName || '').toLowerCase();
-    if (rawMat.includes('gsm')) return 'Sqmt';
-    if (rawMat.includes('tape')) return 'Roll';
-    if (rawMat.includes('thermal') || rawMat.includes('acou') || rawMat.includes('ss') || rawMat.includes('alu') || rawMat.includes('pir')) return 'Sqmt';
-    if (rawMat.includes('gasket') || rawMat.includes('jtr')) return 'Rmt';
-    if (rawMat.includes('cleats') || rawMat.includes('tube') || rawMat.includes('bracket') || rawMat.includes('corner') || rawMat.includes('clamp')) return "No's";
-    if (rawMat.includes('ms') || rawMat.includes('bucket') || rawMat.includes('stretch')) return "Kg's";
-    if (rawMat.includes('bubble')) return 'Roll';
-    return '';
-  };
 
   // When raw material is selected, automatically update unit (user can also manually type/change it)
   const rawMatSelect = document.getElementById('cons-raw-material');

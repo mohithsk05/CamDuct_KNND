@@ -189,6 +189,18 @@ router.get('/projects', auth, (req, res) => {
     });
   }
 
+  const yearParam = req.query.year;
+  if (yearParam && yearParam.toLowerCase() !== 'all') {
+    projects = projects.filter(p => {
+      let y = p.year;
+      if (!y) {
+        const d = new Date(p.created_at || p.date);
+        if (!isNaN(d.getTime())) y = String(d.getFullYear());
+      }
+      return String(y) === String(yearParam);
+    });
+  }
+
   res.json(projects);
 });
 
@@ -409,8 +421,8 @@ router.post('/projects/:id/unlock-location', auth, (req, res) => {
 
 // GET /api/planning/location-edit-requests — Get pending location edit requests (for Accounts)
 router.get('/location-edit-requests', auth, (req, res) => {
-  if (!['admin', 'manager', 'accounts'].includes(req.user.role)) {
-    return res.status(403).json({ error: 'Access denied' });
+  if (req.user.role !== 'accounts' && req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Access denied: Only Accounts department can view planning requests' });
   }
   const userBranch = (req.query.branch || req.user.branch || 'maalur').toLowerCase();
 

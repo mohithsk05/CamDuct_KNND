@@ -6,6 +6,32 @@
 let currentUser = null;
 let currentBranch = 'maalur';
 let activeMonthFilter = 'all';
+let activeYearFilter = 'all';
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+
+function getConsumptionEntryMonth(e) {
+  if (e.month && MONTH_NAMES.includes(e.month)) return e.month;
+  const d = e.date || e.created_at;
+  if (d) {
+    const dt = new Date(d);
+    if (!isNaN(dt.getTime())) return MONTH_NAMES[dt.getMonth()];
+  }
+  return MONTH_NAMES[new Date().getMonth()];
+}
+
+function getConsumptionEntryYear(e) {
+  if (e.year) return String(e.year);
+  const d = e.date || e.created_at;
+  if (d) {
+    const dt = new Date(d);
+    if (!isNaN(dt.getTime())) return String(dt.getFullYear());
+  }
+  return String(new Date().getFullYear());
+}
 
 const PRODUCT_LIST = [
   'Box Duct with TDF',
@@ -168,6 +194,15 @@ function setupUI() {
   if (monthFilterSelect) {
     monthFilterSelect.addEventListener('change', (e) => {
       activeMonthFilter = e.target.value;
+      renderConsumptionTable();
+    });
+  }
+
+  // Year filter select
+  const yearFilterSelect = document.getElementById('year-filter-select');
+  if (yearFilterSelect) {
+    yearFilterSelect.addEventListener('change', (e) => {
+      activeYearFilter = e.target.value;
       renderConsumptionTable();
     });
   }
@@ -523,17 +558,28 @@ function renderConsumptionTable() {
 
   // 1. Month filter
   if (activeMonthFilter !== 'all') {
-    entries = entries.filter(e => e.month === activeMonthFilter);
+    entries = entries.filter(e => {
+      const m = getConsumptionEntryMonth(e);
+      return m && m.toLowerCase() === activeMonthFilter.toLowerCase();
+    });
   }
 
-  // 2. Job Number filter (real-time filter from Job No dropdown)
+  // 2. Year filter
+  if (activeYearFilter !== 'all') {
+    entries = entries.filter(e => {
+      const y = getConsumptionEntryYear(e);
+      return y === activeYearFilter;
+    });
+  }
+
+  // 3. Job Number filter (real-time filter from Job No dropdown)
   const jobSelect = document.getElementById('cons-export-job-select');
   const selectedJob = jobSelect ? jobSelect.value.trim() : 'all';
   if (selectedJob && selectedJob !== 'all') {
     entries = entries.filter(e => (e.job_no || '').trim().toLowerCase() === selectedJob.toLowerCase());
   }
 
-  // 3. Date range filter (real-time filter from From / To date pickers)
+  // 4. Date range filter (real-time filter from From / To date pickers)
   const fromInput = document.getElementById('cons-export-from-date');
   const toInput = document.getElementById('cons-export-to-date');
   const fromDate = fromInput ? fromInput.value.trim() : '';
@@ -550,8 +596,8 @@ function renderConsumptionTable() {
 
   if (entries.length === 0) {
     let emptyMsg = "Click the 'New Consumption Entry' button to add one.";
-    if (selectedJob !== 'all' || fromDate || toDate || activeMonthFilter !== 'all') {
-      emptyMsg = "No consumption records match the selected job number or date criteria.";
+    if (selectedJob !== 'all' || fromDate || toDate || activeMonthFilter !== 'all' || activeYearFilter !== 'all') {
+      emptyMsg = "No consumption records match the selected month, year, job number or date criteria.";
     }
     listContainer.innerHTML = `
       <div class="consumption-empty-state">
@@ -1819,7 +1865,7 @@ async function exportConsumptionToExcel() {
 
   let entriesToExport = [...allConsumptionEntries];
 
-  // 1. Filter by Date Range (or active month if no dates selected)
+  // 1. Filter by Date Range (or active month/year if no dates selected)
   if (fromDate || toDate) {
     entriesToExport = entriesToExport.filter(e => {
       const d = (e.date || e.created_at || '').split('T')[0];
@@ -1828,8 +1874,19 @@ async function exportConsumptionToExcel() {
       if (toDate && d > toDate) return false;
       return true;
     });
-  } else if (activeMonthFilter && activeMonthFilter !== 'all') {
-    entriesToExport = entriesToExport.filter(e => e.month === activeMonthFilter);
+  } else {
+    if (activeMonthFilter && activeMonthFilter !== 'all') {
+      entriesToExport = entriesToExport.filter(e => {
+        const m = getConsumptionEntryMonth(e);
+        return m && m.toLowerCase() === activeMonthFilter.toLowerCase();
+      });
+    }
+    if (activeYearFilter && activeYearFilter !== 'all') {
+      entriesToExport = entriesToExport.filter(e => {
+        const y = getConsumptionEntryYear(e);
+        return y === activeYearFilter;
+      });
+    }
   }
 
   // 2. Filter by Job Number

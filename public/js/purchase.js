@@ -554,6 +554,16 @@ const tabMonthFilters = {
   wo: 'all',
   igr: 'all',
   bpr: 'all',
+  abstract: 'all',
+  low_stock: 'all'
+};
+
+const tabYearFilters = {
+  po: 'all',
+  wo: 'all',
+  igr: 'all',
+  bpr: 'all',
+  abstract: 'all',
   low_stock: 'all'
 };
 
@@ -567,20 +577,36 @@ function getActiveTabKey() {
 function updateMonthFilterVisibility() {
   const container = document.getElementById('month-filter-container');
   const select = document.getElementById('month-filter-select');
-  if (!container) return;
+  const yearContainer = document.getElementById('year-filter-container');
+  const yearSelect = document.getElementById('year-filter-select');
 
   const currentKey = getActiveTabKey();
 
-  // Hide month filter on Attendance main tab OR on Abstract subtab
-  if (currentKey === 'attendence' || currentKey === 'abstract') {
-    container.classList.add('hidden');
-    container.style.display = 'none';
+  // Hide filters on Attendance main tab
+  if (currentKey === 'attendence') {
+    if (container) {
+      container.classList.add('hidden');
+      container.style.display = 'none';
+    }
+    if (yearContainer) {
+      yearContainer.classList.add('hidden');
+      yearContainer.style.display = 'none';
+    }
   } else {
-    container.classList.remove('hidden');
-    container.style.display = 'flex';
+    if (container) {
+      container.classList.remove('hidden');
+      container.style.display = 'flex';
+    }
+    if (yearContainer) {
+      yearContainer.classList.remove('hidden');
+      yearContainer.style.display = 'flex';
+    }
 
     if (select) {
       select.value = tabMonthFilters[currentKey] || 'all';
+    }
+    if (yearSelect) {
+      yearSelect.value = tabYearFilters[currentKey] || 'all';
     }
   }
 }
@@ -593,6 +619,7 @@ function getRealTimeMonth(dateStr) {
 }
 
 function getEntryMonthName(item) {
+  if (!item) return MONTH_NAMES[new Date().getMonth()];
   if (item.month && MONTH_NAMES.includes(item.month)) {
     return item.month;
   }
@@ -611,14 +638,51 @@ function getEntryMonthName(item) {
   return MONTH_NAMES[new Date().getMonth()];
 }
 
+function getEntryYearName(item) {
+  if (!item) return String(new Date().getFullYear());
+  if (item.year && !isNaN(parseInt(item.year, 10))) {
+    return String(item.year);
+  }
+  const dateStr = item.date || item.created_at;
+  if (dateStr) {
+    const s = String(dateStr).trim();
+    const matchStart = s.match(/^(\d{4})/);
+    if (matchStart) return matchStart[1];
+    const matchEnd = s.match(/(\d{4})$/);
+    if (matchEnd) return matchEnd[1];
+    const matchAny = s.match(/(20\d{2}|21\d{2})/);
+    if (matchAny) return matchAny[1];
+    const d = new Date(s);
+    if (!isNaN(d.getFullYear())) return String(d.getFullYear());
+  }
+  return String(new Date().getFullYear());
+}
+
 function filterEntriesBySelectedMonth(entries, selectedMonth) {
   if (!selectedMonth || selectedMonth.toLowerCase() === 'all') {
-    return entries;
+    return entries || [];
   }
-  return entries.filter(item => {
+  return (entries || []).filter(item => {
     const itemMonth = getEntryMonthName(item);
     return itemMonth.toLowerCase() === selectedMonth.toLowerCase();
   });
+}
+
+function filterEntriesBySelectedMonthAndYear(entries, selectedMonth, selectedYear) {
+  let list = entries || [];
+  if (selectedMonth && selectedMonth.toLowerCase() !== 'all') {
+    list = list.filter(item => {
+      const itemMonth = getEntryMonthName(item);
+      return itemMonth.toLowerCase() === selectedMonth.toLowerCase();
+    });
+  }
+  if (selectedYear && selectedYear.toLowerCase() !== 'all') {
+    list = list.filter(item => {
+      const itemYear = getEntryYearName(item);
+      return String(itemYear) === String(selectedYear);
+    });
+  }
+  return list;
 }
 
 async function initPurchase() {
@@ -782,12 +846,41 @@ function setupTopNavigation() {
         await loadIGREntries();
       } else if (activeKey === 'bpr') {
         await loadBPREntries();
+      } else if (activeKey === 'abstract') {
+        await loadAbstractSummary();
+      } else if (activeKey === 'low_stock') {
+        renderLowStockTable();
       } else {
         updateTabMonthNotices();
       }
 
       const monthLabel = monthSelect.value === 'all' ? 'All Months' : monthSelect.value;
       showToast(`Filtered ${activeKey.toUpperCase()} tab by ${monthLabel}`, 'info');
+    });
+  }
+
+  const yearSelect = document.getElementById('year-filter-select');
+  if (yearSelect) {
+    yearSelect.addEventListener('change', async () => {
+      const activeKey = getActiveTabKey();
+      tabYearFilters[activeKey] = yearSelect.value;
+
+      if (activeKey === 'po') {
+        await loadPOEntries();
+      } else if (activeKey === 'igr') {
+        await loadIGREntries();
+      } else if (activeKey === 'bpr') {
+        await loadBPREntries();
+      } else if (activeKey === 'abstract') {
+        await loadAbstractSummary();
+      } else if (activeKey === 'low_stock') {
+        renderLowStockTable();
+      } else {
+        updateTabMonthNotices();
+      }
+
+      const yearLabel = yearSelect.value === 'all' ? 'All Years' : yearSelect.value;
+      showToast(`Filtered ${activeKey.toUpperCase()} tab by year ${yearLabel}`, 'info');
     });
   }
 
@@ -1621,10 +1714,11 @@ async function loadPOEntries(silent = false) {
 
   try {
     const selectedMonth = tabMonthFilters['po'] || 'all';
-    const res = await apiFetch(`/purchase/po?branch=${currentBranch}&month=${selectedMonth}&_t=${Date.now()}`);
+    const selectedYear = tabYearFilters['po'] || 'all';
+    const res = await apiFetch(`/purchase/po?branch=${currentBranch}&month=${selectedMonth}&year=${selectedYear}&_t=${Date.now()}`);
     if (!res || !res.ok) throw new Error('Failed to load PO entries');
     const data = await res.json();
-    currentPOEntries = data || [];
+    currentPOEntries = filterEntriesBySelectedMonthAndYear(data || [], selectedMonth, selectedYear);
 
     populateMakeDropdowns();
     populateRawMaterialDropdowns();
@@ -1787,22 +1881,24 @@ function renderAssetHtml(item) {
   const btnDraft   = 'width:100%; padding:3px 8px; font-size:0.72rem; font-weight:600; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.3; background:#fffbeb; color:#b45309; border-color:#fcd34d; display:inline-flex; align-items:center; justify-content:center; gap:4px; box-sizing:border-box;';
   const wrap       = 'display:inline-flex; flex-direction:column; gap:4px; align-items:stretch; width:100%; max-width:120px; margin:0 auto;';
 
+  const eyeIconSvg = '<svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="display:inline-block; vertical-align:middle; margin-right:3px;"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>';
+
   if (status === 'approved') {
     return `<span style="${wrap}">
       <button onclick="downloadPOPDF(${item.id},'approved')" style="${btnDl} background:#f0fdf4; color:#15803d; border-color:#86efac;" title="Download PO">⬇ Download</button>
-      <button onclick="downloadPOPDF(${item.id},'view')"     style="${btnView}" title="View PO">👁 View</button>
+      <button onclick="downloadPOPDF(${item.id},'view')"     style="${btnView}" title="View PO">${eyeIconSvg}View</button>
     </span>`;
   }
   if (status === 'rejected') {
     return `<span style="${wrap}">
       <button onclick="downloadPOPDF(${item.id},'rejected')" style="${btnDl} background:#fff1f2; color:#dc2626; border-color:#fca5a5;" title="Download PO">⬇ Download</button>
-      <button onclick="downloadPOPDF(${item.id},'view')"     style="${btnView}" title="View PO">👁 View</button>
+      <button onclick="downloadPOPDF(${item.id},'view')"     style="${btnView}" title="View PO">${eyeIconSvg}View</button>
     </span>`;
   }
   // pending / revise — Draft Download + View placed cleanly below
   return `<span style="${wrap}">
     <button onclick="downloadPOPDF(${item.id},'draft')" style="${btnDraft}" title="Download Draft PO with DRAFT watermark">📑 Draft Download</button>
-    <button onclick="downloadPOPDF(${item.id},'view')"  style="${btnView}"  title="Preview PO">👁 View</button>
+    <button onclick="downloadPOPDF(${item.id},'view')"  style="${btnView}"  title="Preview PO">${eyeIconSvg}View</button>
   </span>`;
 }
 
@@ -2538,13 +2634,14 @@ async function loadIGREntries(silent = false) {
   }
 
   const selectedMonth = tabMonthFilters['igr'] || 'all';
+  const selectedYear = tabYearFilters['igr'] || 'all';
 
   try {
-    const res = await apiFetch(`/purchase/igr?branch=${currentBranch}&month=${selectedMonth}`);
+    const res = await apiFetch(`/purchase/igr?branch=${currentBranch}&month=${selectedMonth}&year=${selectedYear}`);
     if (!res || !res.ok) throw new Error('Failed to load IGR entries');
     const data = await res.json();
 
-    const filteredData = filterEntriesBySelectedMonth(data || [], selectedMonth);
+    const filteredData = filterEntriesBySelectedMonthAndYear(data || [], selectedMonth, selectedYear);
     currentIGREntries = filteredData;
     populateSupplierDropdowns();
 
@@ -2793,13 +2890,14 @@ async function loadBPREntries(silent = false) {
   }
 
   const selectedMonth = tabMonthFilters['bpr'] || 'all';
+  const selectedYear = tabYearFilters['bpr'] || 'all';
 
   try {
-    const res = await apiFetch(`/purchase/bpr?branch=${currentBranch}&month=${selectedMonth}`);
+    const res = await apiFetch(`/purchase/bpr?branch=${currentBranch}&month=${selectedMonth}&year=${selectedYear}`);
     if (!res || !res.ok) throw new Error('Failed to load BPR entries');
     const data = await res.json();
 
-    const filteredData = filterEntriesBySelectedMonth(data || [], selectedMonth);
+    const filteredData = filterEntriesBySelectedMonthAndYear(data || [], selectedMonth, selectedYear);
     currentBPREntries = filteredData;
     populateSupplierDropdowns();
 
@@ -3082,7 +3180,7 @@ function populateAbstractYearDropdown() {
   if (!select) return;
   if (select.children.length === 0) {
     const fragment = document.createDocumentFragment();
-    for (let y = 2026; y <= 2076; y++) {
+    for (let y = 2024; y <= 2075; y++) {
       const opt = document.createElement('option');
       opt.value = y;
       opt.textContent = y;
@@ -3452,7 +3550,7 @@ async function exportInventoryToExcel() {
       });
     }
 
-    // 1. Filter by Date Range (or Month if no dates picked)
+    // 1. Filter by Date Range (or Month & Year if no dates picked)
     if (fromDate || toDate) {
       entries = entries.filter(item => {
         const d = item.date ? item.date.split('T')[0] : '';
@@ -3463,9 +3561,8 @@ async function exportInventoryToExcel() {
       });
     } else {
       const selectedMonth = tabMonthFilters['po'] || 'all';
-      if (selectedMonth && selectedMonth.toLowerCase() !== 'all') {
-        entries = filterEntriesBySelectedMonth(entries, selectedMonth);
-      }
+      const selectedYear = tabYearFilters['po'] || 'all';
+      entries = filterEntriesBySelectedMonthAndYear(entries, selectedMonth, selectedYear);
     }
 
     // 2. Filter by Supplier
@@ -3580,9 +3677,8 @@ async function exportInventoryToExcel() {
       });
     } else {
       const selectedMonth = tabMonthFilters['igr'] || 'all';
-      if (selectedMonth && selectedMonth.toLowerCase() !== 'all') {
-        entries = filterEntriesBySelectedMonth(entries, selectedMonth);
-      }
+      const selectedYear = tabYearFilters['igr'] || 'all';
+      entries = filterEntriesBySelectedMonthAndYear(entries, selectedMonth, selectedYear);
     }
 
     // Supplier filter
@@ -3679,9 +3775,8 @@ async function exportInventoryToExcel() {
       });
     } else {
       const selectedMonth = tabMonthFilters['bpr'] || 'all';
-      if (selectedMonth && selectedMonth.toLowerCase() !== 'all') {
-        entries = filterEntriesBySelectedMonth(entries, selectedMonth);
-      }
+      const selectedYear = tabYearFilters['bpr'] || 'all';
+      entries = filterEntriesBySelectedMonthAndYear(entries, selectedMonth, selectedYear);
     }
 
     if (selectedSupplier !== 'all') {
@@ -3934,8 +4029,8 @@ function renderAllMaterialsTables() {
   updateMaterialsActionVisibility();
   renderRawMaterialsTable();
   renderConsumableItemsTable();
-  renderElectricMaterialsTable();
-  renderToolsTable();
+  renderConsumableItemsTable();
+  renderElectricToolsTable();
   renderLowStockTable();
 }
 
@@ -3960,14 +4055,14 @@ function setupMaterialsSubTabs() {
     conSearch.addEventListener('input', () => renderConsumableItemsTable());
   }
 
-  const eleSearch = document.getElementById('electric-search');
-  if (eleSearch) {
-    eleSearch.addEventListener('input', () => renderElectricMaterialsTable());
+  const eleToolSearch = document.getElementById('electric-tools-search');
+  if (eleToolSearch) {
+    eleToolSearch.addEventListener('input', () => renderElectricToolsTable());
   }
 
-  const toolSearch = document.getElementById('tools-search');
-  if (toolSearch) {
-    toolSearch.addEventListener('input', () => renderToolsTable());
+  const eleToolFilter = document.getElementById('electric-tools-filter');
+  if (eleToolFilter) {
+    eleToolFilter.addEventListener('change', () => renderElectricToolsTable());
   }
 
   // Setup Modal listeners
@@ -4076,8 +4171,11 @@ function setupMaterialsSubTabs() {
   // Setup Add New Material Button Listeners
   document.getElementById('btn-add-raw-material')?.addEventListener('click', () => openAddMaterialModal('raw_materials'));
   document.getElementById('btn-add-consumable-item')?.addEventListener('click', () => openAddMaterialModal('consumable_items'));
-  document.getElementById('btn-add-electric-material')?.addEventListener('click', () => openAddMaterialModal('electric_materials'));
-  document.getElementById('btn-add-tools')?.addEventListener('click', () => openAddMaterialModal('tools'));
+  document.getElementById('btn-add-electric-tools-item')?.addEventListener('click', () => {
+    const selCat = document.getElementById('electric-tools-filter')?.value;
+    const cat = (selCat === 'tools') ? 'tools' : 'electric_materials';
+    openAddMaterialModal(cat);
+  });
 
   // Setup Add Material Modal listeners
   const closeAddMatModalBtn = document.getElementById('close-add-material-modal');
@@ -4105,8 +4203,10 @@ function setupMaterialsSubTabs() {
   // Setup Excel Download listeners for Materials subtabs
   document.getElementById('export-raw-materials-excel-btn')?.addEventListener('click', () => exportMaterialSubTabToExcel('raw_materials'));
   document.getElementById('export-consumables-excel-btn')?.addEventListener('click', () => exportMaterialSubTabToExcel('consumable_items'));
-  document.getElementById('export-electric-excel-btn')?.addEventListener('click', () => exportMaterialSubTabToExcel('electric_materials'));
-  document.getElementById('export-tools-excel-btn')?.addEventListener('click', () => exportMaterialSubTabToExcel('tools'));
+  document.getElementById('export-electric-tools-excel-btn')?.addEventListener('click', () => {
+    const sel = document.getElementById('electric-tools-filter')?.value || 'all';
+    exportMaterialSubTabToExcel(sel === 'tools' ? 'tools' : (sel === 'electric_materials' ? 'electric_materials' : 'electric_materials_tools'));
+  });
 }
 
 function switchMaterialsSubTab(subtabKey) {
@@ -4212,6 +4312,70 @@ function setupLowStockTabEvents() {
       showToast('Low stock inventory refreshed', 'success');
     });
   }
+
+  const placeTogetherBtn = document.getElementById('place-order-together-btn');
+  if (placeTogetherBtn) {
+    placeTogetherBtn.addEventListener('click', () => {
+      const tbody = document.getElementById('low-stock-tbody');
+      if (!tbody) return;
+      const checkedBoxes = tbody.querySelectorAll('.low-stock-row-checkbox:checked');
+      if (checkedBoxes.length === 0) {
+        showToast('Please select multiple raw materials using the checkboxes next to SI NO', 'warning');
+        return;
+      }
+
+      const items = Array.from(checkedBoxes).map(cb => {
+        const matName = cb.getAttribute('data-name');
+        const unit = cb.getAttribute('data-unit') || (typeof getUnitForRawMaterial === 'function' ? getUnitForRawMaterial(matName) : 'Kgs');
+        const deficit = cb.getAttribute('data-deficit');
+        return {
+          make: '',
+          raw_material: matName,
+          hsn_code: '',
+          item_description: matName,
+          qty: deficit ? parseFloat(deficit) : '',
+          unit: unit,
+          rate: '',
+          basic: 0
+        };
+      });
+
+      openAddPOModal(items);
+      showToast(`Preparing Purchase Order for ${items.length} selected materials together...`, 'info');
+    });
+  }
+
+  const selectAllCb = document.getElementById('low-stock-select-all');
+  if (selectAllCb) {
+    selectAllCb.addEventListener('change', () => {
+      const tbody = document.getElementById('low-stock-tbody');
+      if (!tbody) return;
+      const checkboxes = tbody.querySelectorAll('.low-stock-row-checkbox');
+      checkboxes.forEach(cb => {
+        cb.checked = selectAllCb.checked;
+      });
+      updateSelectedLowStockCount();
+    });
+  }
+}
+
+function updateSelectedLowStockCount() {
+  const tbody = document.getElementById('low-stock-tbody');
+  const countSpan = document.getElementById('selected-low-stock-count');
+  const selectAllCb = document.getElementById('low-stock-select-all');
+  if (!tbody) return;
+
+  const checkboxes = tbody.querySelectorAll('.low-stock-row-checkbox');
+  const checkedBoxes = tbody.querySelectorAll('.low-stock-row-checkbox:checked');
+
+  if (countSpan) {
+    countSpan.textContent = checkedBoxes.length;
+  }
+
+  if (selectAllCb && checkboxes.length > 0) {
+    selectAllCb.checked = (checkedBoxes.length === checkboxes.length);
+    selectAllCb.indeterminate = (checkedBoxes.length > 0 && checkedBoxes.length < checkboxes.length);
+  }
 }
 
 function renderLowStockTable() {
@@ -4302,6 +4466,7 @@ function renderLowStockTable() {
         </tr>
       `;
     }
+    updateSelectedLowStockCount();
     return;
   }
 
@@ -4314,7 +4479,12 @@ function renderLowStockTable() {
 
     return `
       <tr style="border-bottom:1px solid #fee2e2; background:#ffffff;">
-        <td style="text-align:center; font-weight:700; color:#b91c1c;">${idx + 1}</td>
+        <td style="text-align:center;">
+          <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
+            <input type="checkbox" class="low-stock-row-checkbox" data-name="${escapeHtml(item.name)}" data-unit="${escapeHtml(unitStr)}" data-deficit="${deficitVal}" style="cursor:pointer; width:15px; height:15px;">
+            <span style="font-weight:700; color:#b91c1c;">${idx + 1}</span>
+          </div>
+        </td>
         <td style="font-weight:700; color:#1e293b;">${escapeHtml(item.name)}</td>
         <td style="text-align:center; color:#64748b; font-size:0.82rem;">${escapeHtml(unitStr)}</td>
         <td style="text-align:right; font-weight:800; color:#dc2626;">${item.qty.toLocaleString('en-IN')} ${escapeHtml(unitStr)}</td>
@@ -4334,6 +4504,12 @@ function renderLowStockTable() {
       </tr>
     `;
   }).join('');
+
+  // Wire row checkbox change events
+  tbody.querySelectorAll('.low-stock-row-checkbox').forEach(cb => {
+    cb.addEventListener('change', updateSelectedLowStockCount);
+  });
+  updateSelectedLowStockCount();
 
   // Wire place order buttons
   tbody.querySelectorAll('.btn-place-order-lowstock').forEach(btn => {
@@ -4383,24 +4559,32 @@ function renderRawMaterialsTable() {
   if (list.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="3" style="text-align:center; padding:32px; color:var(--text-muted);">
+        <td colspan="6" style="text-align:center; padding:32px; color:var(--text-muted);">
           No raw materials match your search criteria.
         </td>
       </tr>`;
     return;
   }
 
-  tbody.innerHTML = list.map((item, idx) => `
-    <tr>
-      <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
-      <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
-      <td style="text-align:center;">
-        <button class="btn-know-rate" data-name="${escapeHtml(item.name)}" onclick="openKnowRateModal('${escapeHtml(item.name)}')">
-          ℹ️ Know the rate
-        </button>
-      </td>
-    </tr>
-  `).join('');
+  tbody.innerHTML = list.map((item, idx) => {
+    const pUnit = item.purchased_unit || "Kg's";
+    const cUnit = item.consumed_unit || (item.name && item.name.toLowerCase().includes('gsm') ? 'Sqmt' : 'Sqmt');
+    const dUnit = item.displayed_unit || "Kg's";
+    return `
+      <tr>
+        <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
+        <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
+        <td style="text-align:center;"><span class="unit-badge">${escapeHtml(pUnit)}</span></td>
+        <td style="text-align:center;"><span class="unit-badge">${escapeHtml(cUnit)}</span></td>
+        <td style="text-align:center;"><span class="unit-badge">${escapeHtml(dUnit)}</span></td>
+        <td style="text-align:center;">
+          <button class="btn-know-rate" data-name="${escapeHtml(item.name)}" onclick="openKnowRateModal('${escapeHtml(item.name)}')">
+            ℹ️ Know the rate
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
 }
 
 function renderConsumableItemsTable() {
@@ -4452,97 +4636,54 @@ function renderConsumableItemsTable() {
   `).join('');
 }
 
-function renderElectricMaterialsTable() {
-  const tbody = document.getElementById('electric-materials-tbody');
-  const countPill = document.getElementById('electric-count-pill');
+function renderElectricToolsTable() {
+  const tbody = document.getElementById('electric-tools-tbody');
+  const countPill = document.getElementById('electric-tools-count-pill');
   if (!tbody) return;
 
   const showAction = isPurchaseUserRole();
-  const table = tbody.closest('table');
-  if (table) {
-    const actionTh = table.querySelector('thead tr th:last-child');
-    if (actionTh && actionTh.textContent.trim().toUpperCase() === 'ACTION') {
-      actionTh.style.display = showAction ? '' : 'none';
-    }
+  const filterCat = document.getElementById('electric-tools-filter')?.value || 'all';
+  const query = (document.getElementById('electric-tools-search')?.value || '').toLowerCase().trim();
+
+  let combined = [];
+  if (filterCat === 'all' || filterCat === 'electric_materials') {
+    (materialsData.electric_materials || []).forEach(it => {
+      combined.push({ ...it, category: 'electric_materials', categoryName: '⚡ Electric' });
+    });
+  }
+  if (filterCat === 'all' || filterCat === 'tools') {
+    (materialsData.tools || []).forEach(it => {
+      combined.push({ ...it, category: 'tools', categoryName: '🛠️ Tool' });
+    });
   }
 
-  let list = materialsData.electric_materials || [];
-  const query = (document.getElementById('electric-search')?.value || '').toLowerCase().trim();
   if (query) {
-    list = list.filter(item => item.name && item.name.toLowerCase().includes(query));
+    combined = combined.filter(item => item.name && item.name.toLowerCase().includes(query));
   }
 
-  if (countPill) countPill.textContent = `${list.length} Items`;
+  if (countPill) countPill.textContent = `${combined.length} Items`;
 
-  const colspan = showAction ? 5 : 4;
-  if (list.length === 0) {
+  const colspan = showAction ? 6 : 5;
+  if (combined.length === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="${colspan}" style="text-align:center; padding:32px; color:var(--text-muted);">
-          No electric materials found.
+          No items found matching criteria.
         </td>
       </tr>`;
     return;
   }
 
-  tbody.innerHTML = list.map((item, idx) => `
+  tbody.innerHTML = combined.map((item, idx) => `
     <tr>
       <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
       <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
+      <td style="text-align:center;"><span class="unit-badge" style="background:#e0e7ff; color:#3730a3; font-weight:700;">${escapeHtml(item.categoryName)}</span></td>
       <td style="text-align:right; font-weight:700; color:var(--accent);">${item.qty !== undefined ? item.qty : 0}</td>
       <td style="text-align:center;"><span class="unit-badge">${escapeHtml(item.uom || 'NOS')}</span></td>
       ${showAction ? `
       <td style="text-align:center;">
-        <button class="btn-update-item" data-category="electric_materials" data-id="${item.id}" onclick="openUpdateMaterialModal('electric_materials', ${item.id})">
-          ✏️ Edit
-        </button>
-      </td>` : ''}
-    </tr>
-  `).join('');
-}
-
-function renderToolsTable() {
-  const tbody = document.getElementById('tools-tbody');
-  const countPill = document.getElementById('tools-count-pill');
-  if (!tbody) return;
-
-  const showAction = isPurchaseUserRole();
-  const table = tbody.closest('table');
-  if (table) {
-    const actionTh = table.querySelector('thead tr th:last-child');
-    if (actionTh && actionTh.textContent.trim().toUpperCase() === 'ACTION') {
-      actionTh.style.display = showAction ? '' : 'none';
-    }
-  }
-
-  let list = materialsData.tools || [];
-  const query = (document.getElementById('tools-search')?.value || '').toLowerCase().trim();
-  if (query) {
-    list = list.filter(item => item.name && item.name.toLowerCase().includes(query));
-  }
-
-  if (countPill) countPill.textContent = `${list.length} Items`;
-
-  const colspan = showAction ? 5 : 4;
-  if (list.length === 0) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="${colspan}" style="text-align:center; padding:32px; color:var(--text-muted);">
-          No tools found matching your search.
-        </td>
-      </tr>`;
-    return;
-  }
-
-  tbody.innerHTML = list.map((item, idx) => `
-    <tr>
-      <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
-      <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
-      <td style="text-align:right; font-weight:700; color:var(--accent);">${item.qty !== undefined ? item.qty : 0}</td>
-      <td style="text-align:center;"><span class="unit-badge">${escapeHtml(item.uom || 'NOS')}</span></td>
-      ${showAction ? `
-      <td style="text-align:center;">
-        <button class="btn-update-item" data-category="tools" data-id="${item.id}" onclick="openUpdateMaterialModal('tools', ${item.id})">
+        <button class="btn-update-item" data-category="${item.category}" data-id="${item.id}" onclick="openUpdateMaterialModal('${item.category}', ${item.id})">
           ✏️ Edit
         </button>
       </td>` : ''}

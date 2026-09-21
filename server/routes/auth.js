@@ -94,4 +94,67 @@ router.get('/me', require('../middleware/auth'), (req, res) => {
   res.json({ ...user, role: userRole, hasAdminPower, powerGrants });
 });
 
+// POST /api/auth/reset-data — Clear all operational data while preserving users and catalogs
+router.post('/reset-data', require('../middleware/auth'), (req, res) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Admin authority required to reset system data' });
+  }
+
+  const seedPath = require('path').join(__dirname, '../materials_seed.json');
+  let seedData = { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
+  if (require('fs').existsSync(seedPath)) {
+    try {
+      seedData = JSON.parse(require('fs').readFileSync(seedPath, 'utf8'));
+    } catch (e) {}
+  }
+
+  function makeFreshCatalog(seed) {
+    const clone = JSON.parse(JSON.stringify(seed));
+    ['raw_materials', 'consumable_items', 'electric_materials', 'tools'].forEach(cat => {
+      if (Array.isArray(clone[cat])) {
+        clone[cat].forEach(item => { item.qty = 0; item.min_qty = item.min_qty || 0; });
+      }
+    });
+    return clone;
+  }
+
+  db.data.projects = [];
+  db.data.consumption_entries = [];
+  db.data.purchase_po = [];
+  db.data.purchase_igr = [];
+  db.data.purchase_bpr = [];
+  db.data.rate_enquiries = [];
+  db.data.notifications = [];
+  db.data.power_grants = [];
+  db.data.admin_authority = null;
+  db.data.purchase_materials = {
+    maalur: makeFreshCatalog(seedData),
+    haryana: makeFreshCatalog(seedData)
+  };
+  db.data.autoInc = {
+    users: (db.data.users && db.data.users.length) ? Math.max(...db.data.users.map(u => u.id || 0)) + 1 : 17,
+    projects: 1,
+    notifications: 1,
+    power_grants: 1,
+    purchase_po: 1,
+    purchase_igr: 1,
+    purchase_bpr: 1,
+    rate_enquiries: 1,
+    consumption_entries: 1
+  };
+  db.saveData();
+
+  // Clean uploads
+  const uploadsDir = require('path').join(__dirname, '../uploads');
+  if (require('fs').existsSync(uploadsDir)) {
+    const files = require('fs').readdirSync(uploadsDir);
+    files.forEach(f => {
+      try { require('fs').unlinkSync(require('path').join(uploadsDir, f)); } catch (e) {}
+    });
+  }
+
+  res.json({ success: true, message: 'All department entries cleared successfully' });
+});
+
 module.exports = router;
+

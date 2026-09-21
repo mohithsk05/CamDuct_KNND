@@ -20,6 +20,26 @@ function getMonthNameFromDate(dateStr) {
   return MONTH_NAMES[d.getMonth()];
 }
 
+function getEntryYear(item) {
+  if (!item) return new Date().getFullYear();
+  if (item.year && !isNaN(parseInt(item.year, 10))) {
+    return parseInt(item.year, 10);
+  }
+  const dateStr = item.date || item.created_at;
+  if (dateStr) {
+    const s = String(dateStr).trim();
+    const matchStart = s.match(/^(\d{4})/);
+    if (matchStart) return parseInt(matchStart[1], 10);
+    const matchEnd = s.match(/(\d{4})$/);
+    if (matchEnd) return parseInt(matchEnd[1], 10);
+    const matchAny = s.match(/(20\d{2}|21\d{2})/);
+    if (matchAny) return parseInt(matchAny[1], 10);
+    const d = new Date(s);
+    if (!isNaN(d.getFullYear())) return d.getFullYear();
+  }
+  return new Date().getFullYear();
+}
+
 const EDIT_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 function capitalize(str) {
@@ -248,12 +268,13 @@ function adjustMaterialStock(branch, items, isAddition = true) {
 
 // ─── IGR ROUTES ─────────────────────────────────────────────────────────────
 
-// GET /api/purchase/igr?branch=...&month=...
+// GET /api/purchase/igr?branch=...&month=...&year=...
 router.get('/igr', auth, (req, res) => {
   try {
     ensureDbCollections();
     const branchArg = (req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
     const monthArg = req.query.month;
+    const yearArg = req.query.year;
     let list = db.data.purchase_igr.filter(item => (item.branch || 'maalur').toLowerCase() === branchArg);
     
     if (monthArg && monthArg.toLowerCase() !== 'all') {
@@ -261,6 +282,10 @@ router.get('/igr', auth, (req, res) => {
         const m = item.month || getMonthNameFromDate(item.date);
         return (m || '').toLowerCase() === monthArg.toLowerCase();
       });
+    }
+
+    if (yearArg && yearArg.toLowerCase() !== 'all') {
+      list = list.filter(item => String(getEntryYear(item)) === String(yearArg));
     }
 
     list.sort((a, b) => new Date(a.date || a.created_at) - new Date(b.date || b.created_at));
@@ -817,12 +842,13 @@ router.delete('/igr/:id', auth, (req, res) => {
 
 // ─── BPR ROUTES ─────────────────────────────────────────────────────────────
 
-// GET /api/purchase/bpr?branch=...&month=...
+// GET /api/purchase/bpr?branch=...&month=...&year=...
 router.get('/bpr', auth, (req, res) => {
   try {
     ensureDbCollections();
     const branchArg = (req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
     const monthArg = req.query.month;
+    const yearArg = req.query.year;
     let list = db.data.purchase_bpr.filter(item => (item.branch || 'maalur').toLowerCase() === branchArg);
     
     if (monthArg && monthArg.toLowerCase() !== 'all') {
@@ -830,6 +856,10 @@ router.get('/bpr', auth, (req, res) => {
         const m = item.month || getMonthNameFromDate(item.date);
         return (m || '').toLowerCase() === monthArg.toLowerCase();
       });
+    }
+
+    if (yearArg && yearArg.toLowerCase() !== 'all') {
+      list = list.filter(item => String(getEntryYear(item)) === String(yearArg));
     }
 
     list.sort((a, b) => new Date(a.date || a.created_at) - new Date(b.date || b.created_at));
@@ -1476,12 +1506,13 @@ function computeUnitForRawMaterial(rawMaterial) {
 
 // Helper function to auto-assign unit based on Raw Material name
 
-// GET /api/purchase/po?branch=...&month=...
+// GET /api/purchase/po?branch=...&month=...&year=...
 router.get('/po', auth, (req, res) => {
   try {
     ensureDbCollections();
     const branchArg = (req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
     const monthArg = req.query.month;
+    const yearArg = req.query.year;
     let list = db.data.purchase_po.filter(item => (item.branch || 'maalur').toLowerCase() === branchArg);
 
     if (monthArg && monthArg.toLowerCase() !== 'all') {
@@ -1489,6 +1520,10 @@ router.get('/po', auth, (req, res) => {
         const m = item.month || getMonthNameFromDate(item.date);
         return (m || '').toLowerCase() === monthArg.toLowerCase();
       });
+    }
+
+    if (yearArg && yearArg.toLowerCase() !== 'all') {
+      list = list.filter(item => String(getEntryYear(item)) === String(yearArg));
     }
 
     list.sort((a, b) => new Date(a.date || a.created_at) - new Date(b.date || b.created_at));
