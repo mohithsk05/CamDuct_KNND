@@ -762,8 +762,13 @@
             <div class="purchase-card-title">
               <div class="purchase-card-icon">🧰</div>
               <div>
-                <h3>Consumable Items Inventory</h3>
-                <p>Track consumable stock levels, specifications and unit of material (UOM)</p>
+                <h3 style="margin:0;">Consumable Items Inventory</h3>
+                <div style="display:flex; align-items:center; gap:12px; margin-top:4px; flex-wrap:wrap;">
+                  <span style="font-size:0.82rem; color:var(--text-muted);">Track consumable stock levels, specifications and unit of material (UOM)</span>
+                  <button class="btn btn-primary btn-sm" id="place-order-together-consumables-btn" type="button" style="display:inline-flex; align-items:center; gap:6px; padding:4px 12px; font-weight:700; font-size:0.8rem; background:linear-gradient(135deg, #1e40af, #2563eb); border-radius:6px; box-shadow:0 2px 4px rgba(37,99,235,0.2); cursor:pointer;" title="Place Purchase Order for selected consumable items together">
+                    🛒 Place Order Together (<span id="selected-consumables-count">0</span>)
+                  </button>
+                </div>
               </div>
             </div>
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -792,11 +797,16 @@
             <table class="inventory-table">
               <thead>
                 <tr>
-                  <th style="width:60px;">SI NO</th>
+                  <th style="width:85px; text-align:center;">
+                    <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
+                      <input type="checkbox" id="consumables-select-all" title="Select / Deselect All" style="cursor:pointer; width:15px; height:15px;">
+                      <span>SI NO</span>
+                    </div>
+                  </th>
                   <th>DESCRIPTION</th>
                   <th style="text-align:right; width:100px;">QTY</th>
                   <th style="text-align:center; width:100px;">UOM</th>
-                  <th style="text-align:center; width:140px;">ACTION</th>
+                  <th style="text-align:center; width:170px;">ACTION</th>
                 </tr>
               </thead>
               <tbody id="consumable-items-tbody">
@@ -815,8 +825,13 @@
             <div class="purchase-card-title">
               <div class="purchase-card-icon">⚡</div>
               <div>
-                <h3>Electric Materials Inventory</h3>
-                <p>Relays, MCBs, wires, cables, contactors, push buttons and electrical components</p>
+                <h3 style="margin:0;">Electric Materials Inventory</h3>
+                <div style="display:flex; align-items:center; gap:12px; margin-top:4px; flex-wrap:wrap;">
+                  <span style="font-size:0.82rem; color:var(--text-muted);">Relays, MCBs, wires, cables, contactors, push buttons and electrical components</span>
+                  <button class="btn btn-primary btn-sm" id="place-order-together-electric-btn" type="button" style="display:inline-flex; align-items:center; gap:6px; padding:4px 12px; font-weight:700; font-size:0.8rem; background:linear-gradient(135deg, #1e40af, #2563eb); border-radius:6px; box-shadow:0 2px 4px rgba(37,99,235,0.2); cursor:pointer;" title="Place Purchase Order for selected electric materials together">
+                    🛒 Place Order Together (<span id="selected-electric-count">0</span>)
+                  </button>
+                </div>
               </div>
             </div>
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -845,11 +860,16 @@
             <table class="inventory-table">
               <thead>
                 <tr>
-                  <th style="width:60px;">SI NO</th>
+                  <th style="width:85px; text-align:center;">
+                    <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
+                      <input type="checkbox" id="electric-select-all" title="Select / Deselect All" style="cursor:pointer; width:15px; height:15px;">
+                      <span>SI NO</span>
+                    </div>
+                  </th>
                   <th>DESCRIPTION</th>
                   <th style="text-align:right; width:100px;">QTY</th>
                   <th style="text-align:center; width:100px;">UOM</th>
-                  <th style="text-align:center; width:140px;">ACTION</th>
+                  <th style="text-align:center; width:170px;">ACTION</th>
                 </tr>
               </thead>
               <tbody id="electric-materials-tbody">
@@ -868,8 +888,13 @@
             <div class="purchase-card-title">
               <div class="purchase-card-icon">🛠️</div>
               <div>
-                <h3>Tools Inventory</h3>
-                <p>Cutters, grinders, drill bits, spanners, pliers, safety tools and workshop machinery assets</p>
+                <h3 style="margin:0;">Tools Inventory</h3>
+                <div style="display:flex; align-items:center; gap:12px; margin-top:4px; flex-wrap:wrap;">
+                  <span style="font-size:0.82rem; color:var(--text-muted);">Cutters, grinders, drill bits, spanners, pliers, safety tools and workshop machinery assets</span>
+                  <button class="btn btn-primary btn-sm" id="place-order-together-tools-btn" type="button" style="display:inline-flex; align-items:center; gap:6px; padding:4px 12px; font-weight:700; font-size:0.8rem; background:linear-gradient(135deg, #1e40af, #2563eb); border-radius:6px; box-shadow:0 2px 4px rgba(37,99,235,0.2); cursor:pointer;" title="Place Purchase Order for selected tools together">
+                    🛒 Place Order Together (<span id="selected-tools-count">0</span>)
+                  </button>
+                </div>
               </div>
             </div>
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
@@ -898,11 +923,16 @@
             <table class="inventory-table">
               <thead>
                 <tr>
-                  <th style="width:60px;">SI NO</th>
+                  <th style="width:85px; text-align:center;">
+                    <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
+                      <input type="checkbox" id="tools-select-all" title="Select / Deselect All" style="cursor:pointer; width:15px; height:15px;">
+                      <span>SI NO</span>
+                    </div>
+                  </th>
                   <th>DESCRIPTION</th>
                   <th style="text-align:right; width:100px;">QTY</th>
                   <th style="text-align:center; width:100px;">UOM</th>
-                  <th style="text-align:center; width:140px;">ACTION</th>
+                  <th style="text-align:center; width:170px;">ACTION</th>
                 </tr>
               </thead>
               <tbody id="tools-tbody">
@@ -981,8 +1011,12 @@
           </div>
           <div class="form-group">
             <label class="form-label">Supplier Name</label>
-            <input class="form-input" type="text" id="igr-supplier-name" list="supplier-datalist-options"
-              placeholder="e.g. Aloukik Agencies">
+            <div style="position:relative; width:100%;">
+              <span style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
+              <input class="form-input custom-search-input-field" type="text" id="igr-supplier-name"
+                placeholder="Search or select Supplier..." style="font-weight:600; padding-left:32px; padding-right:26px;" autocomplete="off">
+              <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.7rem; pointer-events:none;">▼</span>
+            </div>
           </div>
         </div>
 
@@ -1003,24 +1037,29 @@
 
         <!-- Section: Descriptions & Material Values -->
         <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 14px; border-radius:8px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <label class="form-label" style="font-weight:700; color:#334155; margin:0;">📦 Description &amp; Material
-              Breakdown *</label>
-            <button type="button" class="btn btn-outline btn-sm" id="igr-add-desc-btn"
-              style="font-weight:700; color:var(--accent); border-color:var(--accent); padding:3px 10px; font-size:0.78rem; display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
-              ➕ Add Description
-            </button>
+          <div style="margin-bottom:10px;">
+            <label class="form-label" style="font-weight:700; color:#334155; margin:0;">📦 Items &amp; Material Breakdown *</label>
           </div>
           <div id="igr-descriptions-container" style="display:flex; flex-direction:column; gap:12px;">
-            <!-- Dynamic Description Cards -->
+            <!-- Dynamic Item Cards -->
+          </div>
+          <div style="display:flex; justify-content:flex-start; margin-top:10px;">
+            <button type="button" class="btn btn-outline btn-sm" id="igr-add-desc-btn"
+              style="font-weight:700; color:var(--accent); border-color:var(--accent); padding:4px 12px; font-size:0.8rem; display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Add new item row">
+              ➕ Add Item
+            </button>
           </div>
         </div>
 
-        <!-- Section: Transport & Labour Charges -->
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <!-- Section: Transport, Round Off & Labour Charges -->
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
           <div class="form-group">
             <label class="form-label">Transport (₹)</label>
             <input class="form-input igr-calc-trigger" type="number" step="0.01" id="igr-transport" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Round Off (₹)</label>
+            <input class="form-input igr-calc-trigger" type="number" step="0.01" id="igr-round-off" placeholder="0.00">
           </div>
           <div class="form-group">
             <label class="form-label">Labour Charges (₹)</label>

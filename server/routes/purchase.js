@@ -323,6 +323,7 @@ router.post('/igr', auth, (req, res) => {
       tax_mode,
       material_value,
       transport,
+      round_off,
       labour_charges,
       taxable_value,
       taxable_rate,
@@ -340,6 +341,8 @@ router.post('/igr', auth, (req, res) => {
     const parsedItems = Array.isArray(items) ? items.map(it => ({
       description: it.description ? String(it.description).trim() : '',
       qty: (it.qty !== undefined && it.qty !== null && it.qty !== '' && !isNaN(it.qty)) ? (parseFloat(it.qty) || 0) : null,
+      unit: it.unit ? String(it.unit).trim() : 'NOS',
+      rate: (it.rate !== undefined && it.rate !== null && it.rate !== '' && !isNaN(it.rate)) ? (parseFloat(it.rate) || 0) : null,
       material_value: parseFloat(it.material_value) || 0,
       taxable_value: parseFloat(it.taxable_value) || (parseFloat(it.material_value) || 0),
       tax_mode: it.tax_mode ? String(it.tax_mode).trim() : '',
@@ -369,6 +372,7 @@ router.post('/igr', auth, (req, res) => {
       tax_mode: tax_mode ? String(tax_mode).trim() : '',
       material_value: computedMatVal,
       transport: parseFloat(transport) || 0,
+      round_off: parseFloat(round_off) || 0,
       labour_charges: parseFloat(labour_charges) || 0,
       taxable_value: parseFloat(taxable_value) || 0,
       taxable_rate: parseFloat(taxable_rate) || 0,
@@ -465,6 +469,7 @@ router.put('/igr/:id', auth, (req, res) => {
       tax_mode,
       material_value,
       transport,
+      round_off,
       labour_charges,
       taxable_value,
       taxable_rate,
@@ -487,6 +492,8 @@ router.put('/igr/:id', auth, (req, res) => {
       entry.items = items.map(it => ({
         description: it.description ? String(it.description).trim() : '',
         qty: (it.qty !== undefined && it.qty !== null && it.qty !== '' && !isNaN(it.qty)) ? (parseFloat(it.qty) || 0) : null,
+        unit: it.unit ? String(it.unit).trim() : 'NOS',
+        rate: (it.rate !== undefined && it.rate !== null && it.rate !== '' && !isNaN(it.rate)) ? (parseFloat(it.rate) || 0) : null,
         material_value: parseFloat(it.material_value) || 0,
         taxable_value: parseFloat(it.taxable_value) || (parseFloat(it.material_value) || 0),
         tax_mode: it.tax_mode ? String(it.tax_mode).trim() : '',
@@ -503,6 +510,7 @@ router.put('/igr/:id', auth, (req, res) => {
 
     if (tax_mode !== undefined) entry.tax_mode = String(tax_mode).trim();
     if (transport !== undefined) entry.transport = parseFloat(transport) || 0;
+    if (round_off !== undefined) entry.round_off = parseFloat(round_off) || 0;
     if (labour_charges !== undefined) entry.labour_charges = parseFloat(labour_charges) || 0;
     if (taxable_value !== undefined) entry.taxable_value = parseFloat(taxable_value) || 0;
     if (taxable_rate !== undefined) entry.taxable_rate = parseFloat(taxable_rate) || 0;

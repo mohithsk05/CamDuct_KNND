@@ -605,6 +605,16 @@ function getAllRawMaterialsList() {
   PREDEFINED_RAW_MATERIALS.forEach(r => rmSet.add(r));
   customRawMaterials.forEach(r => rmSet.add(r));
 
+  if (materialsData) {
+    ['raw_materials', 'consumable_items', 'electric_materials', 'tools'].forEach(cat => {
+      if (Array.isArray(materialsData[cat])) {
+        materialsData[cat].forEach(m => {
+          if (m && m.name && m.name.trim()) rmSet.add(m.name.trim());
+        });
+      }
+    });
+  }
+
   if (Array.isArray(currentPOEntries)) {
     currentPOEntries.forEach(item => {
       if (item.raw_material && item.raw_material.trim() && item.raw_material !== '—') {
@@ -1421,10 +1431,26 @@ function setupModalsAndCalculations() {
     });
   }
 
-  // Explicit calculation triggers for Transport & Labour
+  // Searchable dropdown for Supplier in IGR
+  const igrSup = document.getElementById('igr-supplier-name');
+  if (igrSup) {
+    igrSup.addEventListener('focus', () => {
+      showSearchableDropdown(igrSup, getAllSuppliersList, (val) => {
+        igrSup.value = val;
+      });
+    });
+    igrSup.addEventListener('click', () => {
+      showSearchableDropdown(igrSup, getAllSuppliersList, (val) => {
+        igrSup.value = val;
+      });
+    });
+  }
+
+  // Explicit calculation triggers for Transport, Round Off & Labour
   const igrTransInp = document.getElementById('igr-transport');
+  const igrRoundInp = document.getElementById('igr-round-off');
   const igrLabInp = document.getElementById('igr-labour-charges');
-  [igrTransInp, igrLabInp].forEach(inp => {
+  [igrTransInp, igrRoundInp, igrLabInp].forEach(inp => {
     if (inp) {
       inp.addEventListener('input', calculateIGRForm);
       inp.addEventListener('change', calculateIGRForm);
@@ -1438,23 +1464,6 @@ function setupModalsAndCalculations() {
   document.querySelectorAll('.igr-val-trigger').forEach(el => {
     el.addEventListener('input', calculateIGRTotalOnly);
     el.addEventListener('change', calculateIGRTotalOnly);
-  });
-
-  // Auto Calculations for BPR
-  const bprDateInput = document.getElementById('bpr-date');
-  const bprMonthPreview = document.getElementById('bpr-month-preview');
-  if (bprDateInput) {
-    bprDateInput.addEventListener('change', () => {
-      if (bprMonthPreview) bprMonthPreview.value = getRealTimeMonth(bprDateInput.value);
-    });
-  }
-
-  document.querySelectorAll('.bpr-calc-trigger, #bpr-tax-mode').forEach(el => {
-    el.addEventListener('input', calculateBPRForm);
-    el.addEventListener('change', calculateBPRForm);
-  });
-  document.querySelectorAll('.bpr-val-trigger').forEach(el => {
-    el.addEventListener('input', calculateBPRTotalOnly);
   });
 
   // Save / Update IGR
@@ -1479,7 +1488,9 @@ function addIGRItemRow(itemData = {}) {
 
   const desc = escapeHtml(itemData.description || '');
   const qtyVal = (itemData.qty !== undefined && itemData.qty !== null && itemData.qty !== '') ? itemData.qty : '';
-  const matVal = (itemData.material_value !== undefined && itemData.material_value !== null && itemData.material_value !== '') ? itemData.material_value : '';
+  const unitVal = itemData.unit || (itemData.description ? getUnitForRawMaterial(itemData.description) : 'NOS');
+  const rateVal = (itemData.rate !== undefined && itemData.rate !== null && itemData.rate !== '') ? itemData.rate : '';
+  const matVal = (itemData.material_value !== undefined && itemData.material_value !== null && itemData.material_value !== '') ? itemData.material_value : (((parseFloat(qtyVal) || 0) * (parseFloat(rateVal) || 0)) || '');
   const taxableVal = (itemData.taxable_value !== undefined && itemData.taxable_value !== null && itemData.taxable_value !== '') ? itemData.taxable_value : (matVal || '');
   const taxMode = itemData.tax_mode || '18_intra';
   const igstVal = (itemData.igst !== undefined && itemData.igst !== null && itemData.igst !== '') ? itemData.igst : '';
@@ -1488,18 +1499,28 @@ function addIGRItemRow(itemData = {}) {
 
   card.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f1f5f9; padding-bottom:6px;">
-      <span class="igr-item-card-title" style="font-size:0.8rem; font-weight:700; color:var(--accent);">📌 Description Item #${rowIdx}</span>
-      <button type="button" class="btn-remove-igr-row" style="background:#fee2e2; color:#ef4444; border:1px solid #fca5a5; border-radius:6px; padding:2px 8px; font-size:0.75rem; cursor:pointer; font-weight:700; transition:all 0.15s ease;" title="Remove this description">✕ Remove</button>
+      <span class="igr-item-card-title" style="font-size:0.8rem; font-weight:700; color:var(--accent);">📌 Item #${rowIdx}</span>
+      <button type="button" class="btn-remove-igr-row" style="background:#fee2e2; color:#ef4444; border:1px solid #fca5a5; border-radius:6px; padding:2px 8px; font-size:0.75rem; cursor:pointer; font-weight:700; transition:all 0.15s ease;" title="Remove this item">✕ Remove</button>
     </div>
     
-    <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:10px;">
+    <div style="display:grid; grid-template-columns: 2fr 1fr 1fr 1fr 1.2fr; gap:10px;">
       <div class="form-group" style="margin:0;">
         <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Description *</label>
         <input class="form-input igr-item-desc" type="text" placeholder="e.g. Supreme 9mm" value="${desc}">
       </div>
       <div class="form-group" style="margin:0;">
         <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Qty</label>
-        <input class="form-input igr-item-qty" type="number" step="0.01" placeholder="0.00" value="${qtyVal}">
+        <input class="form-input igr-item-qty igr-calc-trigger" type="number" step="0.01" placeholder="0.00" value="${qtyVal}">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Unit</label>
+        <select class="form-select igr-item-unit" style="font-size:0.82rem; font-weight:600;">
+          ${getUnitOptionsHtml(unitVal)}
+        </select>
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Rate (₹)</label>
+        <input class="form-input igr-item-rate igr-calc-trigger" type="number" step="0.01" placeholder="0.00" value="${rateVal}">
       </div>
       <div class="form-group" style="margin:0;">
         <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Material Value (₹)</label>
@@ -1558,6 +1579,7 @@ function addIGRItemRow(itemData = {}) {
     } else {
       card.querySelector('.igr-item-desc').value = '';
       if (card.querySelector('.igr-item-qty')) card.querySelector('.igr-item-qty').value = '';
+      if (card.querySelector('.igr-item-rate')) card.querySelector('.igr-item-rate').value = '';
       card.querySelector('.igr-item-mat').value = '';
       card.querySelector('.igr-item-taxable').value = '';
       card.querySelector('.igr-item-igst').value = '';
@@ -1567,6 +1589,8 @@ function addIGRItemRow(itemData = {}) {
     }
   });
 
+  const qtyInput = card.querySelector('.igr-item-qty');
+  const rateInput = card.querySelector('.igr-item-rate');
   const matInput = card.querySelector('.igr-item-mat');
   const taxableInput = card.querySelector('.igr-item-taxable');
   const taxModeSelect = card.querySelector('.igr-item-tax-mode');
@@ -1615,14 +1639,25 @@ function addIGRItemRow(itemData = {}) {
     }
 
     if (mode !== 'custom') {
-      igstInput.value = cardIgst > 0 ? cardIgst.toFixed(2) : '0.00';
-      cgstInput.value = cardCgst > 0 ? cardCgst.toFixed(2) : '0.00';
-      sgstInput.value = cardSgst > 0 ? cardSgst.toFixed(2) : '0.00';
+      igstInput.value = cardIgst > 0 ? cardIgst.toFixed(2) : '';
+      cgstInput.value = cardCgst > 0 ? cardCgst.toFixed(2) : '';
+      sgstInput.value = cardSgst > 0 ? cardSgst.toFixed(2) : '';
     }
 
     calculateIGRForm();
   }
 
+  function handleQtyRateCalc() {
+    const q = parseFloat(qtyInput.value) || 0;
+    const r = parseFloat(rateInput.value) || 0;
+    if (q > 0 && r > 0) {
+      matInput.value = (q * r).toFixed(2);
+    }
+    calculateCardTax();
+  }
+
+  qtyInput.addEventListener('input', handleQtyRateCalc);
+  rateInput.addEventListener('input', handleQtyRateCalc);
   matInput.addEventListener('input', calculateCardTax);
   taxableInput.addEventListener('input', calculateCardTax);
   taxModeSelect.addEventListener('change', calculateCardTax);
@@ -1641,7 +1676,7 @@ function renumberIGRCards() {
   if (!container) return;
   container.querySelectorAll('.igr-item-card').forEach((c, idx) => {
     const t = c.querySelector('.igr-item-card-title');
-    if (t) t.textContent = `📌 Description Item #${idx + 1}`;
+    if (t) t.textContent = `📌 Item #${idx + 1}`;
   });
 }
 
@@ -1654,6 +1689,9 @@ function getIGRItemsData() {
     const desc = card.querySelector('.igr-item-desc')?.value.trim() || '';
     const qtyRaw = card.querySelector('.igr-item-qty')?.value;
     const qty = (qtyRaw !== undefined && qtyRaw !== null && qtyRaw !== '' && !isNaN(qtyRaw)) ? parseFloat(qtyRaw) : null;
+    const unit = card.querySelector('.igr-item-unit')?.value || 'NOS';
+    const rateRaw = card.querySelector('.igr-item-rate')?.value;
+    const rate = (rateRaw !== undefined && rateRaw !== null && rateRaw !== '' && !isNaN(rateRaw)) ? parseFloat(rateRaw) : null;
     const matVal = parseFloat(card.querySelector('.igr-item-mat')?.value) || 0;
     const taxableVal = parseFloat(card.querySelector('.igr-item-taxable')?.value) || matVal;
     const taxMode = card.querySelector('.igr-item-tax-mode')?.value || '18_intra';
@@ -1665,6 +1703,8 @@ function getIGRItemsData() {
       items.push({
         description: desc,
         qty: qty !== null && !isNaN(qty) ? qty : null,
+        unit,
+        rate: rate !== null && !isNaN(rate) ? rate : null,
         material_value: matVal,
         taxable_value: taxableVal,
         tax_mode: taxMode,
@@ -1701,6 +1741,7 @@ function resetIGRForm() {
 
   document.getElementById('igr-material-value').value = '';
   document.getElementById('igr-transport').value = '';
+  document.getElementById('igr-round-off').value = '';
   document.getElementById('igr-labour-charges').value = '';
   document.getElementById('igr-taxable-value').value = '';
   document.getElementById('igr-igst').value = '';
@@ -1732,7 +1773,7 @@ function calculateIGRForm() {
   }
 
   const matEl = document.getElementById('igr-material-value');
-  if (matEl) matEl.value = totalMat > 0 ? totalMat.toFixed(2) : '0.00';
+  if (matEl) matEl.value = totalMat > 0 ? totalMat.toFixed(2) : '';
 
   const tr = parseFloat(document.getElementById('igr-transport')?.value) || 0;
   const lab = parseFloat(document.getElementById('igr-labour-charges')?.value) || 0;
@@ -1741,7 +1782,7 @@ function calculateIGRForm() {
   const taxableEl = document.getElementById('igr-taxable-value');
   const overallTaxable = totalMat + tr + lab;
   if (taxableEl && document.activeElement !== taxableEl) {
-    taxableEl.value = overallTaxable > 0 ? overallTaxable.toFixed(2) : '0.00';
+    taxableEl.value = overallTaxable > 0 ? overallTaxable.toFixed(2) : '';
   }
 
   // Calculate tax on transport & labour based on first item's tax mode
@@ -1787,9 +1828,9 @@ function calculateIGRForm() {
   const cgstEl = document.getElementById('igr-cgst');
   const sgstEl = document.getElementById('igr-sgst');
 
-  if (igstEl && document.activeElement !== igstEl) igstEl.value = finalIgst > 0 ? finalIgst.toFixed(2) : '0.00';
-  if (cgstEl && document.activeElement !== cgstEl) cgstEl.value = finalCgst > 0 ? finalCgst.toFixed(2) : '0.00';
-  if (sgstEl && document.activeElement !== sgstEl) sgstEl.value = finalSgst > 0 ? finalSgst.toFixed(2) : '0.00';
+  if (igstEl && document.activeElement !== igstEl) igstEl.value = finalIgst > 0 ? finalIgst.toFixed(2) : '';
+  if (cgstEl && document.activeElement !== cgstEl) cgstEl.value = finalCgst > 0 ? finalCgst.toFixed(2) : '';
+  if (sgstEl && document.activeElement !== sgstEl) sgstEl.value = finalSgst > 0 ? finalSgst.toFixed(2) : '';
 
   calculateIGRTotalOnly();
 }
@@ -1799,10 +1840,11 @@ function calculateIGRTotalOnly() {
   const igst = parseFloat(document.getElementById('igr-igst')?.value) || 0;
   const cgst = parseFloat(document.getElementById('igr-cgst')?.value) || 0;
   const sgst = parseFloat(document.getElementById('igr-sgst')?.value) || 0;
+  const roundOff = parseFloat(document.getElementById('igr-round-off')?.value) || 0;
 
-  const total = taxable + igst + cgst + sgst;
+  const total = taxable + igst + cgst + sgst + roundOff;
   const totalEl = document.getElementById('igr-invoice-value');
-  if (totalEl) totalEl.value = total > 0 ? total.toFixed(2) : '0.00';
+  if (totalEl) totalEl.value = total !== 0 ? total.toFixed(2) : '';
 }
 
 function setElValue(id, val) {
@@ -2896,25 +2938,7 @@ function openEditIGRModal(id) {
   if (!item) return;
 
   editingIGRId = id;
-  const modal = document.getElementById('modal-add-igr');
-  const title = document.getElementById('igr-modal-title');
-  const saveBtn = document.getElementById('save-igr-btn');
-
-  if (title) title.textContent = `Edit IGR Entry (#${item.sl_no || item.id})`;
-  if (saveBtn) saveBtn.textContent = 'Update IGR Entry';
-
-  const slPreview = document.getElementById('igr-sl-no-preview');
-  if (slPreview) slPreview.value = `#${item.sl_no || item.id}`;
-
-  document.getElementById('igr-date').value = item.date ? item.date.split('T')[0] : '';
-  document.getElementById('igr-month-preview').value = item.month || getRealTimeMonth(item.date);
-  document.getElementById('igr-no').value = item.igr_no || '';
-  document.getElementById('igr-invoice-no-date').value = item.invoice_no_date || '';
-  document.getElementById('igr-supplier-name').value = item.supplier_name || '';
-  const igrTerms = document.getElementById('igr-payment-terms');
-  if (igrTerms) igrTerms.value = item.payment_terms || '';
-
-  // Populate dynamic descriptions
+   // Populate dynamic items
   const container = document.getElementById('igr-descriptions-container');
   if (container) {
     container.innerHTML = '';
@@ -2923,6 +2947,8 @@ function openEditIGRModal(id) {
         addIGRItemRow({
           description: it.description || '',
           qty: it.qty !== undefined && it.qty !== null ? it.qty : '',
+          unit: it.unit || 'NOS',
+          rate: it.rate !== undefined && it.rate !== null ? it.rate : '',
           material_value: it.material_value !== undefined ? it.material_value : '',
           taxable_value: it.taxable_value !== undefined ? it.taxable_value : it.material_value,
           tax_mode: it.tax_mode || item.tax_mode || '18_intra',
@@ -2935,6 +2961,8 @@ function openEditIGRModal(id) {
       addIGRItemRow({
         description: item.description || '',
         qty: item.qty !== undefined && item.qty !== null ? item.qty : '',
+        unit: item.unit || 'NOS',
+        rate: item.rate !== undefined && item.rate !== null ? item.rate : '',
         material_value: item.material_value !== undefined ? item.material_value : '',
         taxable_value: item.taxable_value !== undefined ? item.taxable_value : item.material_value,
         tax_mode: item.tax_mode || '18_intra',
@@ -2947,6 +2975,7 @@ function openEditIGRModal(id) {
 
   document.getElementById('igr-material-value').value = item.material_value || '';
   document.getElementById('igr-transport').value = item.transport || '';
+  document.getElementById('igr-round-off').value = (item.round_off && Number(item.round_off) !== 0) ? item.round_off : '';
   document.getElementById('igr-labour-charges').value = item.labour_charges || '';
   document.getElementById('igr-taxable-value').value = item.taxable_value || '';
   document.getElementById('igr-igst').value = item.igst || '';
@@ -3002,6 +3031,7 @@ async function submitIGREntry() {
     tax_mode: dominantTaxMode,
     material_value: totalMat,
     transport: parseFloat(document.getElementById('igr-transport').value) || 0,
+    round_off: parseFloat(document.getElementById('igr-round-off').value) || 0,
     labour_charges: parseFloat(document.getElementById('igr-labour-charges').value) || 0,
     taxable_value: parseFloat(document.getElementById('igr-taxable-value').value) || 0,
     taxable_rate: taxRateVal,
@@ -4532,16 +4562,138 @@ function setupLowStockTabEvents() {
     });
   }
 
-  const selectAllCb = document.getElementById('low-stock-select-all');
-  if (selectAllCb) {
-    selectAllCb.addEventListener('change', () => {
-      const tbody = document.getElementById('low-stock-tbody');
+  // Place Order Together: Consumables
+  const placeTogetherConsumablesBtn = document.getElementById('place-order-together-consumables-btn');
+  if (placeTogetherConsumablesBtn) {
+    placeTogetherConsumablesBtn.addEventListener('click', () => {
+      const tbody = document.getElementById('consumable-items-tbody');
       if (!tbody) return;
-      const checkboxes = tbody.querySelectorAll('.low-stock-row-checkbox');
-      checkboxes.forEach(cb => {
-        cb.checked = selectAllCb.checked;
+      const checkedBoxes = tbody.querySelectorAll('.consumable-row-checkbox:checked');
+      if (checkedBoxes.length === 0) {
+        showToast('Please select multiple consumable items using the checkboxes next to SI NO', 'warning');
+        return;
+      }
+
+      const items = Array.from(checkedBoxes).map(cb => {
+        const matName = cb.getAttribute('data-name');
+        const unit = cb.getAttribute('data-uom') || 'NOS';
+        return {
+          make: '',
+          raw_material: matName,
+          hsn_code: '',
+          item_description: matName,
+          qty: '',
+          unit: unit,
+          rate: '',
+          basic: 0
+        };
       });
-      updateSelectedLowStockCount();
+
+      openAddPOModal(items);
+      showToast(`Preparing Purchase Order for ${items.length} selected consumable items together...`, 'info');
+    });
+  }
+
+  const selectAllConsumablesCb = document.getElementById('consumables-select-all');
+  if (selectAllConsumablesCb) {
+    selectAllConsumablesCb.addEventListener('change', () => {
+      const tbody = document.getElementById('consumable-items-tbody');
+      if (!tbody) return;
+      const checkboxes = tbody.querySelectorAll('.consumable-row-checkbox');
+      checkboxes.forEach(cb => {
+        cb.checked = selectAllConsumablesCb.checked;
+      });
+      updateSelectedConsumablesCount();
+    });
+  }
+
+  // Place Order Together: Electric Materials
+  const placeTogetherElectricBtn = document.getElementById('place-order-together-electric-btn');
+  if (placeTogetherElectricBtn) {
+    placeTogetherElectricBtn.addEventListener('click', () => {
+      const tbody = document.getElementById('electric-materials-tbody');
+      if (!tbody) return;
+      const checkedBoxes = tbody.querySelectorAll('.electric-row-checkbox:checked');
+      if (checkedBoxes.length === 0) {
+        showToast('Please select multiple electric items using the checkboxes next to SI NO', 'warning');
+        return;
+      }
+
+      const items = Array.from(checkedBoxes).map(cb => {
+        const matName = cb.getAttribute('data-name');
+        const unit = cb.getAttribute('data-uom') || 'NOS';
+        return {
+          make: '',
+          raw_material: matName,
+          hsn_code: '',
+          item_description: matName,
+          qty: '',
+          unit: unit,
+          rate: '',
+          basic: 0
+        };
+      });
+
+      openAddPOModal(items);
+      showToast(`Preparing Purchase Order for ${items.length} selected electric items together...`, 'info');
+    });
+  }
+
+  const selectAllElectricCb = document.getElementById('electric-select-all');
+  if (selectAllElectricCb) {
+    selectAllElectricCb.addEventListener('change', () => {
+      const tbody = document.getElementById('electric-materials-tbody');
+      if (!tbody) return;
+      const checkboxes = tbody.querySelectorAll('.electric-row-checkbox');
+      checkboxes.forEach(cb => {
+        cb.checked = selectAllElectricCb.checked;
+      });
+      updateSelectedElectricCount();
+    });
+  }
+
+  // Place Order Together: Tools
+  const placeTogetherToolsBtn = document.getElementById('place-order-together-tools-btn');
+  if (placeTogetherToolsBtn) {
+    placeTogetherToolsBtn.addEventListener('click', () => {
+      const tbody = document.getElementById('tools-tbody');
+      if (!tbody) return;
+      const checkedBoxes = tbody.querySelectorAll('.tool-row-checkbox:checked');
+      if (checkedBoxes.length === 0) {
+        showToast('Please select multiple tool items using the checkboxes next to SI NO', 'warning');
+        return;
+      }
+
+      const items = Array.from(checkedBoxes).map(cb => {
+        const matName = cb.getAttribute('data-name');
+        const unit = cb.getAttribute('data-uom') || 'NOS';
+        return {
+          make: '',
+          raw_material: matName,
+          hsn_code: '',
+          item_description: matName,
+          qty: '',
+          unit: unit,
+          rate: '',
+          basic: 0
+        };
+      });
+
+      openAddPOModal(items);
+      showToast(`Preparing Purchase Order for ${items.length} selected tools together...`, 'info');
+    });
+  }
+
+  const selectAllToolsCb = document.getElementById('tools-select-all');
+  if (selectAllToolsCb) {
+    selectAllToolsCb.addEventListener('change', () => {
+      const tbody = document.getElementById('tools-tbody');
+      if (!tbody) return;
+      const checkboxes = tbody.querySelectorAll('.tool-row-checkbox');
+      checkboxes.forEach(cb => {
+        cb.checked = selectAllToolsCb.checked;
+      });
+      updateSelectedToolsCount();
     });
   }
 }
@@ -4554,6 +4706,63 @@ function updateSelectedLowStockCount() {
 
   const checkboxes = tbody.querySelectorAll('.low-stock-row-checkbox');
   const checkedBoxes = tbody.querySelectorAll('.low-stock-row-checkbox:checked');
+
+  if (countSpan) {
+    countSpan.textContent = checkedBoxes.length;
+  }
+
+  if (selectAllCb && checkboxes.length > 0) {
+    selectAllCb.checked = (checkedBoxes.length === checkboxes.length);
+    selectAllCb.indeterminate = (checkedBoxes.length > 0 && checkedBoxes.length < checkboxes.length);
+  }
+}
+
+function updateSelectedConsumablesCount() {
+  const tbody = document.getElementById('consumable-items-tbody');
+  const countSpan = document.getElementById('selected-consumables-count');
+  const selectAllCb = document.getElementById('consumables-select-all');
+  if (!tbody) return;
+
+  const checkboxes = tbody.querySelectorAll('.consumable-row-checkbox');
+  const checkedBoxes = tbody.querySelectorAll('.consumable-row-checkbox:checked');
+
+  if (countSpan) {
+    countSpan.textContent = checkedBoxes.length;
+  }
+
+  if (selectAllCb && checkboxes.length > 0) {
+    selectAllCb.checked = (checkedBoxes.length === checkboxes.length);
+    selectAllCb.indeterminate = (checkedBoxes.length > 0 && checkedBoxes.length < checkboxes.length);
+  }
+}
+
+function updateSelectedElectricCount() {
+  const tbody = document.getElementById('electric-materials-tbody');
+  const countSpan = document.getElementById('selected-electric-count');
+  const selectAllCb = document.getElementById('electric-select-all');
+  if (!tbody) return;
+
+  const checkboxes = tbody.querySelectorAll('.electric-row-checkbox');
+  const checkedBoxes = tbody.querySelectorAll('.electric-row-checkbox:checked');
+
+  if (countSpan) {
+    countSpan.textContent = checkedBoxes.length;
+  }
+
+  if (selectAllCb && checkboxes.length > 0) {
+    selectAllCb.checked = (checkedBoxes.length === checkboxes.length);
+    selectAllCb.indeterminate = (checkedBoxes.length > 0 && checkedBoxes.length < checkboxes.length);
+  }
+}
+
+function updateSelectedToolsCount() {
+  const tbody = document.getElementById('tools-tbody');
+  const countSpan = document.getElementById('selected-tools-count');
+  const selectAllCb = document.getElementById('tools-select-all');
+  if (!tbody) return;
+
+  const checkboxes = tbody.querySelectorAll('.tool-row-checkbox');
+  const checkedBoxes = tbody.querySelectorAll('.tool-row-checkbox:checked');
 
   if (countSpan) {
     countSpan.textContent = checkedBoxes.length;
@@ -4785,15 +4994,11 @@ function renderConsumableItemsTable() {
   const countPill = document.getElementById('consumables-count-pill');
   if (!tbody) return;
 
-  const showAction = isPurchaseUserRole();
-  const table = tbody.closest('table');
-  if (table) {
-    const actionTh = table.querySelector('thead tr th:last-child');
-    if (actionTh && actionTh.textContent.trim().toUpperCase() === 'ACTION') {
-      actionTh.style.display = showAction ? '' : 'none';
-    }
-  }
+  const previouslyCheckedIds = new Set(
+    Array.from(tbody.querySelectorAll('.consumable-row-checkbox:checked')).map(cb => cb.getAttribute('data-id'))
+  );
 
+  const showAction = isPurchaseUserRole();
   let list = materialsData.consumable_items || [];
   const query = (document.getElementById('consumable-search')?.value || '').toLowerCase().trim();
   if (query) {
@@ -4802,37 +5007,81 @@ function renderConsumableItemsTable() {
 
   if (countPill) countPill.textContent = `${list.length} Items`;
 
-  const colspan = showAction ? 5 : 4;
   if (list.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="${colspan}" style="text-align:center; padding:32px; color:var(--text-muted);">
+        <td colspan="5" style="text-align:center; padding:32px; color:var(--text-muted);">
           No consumable items found.
         </td>
       </tr>`;
+    updateSelectedConsumablesCount();
     return;
   }
 
-  tbody.innerHTML = list.map((item, idx) => `
-    <tr>
-      <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
-      <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
-      <td style="text-align:right; font-weight:700; color:var(--accent);">${item.qty !== undefined ? item.qty : 0}</td>
-      <td style="text-align:center;"><span class="unit-badge">${escapeHtml(item.uom || 'NOS')}</span></td>
-      ${showAction ? `
-      <td style="text-align:center;">
-        <button class="btn-update-item" data-category="consumable_items" data-id="${item.id}" onclick="openUpdateMaterialModal('consumable_items', ${item.id})">
-          ✏️ Edit
-        </button>
-      </td>` : ''}
-    </tr>
-  `).join('');
+  tbody.innerHTML = list.map((item, idx) => {
+    const isChecked = previouslyCheckedIds.has(String(item.id));
+    const uom = item.uom || 'NOS';
+    return `
+      <tr style="background:#ffffff; border-bottom:1px solid #e2e8f0;">
+        <td style="text-align:center;">
+          <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
+            <input type="checkbox" class="consumable-row-checkbox" ${isChecked ? 'checked' : ''} data-id="${item.id}" data-name="${escapeHtml(item.name)}" data-uom="${escapeHtml(uom)}" style="cursor:pointer; width:15px; height:15px;">
+            <span style="font-weight:700; color:#b91c1c;">${idx + 1}</span>
+          </div>
+        </td>
+        <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
+        <td style="text-align:right; font-weight:700; color:var(--accent);">${item.qty !== undefined ? item.qty : 0}</td>
+        <td style="text-align:center;"><span class="unit-badge">${escapeHtml(uom)}</span></td>
+        <td style="text-align:center; white-space:nowrap;">
+          <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
+            <button type="button" class="btn btn-sm btn-place-order-consumable" data-name="${escapeHtml(item.name)}" data-uom="${escapeHtml(uom)}" style="background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; padding:4px 10px; font-weight:700; font-size:0.75rem; border-radius:4px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(220,38,38,0.1);" title="Place Purchase Order for ${escapeHtml(item.name)}">
+              🛒 Place Order
+            </button>
+            ${showAction ? `
+            <button class="btn-update-item" data-category="consumable_items" data-id="${item.id}" onclick="openUpdateMaterialModal('consumable_items', ${item.id})" style="padding:4px 8px; font-size:0.75rem;" title="Edit item details">
+              ✏️
+            </button>` : ''}
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  // Wire row checkbox change events
+  tbody.querySelectorAll('.consumable-row-checkbox').forEach(cb => {
+    cb.addEventListener('change', updateSelectedConsumablesCount);
+  });
+  updateSelectedConsumablesCount();
+
+  // Wire place order buttons
+  tbody.querySelectorAll('.btn-place-order-consumable').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const matName = btn.getAttribute('data-name');
+      const uom = btn.getAttribute('data-uom') || 'NOS';
+      openAddPOModal([{
+        make: '',
+        raw_material: matName,
+        hsn_code: '',
+        item_description: matName,
+        qty: '',
+        unit: uom,
+        rate: '',
+        basic: 0
+      }]);
+      showToast(`Preparing Purchase Order for ${matName}...`, 'info');
+    });
+  });
 }
 
 function renderElectricMaterialsTable() {
   const tbody = document.getElementById('electric-materials-tbody');
   const countPill = document.getElementById('electric-materials-count-pill');
   if (!tbody) return;
+
+  const previouslyCheckedIds = new Set(
+    Array.from(tbody.querySelectorAll('.electric-row-checkbox:checked')).map(cb => cb.getAttribute('data-id'))
+  );
 
   const showAction = isPurchaseUserRole();
   let list = materialsData.electric_materials || [];
@@ -4844,37 +5093,81 @@ function renderElectricMaterialsTable() {
 
   if (countPill) countPill.textContent = `${list.length} Items`;
 
-  const colspan = showAction ? 5 : 4;
   if (list.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="${colspan}" style="text-align:center; padding:32px; color:var(--text-muted);">
+        <td colspan="5" style="text-align:center; padding:32px; color:var(--text-muted);">
           No electric material items found.
         </td>
       </tr>`;
+    updateSelectedElectricCount();
     return;
   }
 
-  tbody.innerHTML = list.map((item, idx) => `
-    <tr>
-      <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
-      <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
-      <td style="text-align:right; font-weight:700; color:var(--accent);">${item.qty !== undefined ? item.qty : 0}</td>
-      <td style="text-align:center;"><span class="unit-badge">${escapeHtml(item.uom || 'NOS')}</span></td>
-      ${showAction ? `
-      <td style="text-align:center;">
-        <button class="btn-update-item" data-category="electric_materials" data-id="${item.id}" onclick="openUpdateMaterialModal('electric_materials', ${item.id})">
-          ✏️ Edit
-        </button>
-      </td>` : ''}
-    </tr>
-  `).join('');
+  tbody.innerHTML = list.map((item, idx) => {
+    const isChecked = previouslyCheckedIds.has(String(item.id));
+    const uom = item.uom || 'NOS';
+    return `
+      <tr style="background:#ffffff; border-bottom:1px solid #e2e8f0;">
+        <td style="text-align:center;">
+          <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
+            <input type="checkbox" class="electric-row-checkbox" ${isChecked ? 'checked' : ''} data-id="${item.id}" data-name="${escapeHtml(item.name)}" data-uom="${escapeHtml(uom)}" style="cursor:pointer; width:15px; height:15px;">
+            <span style="font-weight:700; color:#b91c1c;">${idx + 1}</span>
+          </div>
+        </td>
+        <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
+        <td style="text-align:right; font-weight:700; color:var(--accent);">${item.qty !== undefined ? item.qty : 0}</td>
+        <td style="text-align:center;"><span class="unit-badge">${escapeHtml(uom)}</span></td>
+        <td style="text-align:center; white-space:nowrap;">
+          <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
+            <button type="button" class="btn btn-sm btn-place-order-electric" data-name="${escapeHtml(item.name)}" data-uom="${escapeHtml(uom)}" style="background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; padding:4px 10px; font-weight:700; font-size:0.75rem; border-radius:4px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(220,38,38,0.1);" title="Place Purchase Order for ${escapeHtml(item.name)}">
+              🛒 Place Order
+            </button>
+            ${showAction ? `
+            <button class="btn-update-item" data-category="electric_materials" data-id="${item.id}" onclick="openUpdateMaterialModal('electric_materials', ${item.id})" style="padding:4px 8px; font-size:0.75rem;" title="Edit item details">
+              ✏️
+            </button>` : ''}
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  // Wire row checkbox change events
+  tbody.querySelectorAll('.electric-row-checkbox').forEach(cb => {
+    cb.addEventListener('change', updateSelectedElectricCount);
+  });
+  updateSelectedElectricCount();
+
+  // Wire place order buttons
+  tbody.querySelectorAll('.btn-place-order-electric').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const matName = btn.getAttribute('data-name');
+      const uom = btn.getAttribute('data-uom') || 'NOS';
+      openAddPOModal([{
+        make: '',
+        raw_material: matName,
+        hsn_code: '',
+        item_description: matName,
+        qty: '',
+        unit: uom,
+        rate: '',
+        basic: 0
+      }]);
+      showToast(`Preparing Purchase Order for ${matName}...`, 'info');
+    });
+  });
 }
 
 function renderToolsTable() {
   const tbody = document.getElementById('tools-tbody');
   const countPill = document.getElementById('tools-count-pill');
   if (!tbody) return;
+
+  const previouslyCheckedIds = new Set(
+    Array.from(tbody.querySelectorAll('.tool-row-checkbox:checked')).map(cb => cb.getAttribute('data-id'))
+  );
 
   const showAction = isPurchaseUserRole();
   let list = materialsData.tools || [];
@@ -4886,31 +5179,71 @@ function renderToolsTable() {
 
   if (countPill) countPill.textContent = `${list.length} Items`;
 
-  const colspan = showAction ? 5 : 4;
   if (list.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="${colspan}" style="text-align:center; padding:32px; color:var(--text-muted);">
+        <td colspan="5" style="text-align:center; padding:32px; color:var(--text-muted);">
           No tool items found.
         </td>
       </tr>`;
+    updateSelectedToolsCount();
     return;
   }
 
-  tbody.innerHTML = list.map((item, idx) => `
-    <tr>
-      <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
-      <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
-      <td style="text-align:right; font-weight:700; color:var(--accent);">${item.qty !== undefined ? item.qty : 0}</td>
-      <td style="text-align:center;"><span class="unit-badge">${escapeHtml(item.uom || 'NOS')}</span></td>
-      ${showAction ? `
-      <td style="text-align:center;">
-        <button class="btn-update-item" data-category="tools" data-id="${item.id}" onclick="openUpdateMaterialModal('tools', ${item.id})">
-          ✏️ Edit
-        </button>
-      </td>` : ''}
-    </tr>
-  `).join('');
+  tbody.innerHTML = list.map((item, idx) => {
+    const isChecked = previouslyCheckedIds.has(String(item.id));
+    const uom = item.uom || 'NOS';
+    return `
+      <tr style="background:#ffffff; border-bottom:1px solid #e2e8f0;">
+        <td style="text-align:center;">
+          <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
+            <input type="checkbox" class="tool-row-checkbox" ${isChecked ? 'checked' : ''} data-id="${item.id}" data-name="${escapeHtml(item.name)}" data-uom="${escapeHtml(uom)}" style="cursor:pointer; width:15px; height:15px;">
+            <span style="font-weight:700; color:#b91c1c;">${idx + 1}</span>
+          </div>
+        </td>
+        <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
+        <td style="text-align:right; font-weight:700; color:var(--accent);">${item.qty !== undefined ? item.qty : 0}</td>
+        <td style="text-align:center;"><span class="unit-badge">${escapeHtml(uom)}</span></td>
+        <td style="text-align:center; white-space:nowrap;">
+          <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
+            <button type="button" class="btn btn-sm btn-place-order-tool" data-name="${escapeHtml(item.name)}" data-uom="${escapeHtml(uom)}" style="background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; padding:4px 10px; font-weight:700; font-size:0.75rem; border-radius:4px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(220,38,38,0.1);" title="Place Purchase Order for ${escapeHtml(item.name)}">
+              🛒 Place Order
+            </button>
+            ${showAction ? `
+            <button class="btn-update-item" data-category="tools" data-id="${item.id}" onclick="openUpdateMaterialModal('tools', ${item.id})" style="padding:4px 8px; font-size:0.75rem;" title="Edit item details">
+              ✏️
+            </button>` : ''}
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  // Wire row checkbox change events
+  tbody.querySelectorAll('.tool-row-checkbox').forEach(cb => {
+    cb.addEventListener('change', updateSelectedToolsCount);
+  });
+  updateSelectedToolsCount();
+
+  // Wire place order buttons
+  tbody.querySelectorAll('.btn-place-order-tool').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const matName = btn.getAttribute('data-name');
+      const uom = btn.getAttribute('data-uom') || 'NOS';
+      openAddPOModal([{
+        make: '',
+        raw_material: matName,
+        hsn_code: '',
+        item_description: matName,
+        qty: '',
+        unit: uom,
+        rate: '',
+        basic: 0
+      }]);
+      showToast(`Preparing Purchase Order for ${matName}...`, 'info');
+    });
+  });
 }
 
 function handleKnowRate(materialName) {
