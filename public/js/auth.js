@@ -48,6 +48,32 @@ function escapeHtml(str) {
     .replace(/'/g, '&#039;');
 }
 
+// ─── Globally prevent mouse wheel from changing values on number inputs ───────
+document.addEventListener('wheel', function(e) {
+  if (document.activeElement && document.activeElement.type === 'number') {
+    document.activeElement.blur();
+  }
+}, { passive: true });
+
+document.addEventListener('focusin', function(e) {
+  if (e.target && (e.target.type === 'number' || (e.target.tagName === 'INPUT' && !e.target.readOnly))) {
+    if (e.target.type === 'number' && !e.target.__wheelPreventAttached) {
+      e.target.__wheelPreventAttached = true;
+      e.target.addEventListener('wheel', function(we) {
+        we.preventDefault();
+      }, { passive: false });
+    }
+    const val = (e.target.value || '').trim();
+    if (val === '0' || val === '0.00' || val === '0.0' || val === '0.0000') {
+      e.target.value = '';
+    } else if (val && e.target.type === 'number') {
+      setTimeout(() => {
+        try { e.target.select(); } catch (_) {}
+      }, 10);
+    }
+  }
+});
+
 /** Get current user object */
 function getUser() {
   const raw = sessionStorage.getItem('auth_user') || localStorage.getItem('auth_user');

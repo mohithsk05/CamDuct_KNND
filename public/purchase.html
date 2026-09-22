@@ -304,9 +304,12 @@
               style="font-size:0.85rem; font-weight:600; padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:#fff; cursor:pointer;">
               <option value="all">All Terms</option>
               <option value="30 days">30 days</option>
+              <option value="30-45 days">30-45 days</option>
               <option value="45 days">45 days</option>
               <option value="60 days">60 days</option>
+              <option value="75-90 days">75-90 days</option>
               <option value="90 days">90 days</option>
+              <option value="90-105 days">90-105 days</option>
               <option value="120 days">120 days</option>
             </select>
           </div>
@@ -988,9 +991,12 @@
           <select class="form-select" id="igr-payment-terms" style="font-weight:600;">
             <option value="">Select Days...</option>
             <option value="30 days">30 days</option>
+            <option value="30-45 days">30-45 days</option>
             <option value="45 days">45 days</option>
             <option value="60 days">60 days</option>
+            <option value="75-90 days">75-90 days</option>
             <option value="90 days">90 days</option>
+            <option value="90-105 days">90-105 days</option>
             <option value="120 days">120 days</option>
           </select>
         </div>
@@ -1247,10 +1253,12 @@
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px;">
             <div class="form-group">
               <label class="form-label">Supplier Name *</label>
-              <select class="form-select" id="po-supplier-select" style="font-weight:600;">
-                <option value="">Select Supplier...</option>
-                <option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Supplier...</option>
-              </select>
+              <div style="position:relative; width:100%;">
+                <span style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
+                <input class="form-input" type="text" id="po-supplier-select"
+                  placeholder="Search or select Supplier..." style="font-weight:600; padding-left:32px; padding-right:26px;" autocomplete="off">
+                <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.7rem; pointer-events:none;">▼</span>
+              </div>
             </div>
             <div class="form-group">
               <label class="form-label">Kind Attn</label>
@@ -1267,12 +1275,15 @@
               <label class="form-label">Payment Terms *</label>
               <div style="display: flex; gap: 6px;">
                 <select class="form-select" id="po-payment-terms-days"
-                  style="flex: 0 0 125px; min-width: 115px; font-weight: 600; padding: 6px 20px 6px 8px; font-size: 0.82rem;">
+                  style="flex: 0 0 135px; min-width: 125px; font-weight: 600; padding: 6px 20px 6px 8px; font-size: 0.82rem;">
                   <option value="">Select Days...</option>
                   <option value="30 days">30 days</option>
+                  <option value="30-45 days">30-45 days</option>
                   <option value="45 days">45 days</option>
                   <option value="60 days">60 days</option>
+                  <option value="75-90 days">75-90 days</option>
                   <option value="90 days">90 days</option>
+                  <option value="90-105 days">90-105 days</option>
                   <option value="120 days">120 days</option>
                 </select>
                 <input class="form-input" type="text" id="po-payment-terms-text"
@@ -1359,15 +1370,16 @@
         <!-- Section 4: Item Details -->
         <div
           style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase;">📦 4. Item
-              Details & Specifications</div>
+          <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:12px;">
+            📦 4. Item Details & Specifications
+          </div>
+          <div id="po-items-container" style="display:flex; flex-direction:column; gap:12px;"></div>
+          <div style="margin-top:12px; display:flex; justify-content:flex-start;">
             <button type="button" class="btn btn-outline btn-sm" id="po-add-item-btn"
-              style="font-weight:700; color:var(--accent); border-color:var(--accent); padding:4px 12px; font-size:0.8rem; display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+              style="font-weight:700; color:var(--accent); border-color:var(--accent); padding:6px 16px; font-size:0.84rem; display:inline-flex; align-items:center; gap:6px; cursor:pointer; background:#ffffff; border-radius:6px; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
               ➕ Add Item
             </button>
           </div>
-          <div id="po-items-container" style="display:flex; flex-direction:column; gap:12px;"></div>
         </div>
 
         <!-- Section 5: Taxes, Charges & Total -->
@@ -1398,12 +1410,11 @@
             <div class="form-group" style="margin:0;">
               <label class="form-label" style="font-weight:700; color:#334155;">TRANSPORTATION CHARGES (₹)</label>
               <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-trans-as-invoice"
-                placeholder="0.00" value="0.00">
+                placeholder="0.00">
             </div>
             <div class="form-group" style="margin:0;">
               <label class="form-label" style="font-weight:700; color:#334155;">ROUND OFF (₹)</label>
-              <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-round-off" placeholder="0.00"
-                value="0.00">
+              <input class="form-input po-calc-trigger" type="number" step="0.01" id="po-round-off" placeholder="0.00">
             </div>
           </div>
 
@@ -1572,7 +1583,7 @@
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
             <div class="form-group">
               <label class="form-label" style="font-weight:700;">Quantity in Stock *</label>
-              <input class="form-input" type="number" step="0.01" min="0" id="add-material-qty" value="0"
+              <input class="form-input" type="number" step="0.01" min="0" id="add-material-qty"
                 placeholder="0">
             </div>
             <div class="form-group">

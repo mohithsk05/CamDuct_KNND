@@ -233,6 +233,117 @@ function getRawMaterialOptionsHtml(selectedVal) {
   return html;
 }
 
+// ─── Custom White Searchable Dropdowns with Search Logo ────────────────────────
+let _activeSearchDropdown = null;
+
+function closeSearchableDropdown() {
+  if (_activeSearchDropdown) {
+    if (_activeSearchDropdown.parentNode) {
+      _activeSearchDropdown.parentNode.removeChild(_activeSearchDropdown);
+    }
+    _activeSearchDropdown = null;
+  }
+}
+
+document.addEventListener('click', (e) => {
+  if (_activeSearchDropdown && !e.target.closest('.custom-searchable-dropdown') && !e.target.closest('.custom-search-input-field')) {
+    closeSearchableDropdown();
+  }
+});
+
+function showSearchableDropdown(inputEl, getOptionsFn, onSelectFn) {
+  closeSearchableDropdown();
+  if (!inputEl) return;
+
+  const rect = inputEl.getBoundingClientRect();
+  const dropdown = document.createElement('div');
+  dropdown.className = 'custom-searchable-dropdown';
+  dropdown.style.cssText = `
+    position: fixed;
+    top: ${rect.bottom + 4}px;
+    left: ${rect.left}px;
+    width: ${rect.width}px;
+    max-height: 220px;
+    overflow-y: auto;
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    box-shadow: 0 12px 30px -4px rgba(0, 0, 0, 0.15), 0 4px 10px rgba(0, 0, 0, 0.05);
+    z-index: 100050;
+    padding: 6px;
+    box-sizing: border-box;
+    font-family: inherit;
+  `;
+
+  const renderItems = (query = '') => {
+    const allOptions = (typeof getOptionsFn === 'function') ? getOptionsFn() : [];
+    const q = (query || '').toLowerCase().trim();
+    const filtered = q ? allOptions.filter(opt => opt.toLowerCase().includes(q)) : allOptions;
+
+    if (filtered.length === 0) {
+      dropdown.innerHTML = `<div style="padding:10px 12px; font-size:0.82rem; color:#94a3b8; text-align:center; font-weight:500;">No matching options found</div>`;
+      return;
+    }
+
+    dropdown.innerHTML = filtered.map(opt => {
+      const isSelected = inputEl.value.trim().toLowerCase() === opt.toLowerCase();
+      return `
+        <div class="custom-dropdown-opt" data-value="${escapeHtml(opt)}" style="padding: 8px 12px; font-size: 0.84rem; font-weight: ${isSelected ? '700' : '500'}; color: ${isSelected ? '#2563eb' : '#1e293b'}; background: ${isSelected ? '#eff6ff' : '#ffffff'}; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; transition: all 0.15s ease;">
+          <span>${escapeHtml(opt)}</span>
+          ${isSelected ? '<span style="color:#2563eb; font-size:0.8rem;">✓</span>' : ''}
+        </div>
+      `;
+    }).join('');
+
+    dropdown.querySelectorAll('.custom-dropdown-opt').forEach(optEl => {
+      optEl.addEventListener('mouseenter', () => {
+        optEl.style.background = '#f1f5f9';
+        optEl.style.color = '#2563eb';
+      });
+      optEl.addEventListener('mouseleave', () => {
+        const val = optEl.getAttribute('data-value');
+        const isSel = inputEl.value.trim().toLowerCase() === (val || '').toLowerCase();
+        optEl.style.background = isSel ? '#eff6ff' : '#ffffff';
+        optEl.style.color = isSel ? '#2563eb' : '#1e293b';
+      });
+      optEl.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        const selectedVal = optEl.getAttribute('data-value');
+        inputEl.value = selectedVal;
+        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+        inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+        if (onSelectFn) onSelectFn(selectedVal);
+        closeSearchableDropdown();
+      });
+    });
+  };
+
+  renderItems(inputEl.value);
+  document.body.appendChild(dropdown);
+  _activeSearchDropdown = dropdown;
+
+  const updatePos = () => {
+    if (!_activeSearchDropdown) return;
+    const r = inputEl.getBoundingClientRect();
+    dropdown.style.top = `${r.bottom + 4}px`;
+    dropdown.style.left = `${r.left}px`;
+    dropdown.style.width = `${r.width}px`;
+  };
+
+  window.addEventListener('scroll', updatePos, true);
+  window.addEventListener('resize', updatePos);
+
+  const inputHandler = () => {
+    renderItems(inputEl.value);
+  };
+  inputEl.addEventListener('input', inputHandler);
+
+  const blurHandler = () => {
+    setTimeout(closeSearchableDropdown, 200);
+  };
+  inputEl.addEventListener('blur', blurHandler, { once: true });
+}
+
 function renderPOItemRows(itemsData) {
   const container = document.getElementById('po-items-container');
   if (!container) return;
@@ -269,15 +380,19 @@ function renderPOItemRows(itemsData) {
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:10px;">
           <div class="form-group">
             <label class="form-label" style="font-size:0.75rem;">Make Brand *</label>
-            <select class="form-select po-item-make" style="font-weight:600;">
-              ${getMakeOptionsHtml(item.make)}
-            </select>
+            <div style="position:relative; width:100%;">
+              <span style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
+              <input class="form-input po-item-make custom-search-input-field" type="text" placeholder="Search or select Make..." value="${escapeHtml(item.make || '')}" style="font-weight:600; padding-left:32px; padding-right:26px;" autocomplete="off">
+              <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.7rem; pointer-events:none;">▼</span>
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label" style="font-size:0.75rem;">Raw Material Category *</label>
-            <select class="form-select po-item-raw-material" style="font-weight:600;">
-              ${getRawMaterialOptionsHtml(item.raw_material)}
-            </select>
+            <div style="position:relative; width:100%;">
+              <span style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
+              <input class="form-input po-item-raw-material custom-search-input-field" type="text" placeholder="Search or select Raw Material..." value="${escapeHtml(item.raw_material || '')}" style="font-weight:600; padding-left:32px; padding-right:26px;" autocomplete="off">
+              <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.7rem; pointer-events:none;">▼</span>
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label" style="font-size:0.75rem;">HSN Code</label>
@@ -347,47 +462,54 @@ function attachPOItemCardListeners() {
   if (!container) return;
 
   container.querySelectorAll('.po-item-card').forEach(card => {
-    const rmSelect = card.querySelector('.po-item-raw-material');
-    const makeSelect = card.querySelector('.po-item-make');
+    const rmInput = card.querySelector('.po-item-raw-material');
+    const makeInput = card.querySelector('.po-item-make');
     const unitSelect = card.querySelector('.po-item-unit');
     const qtyInput = card.querySelector('.po-item-qty');
     const rateInput = card.querySelector('.po-item-rate');
     const basicInput = card.querySelector('.po-item-basic');
 
-    if (rmSelect) {
-      rmSelect.addEventListener('change', () => {
-        if (rmSelect.value === '__add_new__') {
-          const newRM = prompt('Enter new Raw Material Name to add to the system:');
-          if (newRM && newRM.trim()) {
-            const cleanName = newRM.trim();
-            saveCustomRawMaterial(cleanName);
-            populateRawMaterialDropdowns();
-            rmSelect.value = cleanName;
-            showToast(`Added new raw material "${cleanName}"`, 'success');
-          } else {
-            rmSelect.value = '';
+    if (rmInput) {
+      const handleRMUpdate = () => {
+        const val = rmInput.value.trim();
+        if (unitSelect && val) {
+          unitSelect.value = getUnitForRawMaterial(val);
+        }
+      };
+      rmInput.addEventListener('input', handleRMUpdate);
+      rmInput.addEventListener('change', handleRMUpdate);
+      rmInput.addEventListener('focus', () => {
+        showSearchableDropdown(rmInput, getAllRawMaterialsList, (selectedVal) => {
+          if (unitSelect && selectedVal) {
+            unitSelect.value = getUnitForRawMaterial(selectedVal);
           }
-        }
-        if (unitSelect && rmSelect.value) {
-          unitSelect.value = getUnitForRawMaterial(rmSelect.value);
-        }
+        });
+      });
+      rmInput.addEventListener('click', () => {
+        showSearchableDropdown(rmInput, getAllRawMaterialsList, (selectedVal) => {
+          if (unitSelect && selectedVal) {
+            unitSelect.value = getUnitForRawMaterial(selectedVal);
+          }
+        });
       });
     }
 
-    if (makeSelect) {
-      makeSelect.addEventListener('change', () => {
-        if (makeSelect.value === '__add_new__') {
-          const newMake = prompt('Enter new Make Brand to add to the system:');
-          if (newMake && newMake.trim()) {
-            const cleanName = newMake.trim();
-            saveCustomMake(cleanName);
-            populateMakeDropdowns();
-            makeSelect.value = cleanName;
-            showToast(`Added new make "${cleanName}"`, 'success');
-          } else {
-            makeSelect.value = '';
-          }
+    if (makeInput) {
+      makeInput.addEventListener('change', () => {
+        const val = makeInput.value.trim();
+        if (val && val !== '—') {
+          saveCustomMake(val);
         }
+      });
+      makeInput.addEventListener('focus', () => {
+        showSearchableDropdown(makeInput, getAllMakesList, (selectedVal) => {
+          saveCustomMake(selectedVal);
+        });
+      });
+      makeInput.addEventListener('click', () => {
+        showSearchableDropdown(makeInput, getAllMakesList, (selectedVal) => {
+          saveCustomMake(selectedVal);
+        });
       });
     }
 
@@ -455,8 +577,7 @@ function saveCustomSupplier(name) {
   }
 }
 
-function populateMakeDropdowns() {
-  const datalistEl = document.getElementById('make-datalist-options');
+function getAllMakesList() {
   const makeSet = new Set();
   PREDEFINED_MAKES.forEach(m => makeSet.add(m));
   customMakes.forEach(m => makeSet.add(m));
@@ -476,20 +597,10 @@ function populateMakeDropdowns() {
     });
   }
 
-  const sortedMakes = Array.from(makeSet).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-
-  if (datalistEl) {
-    datalistEl.innerHTML = sortedMakes.map(m => `<option value="${escapeHtml(m)}"></option>`).join('');
-  }
-
-  document.querySelectorAll('.po-item-make').forEach(makeSelect => {
-    const currVal = makeSelect.value;
-    makeSelect.innerHTML = getMakeOptionsHtml(currVal);
-  });
+  return Array.from(makeSet).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 }
 
-function populateRawMaterialDropdowns() {
-  const datalistEl = document.getElementById('rawmaterial-datalist-options');
+function getAllRawMaterialsList() {
   const rmSet = new Set();
   PREDEFINED_RAW_MATERIALS.forEach(r => rmSet.add(r));
   customRawMaterials.forEach(r => rmSet.add(r));
@@ -509,24 +620,10 @@ function populateRawMaterialDropdowns() {
     });
   }
 
-  const sortedRM = Array.from(rmSet).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-
-  if (datalistEl) {
-    datalistEl.innerHTML = sortedRM.map(r => `<option value="${escapeHtml(r)}"></option>`).join('');
-  }
-
-  document.querySelectorAll('.po-item-raw-material').forEach(rmSelect => {
-    const currVal = rmSelect.value;
-    rmSelect.innerHTML = getRawMaterialOptionsHtml(currVal);
-  });
+  return Array.from(rmSet).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 }
 
-function populateSupplierDropdowns() {
-  const exportSelect = document.getElementById('export-supplier-select');
-  const subpanelSelect = document.getElementById('supplier-subpanel-select');
-  const poSupplierSelect = document.getElementById('po-supplier-select');
-  const datalistEl = document.getElementById('supplier-datalist-options');
-
+function getAllSuppliersList() {
   const supplierSet = new Set();
   PREDEFINED_SUPPLIERS.forEach(s => supplierSet.add(s));
   customSuppliers.forEach(s => supplierSet.add(s));
@@ -555,18 +652,41 @@ function populateSupplierDropdowns() {
     });
   }
 
-  const sortedSuppliers = Array.from(supplierSet).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  return Array.from(supplierSet).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+}
+
+function populateMakeDropdowns() {
+  const datalistEl = document.getElementById('make-datalist-options');
+  const sortedMakes = getAllMakesList();
+  if (datalistEl) {
+    datalistEl.innerHTML = sortedMakes.map(m => `<option value="${escapeHtml(m)}"></option>`).join('');
+  }
+}
+
+function populateRawMaterialDropdowns() {
+  const datalistEl = document.getElementById('rawmaterial-datalist-options');
+  const sortedRM = getAllRawMaterialsList();
+  if (datalistEl) {
+    datalistEl.innerHTML = sortedRM.map(r => `<option value="${escapeHtml(r)}"></option>`).join('');
+  }
+}
+
+function populateSupplierDropdowns() {
+  const exportSelect = document.getElementById('export-supplier-select');
+  const subpanelSelect = document.getElementById('supplier-subpanel-select');
+  const datalistEl = document.getElementById('supplier-datalist-options');
+  const sortedSuppliers = getAllSuppliersList();
 
   if (datalistEl) {
     datalistEl.innerHTML = sortedSuppliers.map(s => `<option value="${escapeHtml(s)}"></option>`).join('');
   }
 
   const poExportSelect = document.getElementById('po-export-supplier-select');
-  [exportSelect, poExportSelect, subpanelSelect, poSupplierSelect].forEach(selectEl => {
+  [exportSelect, poExportSelect, subpanelSelect].forEach(selectEl => {
     if (!selectEl) return;
     const currVal = selectEl.value;
 
-    let html = selectEl === poSupplierSelect ? '<option value="">Select Supplier...</option>' : '<option value="all">All Suppliers</option>';
+    let html = '<option value="all">All Suppliers</option>';
     html += '<option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Supplier...</option>';
 
     sortedSuppliers.forEach(s => {
@@ -1200,6 +1320,7 @@ function setupModalsAndCalculations() {
       const allCards = document.querySelectorAll('#po-items-container .po-item-card');
       if (allCards.length > 0) {
         const lastCard = allCards[allCards.length - 1];
+        lastCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         lastCard.querySelector('.po-item-make')?.focus();
       }
     });
@@ -1216,19 +1337,25 @@ function setupModalsAndCalculations() {
 
   const poSupplierSelect = document.getElementById('po-supplier-select');
   if (poSupplierSelect) {
+    poSupplierSelect.classList.add('custom-search-input-field');
     poSupplierSelect.addEventListener('change', () => {
-      if (poSupplierSelect.value === '__add_new__') {
-        const newSupplier = prompt('Enter new Supplier Name to add to the system:');
-        if (newSupplier && newSupplier.trim()) {
-          const cleanName = newSupplier.trim();
-          saveCustomSupplier(cleanName);
-          populateSupplierDropdowns();
-          poSupplierSelect.value = cleanName;
-          showToast(`Added new supplier "${cleanName}"`, 'success');
-        } else {
-          poSupplierSelect.value = '';
-        }
+      const val = poSupplierSelect.value.trim();
+      if (val && val !== '—') {
+        saveCustomSupplier(val);
+        populateSupplierDropdowns();
       }
+    });
+    poSupplierSelect.addEventListener('focus', () => {
+      showSearchableDropdown(poSupplierSelect, getAllSuppliersList, (selectedVal) => {
+        saveCustomSupplier(selectedVal);
+        populateSupplierDropdowns();
+      });
+    });
+    poSupplierSelect.addEventListener('click', () => {
+      showSearchableDropdown(poSupplierSelect, getAllSuppliersList, (selectedVal) => {
+        saveCustomSupplier(selectedVal);
+        populateSupplierDropdowns();
+      });
     });
   }
 
@@ -1747,15 +1874,16 @@ function calculateBPRTotalOnly() {
 
 function getPaymentTermsDays(paymentTerms) {
   if (!paymentTerms) return '—';
-  const match = paymentTerms.toString().match(/^(30|45|60|90|120)\s*days\b/i);
+  const str = paymentTerms.toString().trim();
+  const match = str.match(/^(\d+(?:-\d+)?\s*days)\b/i);
   if (match) {
-    return `${match[1]} days`;
+    return match[1];
   }
-  const numMatch = paymentTerms.toString().match(/(30|45|60|90|120)/);
+  const numMatch = str.match(/(\d+(?:-\d+)?\s*days)/i);
   if (numMatch) {
-    return `${numMatch[1]} days`;
+    return numMatch[1];
   }
-  return '—';
+  return str || '—';
 }
 window.getPaymentTermsDays = getPaymentTermsDays;
 
@@ -2059,10 +2187,10 @@ function resetPOForm(initialItems) {
   if (taxRateEl) taxRateEl.value = '18_intra';
 
   const transEl = document.getElementById('po-trans-as-invoice');
-  if (transEl) transEl.value = '0.00';
+  if (transEl) transEl.value = '';
 
   const roundOffEl = document.getElementById('po-round-off');
-  if (roundOffEl) roundOffEl.value = '0.00';
+  if (roundOffEl) roundOffEl.value = '';
 
   const defaultAddr = "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India";
   const warehouseEl = document.getElementById('po-warehouse');
@@ -2233,6 +2361,7 @@ async function submitPOEntry() {
 
     saveCustomMake(make);
     saveCustomRawMaterial(raw_material);
+    saveCustomSupplier(supplier);
 
     items.push({
       item_index: i + 1,
@@ -2370,8 +2499,8 @@ function openEditPOModal(id) {
     }
   }
 
-  document.getElementById('po-trans-as-invoice').value = item.trans_as_invoice || '0.00';
-  document.getElementById('po-round-off').value = item.round_off || '0.00';
+  document.getElementById('po-trans-as-invoice').value = (item.trans_as_invoice && Number(item.trans_as_invoice) !== 0) ? item.trans_as_invoice : '';
+  document.getElementById('po-round-off').value = (item.round_off && Number(item.round_off) !== 0) ? item.round_off : '';
 
   document.getElementById('po-supplier-address').value = item.supplier_address || '';
   document.getElementById('po-warehouse').value = item.warehouse || 'Camduct Warehouse';
@@ -2386,16 +2515,24 @@ function openEditPOModal(id) {
   document.getElementById('po-remarks').value = item.remarks || '';
 
   const terms = item.payment_terms || '';
-  const match = terms.match(/^(30|45|60|90|120)\s*days\b(.*)/i);
+  const match = terms.match(/^(\d+(?:-\d+)?\s*days)\b(.*)/i);
   if (match) {
-    document.getElementById('po-payment-terms-days').value = `${match[1]} days`;
+    document.getElementById('po-payment-terms-days').value = match[1].trim();
     document.getElementById('po-payment-terms-text').value = match[2].trim();
   } else {
-    const numMatch = terms.match(/(30|45|60|90|120)/);
-    if (numMatch) {
-      const detectedDays = `${numMatch[1]} days`;
-      document.getElementById('po-payment-terms-days').value = detectedDays;
-      document.getElementById('po-payment-terms-text').value = terms.replace(detectedDays, '').trim();
+    const daysSelect = document.getElementById('po-payment-terms-days');
+    let matchedOption = '';
+    if (daysSelect) {
+      for (const opt of daysSelect.options) {
+        if (opt.value && terms.toLowerCase().startsWith(opt.value.toLowerCase())) {
+          matchedOption = opt.value;
+          break;
+        }
+      }
+    }
+    if (matchedOption) {
+      document.getElementById('po-payment-terms-days').value = matchedOption;
+      document.getElementById('po-payment-terms-text').value = terms.slice(matchedOption.length).trim();
     } else {
       document.getElementById('po-payment-terms-days').value = '';
       document.getElementById('po-payment-terms-text').value = terms;
@@ -5448,7 +5585,9 @@ async function downloadPOPDF(id, mode) {
   const formatINR = (val) => Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   const poTableRowsHtml = poItems.map((pItem, pIdx) => {
-    const lDesc = pItem.item_description || (pItem.raw_material + (pItem.make && pItem.make !== '—' ? ' Make: ' + pItem.make : ''));
+    const rmName = (pItem.raw_material && pItem.raw_material !== '—') ? pItem.raw_material.trim() : '';
+    let descText = (pItem.item_description || '').trim();
+    const makeText = (pItem.make && pItem.make !== '—') ? pItem.make.trim() : '';
     const lQty = Number(pItem.qty || 0);
     const lRate = Number(pItem.rate || 0);
     const lBasic = Number(pItem.basic || (lQty * lRate));
@@ -5459,8 +5598,9 @@ async function downloadPOPDF(id, mode) {
       <tr style="border-bottom: 1px solid #dee2e6;">
         <td style="text-align:center; padding:9px 6px; font-size:12px; vertical-align:top;">${pIdx + 1}</td>
         <td style="padding:9px 8px; font-size:12px; line-height:1.4; vertical-align:top;">
-          <div style="font-weight:normal;">${escapeHtml(lDesc)}</div>
-          ${pItem.make && pItem.make !== '—' ? `<div style="color:#555; font-size:11px; margin-top:3px;">Make: ${escapeHtml(pItem.make)}</div>` : ''}
+          ${rmName ? `<div style="font-weight:bold; color:#000; margin-bottom:2px;">${escapeHtml(rmName)}</div>` : ''}
+          ${descText && descText.toLowerCase() !== rmName.toLowerCase() ? `<div style="font-weight:normal;">${escapeHtml(descText)}</div>` : ''}
+          ${makeText ? `<div style="color:#555; font-size:11px; margin-top:3px;">Make: ${escapeHtml(makeText)}</div>` : ''}
         </td>
         <td style="text-align:center; padding:9px 6px; font-size:12px; vertical-align:top;">${escapeHtml(lHsn)}</td>
         <td style="text-align:center; padding:9px 6px; font-size:12px; line-height:1.3; vertical-align:top;">
