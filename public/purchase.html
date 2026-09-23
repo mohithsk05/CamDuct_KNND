@@ -971,7 +971,7 @@
 
   <!-- ─── MODAL: Add IGR Entry ───────────────────────────────────────────── -->
   <div class="modal-backdrop hidden" id="modal-add-igr">
-    <div class="modal" style="max-width:720px;">
+    <div class="modal" style="max-width:860px; width:95%;">
       <div class="modal-header">
         <div style="display:flex; align-items:center; gap:8px;">
           <span style="font-size:1.3rem;">📥</span>
@@ -1011,8 +1011,8 @@
           </div>
           <div class="form-group">
             <label class="form-label">Supplier Name</label>
-            <div style="position:relative; width:100%;">
-              <span style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
+            <div class="searchable-input-wrapper" style="position:relative; width:100%;">
+              <span class="search-input-icon" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
               <input class="form-input custom-search-input-field" type="text" id="igr-supplier-name"
                 placeholder="Search or select Supplier..." style="font-weight:600; padding-left:32px; padding-right:26px;" autocomplete="off">
               <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.7rem; pointer-events:none;">▼</span>
@@ -1020,19 +1020,30 @@
           </div>
         </div>
 
-        <div class="form-group">
-          <label class="form-label">Payment Terms *</label>
-          <select class="form-select" id="igr-payment-terms" style="font-weight:600;">
-            <option value="">Select Days...</option>
-            <option value="30 days">30 days</option>
-            <option value="30-45 days">30-45 days</option>
-            <option value="45 days">45 days</option>
-            <option value="60 days">60 days</option>
-            <option value="75-90 days">75-90 days</option>
-            <option value="90 days">90 days</option>
-            <option value="90-105 days">90-105 days</option>
-            <option value="120 days">120 days</option>
-          </select>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Payment Terms *</label>
+            <select class="form-select" id="igr-payment-terms" style="font-weight:600;">
+              <option value="">Select Days...</option>
+              <option value="30 days">30 days</option>
+              <option value="30-45 days">30-45 days</option>
+              <option value="45 days">45 days</option>
+              <option value="60 days">60 days</option>
+              <option value="75-90 days">75-90 days</option>
+              <option value="90 days">90 days</option>
+              <option value="90-105 days">90-105 days</option>
+              <option value="120 days">120 days</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">PO Number (Attached PO)</label>
+            <div class="searchable-input-wrapper" style="position:relative; width:100%;">
+              <span class="search-input-icon" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
+              <input class="form-input custom-search-input-field" type="text" id="igr-po-select"
+                placeholder="Select or search PO Number..." style="font-weight:600; padding-left:32px; padding-right:26px;" autocomplete="off">
+              <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.7rem; pointer-events:none;">▼</span>
+            </div>
+          </div>
         </div>
 
         <!-- Section: Descriptions & Material Values -->
@@ -1292,9 +1303,9 @@
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px;">
             <div class="form-group">
               <label class="form-label">Supplier Name *</label>
-              <div style="position:relative; width:100%;">
-                <span style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
-                <input class="form-input" type="text" id="po-supplier-select"
+              <div class="searchable-input-wrapper" style="position:relative; width:100%;">
+                <span class="search-input-icon" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
+                <input class="form-input custom-search-input-field" type="text" id="po-supplier-select"
                   placeholder="Search or select Supplier..." style="font-weight:600; padding-left:32px; padding-right:26px;" autocomplete="off">
                 <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.7rem; pointer-events:none;">▼</span>
               </div>

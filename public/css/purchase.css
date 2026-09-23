@@ -277,12 +277,14 @@
   border-bottom: 1px solid var(--border);
   background: #f8fafc;
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .inventory-table td {
   padding: 10px 12px;
   border-bottom: 1px solid var(--border-light);
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .inventory-table tbody tr:hover {
@@ -553,6 +555,41 @@
   background: #059669;
   color: #ffffff;
   border-color: #059669;
+}
+
+/* ─── Searchable Input Icon Auto-hiding ───────────────────────────────────── */
+.searchable-input-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.searchable-input-wrapper .search-input-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  font-size: 0.85rem;
+  pointer-events: none;
+  z-index: 2;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+/* Hide the search icon whenever the input has a value */
+.searchable-input-wrapper:has(input:not(:placeholder-shown)) .search-input-icon,
+.searchable-input-wrapper:has(input.has-value) .search-input-icon,
+.searchable-input-wrapper .search-input-icon.hidden-icon {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Adjust input left padding when icon is hidden */
+.searchable-input-wrapper:has(input:not(:placeholder-shown)) input.custom-search-input-field,
+.searchable-input-wrapper:has(input.has-value) input.custom-search-input-field,
+.searchable-input-wrapper input.custom-search-input-field.has-value {
+  padding-left: 12px !important;
 }
 
 

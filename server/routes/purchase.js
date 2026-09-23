@@ -318,6 +318,7 @@ router.post('/igr', auth, (req, res) => {
       invoice_no_date,
       supplier_name,
       payment_terms,
+      po_no,
       description,
       items,
       tax_mode,
@@ -364,6 +365,7 @@ router.post('/igr', auth, (req, res) => {
       month: realTimeMonth,
       date: entryDate,
       igr_no: igr_no ? String(igr_no).trim() : '',
+      po_no: po_no ? String(po_no).trim() : '',
       invoice_no_date: invoice_no_date ? String(invoice_no_date).trim() : '',
       supplier_name: supplier_name ? String(supplier_name).trim() : '',
       payment_terms: payment_terms ? String(payment_terms).trim() : '',
@@ -464,6 +466,7 @@ router.put('/igr/:id', auth, (req, res) => {
       invoice_no_date,
       supplier_name,
       payment_terms,
+      po_no,
       description,
       items,
       tax_mode,
@@ -484,6 +487,7 @@ router.put('/igr/:id', auth, (req, res) => {
       entry.month = getMonthNameFromDate(date);
     }
     if (igr_no !== undefined) entry.igr_no = String(igr_no).trim();
+    if (po_no !== undefined) entry.po_no = String(po_no).trim();
     if (invoice_no_date !== undefined) entry.invoice_no_date = String(invoice_no_date).trim();
     if (supplier_name !== undefined) entry.supplier_name = String(supplier_name).trim();
     if (payment_terms !== undefined) entry.payment_terms = String(payment_terms).trim();

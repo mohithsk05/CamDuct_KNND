@@ -245,6 +245,38 @@ function closeSearchableDropdown() {
   }
 }
 
+function updateSearchInputIcons(root = document) {
+  if (!root) return;
+  const target = (root instanceof Element || root instanceof Document) ? root : document;
+  const inputs = target.classList?.contains('custom-search-input-field') ? [target] : target.querySelectorAll('.custom-search-input-field');
+  inputs.forEach(input => {
+    const wrapper = input.closest('.searchable-input-wrapper') || input.parentElement;
+    const icon = wrapper ? wrapper.querySelector('.search-input-icon') : null;
+    const hasVal = Boolean(input.value && input.value.trim().length > 0);
+    if (hasVal) {
+      input.classList.add('has-value');
+      input.style.paddingLeft = '12px';
+      if (icon) icon.style.display = 'none';
+    } else {
+      input.classList.remove('has-value');
+      input.style.paddingLeft = '32px';
+      if (icon) icon.style.display = '';
+    }
+  });
+}
+
+document.addEventListener('input', (e) => {
+  if (e.target && e.target.classList && e.target.classList.contains('custom-search-input-field')) {
+    updateSearchInputIcons(e.target);
+  }
+});
+
+document.addEventListener('change', (e) => {
+  if (e.target && e.target.classList && e.target.classList.contains('custom-search-input-field')) {
+    updateSearchInputIcons(e.target);
+  }
+});
+
 document.addEventListener('click', (e) => {
   if (_activeSearchDropdown && !e.target.closest('.custom-searchable-dropdown') && !e.target.closest('.custom-search-input-field')) {
     closeSearchableDropdown();
@@ -310,6 +342,7 @@ function showSearchableDropdown(inputEl, getOptionsFn, onSelectFn) {
         e.preventDefault();
         const selectedVal = optEl.getAttribute('data-value');
         inputEl.value = selectedVal;
+        updateSearchInputIcons(inputEl);
         inputEl.dispatchEvent(new Event('input', { bubbles: true }));
         inputEl.dispatchEvent(new Event('change', { bubbles: true }));
         if (onSelectFn) onSelectFn(selectedVal);
@@ -380,16 +413,16 @@ function renderPOItemRows(itemsData) {
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:10px;">
           <div class="form-group">
             <label class="form-label" style="font-size:0.75rem;">Make Brand *</label>
-            <div style="position:relative; width:100%;">
-              <span style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
+            <div class="searchable-input-wrapper" style="position:relative; width:100%;">
+              <span class="search-input-icon" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
               <input class="form-input po-item-make custom-search-input-field" type="text" placeholder="Search or select Make..." value="${escapeHtml(item.make || '')}" style="font-weight:600; padding-left:32px; padding-right:26px;" autocomplete="off">
               <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.7rem; pointer-events:none;">▼</span>
             </div>
           </div>
           <div class="form-group">
             <label class="form-label" style="font-size:0.75rem;">Raw Material Category *</label>
-            <div style="position:relative; width:100%;">
-              <span style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
+            <div class="searchable-input-wrapper" style="position:relative; width:100%;">
+              <span class="search-input-icon" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
               <input class="form-input po-item-raw-material custom-search-input-field" type="text" placeholder="Search or select Raw Material..." value="${escapeHtml(item.raw_material || '')}" style="font-weight:600; padding-left:32px; padding-right:26px;" autocomplete="off">
               <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.7rem; pointer-events:none;">▼</span>
             </div>
@@ -540,6 +573,8 @@ function attachPOItemCardListeners() {
       }
     });
   });
+
+  updateSearchInputIcons(container);
 }
 
 function saveCustomMake(name) {
@@ -1431,19 +1466,39 @@ function setupModalsAndCalculations() {
     });
   }
 
-  // Searchable dropdown for Supplier in IGR
+  // Searchable dropdown for Supplier and PO in IGR
   const igrSup = document.getElementById('igr-supplier-name');
+  const igrPoSelect = document.getElementById('igr-po-select');
+
   if (igrSup) {
-    igrSup.addEventListener('focus', () => {
+    const handleSupOpen = () => {
       showSearchableDropdown(igrSup, getAllSuppliersList, (val) => {
         igrSup.value = val;
+        fetchAllBranchPOs(true).then(() => {
+          if (igrPoSelect && igrPoSelect.value) {
+            const validPOs = getPOsForSupplierList(val);
+            if (!validPOs.includes(igrPoSelect.value)) {
+              igrPoSelect.value = '';
+            }
+          }
+        });
       });
-    });
-    igrSup.addEventListener('click', () => {
-      showSearchableDropdown(igrSup, getAllSuppliersList, (val) => {
-        igrSup.value = val;
+    };
+    igrSup.addEventListener('focus', handleSupOpen);
+    igrSup.addEventListener('click', handleSupOpen);
+  }
+
+  if (igrPoSelect) {
+    const handlePoOpen = () => {
+      fetchAllBranchPOs().then(() => {
+        showSearchableDropdown(igrPoSelect, () => getPOsForSupplierList(igrSup ? igrSup.value : ''), (val) => {
+          igrPoSelect.value = val;
+          handleIGRPOSelection(val);
+        });
       });
-    });
+    };
+    igrPoSelect.addEventListener('focus', handlePoOpen);
+    igrPoSelect.addEventListener('click', handlePoOpen);
   }
 
   // Explicit calculation triggers for Transport, Round Off & Labour
@@ -1503,27 +1558,28 @@ function addIGRItemRow(itemData = {}) {
       <button type="button" class="btn-remove-igr-row" style="background:#fee2e2; color:#ef4444; border:1px solid #fca5a5; border-radius:6px; padding:2px 8px; font-size:0.75rem; cursor:pointer; font-weight:700; transition:all 0.15s ease;" title="Remove this item">✕ Remove</button>
     </div>
     
-    <div style="display:grid; grid-template-columns: 2fr 1fr 1fr 1fr 1.2fr; gap:10px;">
+    <div class="form-group" style="margin:0;">
+      <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Description *</label>
+      <input class="form-input igr-item-desc" type="text" placeholder="e.g. Supreme 9mm" value="${desc}">
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap:10px;">
       <div class="form-group" style="margin:0;">
-        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Description *</label>
-        <input class="form-input igr-item-desc" type="text" placeholder="e.g. Supreme 9mm" value="${desc}">
-      </div>
-      <div class="form-group" style="margin:0;">
-        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Qty</label>
+        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155; white-space:nowrap;">Qty</label>
         <input class="form-input igr-item-qty igr-calc-trigger" type="number" step="0.01" placeholder="0.00" value="${qtyVal}">
       </div>
       <div class="form-group" style="margin:0;">
-        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Unit</label>
+        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155; white-space:nowrap;">Unit</label>
         <select class="form-select igr-item-unit" style="font-size:0.82rem; font-weight:600;">
           ${getUnitOptionsHtml(unitVal)}
         </select>
       </div>
       <div class="form-group" style="margin:0;">
-        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Rate (₹)</label>
+        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155; white-space:nowrap;">Rate (₹)</label>
         <input class="form-input igr-item-rate igr-calc-trigger" type="number" step="0.01" placeholder="0.00" value="${rateVal}">
       </div>
       <div class="form-group" style="margin:0;">
-        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Material Value (₹)</label>
+        <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155; white-space:nowrap;">Material Value (₹)</label>
         <input class="form-input igr-item-mat igr-calc-trigger" type="number" step="0.01" placeholder="0.00" value="${matVal}">
       </div>
     </div>
@@ -1717,6 +1773,132 @@ function getIGRItemsData() {
   return items;
 }
 
+let _cachedBranchPOs = [];
+async function fetchAllBranchPOs(force = false) {
+  if (_cachedBranchPOs.length > 0 && !force) return _cachedBranchPOs;
+  try {
+    const res = await apiFetch(`/purchase/po?branch=${currentBranch}&month=all&year=all&_t=${Date.now()}`);
+    if (res && res.ok) {
+      _cachedBranchPOs = await res.json();
+    }
+  } catch (e) {
+    console.warn('Could not fetch all branch POs:', e);
+  }
+  return _cachedBranchPOs;
+}
+
+function getPOsForSupplierList(supplierName = '') {
+  const list = _cachedBranchPOs.length > 0 ? _cachedBranchPOs : (Array.isArray(currentPOEntries) ? currentPOEntries : []);
+  const sName = (supplierName || '').trim().toLowerCase();
+  
+  let matched = list;
+  if (sName) {
+    matched = list.filter(p => (p.supplier || '').trim().toLowerCase() === sName);
+  }
+  
+  const poSet = new Set();
+  matched.forEach(p => {
+    if (p.po_no && p.po_no.trim() && p.po_no !== '—' && p.po_no !== '-') {
+      poSet.add(p.po_no.trim());
+    }
+  });
+  
+  return Array.from(poSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+}
+
+async function handleIGRPOSelection(poNo) {
+  if (!poNo) return;
+  const allPOs = await fetchAllBranchPOs();
+  const matchingPOs = allPOs.filter(p => (p.po_no || '').trim() === poNo.trim());
+  if (matchingPOs.length === 0) return;
+
+  const itemsToPopulate = [];
+  let matchedSupplier = '';
+  let matchedTerms = '';
+
+  matchingPOs.forEach(po => {
+    if (!matchedSupplier && po.supplier && po.supplier !== '—') matchedSupplier = po.supplier;
+    if (!matchedTerms && po.payment_terms) matchedTerms = po.payment_terms;
+
+    if (Array.isArray(po.items) && po.items.length > 0) {
+      po.items.forEach(it => {
+        const rawMatName = it.raw_material || it.description || it.item_description || '';
+        const unit = it.unit || (it.raw_material ? getUnitForRawMaterial(it.raw_material) : 'NOS');
+        const taxMode = po.tax_rate || (Number(po.igst || 0) > 0 ? '18_inter' : '18_intra');
+
+        itemsToPopulate.push({
+          description: rawMatName,
+          qty: '',
+          unit: unit,
+          rate: '',
+          material_value: '',
+          taxable_value: '',
+          tax_mode: taxMode,
+          igst: '',
+          cgst: '',
+          sgst: ''
+        });
+      });
+    } else {
+      const rawMatName = po.raw_material || po.item_description || '';
+      const unit = po.unit || (po.raw_material ? getUnitForRawMaterial(po.raw_material) : 'NOS');
+      const taxMode = po.tax_rate || (Number(po.igst || 0) > 0 ? '18_inter' : '18_intra');
+
+      itemsToPopulate.push({
+        description: rawMatName,
+        qty: '',
+        unit: unit,
+        rate: '',
+        material_value: '',
+        taxable_value: '',
+        tax_mode: taxMode,
+        igst: '',
+        cgst: '',
+        sgst: ''
+      });
+    }
+  });
+
+  if (itemsToPopulate.length > 0) {
+    const container = document.getElementById('igr-descriptions-container');
+    if (container) {
+      container.innerHTML = '';
+      itemsToPopulate.forEach(item => addIGRItemRow(item));
+    }
+    
+    // Auto-set supplier if not set
+    if (matchedSupplier) {
+      const supInput = document.getElementById('igr-supplier-name');
+      if (supInput && !supInput.value.trim()) {
+        supInput.value = matchedSupplier;
+      }
+    }
+
+    // Auto-set payment terms if possible
+    if (matchedTerms) {
+      const termsSelect = document.getElementById('igr-payment-terms');
+      if (termsSelect) {
+        const daysOnly = getPaymentTermsDays(matchedTerms);
+        if (Array.from(termsSelect.options).some(o => o.value === daysOnly)) {
+          termsSelect.value = daysOnly;
+        } else if (Array.from(termsSelect.options).some(o => o.value === matchedTerms)) {
+          termsSelect.value = matchedTerms;
+        }
+      }
+    }
+
+    // Clear financial fields so user enters fresh values
+    ['igr-material-value', 'igr-transport', 'igr-round-off', 'igr-labour-charges', 'igr-taxable-value', 'igr-igst', 'igr-cgst', 'igr-sgst', 'igr-invoice-value'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+
+    calculateIGRForm();
+    updateSearchInputIcons();
+    showToast(`Mapped ${itemsToPopulate.length} Raw Material(s) from PO ${poNo}`, 'success');
+  }
+}
+
 function resetIGRForm() {
   editingIGRId = null;
   const title = document.getElementById('igr-modal-title');
@@ -1730,6 +1912,8 @@ function resetIGRForm() {
   document.getElementById('igr-no').value = '';
   document.getElementById('igr-invoice-no-date').value = '';
   document.getElementById('igr-supplier-name').value = '';
+  const igrPoSelect = document.getElementById('igr-po-select');
+  if (igrPoSelect) igrPoSelect.value = '';
   const igrTerms = document.getElementById('igr-payment-terms');
   if (igrTerms) igrTerms.value = '';
 
@@ -1748,6 +1932,7 @@ function resetIGRForm() {
   document.getElementById('igr-cgst').value = '';
   document.getElementById('igr-sgst').value = '';
   document.getElementById('igr-invoice-value').value = '';
+  updateSearchInputIcons();
 }
 
 function calculateIGRForm() {
@@ -2029,16 +2214,16 @@ async function loadPOEntries(silent = false) {
         <td>${escapeHtml(item.inv_no || '—')}</td>
         <td>${escapeHtml(item.igr_no || '—')}</td>
         <td><strong>${escapeHtml(item.raw_material || '—')}</strong></td>
-        <td style="font-weight:600; text-align:center;">${escapeHtml(item.unit || getUnitForRawMaterial(item.raw_material))}</td>
-        <td style="text-align:right;">${(item.qty || 0).toLocaleString('en-IN')}</td>
-        <td style="text-align:right;">₹${(item.rate || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td style="text-align:right; font-weight:600;">₹${(item.basic || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td style="text-align:right;">₹${(item.cgst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td style="text-align:right;">₹${(item.sgst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td style="text-align:right;">₹${(item.igst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td style="text-align:right;">₹${(item.trans_as_invoice || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td style="text-align:right; font-weight:600;">₹${(item.trans_per_unit || 0).toLocaleString('en-IN', { minimumFractionDigits: 4 })}</td>
-        <td style="text-align:right; font-weight:700; color:var(--text-primary);">₹${(item.total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="font-weight:600; text-align:center; white-space:nowrap;">${escapeHtml(item.unit || getUnitForRawMaterial(item.raw_material))}</td>
+        <td style="text-align:right; white-space:nowrap;">${(item.qty || 0).toLocaleString('en-IN')}</td>
+        <td style="text-align:right; white-space:nowrap;">₹${(item.rate || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:right; font-weight:600; white-space:nowrap;">₹${(item.basic || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:right; white-space:nowrap;">₹${(item.cgst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:right; white-space:nowrap;">₹${(item.sgst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:right; white-space:nowrap;">₹${(item.igst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:right; white-space:nowrap;">₹${(item.trans_as_invoice || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:right; font-weight:600; white-space:nowrap;">₹${(item.trans_per_unit || 0).toLocaleString('en-IN', { minimumFractionDigits: 4 })}</td>
+        <td style="text-align:right; font-weight:700; color:var(--text-primary); white-space:nowrap;">₹${(item.total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         <td class="sticky-col-right sticky-col-right-2" style="text-align:center;">${renderAssetHtml(item)}</td>
         <td class="sticky-col-right sticky-col-right-1" style="text-align:center;">${renderModerationHtml(item)}</td>
       </tr>
@@ -2262,6 +2447,7 @@ function resetPOForm(initialItems) {
   }];
 
   renderPOItemRows(defaultItems);
+  updateSearchInputIcons();
 }
 
 function recalculatePOModalFields() {
@@ -2598,6 +2784,7 @@ function openEditPOModal(id) {
   }
 
   recalculatePOModalFields();
+  updateSearchInputIcons();
   modal && modal.classList.remove('hidden');
 }
 
@@ -2973,6 +3160,9 @@ function openEditIGRModal(id) {
     }
   }
 
+  const igrPoSelect = document.getElementById('igr-po-select');
+  if (igrPoSelect) igrPoSelect.value = item.po_no || '';
+
   document.getElementById('igr-material-value').value = item.material_value || '';
   document.getElementById('igr-transport').value = item.transport || '';
   document.getElementById('igr-round-off').value = (item.round_off && Number(item.round_off) !== 0) ? item.round_off : '';
@@ -2982,7 +3172,7 @@ function openEditIGRModal(id) {
   document.getElementById('igr-cgst').value = item.cgst || '';
   document.getElementById('igr-sgst').value = item.sgst || '';
   document.getElementById('igr-invoice-value').value = item.invoice_value || '';
-
+  updateSearchInputIcons();
   modal && modal.classList.remove('hidden');
 }
 
@@ -2998,6 +3188,7 @@ async function submitIGREntry() {
   const saveBtn = document.getElementById('save-igr-btn');
   const date = document.getElementById('igr-date').value;
   const igr_no = document.getElementById('igr-no').value.trim();
+  const po_no = document.getElementById('igr-po-select')?.value.trim() || '';
   const supplier_name = document.getElementById('igr-supplier-name').value.trim();
   const payment_terms = document.getElementById('igr-payment-terms')?.value.trim() || '';
 
@@ -3023,6 +3214,7 @@ async function submitIGREntry() {
   const payload = {
     date,
     igr_no: igr_no || '—',
+    po_no,
     invoice_no_date: document.getElementById('igr-invoice-no-date').value.trim(),
     supplier_name: supplier_name || '—',
     payment_terms,

@@ -161,8 +161,49 @@
       "plain_password": "security@24h"
     }
   ],
-  "projects": [],
+  "projects": [
+    {
+      "id": 1,
+      "job_no": "CD-KNND-26-001",
+      "branch": "maalur",
+      "customer_name": "KNND",
+      "customer_type": "knnd",
+      "project_name": "Adwithya",
+      "place": "Bangalore",
+      "zone": "KA (Karnataka)",
+      "location": "7F",
+      "po_quantity": 1,
+      "po_items": "[{\"product\":\"Box Duct with TDF\",\"qty\":109,\"unit\":\"sqmt\",\"rate\":null}]",
+      "drawing_path": "1790075359730_drawing.png",
+      "drawing_name": "drawing.png",
+      "status": "approved",
+      "revise_remark": null,
+      "billing_items": "[{\"product\":\"Box Duct with TDF\",\"qty\":109,\"unit\":\"sqmt\",\"rate\":null,\"material\":\"120gsm 24G\"}]",
+      "insulation_items": null,
+      "submitted_by": 5,
+      "reviewed_by": null,
+      "created_at": "2026-09-22T11:09:19.744Z",
+      "updated_at": "2026-09-22T11:10:39.082Z",
+      "area_list_path": "/uploads/1790075439005_Area_sheet.xlsx",
+      "area_list_name": "Area_sheet.xlsx",
+      "numbering_drawing_path": "/uploads/1790075439006_OTF.xlsx",
+      "numbering_drawing_name": "OTF.xlsx",
+      "conversion_status": "not_converted",
+      "billing_qty": 109,
+      "billing_unit": "sqmt",
+      "billing_rate": null
+    }
+  ],
   "notifications": [
+    {
+      "id": 24,
+      "type": "CONSUMPTION_ENTRY",
+      "title": "New Consumption Entry",
+      "message": "A new consumption entry was added for 120gsm 24G by consume_maalur.",
+      "branch": "maalur",
+      "is_read": 1,
+      "created_at": "2026-09-22T12:02:54.126Z"
+    },
     {
       "id": 1,
       "sender_id": 6,
@@ -498,6 +539,46 @@
       "expires_at": "2026-09-29T07:34:14.991Z",
       "is_read": 1,
       "created_at": "2026-09-22T07:34:14.991Z"
+    },
+    {
+      "id": 20,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "New project submitted: Job #CD-KNND-26-001 by Planning - Maalur (MAALUR)",
+      "project_id": 1,
+      "is_read": 1,
+      "created_at": "2026-09-22T11:09:19.750Z"
+    },
+    {
+      "id": 21,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "New project submitted: Job #CD-KNND-26-001 by Planning - Maalur (MAALUR)",
+      "project_id": 1,
+      "is_read": 0,
+      "created_at": "2026-09-22T11:09:19.757Z"
+    },
+    {
+      "id": 22,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-001 (MAALUR)",
+      "project_id": "1",
+      "is_read": 1,
+      "created_at": "2026-09-22T11:10:39.091Z"
+    },
+    {
+      "id": 23,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-001 (MAALUR)",
+      "project_id": "1",
+      "is_read": 0,
+      "created_at": "2026-09-22T11:10:39.097Z"
     }
   ],
   "power_grants": [],
@@ -1359,7 +1440,51 @@
   ],
   "purchase_bpr": [],
   "rate_enquiries": [],
-  "consumption_entries": [],
+  "consumption_entries": [
+    {
+      "id": 1,
+      "branch": "maalur",
+      "created_by": 7,
+      "created_by_name": "consume_maalur",
+      "created_at": "2026-09-22T12:02:54.126Z",
+      "updated_at": "2026-09-22T12:02:54.126Z",
+      "is_unlocked": false,
+      "unlocked_at": null,
+      "unlocked_by": null,
+      "edit_requested": false,
+      "edit_requested_at": null,
+      "date": "2026-09-22",
+      "po_date": "",
+      "cust_po_no": "",
+      "job_no": "CD-KNND-26-001",
+      "customer_name": "KNND",
+      "project_name": "Adwithya",
+      "location": "7F",
+      "project_id": 1,
+      "product": "Box Duct with TDF",
+      "raw_material": "120gsm 24G",
+      "planning_sqmt": 122.33,
+      "sline_rmt": 72.384,
+      "vulcan_rmt": 28.39,
+      "bill_qty_sqmt": 109,
+      "area_fold": 121.51,
+      "fitting": 50,
+      "ratio": 50,
+      "month": "September",
+      "units": "sqmt",
+      "feed_qty": 122.944,
+      "scrap_sqmt": 1.434,
+      "fold_sqmt": 12.51,
+      "consumption": 579.068,
+      "fold_kg": 58.922,
+      "scrap_kg": 6.755,
+      "scrap_pct": 1.17,
+      "fold_pct": 10.18,
+      "used_scr_kg": 0,
+      "remarks": "",
+      "coil_number": ""
+    }
+  ],
   "admin_authority": null,
   "purchase_materials": {
     "maalur": {
@@ -1379,9 +1504,9 @@
           "purchased_unit": "Kg's",
           "consumed_unit": "Sqmt",
           "displayed_unit": "Kg's",
-          "qty": "10666.00",
+          "qty": "10543.06",
           "min_qty": 0,
-          "updated_at": "2026-09-22T07:21:07.479Z"
+          "updated_at": "2026-09-22T12:02:54.126Z"
         },
         {
           "id": 3,
@@ -7003,13 +7128,13 @@
   },
   "autoInc": {
     "users": 17,
-    "projects": 1,
-    "notifications": 20,
+    "projects": 2,
+    "notifications": 25,
     "power_grants": 1,
     "purchase_po": 9,
     "purchase_igr": 8,
     "purchase_bpr": 1,
     "rate_enquiries": 1,
-    "consumption_entries": 1
+    "consumption_entries": 2
   }
 }
