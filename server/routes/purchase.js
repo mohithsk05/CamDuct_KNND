@@ -132,31 +132,134 @@ function ensureDbCollections() {
     });
   }
 
-  // Ensure all custom raw materials exist in both branch raw_materials arrays for balance visibility
-  if (Array.isArray(db.data.custom_raw_materials)) {
-    db.data.custom_raw_materials.forEach(customMat => {
-      if (!customMat || !customMat.trim()) return;
-      const trimmed = customMat.trim();
-      ['maalur', 'haryana'].forEach(b => {
-        if (db.data.purchase_materials && db.data.purchase_materials[b] && Array.isArray(db.data.purchase_materials[b].raw_materials)) {
-          const arr = db.data.purchase_materials[b].raw_materials;
-          const exists = arr.some(i => i.name && i.name.toLowerCase() === trimmed.toLowerCase());
-          if (!exists) {
-            const maxId = arr.reduce((max, i) => Math.max(max, parseInt(i.id) || 0), 0);
-            arr.push({
-              id: maxId + 1,
-              name: trimmed,
-              purchased_unit: "Kg's",
-              consumed_unit: "Sqmt",
-              displayed_unit: "Kg's",
-              qty: 0,
-              min_qty: 0
-            });
-          }
+  function inferUnit(unitStr, name) {
+    const u = (unitStr || '').trim().toLowerCase();
+    if (u.includes('kg')) return "Kg's";
+    if (u.includes('sqmt') || u.includes('sqm')) return "Sqmt";
+    if (u.includes('rmt') || u.includes('meter')) return "Rmt";
+    if (u.includes('roll')) return "Roll";
+    if (u.includes('nos') || u.includes('no')) return "NOS";
+    if (/thermal|acou|insu/i.test(name)) return "Sqmt";
+    if (/gsm|ss|alu|ms|bucket|sealant/i.test(name)) return "Kg's";
+    if (/tape|bubble/i.test(name)) return "Roll";
+    if (/gasket|jtr|rope/i.test(name)) return "Rmt";
+    return "NOS";
+  }
+
+  // Ensure all PO & IGR raw materials, makes, and suppliers are captured and synced
+  const discoveredMaterials = new Map(); // name -> unit
+  const poList = Array.isArray(db.data.purchase_po) ? db.data.purchase_po : [];
+  const igrList = Array.isArray(db.data.purchase_igr) ? db.data.purchase_igr : [];
+
+  poList.forEach(po => {
+    if (po.supplier && po.supplier.trim() && !db.data.custom_suppliers.some(s => s.toLowerCase() === po.supplier.trim().toLowerCase())) {
+      db.data.custom_suppliers.push(po.supplier.trim());
+    }
+    if (Array.isArray(po.items)) {
+      po.items.forEach(it => {
+        const name = (it.raw_material || it.item_description || '').trim();
+        if (name && name !== '—' && !name.includes(',')) {
+          discoveredMaterials.set(name, it.unit || 'NOS');
+        }
+        if (it.make && it.make.trim() && it.make !== '—' && !db.data.custom_makes.some(m => m.toLowerCase() === it.make.trim().toLowerCase())) {
+          db.data.custom_makes.push(it.make.trim());
         }
       });
+    } else if (po.raw_material && po.raw_material.trim() && !po.raw_material.includes(',')) {
+      discoveredMaterials.set(po.raw_material.trim(), po.unit || 'NOS');
+    }
+  });
+
+  igrList.forEach(igr => {
+    if (igr.supplier_name && igr.supplier_name.trim() && !db.data.custom_suppliers.some(s => s.toLowerCase() === igr.supplier_name.trim().toLowerCase())) {
+      db.data.custom_suppliers.push(igr.supplier_name.trim());
+    }
+    if (Array.isArray(igr.items)) {
+      igr.items.forEach(it => {
+        const name = (it.raw_material || it.description || '').trim();
+        if (name && name !== '—' && !name.includes(',')) {
+          discoveredMaterials.set(name, it.unit || 'NOS');
+        }
+        if (it.make && it.make.trim() && it.make !== '—' && !db.data.custom_makes.some(m => m.toLowerCase() === it.make.trim().toLowerCase())) {
+          db.data.custom_makes.push(it.make.trim());
+        }
+      });
+    }
+  });
+
+  if (Array.isArray(db.data.custom_raw_materials)) {
+    db.data.custom_raw_materials.forEach(r => {
+      if (r && r.trim() && !discoveredMaterials.has(r.trim())) {
+        discoveredMaterials.set(r.trim(), 'NOS');
+      }
     });
   }
+
+  discoveredMaterials.forEach((unit, matName) => {
+    if (!db.data.custom_raw_materials.some(r => r.toLowerCase() === matName.toLowerCase())) {
+      db.data.custom_raw_materials.push(matName);
+    }
+    const stdUnit = inferUnit(unit, matName);
+    ['maalur', 'haryana'].forEach(b => {
+      if (db.data.purchase_materials && db.data.purchase_materials[b] && Array.isArray(db.data.purchase_materials[b].raw_materials)) {
+        const arr = db.data.purchase_materials[b].raw_materials;
+        const exists = arr.some(i => i.name && i.name.toLowerCase() === matName.toLowerCase());
+        if (!exists) {
+          const maxId = arr.reduce((max, i) => Math.max(max, parseInt(i.id) || 0), 0);
+          arr.push({
+            id: maxId + 1,
+            name: matName,
+            purchased_unit: stdUnit,
+            consumed_unit: stdUnit === "Kg's" ? 'Sqmt' : stdUnit,
+            displayed_unit: stdUnit,
+            qty: 0,
+            min_qty: 0
+          });
+        }
+      }
+    });
+  });
+
+  // Reconcile stock quantities for newly registered or un-updated materials from IGR receipts & Consumption
+  ['maalur', 'haryana'].forEach(b => {
+    if (db.data.purchase_materials && db.data.purchase_materials[b] && Array.isArray(db.data.purchase_materials[b].raw_materials)) {
+      const bIgrs = igrList.filter(item => (item.branch || 'maalur').toLowerCase() === b);
+      const bCons = Array.isArray(db.data.consumption_entries) ? db.data.consumption_entries.filter(c => (c.branch || 'maalur').toLowerCase() === b) : [];
+
+      const igrInwardMap = {};
+      bIgrs.forEach(entry => {
+        const items = extractIgrItems(entry);
+        items.forEach(it => {
+          if (!it.raw_material || !(it.qty > 0)) return;
+          const target = matchMaterial(db.data.purchase_materials[b].raw_materials, it.raw_material);
+          const matKey = target ? target.id : it.raw_material.trim().toLowerCase();
+          igrInwardMap[matKey] = (igrInwardMap[matKey] || 0) + (parseFloat(it.qty) || 0);
+        });
+      });
+
+      const consMap = {};
+      bCons.forEach(entry => {
+        const matName = (entry.raw_material || '').trim();
+        const qty = parseFloat(entry.feed_qty) || 0;
+        if (matName && qty > 0) {
+          const target = matchMaterial(db.data.purchase_materials[b].raw_materials, matName);
+          const matKey = target ? target.id : matName.toLowerCase();
+          consMap[matKey] = (consMap[matKey] || 0) + qty;
+        }
+      });
+
+      db.data.purchase_materials[b].raw_materials.forEach(mat => {
+        const totalInward = igrInwardMap[mat.id] || 0;
+        const totalConsumed = consMap[mat.id] || 0;
+        const curStock = parseFloat(mat.qty) || 0;
+        // If the item currently has 0 stock recorded but has actual IGR inward receipts recorded
+        if (curStock === 0 && totalInward > 0) {
+          mat.qty = parseFloat(Math.max(0, totalInward - totalConsumed).toFixed(2));
+          mat.updated_at = new Date().toISOString();
+        }
+      });
+    }
+  });
 }
 
 function getBranchMaterials(branch) {
@@ -282,17 +385,31 @@ function adjustMaterialStock(branch, items, isAddition = true) {
     const qty = parseFloat(item.qty) || 0;
     if (!rawName || qty <= 0) return;
 
-    const target = matchMaterial(rawList, rawName);
-    if (target) {
-      const current = parseFloat(target.qty) || 0;
-      if (isAddition) {
-        target.qty = (current + qty).toFixed(2);
-      } else {
-        target.qty = Math.max(0, current - qty).toFixed(2);
-      }
-      target.updated_at = new Date().toISOString();
+    let target = matchMaterial(rawList, rawName);
+    if (!target) {
+      const maxId = rawList.reduce((max, i) => Math.max(max, parseInt(i.id) || 0), 0);
+      const stdUnit = item.unit || "NOS";
+      target = {
+        id: maxId + 1,
+        name: rawName,
+        purchased_unit: stdUnit,
+        consumed_unit: stdUnit === "Kg's" ? 'Sqmt' : stdUnit,
+        displayed_unit: stdUnit,
+        qty: 0,
+        min_qty: 0
+      };
+      rawList.push(target);
     }
+
+    const current = parseFloat(target.qty) || 0;
+    if (isAddition) {
+      target.qty = parseFloat((current + qty).toFixed(2));
+    } else {
+      target.qty = parseFloat(Math.max(0, current - qty).toFixed(2));
+    }
+    target.updated_at = new Date().toISOString();
   });
+  db.saveData();
 }
 
 // ─── IGR ROUTES ─────────────────────────────────────────────────────────────

@@ -2999,6 +2999,51 @@
           "purchased_unit": "Kg's",
           "consumed_unit": "Sqmt",
           "displayed_unit": "Kg's"
+        },
+        {
+          "id": 161,
+          "name": "Insu Supreme Thermal 25 mm",
+          "purchased_unit": "Sqmt",
+          "consumed_unit": "Sqmt",
+          "displayed_unit": "Sqmt",
+          "qty": 0,
+          "min_qty": 0
+        },
+        {
+          "id": 162,
+          "name": "Insu Supreme Thermal 32 mm",
+          "purchased_unit": "NOS",
+          "consumed_unit": "NOS",
+          "displayed_unit": "NOS",
+          "qty": 0,
+          "min_qty": 0
+        },
+        {
+          "id": 163,
+          "name": "Insu Armaflex Thermal 19 mm",
+          "purchased_unit": "Sqmt",
+          "consumed_unit": "Sqmt",
+          "displayed_unit": "Sqmt",
+          "qty": 0,
+          "min_qty": 0
+        },
+        {
+          "id": 164,
+          "name": "Wire rope 6mm",
+          "purchased_unit": "NOS",
+          "consumed_unit": "NOS",
+          "displayed_unit": "NOS",
+          "qty": 0,
+          "min_qty": 0
+        },
+        {
+          "id": 165,
+          "name": "Wire Rope 8mm",
+          "purchased_unit": "NOS",
+          "consumed_unit": "NOS",
+          "displayed_unit": "NOS",
+          "qty": 0,
+          "min_qty": 0
         }
       ],
       "consumable_items": [
@@ -5840,6 +5885,51 @@
           "purchased_unit": "Kg's",
           "consumed_unit": "Sqmt",
           "displayed_unit": "Kg's"
+        },
+        {
+          "id": 161,
+          "name": "Insu Supreme Thermal 25 mm",
+          "purchased_unit": "Sqmt",
+          "consumed_unit": "Sqmt",
+          "displayed_unit": "Sqmt",
+          "qty": 0,
+          "min_qty": 0
+        },
+        {
+          "id": 162,
+          "name": "Insu Supreme Thermal 32 mm",
+          "purchased_unit": "NOS",
+          "consumed_unit": "NOS",
+          "displayed_unit": "NOS",
+          "qty": 0,
+          "min_qty": 0
+        },
+        {
+          "id": 163,
+          "name": "Insu Armaflex Thermal 19 mm",
+          "purchased_unit": "Sqmt",
+          "consumed_unit": "Sqmt",
+          "displayed_unit": "Sqmt",
+          "qty": 0,
+          "min_qty": 0
+        },
+        {
+          "id": 164,
+          "name": "Wire rope 6mm",
+          "purchased_unit": "NOS",
+          "consumed_unit": "NOS",
+          "displayed_unit": "NOS",
+          "qty": 0,
+          "min_qty": 0
+        },
+        {
+          "id": 165,
+          "name": "Wire Rope 8mm",
+          "purchased_unit": "NOS",
+          "consumed_unit": "NOS",
+          "displayed_unit": "NOS",
+          "qty": 0,
+          "min_qty": 0
         }
       ],
       "consumable_items": [
@@ -7254,10 +7344,44 @@
     "rate_enquiries": 1,
     "consumption_entries": 2
   },
-  "custom_suppliers": [],
-  "custom_makes": [],
+  "custom_suppliers": [
+    "Meenakshi Steel Corporation",
+    "The Supreme Industries Limited",
+    "Shree Jashraj Insulation",
+    "Sri Arihant Industries",
+    "Urja Sealant Pvt Ltd",
+    "Izzy Agencies",
+    "Sneha Enterprise Self Adhesive Tapes",
+    "HR PRECISIONS"
+  ],
+  "custom_makes": [
+    "JSW",
+    "Supreme",
+    "Armaflex",
+    "Armasound",
+    "K Flex",
+    "Urja",
+    "SS",
+    "XLPE"
+  ],
   "custom_raw_materials": [
     "Test Titanium Strip 9693",
-    "Gasket 5mm"
+    "Gasket 5mm",
+    "120gsm 26G",
+    "120gsm 24G",
+    "120gsm 22G",
+    "120gsm 20G",
+    "Insu Supreme Thermal 25 mm",
+    "Insu Supreme Thermal 32 mm",
+    "Insu Armaflex Thermal 19 mm",
+    "Insu Armasound Acou. 15mm",
+    "Insu Thermal Tape",
+    "Insu Kflex Thermal 13mm",
+    "Insu Kflex 15mm Acou.",
+    "Sealant Bucket",
+    "Wire rope 6mm",
+    "Wire Rope 8mm",
+    "Gasket XLPE 10mm",
+    "Corner 32mm"
   ]
 }
