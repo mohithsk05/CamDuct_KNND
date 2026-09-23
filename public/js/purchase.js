@@ -48,6 +48,69 @@ let editingPOId = null;
 let editingIGRId = null;
 let editingBPRId = null;
 
+const PURCHASE_PAGE_SIZE = 50;
+let poCurrentPage = 1;
+let igrCurrentPage = 1;
+let bprCurrentPage = 1;
+let lowStockCurrentPage = 1;
+let rawMaterialsCurrentPage = 1;
+let consumablesCurrentPage = 1;
+let electricCurrentPage = 1;
+let toolsCurrentPage = 1;
+let enquiriesCurrentPage = 1;
+
+function renderGenericPagination({
+  containerIds = [],
+  currentPage = 1,
+  totalItems = 0,
+  pageSize = PURCHASE_PAGE_SIZE,
+  onPageChange = (newPage) => {}
+}) {
+  const totalPages = Math.ceil(totalItems / pageSize) || 1;
+  let validPage = currentPage;
+  if (validPage > totalPages) validPage = totalPages;
+  if (validPage < 1) validPage = 1;
+
+  const start = totalItems === 0 ? 0 : (validPage - 1) * pageSize + 1;
+  const end = Math.min(validPage * pageSize, totalItems);
+  const prevDisabled = (validPage <= 1);
+  const nextDisabled = (validPage >= totalPages || totalItems === 0);
+
+  const html = `
+    <div class="pagination-pill-widget" style="display:inline-flex; align-items:center; gap:10px; font-size:0.83rem; color:#475569; font-weight:600; background:#f8fafc; padding:3px 8px 3px 12px; border-radius:8px; border:1px solid #cbd5e1; user-select:none; white-space:nowrap; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
+      <span style="font-variant-numeric:tabular-nums; color:#334155; letter-spacing:0.01em;">${start}–${end} of ${totalItems}</span>
+      <div style="display:inline-flex; align-items:center; gap:4px;">
+        <button type="button" class="btn-page-prev" ${prevDisabled ? 'disabled' : ''} style="width:26px; height:26px; display:inline-flex; align-items:center; justify-content:center; border:1px solid ${prevDisabled ? '#e2e8f0' : '#cbd5e1'}; background:${prevDisabled ? '#f1f5f9' : '#ffffff'}; color:${prevDisabled ? '#94a3b8' : '#1e293b'}; border-radius:5px; cursor:${prevDisabled ? 'not-allowed' : 'pointer'}; font-weight:bold; font-size:0.95rem; transition:all 0.15s ease;" title="Previous 50 items">‹</button>
+        <button type="button" class="btn-page-next" ${nextDisabled ? 'disabled' : ''} style="width:26px; height:26px; display:inline-flex; align-items:center; justify-content:center; border:1px solid ${nextDisabled ? '#e2e8f0' : '#cbd5e1'}; background:${nextDisabled ? '#f1f5f9' : '#ffffff'}; color:${nextDisabled ? '#94a3b8' : '#1e293b'}; border-radius:5px; cursor:${nextDisabled ? 'not-allowed' : 'pointer'}; font-weight:bold; font-size:0.95rem; transition:all 0.15s ease;" title="Next 50 items">›</button>
+      </div>
+    </div>
+  `;
+
+  containerIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = html;
+
+    const prevBtn = el.querySelector('.btn-page-prev');
+    if (prevBtn && !prevDisabled) {
+      prevBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        onPageChange(validPage - 1);
+      });
+    }
+
+    const nextBtn = el.querySelector('.btn-page-next');
+    if (nextBtn && !nextDisabled) {
+      nextBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        onPageChange(validPage + 1);
+      });
+    }
+  });
+
+  return validPage;
+}
+
 const EDIT_WINDOW_MS = 48 * 60 * 60 * 1000; // 48 hours in milliseconds
 
 const MONTH_NAMES = [
@@ -1240,14 +1303,18 @@ function setupTopNavigation() {
       tabMonthFilters[activeKey] = monthSelect.value;
 
       if (activeKey === 'po') {
+        poCurrentPage = 1;
         await loadPOEntries();
       } else if (activeKey === 'igr') {
+        igrCurrentPage = 1;
         await loadIGREntries();
       } else if (activeKey === 'bpr') {
+        bprCurrentPage = 1;
         await loadBPREntries();
       } else if (activeKey === 'abstract') {
         await loadAbstractSummary();
       } else if (activeKey === 'low_stock') {
+        lowStockCurrentPage = 1;
         renderLowStockTable();
       } else {
         updateTabMonthNotices();
@@ -1265,14 +1332,18 @@ function setupTopNavigation() {
       tabYearFilters[activeKey] = yearSelect.value;
 
       if (activeKey === 'po') {
+        poCurrentPage = 1;
         await loadPOEntries();
       } else if (activeKey === 'igr') {
+        igrCurrentPage = 1;
         await loadIGREntries();
       } else if (activeKey === 'bpr') {
+        bprCurrentPage = 1;
         await loadBPREntries();
       } else if (activeKey === 'abstract') {
         await loadAbstractSummary();
       } else if (activeKey === 'low_stock') {
+        lowStockCurrentPage = 1;
         renderLowStockTable();
       } else {
         updateTabMonthNotices();
@@ -1291,10 +1362,13 @@ function setupTopNavigation() {
     if (el) {
       el.addEventListener('change', () => {
         if (activeMainTab === 'po') {
+          poCurrentPage = 1;
           loadPOEntries(true);
         } else if (activeSubTab === 'igr') {
+          igrCurrentPage = 1;
           loadIGREntries(true);
         } else if (activeSubTab === 'bpr') {
+          bprCurrentPage = 1;
           loadBPREntries(true);
         }
       });
@@ -1317,12 +1391,15 @@ function setupTopNavigation() {
       }
 
       if (activeMainTab === 'po') {
+        poCurrentPage = 1;
         loadPOEntries(true);
       } else {
         const activeKey = getActiveTabKey();
         if (activeKey === 'igr') {
+          igrCurrentPage = 1;
           loadIGREntries(true);
         } else if (activeKey === 'bpr') {
+          bprCurrentPage = 1;
           loadBPREntries(true);
         }
       }
@@ -1333,6 +1410,7 @@ function setupTopNavigation() {
   if (exportTermsSelect) {
     exportTermsSelect.addEventListener('change', () => {
       if (activeMainTab === 'po') {
+        poCurrentPage = 1;
         loadPOEntries(true);
       }
     });
@@ -1347,6 +1425,7 @@ function setupTopNavigation() {
   [poExportFromDate, poExportToDate].forEach(el => {
     if (el) {
       el.addEventListener('change', () => {
+        poCurrentPage = 1;
         loadPOEntries(true);
       });
     }
@@ -1366,6 +1445,7 @@ function setupTopNavigation() {
           poExportSupplierSelect.value = 'all';
         }
       }
+      poCurrentPage = 1;
       loadPOEntries(true);
     });
   }
@@ -1388,6 +1468,7 @@ function setupTopNavigation() {
       });
 
       currentPOStatusFilter = btn.getAttribute('data-status') || 'all';
+      poCurrentPage = 1;
       loadPOEntries(true);
     });
   });
@@ -2377,6 +2458,17 @@ async function loadPOEntries(silent = false) {
     if (gstEl) gstEl.textContent = `₹${totGst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
     if (totalEl) totalEl.textContent = `₹${totGrand.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 
+    poCurrentPage = renderGenericPagination({
+      containerIds: ['po-pagination-top', 'po-pagination-bottom'],
+      currentPage: poCurrentPage,
+      totalItems: filteredEntries.length,
+      pageSize: PURCHASE_PAGE_SIZE,
+      onPageChange: (newPage) => {
+        poCurrentPage = newPage;
+        loadPOEntries(true);
+      }
+    });
+
     if (filteredEntries.length === 0) {
       tbody.innerHTML = `<tr><td colspan="23" style="text-align:center; padding:24px; color:var(--text-muted);">No PO entries found for ${capitalize(currentBranch)} (${selectedMonth})</td></tr>`;
       // Still fix offsets so the header sticky columns are properly positioned
@@ -2384,9 +2476,12 @@ async function loadPOEntries(silent = false) {
       return;
     }
 
-    tbody.innerHTML = filteredEntries.map((item, idx) => `
+    const startIdx = (poCurrentPage - 1) * PURCHASE_PAGE_SIZE;
+    const pagedEntries = filteredEntries.slice(startIdx, startIdx + PURCHASE_PAGE_SIZE);
+
+    tbody.innerHTML = pagedEntries.map((item, idx) => `
       <tr>
-        <td style="font-weight:700; color:var(--text-primary); text-align:center;">${idx + 1}</td>
+        <td style="font-weight:700; color:var(--text-primary); text-align:center;">${startIdx + idx + 1}</td>
         <td style="font-weight:600;">${escapeHtml(item.month || getRealTimeMonth(item.date))}</td>
         <td>${formatDate(item.date)}</td>
         <td style="font-weight:600; color:var(--accent);">${escapeHtml(item.po_no || '—')}</td>
@@ -3258,6 +3353,17 @@ async function loadIGREntries(silent = false) {
       displayData = filteredData.filter(item => item.supplier_name && item.supplier_name.toLowerCase().includes(sLower));
     }
 
+    igrCurrentPage = renderGenericPagination({
+      containerIds: ['igr-pagination-top', 'igr-pagination-bottom'],
+      currentPage: igrCurrentPage,
+      totalItems: displayData.length,
+      pageSize: PURCHASE_PAGE_SIZE,
+      onPageChange: (newPage) => {
+        igrCurrentPage = newPage;
+        loadIGREntries(true);
+      }
+    });
+
     if (!displayData || displayData.length === 0) {
       const colSpan = showActions ? 18 : 17;
       const monthText = selectedMonth === 'all' ? '' : ` for <strong>${escapeHtml(selectedMonth)}</strong>`;
@@ -3276,9 +3382,12 @@ async function loadIGREntries(silent = false) {
       return;
     }
 
-    tbody.innerHTML = displayData.map((item, idx) => `
+    const startIdx = (igrCurrentPage - 1) * PURCHASE_PAGE_SIZE;
+    const pagedEntries = displayData.slice(startIdx, startIdx + PURCHASE_PAGE_SIZE);
+
+    tbody.innerHTML = pagedEntries.map((item, idx) => `
       <tr>
-        <td style="font-weight:700; color:#991b1b; text-align:center;">${idx + 1}</td>
+        <td style="font-weight:700; color:#991b1b; text-align:center;">${startIdx + idx + 1}</td>
         <td style="font-weight:600; color:#991b1b;">${escapeHtml(item.month || getRealTimeMonth(item.date))}</td>
         <td>${formatDate(item.date)}</td>
         <td style="font-weight:600; color:var(--accent);">${escapeHtml(item.igr_no || '—')}</td>
@@ -3507,6 +3616,17 @@ async function loadBPREntries(silent = false) {
       displayData = filteredData.filter(item => item.supplier && item.supplier.toLowerCase().includes(sLower));
     }
 
+    bprCurrentPage = renderGenericPagination({
+      containerIds: ['bpr-pagination-top', 'bpr-pagination-bottom'],
+      currentPage: bprCurrentPage,
+      totalItems: displayData.length,
+      pageSize: PURCHASE_PAGE_SIZE,
+      onPageChange: (newPage) => {
+        bprCurrentPage = newPage;
+        loadBPREntries(true);
+      }
+    });
+
     if (!displayData || displayData.length === 0) {
       const colSpan = showActions ? 18 : 17;
       const monthText = selectedMonth === 'all' ? '' : ` for <strong>${escapeHtml(selectedMonth)}</strong>`;
@@ -3525,9 +3645,12 @@ async function loadBPREntries(silent = false) {
       return;
     }
 
-    tbody.innerHTML = displayData.map((item, idx) => `
+    const startIdx = (bprCurrentPage - 1) * PURCHASE_PAGE_SIZE;
+    const pagedEntries = displayData.slice(startIdx, startIdx + PURCHASE_PAGE_SIZE);
+
+    tbody.innerHTML = pagedEntries.map((item, idx) => `
       <tr>
-        <td style="font-weight:700; color:#991b1b; text-align:center;">${idx + 1}</td>
+        <td style="font-weight:700; color:#991b1b; text-align:center;">${startIdx + idx + 1}</td>
         <td style="font-weight:600; color:#991b1b;">${escapeHtml(item.month || getRealTimeMonth(item.date))}</td>
         <td>${formatDate(item.date)}</td>
         <td style="font-weight:600; color:var(--accent);">${escapeHtml(item.bpr_no || '—')}</td>
@@ -4642,22 +4765,34 @@ function setupMaterialsSubTabs() {
   // Setup search input listeners
   const rawSearch = document.getElementById('raw-materials-search');
   if (rawSearch) {
-    rawSearch.addEventListener('input', () => renderRawMaterialsTable());
+    rawSearch.addEventListener('input', () => {
+      rawMaterialsCurrentPage = 1;
+      renderRawMaterialsTable();
+    });
   }
 
   const conSearch = document.getElementById('consumable-search');
   if (conSearch) {
-    conSearch.addEventListener('input', () => renderConsumableItemsTable());
+    conSearch.addEventListener('input', () => {
+      consumablesCurrentPage = 1;
+      renderConsumableItemsTable();
+    });
   }
 
   const eleSearch = document.getElementById('electric-materials-search');
   if (eleSearch) {
-    eleSearch.addEventListener('input', () => renderElectricMaterialsTable());
+    eleSearch.addEventListener('input', () => {
+      electricCurrentPage = 1;
+      renderElectricMaterialsTable();
+    });
   }
 
   const toolSearch = document.getElementById('tools-search');
   if (toolSearch) {
-    toolSearch.addEventListener('input', () => renderToolsTable());
+    toolSearch.addEventListener('input', () => {
+      toolsCurrentPage = 1;
+      renderToolsTable();
+    });
   }
 
   // Setup Modal listeners
@@ -4758,6 +4893,7 @@ function setupMaterialsSubTabs() {
           b.classList.toggle('active', b.dataset.enquiryRole === role);
         });
         activeEnquiryRoleTab = role;
+        enquiriesCurrentPage = 1;
         await loadEnquiriesData(role);
       }
     });
@@ -4814,6 +4950,11 @@ function switchMaterialsSubTab(subtabKey) {
   if (targetPanel) {
     targetPanel.classList.remove('hidden');
   }
+
+  rawMaterialsCurrentPage = 1;
+  consumablesCurrentPage = 1;
+  electricCurrentPage = 1;
+  toolsCurrentPage = 1;
 
   renderAllMaterialsTables();
   syncPurchaseURLState();
@@ -4893,7 +5034,10 @@ function isPurchaseUserRole() {
 function setupLowStockTabEvents() {
   const lowSearch = document.getElementById('low-stock-search');
   if (lowSearch) {
-    lowSearch.addEventListener('input', () => renderLowStockTable());
+    lowSearch.addEventListener('input', () => {
+      lowStockCurrentPage = 1;
+      renderLowStockTable();
+    });
   }
 
   const lowRefresh = document.getElementById('refresh-low-stock-btn');
@@ -5221,6 +5365,17 @@ function renderLowStockTable() {
     displayList = displayList.filter(item => item.name && item.name.toLowerCase().includes(query));
   }
 
+  lowStockCurrentPage = renderGenericPagination({
+    containerIds: ['low-stock-pagination-top', 'low-stock-pagination-bottom'],
+    currentPage: lowStockCurrentPage,
+    totalItems: displayList.length,
+    pageSize: PURCHASE_PAGE_SIZE,
+    onPageChange: (newPage) => {
+      lowStockCurrentPage = newPage;
+      renderLowStockTable();
+    }
+  });
+
   if (displayList.length === 0) {
     if (lowStockList.length === 0) {
       tbody.innerHTML = `
@@ -5245,7 +5400,10 @@ function renderLowStockTable() {
     return;
   }
 
-  tbody.innerHTML = displayList.map((item, idx) => {
+  const startIdx = (lowStockCurrentPage - 1) * PURCHASE_PAGE_SIZE;
+  const pagedList = displayList.slice(startIdx, startIdx + PURCHASE_PAGE_SIZE);
+
+  tbody.innerHTML = pagedList.map((item, idx) => {
     const unitStr = item.displayed_unit || item.purchased_unit || '';
     const deficitStr = item.deficit > 0 ? `+${item.deficit.toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${unitStr}` : '—';
     const balanceMTStr = item.isKg ? `${item.balanceMTVal.toFixed(2)} MT` : '—';
@@ -5258,7 +5416,7 @@ function renderLowStockTable() {
         <td style="text-align:center;">
           <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
             <input type="checkbox" class="low-stock-row-checkbox" ${isChecked ? 'checked' : ''} data-name="${escapeHtml(item.name)}" data-unit="${escapeHtml(unitStr)}" data-deficit="${deficitVal}" style="cursor:pointer; width:15px; height:15px;">
-            <span style="font-weight:700; color:#b91c1c;">${idx + 1}</span>
+            <span style="font-weight:700; color:#b91c1c;">${startIdx + idx + 1}</span>
           </div>
         </td>
         <td style="font-weight:700; color:#1e293b;">${escapeHtml(item.name)}</td>
@@ -5332,6 +5490,17 @@ function renderRawMaterialsTable() {
 
   if (countPill) countPill.textContent = `${list.length} Items`;
 
+  rawMaterialsCurrentPage = renderGenericPagination({
+    containerIds: ['raw-materials-pagination-top', 'raw-materials-pagination-bottom'],
+    currentPage: rawMaterialsCurrentPage,
+    totalItems: list.length,
+    pageSize: PURCHASE_PAGE_SIZE,
+    onPageChange: (newPage) => {
+      rawMaterialsCurrentPage = newPage;
+      renderRawMaterialsTable();
+    }
+  });
+
   if (list.length === 0) {
     tbody.innerHTML = `
       <tr>
@@ -5342,13 +5511,16 @@ function renderRawMaterialsTable() {
     return;
   }
 
-  tbody.innerHTML = list.map((item, idx) => {
+  const startIdx = (rawMaterialsCurrentPage - 1) * PURCHASE_PAGE_SIZE;
+  const pagedList = list.slice(startIdx, startIdx + PURCHASE_PAGE_SIZE);
+
+  tbody.innerHTML = pagedList.map((item, idx) => {
     const pUnit = item.purchased_unit || "Kg's";
     const cUnit = item.consumed_unit || (item.name && item.name.toLowerCase().includes('gsm') ? 'Sqmt' : 'Sqmt');
     const dUnit = item.displayed_unit || "Kg's";
     return `
       <tr>
-        <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
+        <td style="font-weight:700; color:var(--text-muted);">${startIdx + idx + 1}</td>
         <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
         <td style="text-align:center;"><span class="unit-badge">${escapeHtml(pUnit)}</span></td>
         <td style="text-align:center;"><span class="unit-badge">${escapeHtml(cUnit)}</span></td>
@@ -5381,6 +5553,17 @@ function renderConsumableItemsTable() {
 
   if (countPill) countPill.textContent = `${list.length} Items`;
 
+  consumablesCurrentPage = renderGenericPagination({
+    containerIds: ['consumables-pagination-top', 'consumables-pagination-bottom'],
+    currentPage: consumablesCurrentPage,
+    totalItems: list.length,
+    pageSize: PURCHASE_PAGE_SIZE,
+    onPageChange: (newPage) => {
+      consumablesCurrentPage = newPage;
+      renderConsumableItemsTable();
+    }
+  });
+
   if (list.length === 0) {
     tbody.innerHTML = `
       <tr>
@@ -5392,7 +5575,10 @@ function renderConsumableItemsTable() {
     return;
   }
 
-  tbody.innerHTML = list.map((item, idx) => {
+  const startIdx = (consumablesCurrentPage - 1) * PURCHASE_PAGE_SIZE;
+  const pagedList = list.slice(startIdx, startIdx + PURCHASE_PAGE_SIZE);
+
+  tbody.innerHTML = pagedList.map((item, idx) => {
     const isChecked = previouslyCheckedIds.has(String(item.id));
     const uom = item.uom || 'NOS';
     return `
@@ -5400,7 +5586,7 @@ function renderConsumableItemsTable() {
         <td style="text-align:center;">
           <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
             <input type="checkbox" class="consumable-row-checkbox" ${isChecked ? 'checked' : ''} data-id="${item.id}" data-name="${escapeHtml(item.name)}" data-uom="${escapeHtml(uom)}" style="cursor:pointer; width:15px; height:15px;">
-            <span style="font-weight:700; color:#b91c1c;">${idx + 1}</span>
+            <span style="font-weight:700; color:#b91c1c;">${startIdx + idx + 1}</span>
           </div>
         </td>
         <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
@@ -5467,6 +5653,17 @@ function renderElectricMaterialsTable() {
 
   if (countPill) countPill.textContent = `${list.length} Items`;
 
+  electricCurrentPage = renderGenericPagination({
+    containerIds: ['electric-pagination-top', 'electric-pagination-bottom'],
+    currentPage: electricCurrentPage,
+    totalItems: list.length,
+    pageSize: PURCHASE_PAGE_SIZE,
+    onPageChange: (newPage) => {
+      electricCurrentPage = newPage;
+      renderElectricMaterialsTable();
+    }
+  });
+
   if (list.length === 0) {
     tbody.innerHTML = `
       <tr>
@@ -5478,7 +5675,10 @@ function renderElectricMaterialsTable() {
     return;
   }
 
-  tbody.innerHTML = list.map((item, idx) => {
+  const startIdx = (electricCurrentPage - 1) * PURCHASE_PAGE_SIZE;
+  const pagedList = list.slice(startIdx, startIdx + PURCHASE_PAGE_SIZE);
+
+  tbody.innerHTML = pagedList.map((item, idx) => {
     const isChecked = previouslyCheckedIds.has(String(item.id));
     const uom = item.uom || 'NOS';
     return `
@@ -5486,7 +5686,7 @@ function renderElectricMaterialsTable() {
         <td style="text-align:center;">
           <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
             <input type="checkbox" class="electric-row-checkbox" ${isChecked ? 'checked' : ''} data-id="${item.id}" data-name="${escapeHtml(item.name)}" data-uom="${escapeHtml(uom)}" style="cursor:pointer; width:15px; height:15px;">
-            <span style="font-weight:700; color:#b91c1c;">${idx + 1}</span>
+            <span style="font-weight:700; color:#b91c1c;">${startIdx + idx + 1}</span>
           </div>
         </td>
         <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
@@ -5553,6 +5753,17 @@ function renderToolsTable() {
 
   if (countPill) countPill.textContent = `${list.length} Items`;
 
+  toolsCurrentPage = renderGenericPagination({
+    containerIds: ['tools-pagination-top', 'tools-pagination-bottom'],
+    currentPage: toolsCurrentPage,
+    totalItems: list.length,
+    pageSize: PURCHASE_PAGE_SIZE,
+    onPageChange: (newPage) => {
+      toolsCurrentPage = newPage;
+      renderToolsTable();
+    }
+  });
+
   if (list.length === 0) {
     tbody.innerHTML = `
       <tr>
@@ -5564,7 +5775,10 @@ function renderToolsTable() {
     return;
   }
 
-  tbody.innerHTML = list.map((item, idx) => {
+  const startIdx = (toolsCurrentPage - 1) * PURCHASE_PAGE_SIZE;
+  const pagedList = list.slice(startIdx, startIdx + PURCHASE_PAGE_SIZE);
+
+  tbody.innerHTML = pagedList.map((item, idx) => {
     const isChecked = previouslyCheckedIds.has(String(item.id));
     const uom = item.uom || 'NOS';
     return `
@@ -5572,7 +5786,7 @@ function renderToolsTable() {
         <td style="text-align:center;">
           <div style="display:flex; align-items:center; justify-content:center; gap:6px;">
             <input type="checkbox" class="tool-row-checkbox" ${isChecked ? 'checked' : ''} data-id="${item.id}" data-name="${escapeHtml(item.name)}" data-uom="${escapeHtml(uom)}" style="cursor:pointer; width:15px; height:15px;">
-            <span style="font-weight:700; color:#b91c1c;">${idx + 1}</span>
+            <span style="font-weight:700; color:#b91c1c;">${startIdx + idx + 1}</span>
           </div>
         </td>
         <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.name)}</td>
@@ -6121,6 +6335,17 @@ function renderEnquiriesTable(list = []) {
   const tbody = document.getElementById('enquiries-table-tbody');
   if (!tbody) return;
 
+  enquiriesCurrentPage = renderGenericPagination({
+    containerIds: ['enquiries-pagination-top', 'enquiries-pagination-bottom'],
+    currentPage: enquiriesCurrentPage,
+    totalItems: Array.isArray(list) ? list.length : 0,
+    pageSize: PURCHASE_PAGE_SIZE,
+    onPageChange: (newPage) => {
+      enquiriesCurrentPage = newPage;
+      renderEnquiriesTable(list);
+    }
+  });
+
   if (!Array.isArray(list) || list.length === 0) {
     tbody.innerHTML = `
       <tr>
@@ -6131,9 +6356,12 @@ function renderEnquiriesTable(list = []) {
     return;
   }
 
-  tbody.innerHTML = list.map((item, idx) => `
+  const startIdx = (enquiriesCurrentPage - 1) * PURCHASE_PAGE_SIZE;
+  const pagedList = list.slice(startIdx, startIdx + PURCHASE_PAGE_SIZE);
+
+  tbody.innerHTML = pagedList.map((item, idx) => `
     <tr>
-      <td style="font-weight:700; color:var(--text-muted);">${idx + 1}</td>
+      <td style="font-weight:700; color:var(--text-muted);">${startIdx + idx + 1}</td>
       <td style="font-weight:600; color:var(--text-primary);">${escapeHtml(item.material_name || '')}</td>
       <td style="font-weight:600; color:var(--accent);">${escapeHtml(item.supplier_name || '')}</td>
       <td style="font-size:0.85rem; color:var(--text-secondary); white-space:pre-wrap; max-width:320px;">${escapeHtml(item.message || '')}</td>
@@ -6141,10 +6369,20 @@ function renderEnquiriesTable(list = []) {
   `).join('');
 }
 
-function exportMaterialSubTabToExcel(category) {
+async function exportMaterialSubTabToExcel(category) {
   if (typeof XLSX === 'undefined') {
-    showToast('Excel export engine is initializing... Please try again in a moment.', 'warning');
-    return;
+    try {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = '/vendor/xlsx/xlsx.full.min.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Failed to load local XLSX'));
+        document.head.appendChild(s);
+      });
+    } catch (e) {
+      showToast('Excel export engine is initializing... Please try again in a moment.', 'warning');
+      return;
+    }
   }
 
   const categoryNames = {

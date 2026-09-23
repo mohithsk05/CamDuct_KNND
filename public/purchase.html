@@ -284,12 +284,15 @@
             </div>
           </div>
 
-          <button class="btn btn-primary btn-sm hidden" id="open-add-po-btn">
-            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            New PO Entry
-          </button>
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm hidden" id="open-add-po-btn">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              New PO Entry
+            </button>
+            <div id="po-pagination-top" style="display:inline-flex; align-items:center;"></div>
+          </div>
         </div>
 
         <!-- PO Toolbar: Terms Filter & Calendar / Supplier Download Controls -->
@@ -412,6 +415,7 @@
             </tbody>
           </table>
         </div>
+        <div id="po-pagination-bottom" style="display:flex; justify-content:flex-end; padding:12px 16px;"></div>
 
       </div>
     </div>
@@ -444,7 +448,7 @@
       <!-- 3a. IGR Subtab Panel -->
       <div class="inventory-subpanel" id="subpanel-igr">
         <div class="purchase-card">
-          <div class="purchase-card-header">
+          <div class="purchase-card-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
             <div class="purchase-card-title">
               <div class="purchase-card-icon">📥</div>
               <div>
@@ -452,12 +456,15 @@
                 <p>Record inward raw materials, components and supplier receipts</p>
               </div>
             </div>
-            <button class="btn btn-primary btn-sm hidden" id="open-add-igr-btn">
-              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-              </svg>
-              New IGR Entry
-            </button>
+            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm hidden" id="open-add-igr-btn">
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                New IGR Entry
+              </button>
+              <div id="igr-pagination-top" style="display:inline-flex; align-items:center;"></div>
+            </div>
           </div>
 
           <div class="table-responsive">
@@ -494,13 +501,14 @@
               </tbody>
             </table>
           </div>
+          <div id="igr-pagination-bottom" style="display:flex; justify-content:flex-end; padding:12px 16px;"></div>
         </div>
       </div>
 
       <!-- 3b. BPR Subtab Panel -->
       <div class="inventory-subpanel hidden" id="subpanel-bpr">
         <div class="purchase-card">
-          <div class="purchase-card-header">
+          <div class="purchase-card-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
             <div class="purchase-card-title">
               <div class="purchase-card-icon">🔄</div>
               <div>
@@ -508,12 +516,15 @@
                 <p>Record contractor billing, job works, supplier returns, and requisitions</p>
               </div>
             </div>
-            <button class="btn btn-primary btn-sm hidden" id="open-add-bpr-btn">
-              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-              </svg>
-              New BPR Entry
-            </button>
+            <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm hidden" id="open-add-bpr-btn">
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                New BPR Entry
+              </button>
+              <div id="bpr-pagination-top" style="display:inline-flex; align-items:center;"></div>
+            </div>
           </div>
 
           <div class="table-responsive">
@@ -550,6 +561,7 @@
               </tbody>
             </table>
           </div>
+          <div id="bpr-pagination-bottom" style="display:flex; justify-content:flex-end; padding:12px 16px;"></div>
         </div>
       </div>
 
@@ -640,7 +652,7 @@
     <!-- 4. Low Stock Tab Content -->
     <div class="purchase-content-panel hidden" id="panel-low_stock">
       <div class="purchase-card">
-        <div class="purchase-card-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+        <div class="purchase-card-header">
           <div class="purchase-card-title">
             <div class="purchase-card-icon">⚠️</div>
             <div>
@@ -653,12 +665,19 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- Low Stock Toolbar -->
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; width:100%; flex-wrap:wrap;">
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
             <input type="text" id="low-stock-search" class="form-input" placeholder="🔍 Search Low Stock Materials..." style="width:250px; font-size:0.84rem; padding:6px 12px;">
             <span class="purchase-tag-pill" id="low-stock-count-pill" style="background:#fee2e2; color:#b91c1c; border-color:#fca5a5; font-weight:700;">0 Items</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; margin-left:auto; flex-wrap:wrap;">
             <button class="btn btn-outline btn-sm" id="refresh-low-stock-btn" type="button" style="display:inline-flex; align-items:center; gap:4px; padding:5px 12px;">
               🔄 Refresh
             </button>
+            <div id="low-stock-pagination-top" style="display:inline-flex; align-items:center;"></div>
           </div>
         </div>
 
@@ -687,6 +706,7 @@
             </tbody>
           </table>
         </div>
+        <div id="low-stock-pagination-bottom" style="display:flex; justify-content:flex-end; padding:12px 16px;"></div>
       </div>
     </div>
 
@@ -696,8 +716,7 @@
       <!-- Subpanel 1: Raw Materials -->
       <div class="materials-subpanel" id="materials-subpanel-raw_materials">
         <div class="purchase-card">
-          <div class="purchase-card-header"
-            style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+          <div class="purchase-card-header">
             <div class="purchase-card-title">
               <div class="purchase-card-icon">📥</div>
               <div>
@@ -708,10 +727,13 @@
                     📩 Enquiry
                   </button>
                 </div>
-                <p style="margin-top:4px;">Purchased Unit, Consumed Unit and Displayed Unit conversions per raw
-                  material item</p>
+                <p style="margin-top:4px;">Purchased Unit, Consumed Unit and Displayed Unit conversions per raw material item</p>
               </div>
             </div>
+          </div>
+
+          <!-- Raw Materials Toolbar -->
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; width:100%; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
               <input type="text" id="raw-materials-search" class="form-input" placeholder="🔍 Search Raw Materials..."
                 style="width:240px; font-size:0.84rem; padding:6px 12px;">
@@ -723,6 +745,8 @@
                 </svg>
                 <span>Add New Raw Material</span>
               </button>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; margin-left:auto; flex-wrap:wrap;">
               <button class="btn-export-excel" id="export-raw-materials-excel-btn" type="button"
                 title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
                 <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
@@ -731,6 +755,7 @@
                 </svg>
                 <span>Download Excel (.xlsx)</span>
               </button>
+              <div id="raw-materials-pagination-top" style="display:inline-flex; align-items:center;"></div>
             </div>
           </div>
 
@@ -751,14 +776,14 @@
               </tbody>
             </table>
           </div>
+          <div id="raw-materials-pagination-bottom" style="display:flex; justify-content:flex-end; padding:12px 16px;"></div>
         </div>
       </div>
 
       <!-- Subpanel 2: Consumable Items -->
       <div class="materials-subpanel hidden" id="materials-subpanel-consumable_items">
         <div class="purchase-card">
-          <div class="purchase-card-header"
-            style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+          <div class="purchase-card-header">
             <div class="purchase-card-title">
               <div class="purchase-card-icon">🧰</div>
               <div>
@@ -771,6 +796,10 @@
                 </div>
               </div>
             </div>
+          </div>
+
+          <!-- Consumable Items Toolbar -->
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; width:100%; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
               <input type="text" id="consumable-search" class="form-input" placeholder="🔍 Search Consumables..."
                 style="width:240px; font-size:0.84rem; padding:6px 12px;">
@@ -782,6 +811,8 @@
                 </svg>
                 <span>Add New Consumable Item</span>
               </button>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; margin-left:auto; flex-wrap:wrap;">
               <button class="btn-export-excel" id="export-consumables-excel-btn" type="button"
                 title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
                 <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
@@ -790,6 +821,7 @@
                 </svg>
                 <span>Download Excel (.xlsx)</span>
               </button>
+              <div id="consumables-pagination-top" style="display:inline-flex; align-items:center;"></div>
             </div>
           </div>
 
@@ -814,14 +846,14 @@
               </tbody>
             </table>
           </div>
+          <div id="consumables-pagination-bottom" style="display:flex; justify-content:flex-end; padding:12px 16px;"></div>
         </div>
       </div>
 
       <!-- Subpanel 3: Electric Materials -->
       <div class="materials-subpanel hidden" id="materials-subpanel-electric_materials">
         <div class="purchase-card">
-          <div class="purchase-card-header"
-            style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+          <div class="purchase-card-header">
             <div class="purchase-card-title">
               <div class="purchase-card-icon">⚡</div>
               <div>
@@ -834,6 +866,10 @@
                 </div>
               </div>
             </div>
+          </div>
+
+          <!-- Electric Materials Toolbar -->
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; width:100%; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
               <input type="text" id="electric-materials-search" class="form-input" placeholder="🔍 Search Electric Materials..."
                 style="width:240px; font-size:0.84rem; padding:6px 12px;">
@@ -845,6 +881,8 @@
                 </svg>
                 <span>Add New Electric Item</span>
               </button>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; margin-left:auto; flex-wrap:wrap;">
               <button class="btn-export-excel" id="export-electric-materials-excel-btn" type="button"
                 title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
                 <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
@@ -853,6 +891,7 @@
                 </svg>
                 <span>Download Excel (.xlsx)</span>
               </button>
+              <div id="electric-pagination-top" style="display:inline-flex; align-items:center;"></div>
             </div>
           </div>
 
@@ -877,14 +916,14 @@
               </tbody>
             </table>
           </div>
+          <div id="electric-pagination-bottom" style="display:flex; justify-content:flex-end; padding:12px 16px;"></div>
         </div>
       </div>
 
       <!-- Subpanel 4: Tools -->
       <div class="materials-subpanel hidden" id="materials-subpanel-tools">
         <div class="purchase-card">
-          <div class="purchase-card-header"
-            style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+          <div class="purchase-card-header">
             <div class="purchase-card-title">
               <div class="purchase-card-icon">🛠️</div>
               <div>
@@ -897,6 +936,10 @@
                 </div>
               </div>
             </div>
+          </div>
+
+          <!-- Tools Toolbar -->
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; width:100%; flex-wrap:wrap;">
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
               <input type="text" id="tools-search" class="form-input" placeholder="🔍 Search Tools..."
                 style="width:240px; font-size:0.84rem; padding:6px 12px;">
@@ -908,6 +951,8 @@
                 </svg>
                 <span>Add New Tool</span>
               </button>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; margin-left:auto; flex-wrap:wrap;">
               <button class="btn-export-excel" id="export-tools-excel-btn" type="button"
                 title="Download Excel (.xlsx) data" style="padding:4px 12px; font-size:0.8rem;">
                 <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
@@ -916,6 +961,7 @@
                 </svg>
                 <span>Download Excel (.xlsx)</span>
               </button>
+              <div id="tools-pagination-top" style="display:inline-flex; align-items:center;"></div>
             </div>
           </div>
 
@@ -940,6 +986,7 @@
               </tbody>
             </table>
           </div>
+          <div id="tools-pagination-bottom" style="display:flex; justify-content:flex-end; padding:12px 16px;"></div>
         </div>
       </div>
 
@@ -1718,19 +1765,22 @@
 
         <!-- Role Subtabs Bar -->
         <div class="materials-subtabs-bar" id="enquiries-role-tabs-bar"
-          style="margin:0 0 10px 0; background:#f1f5f9; padding:6px 10px; border-radius:8px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span
-            style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-right:4px;">FILTER
-            BY ROLE:</span>
-          <button class="enquiry-role-tab-btn active" data-enquiry-role="myself" id="enquiry-tab-myself">
-            <span>👤 Myself</span>
-          </button>
-          <button class="enquiry-role-tab-btn" data-enquiry-role="manager" id="enquiry-tab-manager">
-            <span>👔 Manager</span>
-          </button>
-          <button class="enquiry-role-tab-btn" data-enquiry-role="purchase" id="enquiry-tab-purchase">
-            <span>🛍️ Purchase Department</span>
-          </button>
+          style="margin:0 0 10px 0; background:#f1f5f9; padding:6px 10px; border-radius:8px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span
+              style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.5px; margin-right:4px;">FILTER
+              BY ROLE:</span>
+            <button class="enquiry-role-tab-btn active" data-enquiry-role="myself" id="enquiry-tab-myself">
+              <span>👤 Myself</span>
+            </button>
+            <button class="enquiry-role-tab-btn" data-enquiry-role="manager" id="enquiry-tab-manager">
+              <span>👔 Manager</span>
+            </button>
+            <button class="enquiry-role-tab-btn" data-enquiry-role="purchase" id="enquiry-tab-purchase">
+              <span>🛍️ Purchase Department</span>
+            </button>
+          </div>
+          <div id="enquiries-pagination-top" style="display:inline-flex; align-items:center;"></div>
         </div>
 
         <div class="table-responsive" style="max-height:420px; overflow-y:auto;">
@@ -1748,6 +1798,7 @@
             </tbody>
           </table>
         </div>
+        <div id="enquiries-pagination-bottom" style="display:flex; justify-content:flex-end; padding:8px 4px;"></div>
 
       </div>
       <div class="modal-footer">

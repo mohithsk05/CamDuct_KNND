@@ -559,7 +559,63 @@ async function loadConsumptionEntries() {
   }
 }
 
-function renderConsumptionTable() {
+let consumptionCurrentPage = 1;
+const CONSUMPTION_PAGE_SIZE = 50;
+
+function renderConsumptionPagination(totalItems) {
+  const totalPages = Math.ceil(totalItems / CONSUMPTION_PAGE_SIZE) || 1;
+  if (consumptionCurrentPage > totalPages) consumptionCurrentPage = totalPages;
+  if (consumptionCurrentPage < 1) consumptionCurrentPage = 1;
+
+  const start = totalItems === 0 ? 0 : (consumptionCurrentPage - 1) * CONSUMPTION_PAGE_SIZE + 1;
+  const end = Math.min(consumptionCurrentPage * CONSUMPTION_PAGE_SIZE, totalItems);
+  const prevDisabled = (consumptionCurrentPage <= 1);
+  const nextDisabled = (consumptionCurrentPage >= totalPages || totalItems === 0);
+
+  const paginationHtml = `
+    <div class="pagination-pill-widget" style="display:inline-flex; align-items:center; gap:10px; font-size:0.83rem; color:#475569; font-weight:600; background:#f8fafc; padding:3px 8px 3px 12px; border-radius:8px; border:1px solid #cbd5e1; user-select:none; white-space:nowrap; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
+      <span style="font-variant-numeric:tabular-nums; color:#334155; letter-spacing:0.01em;">
+        ${start}–${end} of ${totalItems}
+      </span>
+      <div style="display:inline-flex; align-items:center; gap:4px;">
+        <button type="button" class="btn-cons-page-prev" ${prevDisabled ? 'disabled' : ''} style="display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:5px; border:1px solid ${prevDisabled ? '#e2e8f0' : '#cbd5e1'}; background:${prevDisabled ? '#f1f5f9' : '#ffffff'}; color:${prevDisabled ? '#94a3b8' : '#1e293b'}; cursor:${prevDisabled ? 'not-allowed' : 'pointer'}; font-size:0.95rem; font-weight:bold; transition:all 0.15s ease;" title="Previous 50 records">
+          ‹
+        </button>
+        <button type="button" class="btn-cons-page-next" ${nextDisabled ? 'disabled' : ''} style="display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:5px; border:1px solid ${nextDisabled ? '#e2e8f0' : '#cbd5e1'}; background:${nextDisabled ? '#f1f5f9' : '#ffffff'}; color:${nextDisabled ? '#94a3b8' : '#1e293b'}; cursor:${nextDisabled ? 'not-allowed' : 'pointer'}; font-size:0.95rem; font-weight:bold; transition:all 0.15s ease;" title="Next 50 records">
+          ›
+        </button>
+      </div>
+    </div>
+  `;
+
+  const topEl = document.getElementById('consumption-pagination-top');
+  const bottomEl = document.getElementById('consumption-pagination-bottom');
+  if (topEl) topEl.innerHTML = paginationHtml;
+  if (bottomEl) bottomEl.innerHTML = paginationHtml;
+
+  document.querySelectorAll('.btn-cons-page-prev').forEach(btn => {
+    btn.onclick = (e) => {
+      e.preventDefault();
+      if (consumptionCurrentPage > 1) {
+        consumptionCurrentPage--;
+        renderConsumptionTable(false);
+      }
+    };
+  });
+
+  document.querySelectorAll('.btn-cons-page-next').forEach(btn => {
+    btn.onclick = (e) => {
+      e.preventDefault();
+      if (consumptionCurrentPage < totalPages) {
+        consumptionCurrentPage++;
+        renderConsumptionTable(false);
+      }
+    };
+  });
+}
+
+function renderConsumptionTable(resetPage = false) {
+  if (resetPage) consumptionCurrentPage = 1;
   const listContainer = document.getElementById('consumption-list-container');
   if (!listContainer) return;
 
@@ -603,7 +659,10 @@ function renderConsumptionTable() {
     });
   }
 
-  if (entries.length === 0) {
+  const totalItems = entries.length;
+
+  if (totalItems === 0) {
+    renderConsumptionPagination(0);
     let emptyMsg = "Click the 'New Consumption Entry' button to add one.";
     if (selectedJob !== 'all' || fromDate || toDate || activeMonthFilter !== 'all' || activeYearFilter !== 'all') {
       emptyMsg = "No consumption records match the selected month, year, job number or date criteria.";
@@ -629,12 +688,20 @@ function renderConsumptionTable() {
     }
   });
 
+  const totalPages = Math.ceil(totalItems / CONSUMPTION_PAGE_SIZE) || 1;
+  if (consumptionCurrentPage > totalPages) consumptionCurrentPage = totalPages;
+  if (consumptionCurrentPage < 1) consumptionCurrentPage = 1;
+
+  const startIndex = (consumptionCurrentPage - 1) * CONSUMPTION_PAGE_SIZE;
+  const endIndex = Math.min(startIndex + CONSUMPTION_PAGE_SIZE, totalItems);
+  const pagedEntries = entries.slice(startIndex, endIndex);
+
   let tableHtml = `
     <!-- Stats Row -->
     <div class="consumption-stats-row">
       <div class="consumption-stat-card">
         <div class="consumption-stat-label">Total Entries</div>
-        <div class="consumption-stat-value accent">${entries.length}</div>
+        <div class="consumption-stat-value accent">${totalItems}</div>
       </div>
       <div class="consumption-stat-card">
         <div class="consumption-stat-label">Total Feed Qty</div>
@@ -695,7 +762,8 @@ function renderConsumptionTable() {
         <tbody>
   `;
 
-  entries.forEach((e, idx) => {
+  pagedEntries.forEach((e, idx) => {
+    const slNo = startIndex + idx + 1;
     const lock = getConsumptionLockInfo(e);
     const c = computeConsumptionValues(e);
     let actionsHtml = '';
@@ -740,7 +808,7 @@ function renderConsumptionTable() {
 
     tableHtml += `
       <tr>
-        <td>${idx + 1}</td>
+        <td>${slNo}</td>
         <td>${escapeHtml(e.month || '-')}</td>
         <td>${escapeHtml(e.date || '-')}</td>
         <td>${escapeHtml(e.cust_po_no || '-')}</td>
@@ -775,8 +843,16 @@ function renderConsumptionTable() {
     `;
   });
 
-  tableHtml += `</tbody></table></div>`;
+  tableHtml += `</tbody></table></div>
+    <!-- Bottom Pagination Bar -->
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#f8fafc; border:1px solid #cbd5e1; border-top:none; border-radius:0 0 8px 8px; flex-wrap:wrap; gap:10px;">
+      <div style="font-size:0.82rem; color:#64748b; font-weight:500;">Showing 50 records per page</div>
+      <div id="consumption-pagination-bottom"></div>
+    </div>
+  `;
   listContainer.innerHTML = tableHtml;
+
+  renderConsumptionPagination(totalItems);
 
   // Attach Actions event listeners
   attachConsumptionActionListeners(entries);

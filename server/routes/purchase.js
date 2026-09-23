@@ -377,16 +377,26 @@ function adjustMaterialStock(branch, items, isAddition = true) {
   const targetBranch = (branch || 'maalur').toLowerCase();
   ensureDbCollections();
   const branchData = getBranchMaterials(targetBranch);
-  if (!branchData || !Array.isArray(branchData.raw_materials)) return;
+  if (!branchData) return;
 
-  const rawList = branchData.raw_materials;
+  const categories = ['raw_materials', 'consumable_items', 'electric_materials', 'tools'];
+
   itemList.forEach(item => {
-    const rawName = (item.raw_material || item.name || '').trim();
+    const rawName = (item.raw_material || item.name || item.description || item.item_description || '').trim();
     const qty = parseFloat(item.qty) || 0;
     if (!rawName || qty <= 0) return;
 
-    let target = matchMaterial(rawList, rawName);
+    let target = null;
+    for (const cat of categories) {
+      if (Array.isArray(branchData[cat])) {
+        target = matchMaterial(branchData[cat], rawName);
+        if (target) break;
+      }
+    }
+
     if (!target) {
+      if (!Array.isArray(branchData.raw_materials)) branchData.raw_materials = [];
+      const rawList = branchData.raw_materials;
       const maxId = rawList.reduce((max, i) => Math.max(max, parseInt(i.id) || 0), 0);
       const stdUnit = item.unit || "NOS";
       target = {
@@ -2178,6 +2188,70 @@ router.post('/po/:id/draft-download', auth, (req, res) => {
 
 // ─── MATERIALS ROUTES ────────────────────────────────────────────────────────
 
+// Helper to enrich any material category list with dynamic PO, IGR and Balance statistics
+function enrichMaterialCategory(items, poList, igrList) {
+  if (!Array.isArray(items)) return [];
+
+  // Map aggregated PO quantities by material
+  const poQtyMap = {};
+  poList.forEach(entry => {
+    const entryItems = extractPoItems(entry);
+    entryItems.forEach(it => {
+      if (!it.raw_material || !(it.qty > 0)) return;
+      const target = matchMaterial(items, it.raw_material);
+      const matKey = target ? target.id : it.raw_material.trim().toLowerCase();
+      poQtyMap[matKey] = (poQtyMap[matKey] || 0) + (parseFloat(it.qty) || 0);
+    });
+  });
+
+  // Map aggregated IGR quantities by material
+  const igrQtyMap = {};
+  igrList.forEach(entry => {
+    const entryItems = extractIgrItems(entry);
+    entryItems.forEach(it => {
+      if (!it.raw_material || !(it.qty > 0)) return;
+      const target = matchMaterial(items, it.raw_material);
+      const matKey = target ? target.id : it.raw_material.trim().toLowerCase();
+      igrQtyMap[matKey] = (igrQtyMap[matKey] || 0) + (parseFloat(it.qty) || 0);
+    });
+  });
+
+  return items.map(mat => {
+    const matKey = mat.id;
+    const qtyOrdered = poQtyMap[matKey] || 0;
+    const qtyInward = igrQtyMap[matKey] || 0;
+    const qtyYetToArrive = Math.max(0, qtyOrdered - qtyInward);
+    const qtyInstock = parseFloat(mat.qty) || 0;
+    const minQty = (mat.min_qty !== undefined && mat.min_qty !== null && mat.min_qty !== '' && !isNaN(parseFloat(mat.min_qty)))
+      ? parseFloat(mat.min_qty)
+      : 0;
+
+    const unitStr = mat.displayed_unit || mat.purchased_unit || mat.uom || 'NOS';
+    const isKg = unitStr.toLowerCase().includes('kg');
+    const balanceMTVal = isKg ? (qtyInstock / 1000) : qtyInstock;
+    let isLowStock = false;
+    if (minQty > 0) {
+      isLowStock = (isKg && minQty < 100) ? (balanceMTVal < minQty || qtyInstock < minQty) : (qtyInstock < minQty);
+    } else {
+      isLowStock = (qtyInstock <= 0);
+    }
+
+    return {
+      ...mat,
+      unit: unitStr,
+      displayed_unit: unitStr,
+      uom: unitStr,
+      qty: qtyInstock,
+      qty_ordered: parseFloat(qtyOrdered.toFixed(2)),
+      qty_inward: parseFloat(qtyInward.toFixed(2)),
+      qty_yet_to_arrive: parseFloat(qtyYetToArrive.toFixed(2)),
+      qty_instock: parseFloat(qtyInstock.toFixed(2)),
+      min_qty: minQty,
+      is_low_stock: isLowStock
+    };
+  });
+}
+
 // GET /api/purchase/materials — Fetch branch-scoped materials dataset
 router.get('/materials', auth, (req, res) => {
   try {
@@ -2194,68 +2268,21 @@ router.get('/materials', auth, (req, res) => {
       });
     }
 
-    // Enrich raw_materials with dynamic PO, IGR and Balance statistics
+    // Enrich materials across all categories with dynamic PO, IGR and Balance statistics
     const poList = (db.data.purchase_po || []).filter(item => (item.branch || 'maalur').toLowerCase() === branch);
     const igrList = (db.data.purchase_igr || []).filter(item => (item.branch || 'maalur').toLowerCase() === branch);
 
-    // Map aggregated PO quantities by material
-    const poQtyMap = {};
-    poList.forEach(entry => {
-      const items = extractPoItems(entry);
-      items.forEach(it => {
-        if (!it.raw_material || !(it.qty > 0)) return;
-        const target = matchMaterial(branchMaterials.raw_materials || [], it.raw_material);
-        const matKey = target ? target.id : it.raw_material.trim().toLowerCase();
-        poQtyMap[matKey] = (poQtyMap[matKey] || 0) + (parseFloat(it.qty) || 0);
-      });
-    });
-
-    // Map aggregated IGR quantities by material
-    const igrQtyMap = {};
-    igrList.forEach(entry => {
-      const items = extractIgrItems(entry);
-      items.forEach(it => {
-        if (!it.raw_material || !(it.qty > 0)) return;
-        const target = matchMaterial(branchMaterials.raw_materials || [], it.raw_material);
-        const matKey = target ? target.id : it.raw_material.trim().toLowerCase();
-        igrQtyMap[matKey] = (igrQtyMap[matKey] || 0) + (parseFloat(it.qty) || 0);
-      });
-    });
-
-    const enrichedRawMaterials = (branchMaterials.raw_materials || []).map(mat => {
-      const matKey = mat.id;
-      const qtyOrdered = poQtyMap[matKey] || 0;
-      const qtyInward = igrQtyMap[matKey] || 0;
-      const qtyYetToArrive = Math.max(0, qtyOrdered - qtyInward);
-      const qtyInstock = parseFloat(mat.qty) || 0;
-      const minQty = (mat.min_qty !== undefined && mat.min_qty !== null && mat.min_qty !== '' && !isNaN(parseFloat(mat.min_qty)))
-        ? parseFloat(mat.min_qty)
-        : 0;
-
-      const isKg = (mat.displayed_unit || mat.purchased_unit || '').toLowerCase().includes('kg');
-      const balanceMTVal = isKg ? (qtyInstock / 1000) : qtyInstock;
-      let isLowStock = false;
-      if (minQty > 0) {
-        isLowStock = (isKg && minQty < 100) ? (balanceMTVal < minQty || qtyInstock < minQty) : (qtyInstock < minQty);
-      } else {
-        isLowStock = (qtyInstock <= 0);
-      }
-
-      return {
-        ...mat,
-        qty: qtyInstock,
-        qty_ordered: parseFloat(qtyOrdered.toFixed(2)),
-        qty_inward: parseFloat(qtyInward.toFixed(2)),
-        qty_yet_to_arrive: parseFloat(qtyYetToArrive.toFixed(2)),
-        qty_instock: parseFloat(qtyInstock.toFixed(2)),
-        min_qty: minQty,
-        is_low_stock: isLowStock
-      };
-    });
+    const enrichedRawMaterials = enrichMaterialCategory(branchMaterials.raw_materials || [], poList, igrList);
+    const enrichedConsumables = enrichMaterialCategory(branchMaterials.consumable_items || [], poList, igrList);
+    const enrichedElectric = enrichMaterialCategory(branchMaterials.electric_materials || [], poList, igrList);
+    const enrichedTools = enrichMaterialCategory(branchMaterials.tools || [], poList, igrList);
 
     res.json({
       ...branchMaterials,
-      raw_materials: enrichedRawMaterials
+      raw_materials: enrichedRawMaterials,
+      consumable_items: enrichedConsumables,
+      electric_materials: enrichedElectric,
+      tools: enrichedTools
     });
   } catch (err) {
     console.error('Error fetching materials:', err);

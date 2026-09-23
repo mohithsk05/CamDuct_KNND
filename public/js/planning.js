@@ -723,7 +723,7 @@ async function initPlanning() {
   if (['manager', 'admin'].includes(currentUser.role)) {
     if (uploadSection) uploadSection.classList.add('hidden');
   }
-  if (['admin', 'manager'].includes(currentUser.role)) {
+  if (['admin', 'manager', 'planning'].includes(currentUser.role)) {
     if (adminBar) adminBar.classList.remove('hidden');
     setupDownloadBar();
   }
@@ -1144,7 +1144,7 @@ async function loadProjects() {
     let branchProjects = allProjects.filter(p => p.branch && p.branch.toLowerCase() === targetBranch);
     currentBranchProjects = branchProjects;
 
-    // Populate year filter dropdown options based on branch projects
+    // Populate year filter based on branch projects
     populateYearFilter(currentBranchProjects);
 
     // Update bifurcation counts
@@ -1224,9 +1224,14 @@ async function loadProjects() {
       });
     }
 
+    const searchInput = document.getElementById('project-search-input');
+    if (searchInput) {
+      searchInput.oninput = () => renderFilteredList(currentBranchProjects, true);
+    }
+
     updateStatusCounts();
     updateConversionCounts();
-    renderFilteredList(currentBranchProjects);
+    renderFilteredList(currentBranchProjects, true);
   } catch (err) {
     listEl.innerHTML = `<p style="color:var(--danger); padding:16px;">Error: ${err.message}</p>`;
   }
@@ -1295,7 +1300,90 @@ function updateConversionCounts() {
   if (elConvNotConverted) elConvNotConverted.textContent = cntConvNotConverted;
 }
 
-function renderFilteredList(branchProjects) {
+let planningCurrentPage = 1;
+const PLANNING_PAGE_SIZE = 50;
+let currentPlanningGroups = [];
+
+function renderPlanningPagination(totalItems) {
+  const totalPages = Math.ceil(totalItems / PLANNING_PAGE_SIZE) || 1;
+  if (planningCurrentPage > totalPages) planningCurrentPage = totalPages;
+  if (planningCurrentPage < 1) planningCurrentPage = 1;
+
+  const start = totalItems === 0 ? 0 : (planningCurrentPage - 1) * PLANNING_PAGE_SIZE + 1;
+  const end = Math.min(planningCurrentPage * PLANNING_PAGE_SIZE, totalItems);
+  const prevDisabled = (planningCurrentPage <= 1);
+  const nextDisabled = (planningCurrentPage >= totalPages || totalItems === 0);
+
+  const paginationHtml = `
+    <div class="pagination-pill-widget" style="display:inline-flex; align-items:center; gap:10px; font-size:0.83rem; color:#475569; font-weight:600; background:#f8fafc; padding:3px 8px 3px 12px; border-radius:8px; border:1px solid #cbd5e1; user-select:none; white-space:nowrap; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
+      <span style="font-variant-numeric:tabular-nums; color:#334155; letter-spacing:0.01em;">
+        ${start}–${end} of ${totalItems}
+      </span>
+      <div style="display:inline-flex; align-items:center; gap:4px;">
+        <button type="button" class="btn-planning-page-prev" ${prevDisabled ? 'disabled' : ''} style="display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:5px; border:1px solid ${prevDisabled ? '#e2e8f0' : '#cbd5e1'}; background:${prevDisabled ? '#f1f5f9' : '#ffffff'}; color:${prevDisabled ? '#94a3b8' : '#1e293b'}; cursor:${prevDisabled ? 'not-allowed' : 'pointer'}; font-size:0.95rem; font-weight:bold; transition:all 0.15s ease;" title="Previous 50 projects">
+          ‹
+        </button>
+        <button type="button" class="btn-planning-page-next" ${nextDisabled ? 'disabled' : ''} style="display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:5px; border:1px solid ${nextDisabled ? '#e2e8f0' : '#cbd5e1'}; background:${nextDisabled ? '#f1f5f9' : '#ffffff'}; color:${nextDisabled ? '#94a3b8' : '#1e293b'}; cursor:${nextDisabled ? 'not-allowed' : 'pointer'}; font-size:0.95rem; font-weight:bold; transition:all 0.15s ease;" title="Next 50 projects">
+          ›
+        </button>
+      </div>
+    </div>
+  `;
+
+  const topEl = document.getElementById('planning-pagination-top');
+  const bottomEl = document.getElementById('planning-pagination-bottom');
+  const bottomWrap = document.getElementById('planning-pagination-bottom-wrap');
+  if (topEl) topEl.innerHTML = paginationHtml;
+  if (bottomEl) bottomEl.innerHTML = paginationHtml;
+  if (bottomWrap) bottomWrap.style.display = totalItems > 0 ? 'flex' : 'none';
+
+  document.querySelectorAll('.btn-planning-page-prev').forEach(btn => {
+    btn.onclick = (e) => {
+      e.preventDefault();
+      if (planningCurrentPage > 1) {
+        planningCurrentPage--;
+        renderCurrentPlanningPage();
+      }
+    };
+  });
+
+  document.querySelectorAll('.btn-planning-page-next').forEach(btn => {
+    btn.onclick = (e) => {
+      e.preventDefault();
+      if (planningCurrentPage < totalPages) {
+        planningCurrentPage++;
+        renderCurrentPlanningPage();
+      }
+    };
+  });
+}
+
+function renderCurrentPlanningPage() {
+  const listEl = document.getElementById('projects-list');
+  if (!listEl) return;
+  const totalItems = currentPlanningGroups.length;
+  renderPlanningPagination(totalItems);
+
+  if (totalItems === 0) {
+    listEl.innerHTML = `
+      <div class="no-projects" style="text-align:center; padding:32px; color:var(--text-muted);">
+        <div style="font-size:2rem; margin-bottom:10px; opacity:0.4;">🔍</div>
+        <p>No projects match your search.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const startIndex = (planningCurrentPage - 1) * PLANNING_PAGE_SIZE;
+  const endIndex = Math.min(startIndex + PLANNING_PAGE_SIZE, totalItems);
+  const pagedGroups = currentPlanningGroups.slice(startIndex, endIndex);
+
+  listEl.innerHTML = pagedGroups.map((g) => renderProjectCardGroup(g, g.serial_no)).join('');
+  attachProjectCardEvents();
+}
+
+function renderFilteredList(branchProjects, resetPage = true) {
+  if (resetPage) planningCurrentPage = 1;
   const listEl = document.getElementById('projects-list');
   if (!listEl) return;
 
@@ -1319,6 +1407,8 @@ function renderFilteredList(branchProjects) {
   }
 
   if (filtered.length === 0) {
+    currentPlanningGroups = [];
+    renderPlanningPagination(0);
     const statusLabel = currentStatusFilter === 'all' ? '' : ` ${currentStatusFilter.toUpperCase()}`;
     const convLabel = currentConversionFilter === 'all' ? '' : ` (${currentConversionFilter.replace('_', ' ').toUpperCase()})`;
     listEl.innerHTML = `
@@ -1382,18 +1472,8 @@ function renderFilteredList(branchProjects) {
     }
   }
 
-  if (displayedGroups.length === 0) {
-    listEl.innerHTML = `
-      <div class="no-projects" style="text-align:center; padding:32px; color:var(--text-muted);">
-        <div style="font-size:2rem; margin-bottom:10px; opacity:0.4;">🔍</div>
-        <p>No projects match your search.</p>
-      </div>
-    `;
-    return;
-  }
-
-  listEl.innerHTML = displayedGroups.map((g) => renderProjectCardGroup(g, g.serial_no)).join('');
-  attachProjectCardEvents();
+  currentPlanningGroups = displayedGroups;
+  renderCurrentPlanningPage();
 }
 
 // ─── Render Grouped Project Card ────────────────────────────────────────────
@@ -1489,12 +1569,19 @@ function renderProjectCardGroup(group, serialNo) {
       const numberingPill = p.numbering_drawing_name
         ? `<span class="drawing-pill" data-file="${p.numbering_drawing_path}" data-name="${escapeHtml(p.numbering_drawing_name)}" style="font-size:0.8rem; background:#f8fafc; border:1px solid #cbd5e1; color:#334155; padding:3px 10px; border-radius:4px; cursor:pointer; white-space:nowrap;">📄 Numbering</span>` : '';
       const poFilePill = (p.conversion_status === 'converted' && p.po_file_path)
-        ? `<span class="drawing-pill" data-file="${p.po_file_path}" data-name="${escapeHtml(p.po_file_name)}" style="font-size:0.8rem; background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; padding:3px 10px; border-radius:4px; cursor:pointer; white-space:nowrap;">📄 PO Doc</span>`
-        : `<span style="font-size:0.8rem; color:#9a3412; font-weight:600; padding:3px 10px; background:#fffbeb; border:1px solid #fde68a; border-radius:4px; white-space:nowrap;">⏳ Not Converted</span>`;
+        ? `<span class="drawing-pill" data-file="${p.po_file_path}" data-name="${escapeHtml(p.po_file_name)}" style="font-size:0.8rem; background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; padding:3px 10px; border-radius:4px; cursor:pointer; white-space:nowrap;" title="View PO Document">📄 PO Doc</span>`
+        : `<button type="button" class="btn btn-sm" data-action="billing" data-id="${p.id}" data-job="${p.job_no}" style="font-size:0.8rem; color:#9a3412; font-weight:700; padding:3px 10px; background:#fffbeb; border:1.5px solid #fde68a; border-radius:4px; white-space:nowrap; cursor:pointer; display:inline-flex; align-items:center; gap:4px; transition:all 0.15s ease;" onmouseenter="this.style.background='#fef3c7'; this.style.borderColor='#f59e0b';" onmouseleave="this.style.background='#fffbeb'; this.style.borderColor='#fde68a';" title="Click to upload PO Document & mark as Converted">⏳ Not Converted</button>`;
 
       const billingContent = billingDoneItems
         ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%;">
-             <div style="background:#f8fafc; padding:8px 14px; font-size:0.95rem; font-weight:700; color:#334155; border-bottom:1px solid #e2e8f0;">💼 Billing Quantity</div>
+             <div style="background:#f8fafc; padding:8px 14px; font-size:0.95rem; font-weight:700; color:#334155; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+               <span>💼 Billing Quantity</span>
+               ${currentUser.role === 'planning' ? `
+                 <button class="btn btn-outline btn-sm" data-id="${p.id}" data-job="${p.job_no}" data-action="billing" style="font-size:0.75rem; padding:2px 8px; font-weight:600; cursor:pointer;" title="Edit Billing Quantities & Conversion">
+                   ✏️ Edit
+                 </button>
+               ` : ''}
+             </div>
              <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
                ${buildItemsRows(billingItems, 'billing')}
                <div style="margin-top:auto;">
@@ -1513,7 +1600,14 @@ function renderProjectCardGroup(group, serialNo) {
 
       const insulationContent = insulationDoneItems
         ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%;">
-             <div style="background:#f8fafc; padding:8px 14px; font-size:0.95rem; font-weight:700; color:#334155; border-bottom:1px solid #e2e8f0;">🧱 Insulation Quantity</div>
+             <div style="background:#f8fafc; padding:8px 14px; font-size:0.95rem; font-weight:700; color:#334155; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+               <span>🧱 Insulation Quantity</span>
+               ${currentUser.role === 'planning' ? `
+                 <button class="btn btn-outline btn-sm" data-id="${p.id}" data-job="${p.job_no}" data-action="insulation" style="font-size:0.75rem; padding:2px 8px; font-weight:600; cursor:pointer;" title="Edit Insulation Quantities">
+                   ✏️ Edit
+                 </button>
+               ` : ''}
+             </div>
              <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
                ${buildItemsRows(insulationItems, 'insulation')}
              </div>
@@ -2070,61 +2164,9 @@ function attachProjectCardEvents() {
   document.querySelectorAll('[data-action="billing"]').forEach(btn => {
     btn.addEventListener('click', (e) => {
       const el = e.currentTarget;
-      currentProjectId = el.getAttribute('data-id');
-      const p = allProjects.find(x => String(x.id) === String(currentProjectId));
-      if (currentUser.role === 'planning' && p) {
-        const lockInfo = getLocationLockInfo(p);
-        if (lockInfo.isLocked) {
-          showToast('🔒 Location is locked (48-hour edit window expired). Please request unlock.', 'error');
-          return;
-        }
-      }
-      document.getElementById('billing-job-no').textContent = '#' + el.getAttribute('data-job');
-      const existing = safeParseItems(p && p.billing_items, p && p.billing_qty, p && p.billing_unit, p && p.billing_rate, 'Billing Item');
-      populateProductItems('billing-items-container', existing);
-      if (existing.length === 0) addProductItemRow('billing-items-container');
-
-      // Clear file inputs names
-      document.getElementById('area-list-name').textContent = (p && p.area_list_name) ? p.area_list_name : 'No file chosen';
-      document.getElementById('numbering-drawing-name').textContent = (p && p.numbering_drawing_name) ? p.numbering_drawing_name : 'No file chosen';
-
-      // Set conversion status & PO file fields
-      const convSelect = document.getElementById('billing-conversion-status');
-      const poContainer = document.getElementById('po-file-container');
-      const poFileName = document.getElementById('po-file-name');
-      const poFileInput = document.getElementById('billing-po-file');
-      const existingPoDisplay = document.getElementById('existing-po-display');
-
-      if (poFileInput) poFileInput.value = '';
-      const isConv = p && p.conversion_status === 'converted' && p.po_file_path;
-      if (convSelect) {
-        convSelect.value = isConv ? 'converted' : (p && p.conversion_status === 'not_converted' ? 'not_converted' : 'not_converted');
-      }
-      if (poContainer) {
-        if (convSelect && convSelect.value === 'converted') {
-          poContainer.classList.remove('hidden');
-        } else {
-          poContainer.classList.add('hidden');
-        }
-      }
-      if (poFileName) poFileName.textContent = 'No file chosen';
-      if (existingPoDisplay) {
-        existingPoDisplay.innerHTML = (p && p.po_file_name)
-          ? `📄 Current PO: <span class="drawing-pill" data-file="${p.po_file_path}" data-name="${escapeHtml(p.po_file_name)}" style="font-size:0.78rem; cursor:pointer;">${escapeHtml(p.po_file_name)}</span>`
-          : '';
-      }
-
-      if (convSelect && poContainer) {
-        convSelect.onchange = () => {
-          if (convSelect.value === 'converted') {
-            poContainer.classList.remove('hidden');
-          } else {
-            poContainer.classList.add('hidden');
-          }
-        };
-      }
-
-      document.getElementById('billing-modal').classList.remove('hidden');
+      const pid = el.getAttribute('data-id');
+      const p = allProjects.find(x => String(x.id) === String(pid));
+      if (p) openBillingModalForProject(p);
     });
   });
 
@@ -2334,6 +2376,69 @@ function setupPoUpdateModal() {
   });
 }
 
+function openBillingModalForProject(p) {
+  if (!p) return;
+  currentProjectId = p.id;
+  if (currentUser && currentUser.role === 'planning') {
+    const lockInfo = getLocationLockInfo(p);
+    if (lockInfo.isLocked) {
+      showToast('🔒 Location is locked (48-hour edit window expired). Please request unlock.', 'error');
+      return;
+    }
+  }
+  const jobEl = document.getElementById('billing-job-no');
+  if (jobEl) jobEl.textContent = '#' + (p.job_no || '');
+
+  const existing = safeParseItems(p.billing_items, p.billing_qty, p.billing_unit, p.billing_rate, 'Billing Item');
+  populateProductItems('billing-items-container', existing);
+  if (existing.length === 0) addProductItemRow('billing-items-container');
+
+  // Clear file inputs names
+  const areaNameEl = document.getElementById('area-list-name');
+  const numNameEl = document.getElementById('numbering-drawing-name');
+  if (areaNameEl) areaNameEl.textContent = p.area_list_name ? p.area_list_name : 'No file chosen';
+  if (numNameEl) numNameEl.textContent = p.numbering_drawing_name ? p.numbering_drawing_name : 'No file chosen';
+
+  // Set conversion status & PO file fields
+  const convSelect = document.getElementById('billing-conversion-status');
+  const poContainer = document.getElementById('po-file-container');
+  const poFileName = document.getElementById('po-file-name');
+  const poFileInput = document.getElementById('billing-po-file');
+  const existingPoDisplay = document.getElementById('existing-po-display');
+
+  if (poFileInput) poFileInput.value = '';
+  const isConv = p.conversion_status === 'converted' && p.po_file_path;
+  if (convSelect) {
+    convSelect.value = isConv ? 'converted' : (p.conversion_status === 'not_converted' ? 'not_converted' : 'not_converted');
+  }
+  if (poContainer) {
+    if (convSelect && convSelect.value === 'converted') {
+      poContainer.classList.remove('hidden');
+    } else {
+      poContainer.classList.add('hidden');
+    }
+  }
+  if (poFileName) poFileName.textContent = 'No file chosen';
+  if (existingPoDisplay) {
+    existingPoDisplay.innerHTML = (p.po_file_name)
+      ? `📄 Current PO: <span class="drawing-pill" data-file="${p.po_file_path}" data-name="${escapeHtml(p.po_file_name)}" style="font-size:0.78rem; cursor:pointer;">${escapeHtml(p.po_file_name)}</span>`
+      : '';
+  }
+
+  if (convSelect && poContainer) {
+    convSelect.onchange = () => {
+      if (convSelect.value === 'converted') {
+        poContainer.classList.remove('hidden');
+      } else {
+        poContainer.classList.add('hidden');
+      }
+    };
+  }
+
+  const modal = document.getElementById('billing-modal');
+  if (modal) modal.classList.remove('hidden');
+}
+
 // ─── Billing Modal ────────────────────────────────────────────────────────────
 function setupBillingModal() {
   const saveBtn = document.getElementById('billing-save-btn');
@@ -2519,7 +2624,10 @@ function openDetailModal(p) {
     ? `<div style="margin-top: 6px;"><span class="drawing-pill" data-file="${p.numbering_drawing_path}" data-name="${escapeHtml(p.numbering_drawing_name)}" style="font-size:0.8rem; background:#eff6ff; border:1px solid #bfdbfe; color:#1e40af; padding:3px 8px; border-radius:4px; cursor:pointer;">📄 Numbering Drawing File: ${escapeHtml(p.numbering_drawing_name)}</span></div>` : '';
   const poFilePill = (p.conversion_status === 'converted' && p.po_file_path)
     ? `<div style="margin-top: 6px;"><span class="drawing-pill" data-file="${p.po_file_path}" data-name="${escapeHtml(p.po_file_name)}" style="font-size:0.8rem; background:#ecfdf5; border:1px solid #6ee7b7; color:#047857; padding:3px 8px; border-radius:4px; cursor:pointer;">📄 PO Document: ${escapeHtml(p.po_file_name || 'View PO')}</span></div>`
-    : `<div style="margin-top: 6px; font-size:0.8rem; color:#b45309; font-weight:600;">⏳ Conversion Status: Not Converted</div>`;
+    : (currentUser.role === 'planning'
+        ? `<div style="margin-top: 6px;"><button type="button" class="btn btn-sm" data-id="${p.id}" data-job="${p.job_no}" data-action="billing" style="font-size:0.8rem; color:#9a3412; font-weight:700; padding:3px 10px; background:#fffbeb; border:1.5px solid #fde68a; border-radius:4px; cursor:pointer;" onclick="document.getElementById('detail-modal').classList.add('hidden');">⏳ Not Converted (Click to Convert)</button></div>`
+        : `<div style="margin-top: 6px; font-size:0.8rem; color:#b45309; font-weight:600;">⏳ Conversion Status: Not Converted</div>`
+      );
 
   body.innerHTML = `
     <div class="detail-section">
@@ -2566,6 +2674,14 @@ function openDetailModal(p) {
       })()}
     </div>` : ''}
   `;
+
+  // Wire up billing button if clicked inside detail modal
+  body.querySelectorAll('[data-action="billing"]').forEach(btn => {
+    btn.onclick = () => {
+      document.getElementById('detail-modal').classList.add('hidden');
+      openBillingModalForProject(p);
+    };
+  });
 
   // Download buttons
   const dlPdf = document.getElementById('detail-dl-pdf');
@@ -2830,36 +2946,72 @@ function setupCalendarExportModal() {
   }
 }
 
-// ─── Overall Download Bar ────────────────────────────────────────────────────
+// ─── Planning Excel Download Bar ──────────────────────────────────────────────
 function setupDownloadBar() {
   const excelBtn = document.getElementById('dl-excel-btn');
   if (!excelBtn) return;
 
-  excelBtn.addEventListener('click', () => {
-    const from = document.getElementById('dl-from').value;
-    const to = document.getElementById('dl-to').value;
-    const branchParam = new URLSearchParams(window.location.search).get('branch') || '';
+  if (excelBtn.dataset.bound) return;
+  excelBtn.dataset.bound = 'true';
+
+  excelBtn.addEventListener('click', async () => {
+    const from = document.getElementById('dl-from')?.value || '';
+    const to = document.getElementById('dl-to')?.value || '';
+    const searchVal = document.getElementById('project-search-input')?.value?.trim() || '';
+    const branchParam = new URLSearchParams(window.location.search).get('branch') || currentBranch || '';
+
+    // Directly inspect active tab states from DOM at click time
+    const activeBifBtn = document.querySelector('#project-bifurcation-tabs .bifurcation-tab-btn.active');
+    const selectedBifurcation = activeBifBtn?.dataset?.bifurcation || currentBifurcation || 'all';
+
+    const activeStatusBtn = document.querySelector('#project-status-tabs .status-tab-btn.active');
+    const selectedStatus = activeStatusBtn?.dataset?.status || currentStatusFilter || 'all';
+
+    const activeConvBtn = document.querySelector('#project-conversion-tabs .conversion-tab-btn.active');
+    const selectedConversion = activeConvBtn?.dataset?.conversion || currentConversionFilter || 'all';
+
+    const selectedMonth = document.getElementById('month-filter-select')?.value || currentMonthFilter || 'all';
+    const selectedYear = document.getElementById('year-filter-select')?.value || currentYearFilter || 'all';
 
     const queryParams = new URLSearchParams();
     if (from) queryParams.set('from', from);
     if (to) queryParams.set('to', to);
     if (branchParam) queryParams.set('branch', branchParam);
-    if (currentBifurcation && currentBifurcation !== 'all') queryParams.set('customer_type', currentBifurcation);
-    if (currentStatusFilter && currentStatusFilter !== 'all') queryParams.set('status', currentStatusFilter);
-    if (currentConversionFilter && currentConversionFilter !== 'all') queryParams.set('conversion_status', currentConversionFilter);
-    if (currentMonthFilter && currentMonthFilter !== 'all') queryParams.set('month', currentMonthFilter);
-    if (currentYearFilter && currentYearFilter !== 'all') queryParams.set('year', currentYearFilter);
+    if (searchVal) queryParams.set('search', searchVal);
+    if (selectedBifurcation && selectedBifurcation !== 'all') queryParams.set('customer_type', selectedBifurcation);
+    if (selectedStatus && selectedStatus !== 'all') queryParams.set('status', selectedStatus);
+    if (selectedConversion && selectedConversion !== 'all') queryParams.set('conversion_status', selectedConversion);
+    if (selectedMonth && selectedMonth !== 'all') queryParams.set('month', selectedMonth);
+    if (selectedYear && selectedYear !== 'all') queryParams.set('year', selectedYear);
 
-    apiFetch(`/planning/export?${queryParams.toString()}`)
-      .then(r => r.blob())
-      .then(blob => {
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `planning_export_${new Date().toISOString().split('T')[0]}.xlsx`;
-        link.click();
-        URL.revokeObjectURL(link.href);
-        showToast('Excel exported', 'success');
-      });
+    const originalHtml = excelBtn.innerHTML;
+    excelBtn.disabled = true;
+    excelBtn.innerHTML = `
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" class="spin">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+      </svg>
+      <span>Downloading...</span>
+    `;
+
+    try {
+      const res = await apiFetch(`/planning/export?${queryParams.toString()}`);
+      if (!res || !res.ok) throw new Error('Failed to generate Excel export');
+      const blob = await res.blob();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      const bifTag = (selectedBifurcation && selectedBifurcation !== 'all') ? `_${selectedBifurcation}` : '';
+      const statusTag = (selectedStatus && selectedStatus !== 'all') ? `_${selectedStatus}` : '';
+      const convTag = (selectedConversion && selectedConversion !== 'all') ? `_${selectedConversion}` : '';
+      link.download = `planning_export${bifTag}${statusTag}${convTag}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      showToast('Excel exported successfully 📥', 'success');
+    } catch (err) {
+      showToast(`Export error: ${err.message}`, 'error');
+    } finally {
+      excelBtn.disabled = false;
+      excelBtn.innerHTML = originalHtml;
+    }
   });
 }
 

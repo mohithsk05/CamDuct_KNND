@@ -183,17 +183,19 @@
       "submitted_by": 5,
       "reviewed_by": null,
       "created_at": "2026-09-22T11:09:19.744Z",
-      "updated_at": "2026-09-22T11:10:39.082Z",
+      "updated_at": "2026-09-23T09:21:38.617Z",
       "area_list_path": "/uploads/1790075439005_Area_sheet.xlsx",
       "area_list_name": "Area_sheet.xlsx",
       "numbering_drawing_path": "/uploads/1790075439006_OTF.xlsx",
       "numbering_drawing_name": "OTF.xlsx",
-      "conversion_status": "not_converted",
+      "conversion_status": "converted",
       "billing_qty": 109,
       "billing_unit": "sqmt",
       "billing_rate": null,
       "location_edit_requested": false,
-      "location_unlocked_at": null
+      "location_unlocked_at": null,
+      "po_file_path": "/uploads/1790155298383_PO_download_format.pdf",
+      "po_file_name": "PO_download_format.pdf"
     },
     {
       "id": 2,
@@ -211,14 +213,22 @@
       "drawing_name": "drawing.png",
       "status": "approved",
       "revise_remark": null,
-      "billing_items": null,
+      "billing_items": "[{\"product\":\"Box Duct with Angle Flange\",\"qty\":122,\"unit\":\"ltr\",\"rate\":null,\"material\":\"120gsm Slit 20G\"}]",
       "insulation_items": null,
       "submitted_by": 5,
       "reviewed_by": null,
       "created_at": "2026-09-23T04:26:37.596Z",
-      "updated_at": "2026-09-23T04:26:37.596Z",
+      "updated_at": "2026-09-23T10:57:20.185Z",
       "location_edit_requested": false,
-      "location_unlocked_at": null
+      "location_unlocked_at": null,
+      "area_list_path": "/uploads/1790161040043_Area_sheet.xlsx",
+      "area_list_name": "Area_sheet.xlsx",
+      "numbering_drawing_path": "/uploads/1790161040047_OTF.xlsx",
+      "numbering_drawing_name": "OTF.xlsx",
+      "conversion_status": "not_converted",
+      "billing_qty": 122,
+      "billing_unit": "ltr",
+      "billing_rate": null
     }
   ],
   "notifications": [
@@ -266,54 +276,6 @@
       "expires_at": "2026-09-29T06:06:06.552Z",
       "is_read": 1,
       "created_at": "2026-09-22T06:06:06.459Z"
-    },
-    {
-      "id": 3,
-      "sender_id": 2,
-      "sender_name": "Admin / Owner",
-      "target_user_id": null,
-      "target_user_name": "Purchase",
-      "role": "purchase",
-      "dept": "purchase",
-      "branch": "maalur",
-      "type": "po_moderation",
-      "entry_type": "po",
-      "entry_id": 1,
-      "message": "✅ Approved: PO #PO-0082/2026-27 (Meenakshi Steel Corporation) has been approved by Admin",
-      "is_read": 1,
-      "created_at": "2026-09-22T06:47:10.645Z"
-    },
-    {
-      "id": 4,
-      "sender_id": 2,
-      "sender_name": "Admin / Owner",
-      "target_user_id": null,
-      "target_user_name": "Purchase",
-      "role": "purchase",
-      "dept": "purchase",
-      "branch": "maalur",
-      "type": "po_moderation",
-      "entry_type": "po",
-      "entry_id": 2,
-      "message": "✅ Approved: PO #PO-0083/2026-27 (The Supreme Industries Limited) has been approved by Admin",
-      "is_read": 1,
-      "created_at": "2026-09-22T06:47:13.205Z"
-    },
-    {
-      "id": 5,
-      "sender_id": 2,
-      "sender_name": "Admin / Owner",
-      "target_user_id": null,
-      "target_user_name": "Purchase",
-      "role": "purchase",
-      "dept": "purchase",
-      "branch": "maalur",
-      "type": "po_moderation",
-      "entry_type": "po",
-      "entry_id": 3,
-      "message": "✅ Approved: PO #PO-0084/2026-27 (Shree Jashraj Insulation) has been approved by Admin",
-      "is_read": 1,
-      "created_at": "2026-09-22T06:47:15.820Z"
     },
     {
       "id": 6,
@@ -568,53 +530,13 @@
       "created_at": "2026-09-22T07:34:14.991Z"
     },
     {
-      "id": 20,
-      "role": "admin",
-      "branch": null,
-      "type": "planning",
-      "message": "New project submitted: Job #CD-KNND-26-001 by Planning - Maalur (MAALUR)",
-      "project_id": 1,
-      "is_read": 1,
-      "created_at": "2026-09-22T11:09:19.750Z"
-    },
-    {
-      "id": 21,
-      "role": "manager",
-      "branch": "maalur",
-      "type": "planning",
-      "message": "New project submitted: Job #CD-KNND-26-001 by Planning - Maalur (MAALUR)",
-      "project_id": 1,
-      "is_read": 1,
-      "created_at": "2026-09-22T11:09:19.757Z"
-    },
-    {
-      "id": 22,
-      "role": "admin",
-      "branch": null,
-      "type": "planning",
-      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-001 (MAALUR)",
-      "project_id": "1",
-      "is_read": 1,
-      "created_at": "2026-09-22T11:10:39.091Z"
-    },
-    {
-      "id": 23,
-      "role": "manager",
-      "branch": "maalur",
-      "type": "planning",
-      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-001 (MAALUR)",
-      "project_id": "1",
-      "is_read": 1,
-      "created_at": "2026-09-22T11:10:39.097Z"
-    },
-    {
       "id": 25,
       "role": "admin",
       "branch": null,
       "type": "planning",
       "message": "New project submitted: Job #CD-KNND-26-001 by Planning - Maalur (MAALUR)",
       "project_id": 2,
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-09-23T04:26:37.607Z"
     },
     {
@@ -635,7 +557,7 @@
       "message": "[New Material Added (MAALUR)] Purchase - Maalur added new Electrical Material: \"Wire Rope 9702\"",
       "sender_id": 6,
       "sender_name": "Purchase - Maalur",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-09-23T05:15:29.706Z"
     },
     {
@@ -648,6 +570,134 @@
       "sender_name": "Purchase - Maalur",
       "is_read": 0,
       "created_at": "2026-09-23T05:15:29.706Z"
+    },
+    {
+      "id": 29,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Consumption - Maalur updated raw materials item \"120gsm 24G\": Qty = 10543.06, UOM = undefined, Min Qty = 11000",
+      "sender_id": 7,
+      "sender_name": "Consumption - Maalur",
+      "is_read": 1,
+      "created_at": "2026-09-23T06:01:48.646Z"
+    },
+    {
+      "id": 30,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Consumption - Maalur updated raw materials item \"120gsm 24G\": Qty = 10543.06, UOM = undefined, Min Qty = 11000",
+      "sender_id": 7,
+      "sender_name": "Consumption - Maalur",
+      "is_read": 0,
+      "created_at": "2026-09-23T06:01:48.646Z"
+    },
+    {
+      "id": 31,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Consumption - Maalur updated raw materials item \"120gsm 24G\": Qty = 10543.06, UOM = undefined, Min Qty = 0",
+      "sender_id": 7,
+      "sender_name": "Consumption - Maalur",
+      "is_read": 1,
+      "created_at": "2026-09-23T06:02:02.854Z"
+    },
+    {
+      "id": 32,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Consumption - Maalur updated raw materials item \"120gsm 24G\": Qty = 10543.06, UOM = undefined, Min Qty = 0",
+      "sender_id": 7,
+      "sender_name": "Consumption - Maalur",
+      "is_read": 0,
+      "created_at": "2026-09-23T06:02:02.854Z"
+    },
+    {
+      "id": 33,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Admin / Owner updated consumable items item \"Drilling Bit (8MM)\": Qty = 0, UOM = NOS, Min Qty = 5",
+      "sender_id": 2,
+      "sender_name": "Admin / Owner",
+      "is_read": 1,
+      "created_at": "2026-09-23T06:56:31.199Z"
+    },
+    {
+      "id": 34,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Admin / Owner updated consumable items item \"Drilling Bit (8MM)\": Qty = 0, UOM = NOS, Min Qty = 5",
+      "sender_id": 2,
+      "sender_name": "Admin / Owner",
+      "is_read": 0,
+      "created_at": "2026-09-23T06:56:31.199Z"
+    },
+    {
+      "id": 35,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Admin / Owner updated consumable items item \"Drilling Bit (8MM)\": Qty = 0, UOM = NOS, Min Qty = 5",
+      "sender_id": 2,
+      "sender_name": "Admin / Owner",
+      "is_read": 1,
+      "created_at": "2026-09-23T06:57:33.866Z"
+    },
+    {
+      "id": 36,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Admin / Owner updated consumable items item \"Drilling Bit (8MM)\": Qty = 0, UOM = NOS, Min Qty = 5",
+      "sender_id": 2,
+      "sender_name": "Admin / Owner",
+      "is_read": 0,
+      "created_at": "2026-09-23T06:57:33.866Z"
+    },
+    {
+      "id": 37,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-001 (MAALUR)",
+      "project_id": "1",
+      "is_read": 1,
+      "created_at": "2026-09-23T09:21:38.683Z"
+    },
+    {
+      "id": 38,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-001 (MAALUR)",
+      "project_id": "1",
+      "is_read": 0,
+      "created_at": "2026-09-23T09:21:38.750Z"
+    },
+    {
+      "id": 39,
+      "role": "admin",
+      "branch": null,
+      "type": "planning",
+      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-001 (MAALUR)",
+      "project_id": "2",
+      "is_read": 1,
+      "created_at": "2026-09-23T10:57:20.221Z"
+    },
+    {
+      "id": 40,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "planning",
+      "message": "Quantities updated: Billing/Insulation details saved for Job #CD-KNND-26-001 (MAALUR)",
+      "project_id": "2",
+      "is_read": 0,
+      "created_at": "2026-09-23T10:57:20.247Z"
     }
   ],
   "power_grants": [],
@@ -1575,7 +1625,8 @@
           "displayed_unit": "Kg's",
           "qty": "10543.06",
           "min_qty": 0,
-          "updated_at": "2026-09-22T12:02:54.126Z"
+          "updated_at": "2026-09-23T06:02:02.847Z",
+          "updated_by": "Consumption - Maalur"
         },
         {
           "id": 3,
@@ -3015,8 +3066,9 @@
           "purchased_unit": "NOS",
           "consumed_unit": "NOS",
           "displayed_unit": "NOS",
-          "qty": 0,
-          "min_qty": 0
+          "qty": 1159,
+          "min_qty": 0,
+          "updated_at": "2026-09-23T05:46:38.591Z"
         },
         {
           "id": 163,
@@ -3033,8 +3085,9 @@
           "purchased_unit": "NOS",
           "consumed_unit": "NOS",
           "displayed_unit": "NOS",
-          "qty": 0,
-          "min_qty": 0
+          "qty": 12,
+          "min_qty": 0,
+          "updated_at": "2026-09-23T05:46:38.591Z"
         },
         {
           "id": 165,
@@ -3042,8 +3095,9 @@
           "purchased_unit": "NOS",
           "consumed_unit": "NOS",
           "displayed_unit": "NOS",
-          "qty": 0,
-          "min_qty": 0
+          "qty": 12,
+          "min_qty": 0,
+          "updated_at": "2026-09-23T05:46:38.591Z"
         }
       ],
       "consumable_items": [
@@ -3053,7 +3107,9 @@
           "make": "",
           "qty": 0,
           "uom": "NOS",
-          "min_qty": 0
+          "min_qty": 5,
+          "updated_at": "2026-09-23T06:57:33.864Z",
+          "updated_by": "Admin / Owner"
         },
         {
           "id": 2,
@@ -7336,7 +7392,7 @@
   "autoInc": {
     "users": 17,
     "projects": 3,
-    "notifications": 29,
+    "notifications": 41,
     "power_grants": 1,
     "purchase_po": 9,
     "purchase_igr": 8,

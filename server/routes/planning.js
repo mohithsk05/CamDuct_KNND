@@ -473,7 +473,7 @@ router.get('/export', auth, (req, res) => {
   if (!['admin', 'manager', 'planning'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Access denied' });
   }
-  const { from, to, branch, customer_type, status, conversion_status, month, year } = req.query;
+  const { from, to, branch, customer_type, customer_name, status, conversion_status, month, year, search } = req.query;
   let query = `SELECT p.*, u.full_name AS submitted_by_name FROM projects p LEFT JOIN users u ON p.submitted_by = u.id WHERE 1=1`;
   const params = [];
   if (from) { query += ' AND p.created_at >= ?'; params.push(from); }
@@ -483,13 +483,22 @@ router.get('/export', auth, (req, res) => {
     query += ' AND LOWER(p.branch) = LOWER(?)'; params.push(req.user.branch);
   }
   if (customer_type && customer_type !== 'all') {
-    query += ' AND LOWER(p.customer_type) = LOWER(?)'; params.push(customer_type);
+    if (customer_type.toLowerCase() === 'knnd') {
+      query += ' AND LOWER(p.customer_type) = ?';
+      params.push('knnd');
+    } else if (customer_type.toLowerCase() === 'others') {
+      query += " AND (p.customer_type IS NULL OR p.customer_type = '' OR LOWER(p.customer_type) = 'others' OR LOWER(p.customer_type) != 'knnd')";
+    }
+  }
+  if (customer_name && customer_name !== 'all') {
+    query += ' AND LOWER(p.customer_name) = LOWER(?)'; params.push(customer_name);
   }
   if (status && status !== 'all') {
     if (status === 'accepted' || status === 'approved') {
-      query += ' AND LOWER(p.status) = "approved"';
+      query += ' AND LOWER(p.status) = ?';
+      params.push('approved');
     } else if (status === 'rejected') {
-      query += ' AND LOWER(p.status) != "approved"';
+      query += " AND (p.status IS NULL OR LOWER(p.status) != 'approved')";
     }
   }
   query += ' ORDER BY p.created_at DESC';
@@ -588,6 +597,22 @@ router.get('/export', auth, (req, res) => {
 
   let filteredRows = rows;
 
+  if (customer_type && customer_type !== 'all') {
+    filteredRows = filteredRows.filter(p => {
+      const ct = (p.customer_type || 'others').toLowerCase();
+      return ct === customer_type.toLowerCase();
+    });
+  }
+
+  if (status && status !== 'all') {
+    filteredRows = filteredRows.filter(p => {
+      const st = (p.status || '').toLowerCase();
+      if (status === 'accepted' || status === 'approved') return st === 'approved';
+      if (status === 'rejected') return st !== 'approved';
+      return true;
+    });
+  }
+
   if (month && month !== 'all') {
     filteredRows = filteredRows.filter(p => {
       const m = getProjectMonthName(p);
@@ -609,79 +634,98 @@ router.get('/export', auth, (req, res) => {
     });
   }
 
-  const dataRows = [];
-  let slNo = 1;
-
-  filteredRows.forEach(r => {
-    const poItems = safeParseItems(r.po_items, r.po_quantity, null, null, 'PO Item');
-    const bi = safeParseItems(r.billing_items, r.billing_qty, r.billing_unit, r.billing_rate, 'Billing Item');
-    const ii = safeParseItems(r.insulation_items, r.insulation_qty, r.insulation_unit, r.insulation_rate, 'Insulation Item');
-
-    const projectItems = [];
-
-    // PO Items
-    if (poItems && poItems.length > 0) {
-      poItems.forEach(it => {
-        if (it.product) {
-          projectItems.push({
-            product: it.product,
-            material: '',
-            unit: it.unit || '',
-            qty: it.qty
-          });
-        }
-      });
-    }
-
-    // Billing Items
-    if (bi && bi.length > 0) {
-      bi.forEach(it => {
-        if (it.product) {
-          projectItems.push({
-            product: it.product,
-            material: it.material || '',
-            unit: it.unit || '',
-            qty: it.qty
-          });
-        }
-      });
-    }
-
-    // Insulation Items
-    if (ii && ii.length > 0) {
-      ii.forEach(it => {
-        if (it.product) {
-          projectItems.push({
-            product: it.product,
-            material: '',
-            unit: it.unit || '',
-            qty: it.qty
-          });
-        }
-      });
-    }
-
-    const hasBilling = Array.isArray(bi) && bi.length > 0;
-    const dateBillQtyUploaded = hasBilling ? formatDate(r.updated_at || r.created_at) : '';
-
-    projectItems.forEach(item => {
-      dataRows.push([
-        slNo++, // continuous running counter
-        r.job_no || '',
-        formatDate(r.created_at),
-        dateBillQtyUploaded,
-        r.customer_name || '',
-        r.project_name || '',
-        r.place || '',
-        r.location || '',
-        r.zone || '',
-        item.product || '',
-        item.material || '',
-        item.unit || '',
-        item.qty !== null && item.qty !== undefined ? item.qty : '',
-        capitalize(r.status || '')
-      ]);
+  if (search && search.trim()) {
+    const q = search.trim().toLowerCase();
+    filteredRows = filteredRows.filter(p => {
+      const jn = String(p.job_no || '').toLowerCase();
+      const cn = String(p.customer_name || '').toLowerCase();
+      const pn = String(p.project_name || '').toLowerCase();
+      const pl = String(p.place || '').toLowerCase();
+      const loc = String(p.location || '').toLowerCase();
+      return jn.includes(q) || cn.includes(q) || pn.includes(q) || pl.includes(q) || loc.includes(q);
     });
+  }
+
+  const headers = [
+    'Sl.No',
+    'Job.No',
+    'Customer Type',
+    'Date uploaded',
+    'Date bill qty was uploaded',
+    'Customer name',
+    'Project Name',
+    'Place',
+    'Location',
+    'Zone',
+    'Total Floors / Items',
+    'Conversion Status',
+    'Status'
+  ];
+
+  // Group filtered rows by job_no into project entities
+  const projectGroupsMap = {};
+  const projectGroups = [];
+
+  filteredRows.forEach(p => {
+    if (!projectGroupsMap[p.job_no]) {
+      const parts = (p.job_no || '').split('-');
+      const seqNum = parseInt(parts[parts.length - 1], 10);
+      const serialNo = !isNaN(seqNum) ? seqNum : (projectGroups.length + 1);
+
+      projectGroupsMap[p.job_no] = {
+        serial_no: serialNo,
+        job_no: p.job_no,
+        customer_type: (p.customer_type || 'others').toUpperCase(),
+        created_at: p.created_at,
+        updated_at: p.updated_at,
+        customer_name: p.customer_name || '',
+        project_name: p.project_name || '',
+        place: p.place || '',
+        location: p.location || '',
+        zone: p.zone || '',
+        status: p.status || '',
+        conversion_status: getProjectConversionStatus(p),
+        uploads: []
+      };
+      projectGroups.push(projectGroupsMap[p.job_no]);
+    }
+    projectGroupsMap[p.job_no].uploads.push(p);
+  });
+
+  // Sort project groups by serial number ascending
+  projectGroups.sort((a, b) => (a.serial_no || 0) - (b.serial_no || 0));
+
+  const dataRows = [];
+  let slCounter = 1;
+
+  projectGroups.forEach(g => {
+    let dateBillQtyUploaded = '';
+    const hasBilling = g.uploads.some(u => {
+      const bi = safeParseItems(u.billing_items, u.billing_qty, u.billing_unit, u.billing_rate, 'Billing Item');
+      return Array.isArray(bi) && bi.length > 0;
+    });
+    if (hasBilling) {
+      dateBillQtyUploaded = formatDate(g.updated_at || g.created_at);
+    }
+
+    const convLabel = g.conversion_status === 'converted' ? 'Converted' : 'Not Converted';
+    const statusLabel = g.status === 'approved' ? 'Accepted' : (g.status === 'rejected' ? 'Rejected' : capitalize(g.status || 'Pending'));
+
+    dataRows.push([
+      g.serial_no || slCounter++,
+      g.job_no || '',
+      g.customer_type,
+      formatDate(g.created_at),
+      dateBillQtyUploaded,
+      g.customer_name || '',
+      g.project_name || '',
+      g.place || '',
+      g.location || '',
+      g.zone || '',
+      g.uploads.length,
+      convLabel,
+      statusLabel
+    ]);
   });
 
   const wsData = [headers, ...dataRows];
@@ -692,22 +736,21 @@ router.get('/export', auth, (req, res) => {
   // Set column widths
   ws['!cols'] = [
     { wch: 8 },  // Sl.No
-    { wch: 14 }, // Job.No
-    { wch: 14 }, // Date uploaded
-    { wch: 22 }, // Date bill qty was uploaded
-    { wch: 22 }, // Customer name
-    { wch: 22 }, // Project Name
-    { wch: 16 }, // Place
-    { wch: 16 }, // Location
+    { wch: 18 }, // Job.No
+    { wch: 16 }, // Customer Type
+    { wch: 16 }, // Date uploaded
+    { wch: 24 }, // Date bill qty was uploaded
+    { wch: 24 }, // Customer name
+    { wch: 24 }, // Project Name
+    { wch: 18 }, // Place
+    { wch: 18 }, // Location
     { wch: 16 }, // Zone
-    { wch: 24 }, // Product name
-    { wch: 16 }, // material
-    { wch: 10 }, // unit
-    { wch: 10 }, // qty
-    { wch: 12 }  // status
+    { wch: 20 }, // Total Floors / Items
+    { wch: 20 }, // Conversion Status
+    { wch: 14 }  // Status
   ];
 
-  XLSX.utils.book_append_sheet(wb, ws, 'Planning Summary');
+  XLSX.utils.book_append_sheet(wb, ws, 'Planning Projects');
   const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
 
   res.setHeader('Content-Disposition', `attachment; filename=planning_export_${Date.now()}.xlsx`);
