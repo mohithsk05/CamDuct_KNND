@@ -65,6 +65,9 @@ function ensureDbCollections() {
   if (!db.data.purchase_bpr) db.data.purchase_bpr = [];
   if (!db.data.rate_enquiries) db.data.rate_enquiries = [];
   if (!db.data.notifications) db.data.notifications = [];
+  if (!db.data.custom_suppliers) db.data.custom_suppliers = [];
+  if (!db.data.custom_makes) db.data.custom_makes = [];
+  if (!db.data.custom_raw_materials) db.data.custom_raw_materials = [];
   if (!db.data.autoInc) db.data.autoInc = {};
   if (!db.data.autoInc.purchase_po) db.data.autoInc.purchase_po = 1;
   if (!db.data.autoInc.purchase_igr) db.data.autoInc.purchase_igr = 1;
@@ -126,6 +129,32 @@ function ensureDbCollections() {
           }
         });
       }
+    });
+  }
+
+  // Ensure all custom raw materials exist in both branch raw_materials arrays for balance visibility
+  if (Array.isArray(db.data.custom_raw_materials)) {
+    db.data.custom_raw_materials.forEach(customMat => {
+      if (!customMat || !customMat.trim()) return;
+      const trimmed = customMat.trim();
+      ['maalur', 'haryana'].forEach(b => {
+        if (db.data.purchase_materials && db.data.purchase_materials[b] && Array.isArray(db.data.purchase_materials[b].raw_materials)) {
+          const arr = db.data.purchase_materials[b].raw_materials;
+          const exists = arr.some(i => i.name && i.name.toLowerCase() === trimmed.toLowerCase());
+          if (!exists) {
+            const maxId = arr.reduce((max, i) => Math.max(max, parseInt(i.id) || 0), 0);
+            arr.push({
+              id: maxId + 1,
+              name: trimmed,
+              purchased_unit: "Kg's",
+              consumed_unit: "Sqmt",
+              displayed_unit: "Kg's",
+              qty: 0,
+              min_qty: 0
+            });
+          }
+        }
+      });
     });
   }
 }
@@ -2261,11 +2290,17 @@ router.post('/materials/:category', auth, (req, res) => {
             const bMaxId = db.data.purchase_materials[b].raw_materials.reduce((max, i) => Math.max(max, parseInt(i.id) || 0), 0);
             db.data.purchase_materials[b].raw_materials.push({
               ...newItem,
-              id: bMaxId + 1
+              id: bMaxId + 1,
+              qty: 0,
+              min_qty: 0
             });
           }
         }
       });
+
+      if (!db.data.custom_raw_materials.some(r => r.toLowerCase() === trimmedName.toLowerCase())) {
+        db.data.custom_raw_materials.push(trimmedName);
+      }
     } else {
       const parsedQty = parseFloat(qty);
       newItem = {
@@ -2281,6 +2316,10 @@ router.post('/materials/:category', auth, (req, res) => {
       };
 
       items.push(newItem);
+
+      if (newItem.make && !db.data.custom_makes.some(m => m.toLowerCase() === newItem.make.toLowerCase())) {
+        db.data.custom_makes.push(newItem.make);
+      }
 
       // Keep items list synced across both branch stores
       const otherBranch = branch === 'maalur' ? 'haryana' : 'maalur';
@@ -2422,6 +2461,84 @@ router.get('/materials/enquiries', auth, (req, res) => {
   } catch (err) {
     console.error('Error fetching rate enquiries:', err);
     res.status(500).json({ error: 'Failed to fetch rate enquiries: ' + err.message });
+  }
+});
+
+// GET /api/purchase/custom-options — Fetch saved custom suppliers, makes, and raw materials
+router.get('/custom-options', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    res.json({
+      custom_suppliers: db.data.custom_suppliers || [],
+      custom_makes: db.data.custom_makes || [],
+      custom_raw_materials: db.data.custom_raw_materials || []
+    });
+  } catch (err) {
+    console.error('Error fetching custom options:', err);
+    res.status(500).json({ error: 'Failed to fetch custom options: ' + err.message });
+  }
+});
+
+// POST /api/purchase/custom-options — Save a new custom supplier, make, or raw material
+router.post('/custom-options', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const { type, name } = req.body;
+    if (!type || !name || !String(name).trim()) {
+      return res.status(400).json({ error: 'Type and name are required' });
+    }
+
+    const trimmedName = String(name).trim();
+    if (trimmedName === '—' || trimmedName === '-') {
+      return res.status(400).json({ error: 'Invalid name' });
+    }
+
+    if (type === 'supplier') {
+      if (!db.data.custom_suppliers.some(s => s.toLowerCase() === trimmedName.toLowerCase())) {
+        db.data.custom_suppliers.push(trimmedName);
+      }
+    } else if (type === 'make') {
+      if (!db.data.custom_makes.some(m => m.toLowerCase() === trimmedName.toLowerCase())) {
+        db.data.custom_makes.push(trimmedName);
+      }
+    } else if (type === 'raw_material') {
+      if (!db.data.custom_raw_materials.some(r => r.toLowerCase() === trimmedName.toLowerCase())) {
+        db.data.custom_raw_materials.push(trimmedName);
+      }
+
+      // Also register in branch raw_materials so Materials tab and Planning see it
+      ['maalur', 'haryana'].forEach(b => {
+        if (db.data.purchase_materials && db.data.purchase_materials[b] && Array.isArray(db.data.purchase_materials[b].raw_materials)) {
+          const items = db.data.purchase_materials[b].raw_materials;
+          const exists = items.some(i => i.name && i.name.toLowerCase() === trimmedName.toLowerCase());
+          if (!exists) {
+            const maxId = items.reduce((max, i) => Math.max(max, parseInt(i.id) || 0), 0);
+            items.push({
+              id: maxId + 1,
+              name: trimmedName,
+              purchased_unit: "Kg's",
+              consumed_unit: "Sqmt",
+              displayed_unit: "Kg's"
+            });
+          }
+        }
+      });
+    } else {
+      return res.status(400).json({ error: 'Invalid type. Allowed types: supplier, make, raw_material' });
+    }
+
+    db.saveData();
+    res.status(201).json({
+      success: true,
+      type,
+      name: trimmedName,
+      custom_suppliers: db.data.custom_suppliers,
+      custom_makes: db.data.custom_makes,
+      custom_raw_materials: db.data.custom_raw_materials
+    });
+  } catch (err) {
+    console.error('Error saving custom option:', err);
+    res.status(500).json({ error: 'Failed to save custom option: ' + err.message });
   }
 });
 

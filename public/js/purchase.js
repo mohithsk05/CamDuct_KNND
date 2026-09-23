@@ -135,6 +135,59 @@ const PREDEFINED_SUPPLIERS = [
 
 let customMakes = JSON.parse(localStorage.getItem('custom_makes_list') || '[]');
 let customRawMaterials = JSON.parse(localStorage.getItem('custom_raw_materials_list') || '[]');
+let customSuppliers = JSON.parse(localStorage.getItem('custom_suppliers_list') || '[]');
+let materialsData = { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
+
+function saveCustomMake(name, syncServer = true) {
+  if (!name || !name.trim()) return;
+  const trimmed = name.trim();
+  if (trimmed === '—' || trimmed === '-') return;
+  if (!customMakes.some(m => m.toLowerCase() === trimmed.toLowerCase()) && 
+      !PREDEFINED_MAKES.some(m => m.toLowerCase() === trimmed.toLowerCase())) {
+    customMakes.push(trimmed);
+    localStorage.setItem('custom_makes_list', JSON.stringify(customMakes));
+    if (syncServer) {
+      apiFetch('/purchase/custom-options', {
+        method: 'POST',
+        body: JSON.stringify({ type: 'make', name: trimmed })
+      }).catch(e => console.warn('Background make sync error:', e));
+    }
+  }
+}
+
+function saveCustomRawMaterial(name, syncServer = true) {
+  if (!name || !name.trim()) return;
+  const trimmed = name.trim();
+  if (trimmed === '—' || trimmed === '-') return;
+  if (!customRawMaterials.some(r => r.toLowerCase() === trimmed.toLowerCase()) && 
+      !PREDEFINED_RAW_MATERIALS.some(r => r.toLowerCase() === trimmed.toLowerCase())) {
+    customRawMaterials.push(trimmed);
+    localStorage.setItem('custom_raw_materials_list', JSON.stringify(customRawMaterials));
+    if (syncServer) {
+      apiFetch('/purchase/custom-options', {
+        method: 'POST',
+        body: JSON.stringify({ type: 'raw_material', name: trimmed })
+      }).catch(e => console.warn('Background raw material sync error:', e));
+    }
+  }
+}
+
+function saveCustomSupplier(name, syncServer = true) {
+  if (!name || !name.trim()) return;
+  const trimmed = name.trim();
+  if (trimmed === '—' || trimmed === '-') return;
+  if (!customSuppliers.some(s => s.toLowerCase() === trimmed.toLowerCase()) && 
+      !PREDEFINED_SUPPLIERS.some(s => s.toLowerCase() === trimmed.toLowerCase())) {
+    customSuppliers.push(trimmed);
+    localStorage.setItem('custom_suppliers_list', JSON.stringify(customSuppliers));
+    if (syncServer) {
+      apiFetch('/purchase/custom-options', {
+        method: 'POST',
+        body: JSON.stringify({ type: 'supplier', name: trimmed })
+      }).catch(e => console.warn('Background supplier sync error:', e));
+    }
+  }
+}
 
 const PO_UNIT_OPTIONS = [
   'Kgs', 'NOS', 'Pcs', 'Mtr', 'Meter', 'Sqmt', 'Sqm', 'Rmt',
@@ -164,30 +217,11 @@ function getUnitOptionsHtml(selectedVal) {
 }
 
 function getMakeOptionsHtml(selectedVal) {
-  const makeSet = new Set();
-  PREDEFINED_MAKES.forEach(m => makeSet.add(m));
-  customMakes.forEach(m => makeSet.add(m));
-
-  if (Array.isArray(currentPOEntries)) {
-    currentPOEntries.forEach(item => {
-      if (item.make && item.make.trim() && item.make !== '—') {
-        makeSet.add(item.make.trim());
-      }
-      if (Array.isArray(item.items)) {
-        item.items.forEach(it => {
-          if (it.make && it.make.trim() && it.make !== '—') {
-            makeSet.add(it.make.trim());
-          }
-        });
-      }
-    });
+  const sortedMakes = getAllMakesList();
+  if (selectedVal && selectedVal !== '__add_new__' && selectedVal !== '—' && !sortedMakes.some(m => m.toLowerCase() === selectedVal.toString().trim().toLowerCase())) {
+    sortedMakes.push(selectedVal.trim());
+    sortedMakes.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   }
-
-  if (selectedVal && selectedVal !== '__add_new__' && selectedVal !== '—') {
-    makeSet.add(selectedVal.trim());
-  }
-
-  const sortedMakes = Array.from(makeSet).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 
   let html = '<option value="">Select Make...</option>';
   html += '<option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Make...</option>';
@@ -199,30 +233,11 @@ function getMakeOptionsHtml(selectedVal) {
 }
 
 function getRawMaterialOptionsHtml(selectedVal) {
-  const rmSet = new Set();
-  PREDEFINED_RAW_MATERIALS.forEach(r => rmSet.add(r));
-  customRawMaterials.forEach(r => rmSet.add(r));
-
-  if (Array.isArray(currentPOEntries)) {
-    currentPOEntries.forEach(item => {
-      if (item.raw_material && item.raw_material.trim() && item.raw_material !== '—') {
-        rmSet.add(item.raw_material.trim());
-      }
-      if (Array.isArray(item.items)) {
-        item.items.forEach(it => {
-          if (it.raw_material && it.raw_material.trim() && it.raw_material !== '—') {
-            rmSet.add(it.raw_material.trim());
-          }
-        });
-      }
-    });
+  const sortedRM = getAllRawMaterialsList();
+  if (selectedVal && selectedVal !== '__add_new__' && selectedVal !== '—' && !sortedRM.some(r => r.toLowerCase() === selectedVal.toString().trim().toLowerCase())) {
+    sortedRM.push(selectedVal.trim());
+    sortedRM.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   }
-
-  if (selectedVal && selectedVal !== '__add_new__' && selectedVal !== '—') {
-    rmSet.add(selectedVal.trim());
-  }
-
-  const sortedRM = Array.from(rmSet).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 
   let html = '<option value="">Select Raw Material...</option>';
   html += '<option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Raw Material...</option>';
@@ -283,9 +298,108 @@ document.addEventListener('click', (e) => {
   }
 });
 
-function showSearchableDropdown(inputEl, getOptionsFn, onSelectFn) {
+async function loadCustomOptionsFromServer() {
+  try {
+    const res = await apiFetch('/purchase/custom-options');
+    if (res && res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.custom_suppliers)) {
+        data.custom_suppliers.forEach(s => {
+          if (s && !customSuppliers.some(x => x.toLowerCase() === s.toLowerCase())) {
+            customSuppliers.push(s);
+          }
+        });
+        localStorage.setItem('custom_suppliers_list', JSON.stringify(customSuppliers));
+      }
+      if (Array.isArray(data.custom_makes)) {
+        data.custom_makes.forEach(m => {
+          if (m && !customMakes.some(x => x.toLowerCase() === m.toLowerCase())) {
+            customMakes.push(m);
+          }
+        });
+        localStorage.setItem('custom_makes_list', JSON.stringify(customMakes));
+      }
+      if (Array.isArray(data.custom_raw_materials)) {
+        data.custom_raw_materials.forEach(r => {
+          if (r && !customRawMaterials.some(x => x.toLowerCase() === r.toLowerCase())) {
+            customRawMaterials.push(r);
+          }
+        });
+        localStorage.setItem('custom_raw_materials_list', JSON.stringify(customRawMaterials));
+      }
+      populateSupplierDropdowns();
+      populateMakeDropdowns();
+      populateRawMaterialDropdowns();
+    }
+  } catch (err) {
+    console.warn('Could not load custom options from server:', err);
+  }
+}
+
+async function handleAddNewCustomOption(type, defaultName = '', inputEl = null, onSelectFn = null) {
+  const typeLabels = {
+    supplier: 'Supplier',
+    make: 'Make',
+    raw_material: 'Raw Material'
+  };
+  const label = typeLabels[type] || 'Item';
+  const newName = prompt(`Enter new ${label} name:`, defaultName || '');
+  if (!newName || !newName.trim()) return;
+  const trimmed = newName.trim();
+  if (trimmed === '—' || trimmed === '-') return;
+
+  try {
+    const res = await apiFetch('/purchase/custom-options', {
+      method: 'POST',
+      body: JSON.stringify({ type, name: trimmed })
+    });
+
+    if (type === 'supplier') {
+      saveCustomSupplier(trimmed, false);
+      populateSupplierDropdowns();
+    } else if (type === 'make') {
+      saveCustomMake(trimmed, false);
+      populateMakeDropdowns();
+    } else if (type === 'raw_material') {
+      saveCustomRawMaterial(trimmed, false);
+      populateRawMaterialDropdowns();
+      if (typeof loadMaterialsData === 'function') {
+        loadMaterialsData(true);
+      }
+    }
+
+    if (inputEl) {
+      inputEl.value = trimmed;
+      updateSearchInputIcons(inputEl);
+      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+      inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    if (typeof onSelectFn === 'function') {
+      onSelectFn(trimmed);
+    }
+
+    showToast(`Added new ${label} "${trimmed}"`, 'success');
+  } catch (err) {
+    console.error(`Error saving custom ${type}:`, err);
+    showToast(`Failed to save new ${label}: ${err.message}`, 'error');
+  }
+}
+
+function showSearchableDropdown(inputEl, getOptionsFn, onSelectFn, addType = null) {
   closeSearchableDropdown();
   if (!inputEl) return;
+
+  // Auto-detect addType if not explicitly passed
+  if (!addType) {
+    if (inputEl.id === 'po-supplier-select' || inputEl.id === 'igr-supplier-name') {
+      addType = 'supplier';
+    } else if (inputEl.classList && inputEl.classList.contains('po-item-make')) {
+      addType = 'make';
+    } else if (inputEl.classList && inputEl.classList.contains('po-item-raw-material')) {
+      addType = 'raw_material';
+    }
+  }
 
   const rect = inputEl.getBoundingClientRect();
   const dropdown = document.createElement('div');
@@ -295,7 +409,7 @@ function showSearchableDropdown(inputEl, getOptionsFn, onSelectFn) {
     top: ${rect.bottom + 4}px;
     left: ${rect.left}px;
     width: ${rect.width}px;
-    max-height: 220px;
+    max-height: 240px;
     overflow-y: auto;
     background: #ffffff !important;
     border: 1.5px solid #cbd5e1;
@@ -312,20 +426,81 @@ function showSearchableDropdown(inputEl, getOptionsFn, onSelectFn) {
     const q = (query || '').toLowerCase().trim();
     const filtered = q ? allOptions.filter(opt => opt.toLowerCase().includes(q)) : allOptions;
 
-    if (filtered.length === 0) {
-      dropdown.innerHTML = `<div style="padding:10px 12px; font-size:0.82rem; color:#94a3b8; text-align:center; font-weight:500;">No matching options found</div>`;
-      return;
-    }
+    const typeLabels = {
+      supplier: 'Supplier',
+      make: 'Make',
+      raw_material: 'Raw Material'
+    };
+    const label = addType ? (typeLabels[addType] || 'Item') : null;
 
-    dropdown.innerHTML = filtered.map(opt => {
-      const isSelected = inputEl.value.trim().toLowerCase() === opt.toLowerCase();
-      return `
-        <div class="custom-dropdown-opt" data-value="${escapeHtml(opt)}" style="padding: 8px 12px; font-size: 0.84rem; font-weight: ${isSelected ? '700' : '500'}; color: ${isSelected ? '#2563eb' : '#1e293b'}; background: ${isSelected ? '#eff6ff' : '#ffffff'}; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; transition: all 0.15s ease;">
-          <span>${escapeHtml(opt)}</span>
-          ${isSelected ? '<span style="color:#2563eb; font-size:0.8rem;">✓</span>' : ''}
+    let headerAddHtml = '';
+    if (addType && label) {
+      headerAddHtml = `
+        <div class="custom-dropdown-add-action" style="padding: 8px 12px; font-size: 0.84rem; font-weight: 700; color: #2563eb; background: #f8fafc; border: 1.5px dashed #93c5fd; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: flex-start; margin-bottom: 6px; transition: all 0.15s ease;">
+          <span>➕ Add New ${label}...</span>
         </div>
       `;
-    }).join('');
+    }
+
+    const exactMatch = allOptions.some(opt => opt.toLowerCase() === q);
+    let queryAddHtml = '';
+    if (addType && label && q && !exactMatch) {
+      queryAddHtml = `
+        <div class="custom-dropdown-add-query-action" data-query="${escapeHtml(query.trim())}" style="padding: 8px 12px; font-size: 0.84rem; font-weight: 700; color: #15803d; background: #f0fdf4; border: 1.5px dashed #86efac; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: flex-start; margin-top: 6px; transition: all 0.15s ease;">
+          <span>➕ Add "${escapeHtml(query.trim())}" as new ${label}</span>
+        </div>
+      `;
+    }
+
+    let optionsHtml = '';
+    if (filtered.length === 0) {
+      optionsHtml = `<div style="padding:10px 12px; font-size:0.82rem; color:#94a3b8; text-align:center; font-weight:500;">No matching options found</div>`;
+    } else {
+      optionsHtml = filtered.map(opt => {
+        const isSelected = inputEl.value.trim().toLowerCase() === opt.toLowerCase();
+        return `
+          <div class="custom-dropdown-opt" data-value="${escapeHtml(opt)}" style="padding: 8px 12px; font-size: 0.84rem; font-weight: ${isSelected ? '700' : '500'}; color: ${isSelected ? '#2563eb' : '#1e293b'}; background: ${isSelected ? '#eff6ff' : '#ffffff'}; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; transition: all 0.15s ease;">
+            <span>${escapeHtml(opt)}</span>
+            ${isSelected ? '<span style="color:#2563eb; font-size:0.8rem;">✓</span>' : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    dropdown.innerHTML = headerAddHtml + optionsHtml + queryAddHtml;
+
+    // Attach listeners for header add action
+    const addBtn = dropdown.querySelector('.custom-dropdown-add-action');
+    if (addBtn) {
+      addBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        closeSearchableDropdown();
+        handleAddNewCustomOption(addType, inputEl.value.trim(), inputEl, onSelectFn);
+      });
+      addBtn.addEventListener('mouseenter', () => {
+        addBtn.style.background = '#eff6ff';
+      });
+      addBtn.addEventListener('mouseleave', () => {
+        addBtn.style.background = '#f8fafc';
+      });
+    }
+
+    // Attach listeners for query add action
+    const queryAddBtn = dropdown.querySelector('.custom-dropdown-add-query-action');
+    if (queryAddBtn) {
+      queryAddBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        const qVal = queryAddBtn.getAttribute('data-query');
+        closeSearchableDropdown();
+        handleAddNewCustomOption(addType, qVal, inputEl, onSelectFn);
+      });
+      queryAddBtn.addEventListener('mouseenter', () => {
+        queryAddBtn.style.background = '#dcfce7';
+      });
+      queryAddBtn.addEventListener('mouseleave', () => {
+        queryAddBtn.style.background = '#f0fdf4';
+      });
+    }
 
     dropdown.querySelectorAll('.custom-dropdown-opt').forEach(optEl => {
       optEl.addEventListener('mouseenter', () => {
@@ -516,14 +691,14 @@ function attachPOItemCardListeners() {
           if (unitSelect && selectedVal) {
             unitSelect.value = getUnitForRawMaterial(selectedVal);
           }
-        });
+        }, 'raw_material');
       });
       rmInput.addEventListener('click', () => {
         showSearchableDropdown(rmInput, getAllRawMaterialsList, (selectedVal) => {
           if (unitSelect && selectedVal) {
             unitSelect.value = getUnitForRawMaterial(selectedVal);
           }
-        });
+        }, 'raw_material');
       });
     }
 
@@ -537,12 +712,12 @@ function attachPOItemCardListeners() {
       makeInput.addEventListener('focus', () => {
         showSearchableDropdown(makeInput, getAllMakesList, (selectedVal) => {
           saveCustomMake(selectedVal);
-        });
+        }, 'make');
       });
       makeInput.addEventListener('click', () => {
         showSearchableDropdown(makeInput, getAllMakesList, (selectedVal) => {
           saveCustomMake(selectedVal);
-        });
+        }, 'make');
       });
     }
 
@@ -577,48 +752,38 @@ function attachPOItemCardListeners() {
   updateSearchInputIcons(container);
 }
 
-function saveCustomMake(name) {
-  if (!name || !name.trim()) return;
-  const trimmed = name.trim();
-  if (trimmed === '—' || trimmed === '-') return;
-  if (!customMakes.some(m => m.toLowerCase() === trimmed.toLowerCase()) && 
-      !PREDEFINED_MAKES.some(m => m.toLowerCase() === trimmed.toLowerCase())) {
-    customMakes.push(trimmed);
-    localStorage.setItem('custom_makes_list', JSON.stringify(customMakes));
-  }
-}
-
-function saveCustomRawMaterial(name) {
-  if (!name || !name.trim()) return;
-  const trimmed = name.trim();
-  if (trimmed === '—' || trimmed === '-') return;
-  if (!customRawMaterials.some(r => r.toLowerCase() === trimmed.toLowerCase()) && 
-      !PREDEFINED_RAW_MATERIALS.some(r => r.toLowerCase() === trimmed.toLowerCase())) {
-    customRawMaterials.push(trimmed);
-    localStorage.setItem('custom_raw_materials_list', JSON.stringify(customRawMaterials));
-  }
-}
-
-let customSuppliers = JSON.parse(localStorage.getItem('custom_suppliers_list') || '[]');
-
-function saveCustomSupplier(name) {
-  if (!name || !name.trim()) return;
-  const trimmed = name.trim();
-  if (trimmed === '—' || trimmed === '-') return;
-  if (!customSuppliers.some(s => s.toLowerCase() === trimmed.toLowerCase()) && 
-      !PREDEFINED_SUPPLIERS.some(s => s.toLowerCase() === trimmed.toLowerCase())) {
-    customSuppliers.push(trimmed);
-    localStorage.setItem('custom_suppliers_list', JSON.stringify(customSuppliers));
-  }
-}
-
 function getAllMakesList() {
   const makeSet = new Set();
   PREDEFINED_MAKES.forEach(m => makeSet.add(m));
   customMakes.forEach(m => makeSet.add(m));
 
+  if (materialsData) {
+    ['raw_materials', 'consumable_items', 'electric_materials', 'tools'].forEach(cat => {
+      if (Array.isArray(materialsData[cat])) {
+        materialsData[cat].forEach(m => {
+          if (m && m.make && m.make.trim() && m.make !== '—') makeSet.add(m.make.trim());
+        });
+      }
+    });
+  }
+
   if (Array.isArray(currentPOEntries)) {
     currentPOEntries.forEach(item => {
+      if (item.make && item.make.trim() && item.make !== '—') {
+        makeSet.add(item.make.trim());
+      }
+      if (Array.isArray(item.items)) {
+        item.items.forEach(it => {
+          if (it.make && it.make.trim() && it.make !== '—') {
+            makeSet.add(it.make.trim());
+          }
+        });
+      }
+    });
+  }
+
+  if (Array.isArray(currentIGREntries)) {
+    currentIGREntries.forEach(item => {
       if (item.make && item.make.trim() && item.make !== '—') {
         makeSet.add(item.make.trim());
       }
@@ -652,6 +817,21 @@ function getAllRawMaterialsList() {
 
   if (Array.isArray(currentPOEntries)) {
     currentPOEntries.forEach(item => {
+      if (item.raw_material && item.raw_material.trim() && item.raw_material !== '—') {
+        rmSet.add(item.raw_material.trim());
+      }
+      if (Array.isArray(item.items)) {
+        item.items.forEach(it => {
+          if (it.raw_material && it.raw_material.trim() && it.raw_material !== '—') {
+            rmSet.add(it.raw_material.trim());
+          }
+        });
+      }
+    });
+  }
+
+  if (Array.isArray(currentIGREntries)) {
+    currentIGREntries.forEach(item => {
       if (item.raw_material && item.raw_material.trim() && item.raw_material !== '—') {
         rmSet.add(item.raw_material.trim());
       }
@@ -911,6 +1091,9 @@ async function initPurchase() {
 
   updateMonthFilterVisibility();
 
+  // Load persistent custom dropdown options (Suppliers, Makes, Raw Materials) from server
+  await loadCustomOptionsFromServer();
+
   // Initial load
   await loadPOEntries();
   await loadIGREntries();
@@ -1121,7 +1304,7 @@ function setupTopNavigation() {
   if (exportSupplierSelect) {
     exportSupplierSelect.addEventListener('change', () => {
       if (exportSupplierSelect.value === '__add_new__') {
-        const newSupplier = prompt('Enter new Supplier Name to add to the system:');
+        const newSupplier = prompt('Enter new Supplier Name:');
         if (newSupplier && newSupplier.trim()) {
           const cleanName = newSupplier.trim();
           saveCustomSupplier(cleanName);
@@ -1172,7 +1355,7 @@ function setupTopNavigation() {
   if (poExportSupplierSelect) {
     poExportSupplierSelect.addEventListener('change', () => {
       if (poExportSupplierSelect.value === '__add_new__') {
-        const newSupplier = prompt('Enter new Supplier Name to add to the system:');
+        const newSupplier = prompt('Enter new Supplier Name:');
         if (newSupplier && newSupplier.trim()) {
           const cleanName = newSupplier.trim();
           saveCustomSupplier(cleanName);
@@ -4374,7 +4557,6 @@ async function exportInventoryToExcel() {
 window.exportInventoryToExcel = exportInventoryToExcel;
 
 // ─── MATERIALS MODULE LOGIC ──────────────────────────────────────────────────
-let materialsData = { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
 
 async function fetchWithAuth(url, options = {}) {
   const token = (typeof getToken === 'function' ? getToken() : null) || sessionStorage.getItem('auth_token');
@@ -5674,7 +5856,12 @@ async function saveAddMaterial() {
       const data = await res.json();
       if (data && data.success && data.item) {
         if (!materialsData[category]) materialsData[category] = [];
-        materialsData[category].push(data.item);
+        const existingIdx = materialsData[category].findIndex(i => i.id === data.item.id || (i.name && i.name.toLowerCase() === data.item.name.toLowerCase()));
+        if (existingIdx >= 0) {
+          materialsData[category][existingIdx] = data.item;
+        } else {
+          materialsData[category].push(data.item);
+        }
 
         if (category === 'raw_materials') {
           if (!customRawMaterials.includes(name)) {
@@ -5683,7 +5870,13 @@ async function saveAddMaterial() {
           }
         }
 
+        populateRawMaterialDropdowns();
+        populateMakeDropdowns();
+        populateSupplierDropdowns();
         renderAllMaterialsTables();
+        if (typeof loadMaterialsData === 'function') {
+          loadMaterialsData(true);
+        }
         const modal = document.getElementById('modal-add-material');
         if (modal) modal.classList.add('hidden');
         showToast(data.message || `Added "${name}" successfully!`, 'success');
