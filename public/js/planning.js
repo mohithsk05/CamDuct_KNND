@@ -13,14 +13,15 @@ let currentBranchProjects = [];
 let currentBifurcation = 'all';
 let currentStatusFilter = 'all';
 let currentConversionFilter = 'all';
-let currentMonthFilter = 'all';
-let currentYearFilter = 'all';
-let revisingProject = null; // target project object when revising
-
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
+const CURRENT_REALTIME_MONTH = MONTH_NAMES[new Date().getMonth()];
+const CURRENT_REALTIME_YEAR = String(new Date().getFullYear());
+let currentMonthFilter = CURRENT_REALTIME_MONTH;
+let currentYearFilter = CURRENT_REALTIME_YEAR;
+let revisingProject = null; // target project object when revising
 
 function getProjectMonthName(p) {
   if (p.month && MONTH_NAMES.includes(p.month)) {
@@ -94,7 +95,7 @@ function populateYearFilter(projects) {
   const yearSelect = document.getElementById('year-filter-select');
   if (!yearSelect) return;
 
-  const previousSelection = yearSelect.value || 'all';
+  const previousSelection = currentYearFilter || CURRENT_REALTIME_YEAR;
 
   const yearsSet = new Set();
   // Include all years from 2024 to 2075
@@ -121,6 +122,10 @@ function populateYearFilter(projects) {
 
   if (Array.from(yearSelect.options).some(opt => opt.value === previousSelection)) {
     yearSelect.value = previousSelection;
+    currentYearFilter = previousSelection;
+  } else if (Array.from(yearSelect.options).some(opt => opt.value === CURRENT_REALTIME_YEAR)) {
+    yearSelect.value = CURRENT_REALTIME_YEAR;
+    currentYearFilter = CURRENT_REALTIME_YEAR;
   } else {
     yearSelect.value = 'all';
     currentYearFilter = 'all';
@@ -748,6 +753,7 @@ async function initPlanning() {
 
   const monthSelect = document.getElementById('month-filter-select');
   if (monthSelect) {
+    monthSelect.value = CURRENT_REALTIME_MONTH;
     monthSelect.addEventListener('change', () => {
       currentMonthFilter = monthSelect.value;
       updateBifurcationCounts();
@@ -761,6 +767,7 @@ async function initPlanning() {
 
   const yearSelect = document.getElementById('year-filter-select');
   if (yearSelect) {
+    yearSelect.value = CURRENT_REALTIME_YEAR;
     yearSelect.addEventListener('change', () => {
       currentYearFilter = yearSelect.value;
       updateBifurcationCounts();

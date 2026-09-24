@@ -1131,22 +1131,25 @@ function populateSupplierDropdowns() {
   });
 }
 
+const CURRENT_REALTIME_MONTH = MONTH_NAMES[new Date().getMonth()];
+const CURRENT_REALTIME_YEAR = String(new Date().getFullYear());
+
 const tabMonthFilters = {
-  po: 'all',
-  wo: 'all',
-  igr: 'all',
-  bpr: 'all',
-  abstract: 'all',
-  low_stock: 'all'
+  po: CURRENT_REALTIME_MONTH,
+  wo: CURRENT_REALTIME_MONTH,
+  igr: CURRENT_REALTIME_MONTH,
+  bpr: CURRENT_REALTIME_MONTH,
+  abstract: CURRENT_REALTIME_MONTH,
+  low_stock: CURRENT_REALTIME_MONTH
 };
 
 const tabYearFilters = {
-  po: 'all',
-  wo: 'all',
-  igr: 'all',
-  bpr: 'all',
-  abstract: 'all',
-  low_stock: 'all'
+  po: CURRENT_REALTIME_YEAR,
+  wo: CURRENT_REALTIME_YEAR,
+  igr: CURRENT_REALTIME_YEAR,
+  bpr: CURRENT_REALTIME_YEAR,
+  abstract: CURRENT_REALTIME_YEAR,
+  low_stock: CURRENT_REALTIME_YEAR
 };
 
 function getActiveTabKey() {
@@ -1185,10 +1188,10 @@ function updateMonthFilterVisibility() {
     }
 
     if (select) {
-      select.value = tabMonthFilters[currentKey] || 'all';
+      select.value = tabMonthFilters[currentKey] || CURRENT_REALTIME_MONTH;
     }
     if (yearSelect) {
-      yearSelect.value = tabYearFilters[currentKey] || 'all';
+      yearSelect.value = tabYearFilters[currentKey] || CURRENT_REALTIME_YEAR;
     }
   }
 }

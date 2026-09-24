@@ -32,14 +32,21 @@ function syncAccountsURLState() {
   } catch (e) {}
 }
 
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+const CURRENT_REALTIME_MONTH = MONTH_NAMES[new Date().getMonth()];
+const CURRENT_REALTIME_YEAR = String(new Date().getFullYear());
+
 // Month & Year filters
 const tabMonthFilters = {
-  ledger_ap: 'all',
-  ledger_ar: 'all'
+  ledger_ap: CURRENT_REALTIME_MONTH,
+  ledger_ar: CURRENT_REALTIME_MONTH
 };
 const tabYearFilters = {
-  ledger_ap: 'all',
-  ledger_ar: 'all'
+  ledger_ap: CURRENT_REALTIME_YEAR,
+  ledger_ar: CURRENT_REALTIME_YEAR
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -127,10 +134,12 @@ function setupUI() {
   // Month filter select
   const monthFilterSelect = document.getElementById('month-filter-select');
   if (monthFilterSelect) {
+    const key = `${activeMainTab}_${activeSubTab}`;
+    monthFilterSelect.value = tabMonthFilters[key] || CURRENT_REALTIME_MONTH;
     monthFilterSelect.addEventListener('change', (e) => {
       const selectedMonth = e.target.value;
-      const key = `${activeMainTab}_${activeSubTab}`;
-      tabMonthFilters[key] = selectedMonth;
+      const k = `${activeMainTab}_${activeSubTab}`;
+      tabMonthFilters[k] = selectedMonth;
       showToast(`Filtered by ${selectedMonth === 'all' ? 'All Months' : selectedMonth}`, 'info');
     });
   }
@@ -138,10 +147,12 @@ function setupUI() {
   // Year filter select
   const yearFilterSelect = document.getElementById('year-filter-select');
   if (yearFilterSelect) {
+    const key = `${activeMainTab}_${activeSubTab}`;
+    yearFilterSelect.value = tabYearFilters[key] || CURRENT_REALTIME_YEAR;
     yearFilterSelect.addEventListener('change', (e) => {
       const selectedYear = e.target.value;
-      const key = `${activeMainTab}_${activeSubTab}`;
-      tabYearFilters[key] = selectedYear;
+      const k = `${activeMainTab}_${activeSubTab}`;
+      tabYearFilters[k] = selectedYear;
       showToast(`Filtered by year ${selectedYear === 'all' ? 'All Years' : selectedYear}`, 'info');
     });
   }
@@ -183,11 +194,11 @@ function switchMainTab(tab) {
   const key = `${activeMainTab}_${activeSubTab}`;
   const monthFilterSelect = document.getElementById('month-filter-select');
   if (monthFilterSelect) {
-    monthFilterSelect.value = tabMonthFilters[key] || 'all';
+    monthFilterSelect.value = tabMonthFilters[key] || CURRENT_REALTIME_MONTH;
   }
   const yearFilterSelect = document.getElementById('year-filter-select');
   if (yearFilterSelect) {
-    yearFilterSelect.value = tabYearFilters[key] || 'all';
+    yearFilterSelect.value = tabYearFilters[key] || CURRENT_REALTIME_YEAR;
   }
 
   syncAccountsURLState();
@@ -212,11 +223,11 @@ function switchSubTab(subtab) {
   const key = `${activeMainTab}_${activeSubTab}`;
   const monthFilterSelect = document.getElementById('month-filter-select');
   if (monthFilterSelect) {
-    monthFilterSelect.value = tabMonthFilters[key] || 'all';
+    monthFilterSelect.value = tabMonthFilters[key] || CURRENT_REALTIME_MONTH;
   }
   const yearFilterSelect = document.getElementById('year-filter-select');
   if (yearFilterSelect) {
-    yearFilterSelect.value = tabYearFilters[key] || 'all';
+    yearFilterSelect.value = tabYearFilters[key] || CURRENT_REALTIME_YEAR;
   }
 
   syncAccountsURLState();

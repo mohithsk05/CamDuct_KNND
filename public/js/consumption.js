@@ -3,15 +3,17 @@
  * Uniform with accounts.js / planning.js / purchase.js pattern
  */
 
-let currentUser = null;
-let currentBranch = 'maalur';
-let activeMonthFilter = 'all';
-let activeYearFilter = 'all';
-
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'
 ];
+const CURRENT_REALTIME_MONTH = MONTH_NAMES[new Date().getMonth()];
+const CURRENT_REALTIME_YEAR = String(new Date().getFullYear());
+
+let currentUser = null;
+let currentBranch = 'maalur';
+let activeMonthFilter = CURRENT_REALTIME_MONTH;
+let activeYearFilter = CURRENT_REALTIME_YEAR;
 
 function getConsumptionEntryMonth(e) {
   if (e.month && MONTH_NAMES.includes(e.month)) return e.month;
@@ -201,6 +203,7 @@ function setupUI() {
   // Month filter select
   const monthFilterSelect = document.getElementById('month-filter-select');
   if (monthFilterSelect) {
+    monthFilterSelect.value = CURRENT_REALTIME_MONTH;
     monthFilterSelect.addEventListener('change', (e) => {
       activeMonthFilter = e.target.value;
       renderConsumptionTable();
@@ -210,6 +213,7 @@ function setupUI() {
   // Year filter select
   const yearFilterSelect = document.getElementById('year-filter-select');
   if (yearFilterSelect) {
+    yearFilterSelect.value = CURRENT_REALTIME_YEAR;
     yearFilterSelect.addEventListener('change', (e) => {
       activeYearFilter = e.target.value;
       renderConsumptionTable();

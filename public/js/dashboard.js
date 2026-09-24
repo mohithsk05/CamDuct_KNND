@@ -17,11 +17,22 @@ const DEPT_LABELS = {
 // Departments that can be power-granted
 const GRANTABLE_DEPTS = ['planning', 'purchase', 'consumption', 'accounts', 'dispatch', 'balance', 'scrap'];
 
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+const CURRENT_REALTIME_MONTH = MONTH_NAMES[new Date().getMonth()];
+const CURRENT_REALTIME_YEAR = String(new Date().getFullYear());
+
 let currentBranch = null;
 let activePanelDept = null;
 let currentRole = null;
 let powerModalTargetDept = null;
 let existingGrants = [];
+let overviewActiveMonth = CURRENT_REALTIME_MONTH;
+let overviewActiveYear = CURRENT_REALTIME_YEAR;
+let activeOverviewDept = 'planning';
+let reloadActiveOverviewTab = null;
 
 async function initDashboard(role) {
   currentRole = role;
@@ -376,9 +387,48 @@ function openDeptPanel(dept, role, user) {
   const backBtn = document.getElementById('back-btn');
   if (backBtn) backBtn.classList.remove('hidden');
 
-  if (dept === 'dispatch') {
+  if (dept === 'dispatch' || dept === 'overview') {
     if (monthFilterContainer) monthFilterContainer.style.display = 'flex';
     if (yearFilterContainer) yearFilterContainer.style.display = 'flex';
+
+    const topMonthSelect = document.getElementById('panel-month-filter-select');
+    const topYearSelect = document.getElementById('panel-year-filter-select');
+
+    if (dept === 'overview') {
+      if (topMonthSelect) {
+        topMonthSelect.value = overviewActiveMonth;
+        topMonthSelect.onchange = () => {
+          overviewActiveMonth = topMonthSelect.value;
+          if (activePanelDept === 'overview' && typeof reloadActiveOverviewTab === 'function') {
+            reloadActiveOverviewTab();
+          }
+        };
+      }
+      if (topYearSelect) {
+        topYearSelect.value = overviewActiveYear;
+        topYearSelect.onchange = () => {
+          overviewActiveYear = topYearSelect.value;
+          if (activePanelDept === 'overview' && typeof reloadActiveOverviewTab === 'function') {
+            reloadActiveOverviewTab();
+          }
+        };
+      }
+    } else if (dept === 'dispatch') {
+      if (topMonthSelect) {
+        topMonthSelect.value = activeDispatchMonth;
+        topMonthSelect.onchange = () => {
+          activeDispatchMonth = topMonthSelect.value;
+          renderDispatchPanel(contentEl, role, user);
+        };
+      }
+      if (topYearSelect) {
+        topYearSelect.value = activeDispatchYear;
+        topYearSelect.onchange = () => {
+          activeDispatchYear = topYearSelect.value;
+          renderDispatchPanel(contentEl, role, user);
+        };
+      }
+    }
   } else {
     if (monthFilterContainer) monthFilterContainer.style.display = 'none';
     if (yearFilterContainer) yearFilterContainer.style.display = 'none';
@@ -723,6 +773,21 @@ async function renderOverviewPanel(container, role, user) {
     // Department User View: Only show overview related strictly to THEIR specific department
     const targetDept = (userRoleDept === 'security') ? 'dispatch' : userRoleDept;
     const deptInfo = DEPT_LABELS[targetDept] || { label: capitalize(targetDept), icon: '📊' };
+    activeOverviewDept = targetDept;
+
+    const topMonthCont = document.getElementById('panel-month-filter-container');
+    const topYearCont = document.getElementById('panel-year-filter-container');
+    if (targetDept === 'balance' || targetDept === 'scrap') {
+      if (topMonthCont) topMonthCont.style.display = 'none';
+      if (topYearCont) topYearCont.style.display = 'none';
+    } else {
+      if (topMonthCont) topMonthCont.style.display = 'flex';
+      if (topYearCont) topYearCont.style.display = 'flex';
+      const mSel = document.getElementById('panel-month-filter-select');
+      const ySel = document.getElementById('panel-year-filter-select');
+      if (mSel) mSel.value = overviewActiveMonth;
+      if (ySel) ySel.value = overviewActiveYear;
+    }
 
     container.innerHTML = `
       <div style="margin-bottom:20px;">
@@ -733,15 +798,19 @@ async function renderOverviewPanel(container, role, user) {
     `;
 
     const contentDiv = document.getElementById('overview-dept-content');
-    if (targetDept === 'planning') {
-      await renderPlanningOverview(contentDiv, overviewBranch);
-    } else if (targetDept === 'purchase') {
-      await renderPurchaseOverview(contentDiv, overviewBranch);
-    } else if (targetDept === 'consumption') {
-      await renderConsumptionOverview(contentDiv, overviewBranch);
-    } else {
-      renderGenericDeptOverview(contentDiv, targetDept, overviewBranch);
-    }
+    reloadActiveOverviewTab = async () => {
+      if (!contentDiv) return;
+      if (targetDept === 'planning') {
+        await renderPlanningOverview(contentDiv, overviewBranch);
+      } else if (targetDept === 'purchase') {
+        await renderPurchaseOverview(contentDiv, overviewBranch);
+      } else if (targetDept === 'consumption') {
+        await renderConsumptionOverview(contentDiv, overviewBranch);
+      } else {
+        renderGenericDeptOverview(contentDiv, targetDept, overviewBranch);
+      }
+    };
+    await reloadActiveOverviewTab();
     return;
   }
 
@@ -787,8 +856,24 @@ async function renderOverviewPanel(container, role, user) {
   };
 
   const loadDeptOverview = async (dept) => {
+    activeOverviewDept = dept;
     updateTabStyles(dept);
     if (!contentDiv) return;
+
+    // Show or hide top month/year filters based on tab (exclude Balance and Scrap)
+    const topMonthCont = document.getElementById('panel-month-filter-container');
+    const topYearCont = document.getElementById('panel-year-filter-container');
+    if (dept === 'balance' || dept === 'scrap') {
+      if (topMonthCont) topMonthCont.style.display = 'none';
+      if (topYearCont) topYearCont.style.display = 'none';
+    } else {
+      if (topMonthCont) topMonthCont.style.display = 'flex';
+      if (topYearCont) topYearCont.style.display = 'flex';
+      const mSel = document.getElementById('panel-month-filter-select');
+      const ySel = document.getElementById('panel-year-filter-select');
+      if (mSel) mSel.value = overviewActiveMonth;
+      if (ySel) ySel.value = overviewActiveYear;
+    }
 
     contentDiv.innerHTML = `<div style="text-align:center; padding:32px;"><span class="spinner"></span></div>`;
 
@@ -803,6 +888,10 @@ async function renderOverviewPanel(container, role, user) {
     }
   };
 
+  reloadActiveOverviewTab = () => {
+    loadDeptOverview(activeOverviewDept);
+  };
+
   tabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       loadDeptOverview(btn.dataset.overviewDept);
@@ -810,7 +899,7 @@ async function renderOverviewPanel(container, role, user) {
   });
 
   // Default initial view: Planning Department Overview
-  await loadDeptOverview('planning');
+  await loadDeptOverview(activeOverviewDept || 'planning');
 }
 
 async function downloadAllPlanningDataExcel(overviewBranch, fromDate = '', toDate = '', monthFilter = 'all', yearFilter = 'all') {
@@ -1489,8 +1578,8 @@ async function downloadAllPlanningDataExcel(overviewBranch, fromDate = '', toDat
 }
 
 async function renderPlanningOverview(container, overviewBranch) {
-  let activeMonth = 'all';
-  let activeYear = 'all';
+  let activeMonth = overviewActiveMonth || CURRENT_REALTIME_MONTH;
+  let activeYear = overviewActiveYear || CURRENT_REALTIME_YEAR;
   let activeFrom = '';
   let activeTo = '';
 
@@ -1831,12 +1920,23 @@ async function renderPlanningOverview(container, overviewBranch) {
     }
   }
 
-  document.getElementById('planning-overview-month')?.addEventListener('change', (e) => {
+  const mSelect = document.getElementById('planning-overview-month');
+  const ySelect = document.getElementById('planning-overview-year');
+  if (mSelect) mSelect.value = activeMonth;
+  if (ySelect) ySelect.value = activeYear;
+
+  mSelect?.addEventListener('change', (e) => {
     activeMonth = e.target.value;
+    overviewActiveMonth = activeMonth;
+    const topMonth = document.getElementById('panel-month-filter-select');
+    if (topMonth) topMonth.value = activeMonth;
     loadAndDisplayPlanning();
   });
-  document.getElementById('planning-overview-year')?.addEventListener('change', (e) => {
+  ySelect?.addEventListener('change', (e) => {
     activeYear = e.target.value;
+    overviewActiveYear = activeYear;
+    const topYear = document.getElementById('panel-year-filter-select');
+    if (topYear) topYear.value = activeYear;
     loadAndDisplayPlanning();
   });
   document.getElementById('planning-export-from')?.addEventListener('change', (e) => {
@@ -1853,19 +1953,25 @@ async function renderPlanningOverview(container, overviewBranch) {
   });
 
   document.getElementById('planning-export-reset-btn')?.addEventListener('click', () => {
-    activeMonth = 'all';
-    activeYear = 'all';
+    activeMonth = CURRENT_REALTIME_MONTH;
+    activeYear = CURRENT_REALTIME_YEAR;
+    overviewActiveMonth = activeMonth;
+    overviewActiveYear = activeYear;
     activeFrom = '';
     activeTo = '';
-    const mSelect = document.getElementById('planning-overview-month');
-    const ySelect = document.getElementById('planning-overview-year');
+    const mSel = document.getElementById('planning-overview-month');
+    const ySel = document.getElementById('planning-overview-year');
+    const topMonth = document.getElementById('panel-month-filter-select');
+    const topYear = document.getElementById('panel-year-filter-select');
     const fromInput = document.getElementById('planning-export-from');
     const toInput = document.getElementById('planning-export-to');
-    if (mSelect) mSelect.value = 'all';
-    if (ySelect) ySelect.value = 'all';
+    if (mSel) mSel.value = activeMonth;
+    if (ySel) ySel.value = activeYear;
+    if (topMonth) topMonth.value = activeMonth;
+    if (topYear) topYear.value = activeYear;
     if (fromInput) fromInput.value = '';
     if (toInput) toInput.value = '';
-    showToast('Filters reset to All-Time', 'info');
+    showToast(`Filters reset to current month (${activeMonth} ${activeYear})`, 'info');
     loadAndDisplayPlanning();
   });
 
@@ -2708,8 +2814,8 @@ async function downloadAllPurchaseDataExcel(overviewBranch, fromDate = '', toDat
 }
 
 async function renderPurchaseOverview(container, overviewBranch) {
-  let activeMonth = 'all';
-  let activeYear = 'all';
+  let activeMonth = overviewActiveMonth || CURRENT_REALTIME_MONTH;
+  let activeYear = overviewActiveYear || CURRENT_REALTIME_YEAR;
   let activeFrom = '';
   let activeTo = '';
 
@@ -3118,12 +3224,23 @@ async function renderPurchaseOverview(container, overviewBranch) {
     }
   }
 
-  document.getElementById('purchase-overview-month')?.addEventListener('change', (e) => {
+  const mSelect = document.getElementById('purchase-overview-month');
+  const ySelect = document.getElementById('purchase-overview-year');
+  if (mSelect) mSelect.value = activeMonth;
+  if (ySelect) ySelect.value = activeYear;
+
+  mSelect?.addEventListener('change', (e) => {
     activeMonth = e.target.value;
+    overviewActiveMonth = activeMonth;
+    const topMonth = document.getElementById('panel-month-filter-select');
+    if (topMonth) topMonth.value = activeMonth;
     loadAndDisplayPurchase();
   });
-  document.getElementById('purchase-overview-year')?.addEventListener('change', (e) => {
+  ySelect?.addEventListener('change', (e) => {
     activeYear = e.target.value;
+    overviewActiveYear = activeYear;
+    const topYear = document.getElementById('panel-year-filter-select');
+    if (topYear) topYear.value = activeYear;
     loadAndDisplayPurchase();
   });
   document.getElementById('purchase-export-from')?.addEventListener('change', (e) => {
@@ -3140,19 +3257,25 @@ async function renderPurchaseOverview(container, overviewBranch) {
   });
 
   document.getElementById('purchase-export-reset-btn')?.addEventListener('click', () => {
-    activeMonth = 'all';
-    activeYear = 'all';
+    activeMonth = CURRENT_REALTIME_MONTH;
+    activeYear = CURRENT_REALTIME_YEAR;
+    overviewActiveMonth = activeMonth;
+    overviewActiveYear = activeYear;
     activeFrom = '';
     activeTo = '';
-    const mSelect = document.getElementById('purchase-overview-month');
-    const ySelect = document.getElementById('purchase-overview-year');
+    const mSel = document.getElementById('purchase-overview-month');
+    const ySel = document.getElementById('purchase-overview-year');
+    const topMonth = document.getElementById('panel-month-filter-select');
+    const topYear = document.getElementById('panel-year-filter-select');
     const fromInput = document.getElementById('purchase-export-from');
     const toInput = document.getElementById('purchase-export-to');
-    if (mSelect) mSelect.value = 'all';
-    if (ySelect) ySelect.value = 'all';
+    if (mSel) mSel.value = activeMonth;
+    if (ySel) ySel.value = activeYear;
+    if (topMonth) topMonth.value = activeMonth;
+    if (topYear) topYear.value = activeYear;
     if (fromInput) fromInput.value = '';
     if (toInput) toInput.value = '';
-    showToast('Filters reset to All-Time', 'info');
+    showToast(`Filters reset to current month (${activeMonth} ${activeYear})`, 'info');
     loadAndDisplayPurchase();
   });
 
@@ -3898,8 +4021,8 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
 }
 
 async function renderConsumptionOverview(container, overviewBranch) {
-  let activeMonth = 'all';
-  let activeYear = 'all';
+  let activeMonth = overviewActiveMonth || CURRENT_REALTIME_MONTH;
+  let activeYear = overviewActiveYear || CURRENT_REALTIME_YEAR;
   let activeFrom = '';
   let activeTo = '';
 
@@ -4030,30 +4153,47 @@ async function renderConsumptionOverview(container, overviewBranch) {
     resetBtnEl.onclick = (e) => {
       e.preventDefault();
       e.stopPropagation();
-      activeMonth = 'all';
-      activeYear = 'all';
+      activeMonth = CURRENT_REALTIME_MONTH;
+      activeYear = CURRENT_REALTIME_YEAR;
+      overviewActiveMonth = activeMonth;
+      overviewActiveYear = activeYear;
       activeFrom = '';
       activeTo = '';
-      const mSelect = document.getElementById('consumption-overview-month');
-      const ySelect = document.getElementById('consumption-overview-year');
+      const mSel = document.getElementById('consumption-overview-month');
+      const ySel = document.getElementById('consumption-overview-year');
+      const topMonth = document.getElementById('panel-month-filter-select');
+      const topYear = document.getElementById('panel-year-filter-select');
       const fromInput = document.getElementById('consumption-export-from');
       const toInput = document.getElementById('consumption-export-to');
-      if (mSelect) mSelect.value = 'all';
-      if (ySelect) ySelect.value = 'all';
+      if (mSel) mSel.value = activeMonth;
+      if (ySel) ySel.value = activeYear;
+      if (topMonth) topMonth.value = activeMonth;
+      if (topYear) topYear.value = activeYear;
       if (fromInput) fromInput.value = '';
       if (toInput) toInput.value = '';
-      showToast('Filters reset to All-Time', 'info');
+      showToast(`Filters reset to current month (${activeMonth} ${activeYear})`, 'info');
       loadAndDisplayData();
     };
   }
 
-  // Attach Live Date & Month/Year Filter change listeners
-  document.getElementById('consumption-overview-month')?.addEventListener('change', (e) => {
+  // Set initial dropdown values and attach Live Date & Month/Year Filter change listeners
+  const consMonthSelect = document.getElementById('consumption-overview-month');
+  const consYearSelect = document.getElementById('consumption-overview-year');
+  if (consMonthSelect) consMonthSelect.value = activeMonth;
+  if (consYearSelect) consYearSelect.value = activeYear;
+
+  consMonthSelect?.addEventListener('change', (e) => {
     activeMonth = e.target.value;
+    overviewActiveMonth = activeMonth;
+    const topMonth = document.getElementById('panel-month-filter-select');
+    if (topMonth) topMonth.value = activeMonth;
     loadAndDisplayData();
   });
-  document.getElementById('consumption-overview-year')?.addEventListener('change', (e) => {
+  consYearSelect?.addEventListener('change', (e) => {
     activeYear = e.target.value;
+    overviewActiveYear = activeYear;
+    const topYear = document.getElementById('panel-year-filter-select');
+    if (topYear) topYear.value = activeYear;
     loadAndDisplayData();
   });
   document.getElementById('consumption-export-from')?.addEventListener('change', (e) => {
@@ -4553,17 +4693,20 @@ async function renderConsumptionOverview(container, overviewBranch) {
 
 function renderGenericDeptOverview(container, dept, overviewBranch) {
   const deptInfo = DEPT_LABELS[dept] || { label: capitalize(dept), icon: '📁', desc: 'Department module' };
+  const filterDesc = (overviewActiveMonth !== 'all' || overviewActiveYear !== 'all')
+    ? `Filtered for <strong>${overviewActiveMonth !== 'all' ? overviewActiveMonth : 'All Months'} ${overviewActiveYear !== 'all' ? overviewActiveYear : 'All Years'}</strong>`
+    : 'Viewing All Records';
 
   container.innerHTML = `
     <div class="card" style="margin-bottom:24px; padding:28px; text-align:center;">
       <div style="font-size:2.5rem; margin-bottom:12px;">${deptInfo.icon}</div>
       <h3 style="margin-bottom:6px; color:var(--text-primary);">${deptInfo.label} Department Overview</h3>
-      <p style="font-size:0.85rem; color:var(--text-muted);">${deptInfo.desc} for <strong>${capitalize(overviewBranch)} Branch</strong></p>
+      <p style="font-size:0.85rem; color:var(--text-muted);">${deptInfo.desc} for <strong>${capitalize(overviewBranch)} Branch</strong> • ${filterDesc}</p>
       
       <div class="overview-stats" style="margin-top:24px; display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:16px;">
         <div class="stat-card"><div class="stat-card-label">MODULE STATUS</div><div class="stat-card-value" style="font-size:1rem; color:var(--success);">Active</div></div>
         <div class="stat-card"><div class="stat-card-label">ACTIVE BRANCH</div><div class="stat-card-value" style="font-size:1rem;">${capitalize(overviewBranch)}</div></div>
-        <div class="stat-card"><div class="stat-card-label">RECORDS COUNT</div><div class="stat-card-value" style="font-size:1.2rem;">0</div></div>
+        <div class="stat-card"><div class="stat-card-label">ACTIVE PERIOD</div><div class="stat-card-value" style="font-size:1.1rem; color:var(--primary);">${overviewActiveMonth !== 'all' ? overviewActiveMonth : 'All'} ${overviewActiveYear !== 'all' ? overviewActiveYear : ''}</div></div>
       </div>
     </div>
   `;
@@ -4571,8 +4714,8 @@ function renderGenericDeptOverview(container, dept, overviewBranch) {
 
 
 // ─── Dispatch Panel ──────────────────────────────────────────────────────────
-let activeDispatchMonth = 'all';
-let activeDispatchYear = 'all';
+let activeDispatchMonth = CURRENT_REALTIME_MONTH;
+let activeDispatchYear = CURRENT_REALTIME_YEAR;
 
 async function renderDispatchPanel(container, role, user) {
   const scopedBranch = (currentBranch || (user && user.branch) || 'maalur').toLowerCase();
