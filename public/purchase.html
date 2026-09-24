@@ -423,22 +423,159 @@
     <!-- 2. WO Tab Content -->
     <div class="purchase-content-panel hidden" id="panel-wo">
       <div class="purchase-card">
-        <div class="purchase-card-header">
-          <div class="purchase-card-title">
+        <div class="purchase-card-header"
+          style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+          <div class="purchase-card-title" style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
             <div class="purchase-card-icon">🛠️</div>
             <div>
               <h3>Work Order(WO) Workspace</h3>
-              <p>Work Order issuing and vendor assignments</p>
+              <p>Track work orders, contractors, vendor assignments and site installation works</p>
+            </div>
+            <!-- WO Status Filter Group -->
+            <div id="wo-status-filter-group"
+              style="display:inline-flex; align-items:center; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; margin-left:12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+              <button class="wo-status-btn active" data-status="all"
+                style="padding:7px 16px; border:none; background:#4f46e5; color:#fff; font-weight:600; font-size:0.82rem; cursor:pointer; outline:none; transition:all 0.2s; letter-spacing:0.02em;">All</button>
+              <button class="wo-status-btn" data-status="approved"
+                style="padding:7px 16px; border:none; border-left:1px solid #e2e8f0; background:transparent; color:#475569; font-weight:600; font-size:0.82rem; cursor:pointer; outline:none; transition:all 0.2s; letter-spacing:0.02em;">Approved</button>
+              <button class="wo-status-btn" data-status="rejected"
+                style="padding:7px 16px; border:none; border-left:1px solid #e2e8f0; background:transparent; color:#475569; font-weight:600; font-size:0.82rem; cursor:pointer; outline:none; transition:all 0.2s; letter-spacing:0.02em;">Rejected</button>
             </div>
           </div>
-          <span class="purchase-tag-pill">WO Module</span>
+
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm hidden" id="open-add-wo-btn">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              New WO Entry
+            </button>
+            <div id="wo-pagination-top" style="display:inline-flex; align-items:center;"></div>
+          </div>
         </div>
-        <div class="purchase-placeholder-box">
-          <div class="purchase-placeholder-icon">⚙️</div>
-          <h4>WO Tab Initialized</h4>
-          <p>This tab is created and ready. Further functional workflows for Work Orders will be integrated in the next
-            stage.</p>
+
+        <!-- WO Toolbar: Terms Filter & Calendar / Vendor Download Controls -->
+        <div
+          style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:12px; margin-bottom:16px;">
+          <!-- Left-aligned Terms Filter Dropdown for WO -->
+          <div
+            style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border); border-radius:8px; padding:6px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+            <label for="wo-export-terms-select"
+              style="font-weight:700; font-size:0.85rem; color:var(--text-primary); margin:0;">⏳ Terms:</label>
+            <select id="wo-export-terms-select" title="Filter by Payment Terms"
+              style="font-size:0.85rem; font-weight:600; padding:4px 8px; border-radius:6px; border:1px solid var(--border); background:#fff; cursor:pointer;">
+              <option value="all">All Terms</option>
+              <option value="15- 30 days">15- 30 days</option>
+              <option value="30 days">30 days</option>
+              <option value="30-45 days">30-45 days</option>
+              <option value="45 days">45 days</option>
+              <option value="60 days">60 days</option>
+              <option value="75-90 days">75-90 days</option>
+              <option value="90 days">90 days</option>
+              <option value="90-105 days">90-105 days</option>
+              <option value="120 days">120 days</option>
+            </select>
+          </div>
+
+          <!-- Right-aligned Calendar & Vendor Excel Download Group for WO -->
+          <div class="inventory-subtabs-download-group" id="wo-download-group" style="margin:0;">
+            <div class="export-date-field">
+              <label for="wo-export-from-date">📅 From:</label>
+              <input type="date" id="wo-export-from-date" title="Select From Date">
+            </div>
+            <div class="export-date-field">
+              <label for="wo-export-to-date">To:</label>
+              <input type="date" id="wo-export-to-date" title="Select To Date">
+            </div>
+            <div class="export-date-field">
+              <label for="wo-export-vendor-select">🏢 Contractor/Vendor:</label>
+              <select id="wo-export-vendor-select" title="Filter by Contractor"
+                style="font-size:0.8rem; font-weight:600; padding:3px 8px; border-radius:6px; border:1px solid var(--border); background:#fff; max-width:180px;">
+                <option value="all">All Contractors</option>
+              </select>
+            </div>
+            <button class="btn-export-excel" id="wo-export-excel-btn" type="button"
+              title="Download WO Excel (.xlsx) data">
+              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Download Excel (.xlsx)</span>
+            </button>
+          </div>
         </div>
+
+        <!-- WO Summary Stat Cards -->
+        <div class="supplier-stats-row"
+          style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:20px;">
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total WO
+              Entries</div>
+            <div id="wo-stat-count" style="font-size:1.1rem; font-weight:700; color:var(--accent); margin-top:2px;">0
+            </div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total
+              Basic Value</div>
+            <div id="wo-stat-basic-val"
+              style="font-size:1.1rem; font-weight:700; color:var(--text-primary); margin-top:2px;">₹0.00</div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Total
+              GST Taxes</div>
+            <div id="wo-stat-gst-val"
+              style="font-size:1.1rem; font-weight:700; color:var(--text-primary); margin-top:2px;">₹0.00</div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+            <div style="font-size:0.75rem; color:var(--text-muted); font-weight:700; text-transform:uppercase;">Grand
+              Total Amount</div>
+            <div id="wo-stat-total-val"
+              style="font-size:1.1rem; font-weight:700; color:var(--text-primary); margin-top:2px;">₹0.00</div>
+          </div>
+        </div>
+
+        <!-- WO Table -->
+        <div class="table-responsive">
+          <table class="inventory-table">
+            <thead>
+              <tr>
+                <th>SI NO</th>
+                <th>MONTH</th>
+                <th>DATE</th>
+                <th>WO NO</th>
+                <th>WO DATE</th>
+                <th>PAYMENT TERMS</th>
+                <th>CONTRACTOR / VENDOR</th>
+                <th>KIND ATTN</th>
+                <th>PROJECT</th>
+                <th>DESCRIPTION</th>
+                <th>HSN</th>
+                <th>UNIT</th>
+                <th>QTY</th>
+                <th>RATE</th>
+                <th>BASIC</th>
+                <th>CGST</th>
+                <th>SGST</th>
+                <th>IGST</th>
+                <th>ROUND OFF</th>
+                <th>TOTAL</th>
+                <th class="sticky-col-right sticky-col-right-2"
+                  style="width:165px; min-width:165px; text-align:center;">ASSET</th>
+                <th class="sticky-col-right sticky-col-right-1"
+                  style="width:140px; min-width:140px; text-align:center;">MODERATION</th>
+              </tr>
+            </thead>
+            <tbody id="wo-tbody">
+              <tr>
+                <td colspan="22" style="text-align:center; padding:24px; color:var(--text-muted);">
+                  <span class="spinner"></span> Loading Work Order records...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="wo-pagination-bottom" style="display:flex; justify-content:flex-end; padding:12px 16px;"></div>
+
       </div>
     </div>
 
@@ -1569,6 +1706,270 @@
       <div class="modal-footer">
         <button class="btn btn-outline" id="cancel-add-po-modal">Cancel</button>
         <button class="btn btn-primary" id="save-po-btn">Save PO Entry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── MODAL: Add / Edit WO Entry (Work Order) ───────────────────────── -->
+  <div class="modal-backdrop hidden" id="modal-add-wo">
+    <div class="modal" style="max-width:920px;">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.3rem;">🛠️</span>
+          <h3 style="margin:0;" id="wo-modal-title">New WO Entry</h3>
+        </div>
+        <button class="modal-close" id="close-add-wo-modal">✕</button>
+      </div>
+      <div class="modal-body" style="max-height:78vh; overflow-y:auto; padding: 18px 24px;">
+        <p style="font-size:0.83rem; color:var(--text-muted); margin-bottom:16px;">
+          Official Work Order Format — Enter complete contractor and site execution details below. Generated PDF documents will follow the official 2-page Work Order layout.
+        </p>
+
+        <!-- Section 1: Basic WO Meta -->
+        <div
+          style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+          <div
+            style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">
+            📌 1. Basic Work Order Information</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1.2fr 1fr 1.2fr; gap:12px;">
+            <div class="form-group">
+              <label class="form-label">SL NO</label>
+              <input class="form-input" type="text" id="wo-sl-no-preview" readonly value="#Auto"
+                style="font-weight:700;">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Date *</label>
+              <input class="form-input" type="date" id="wo-date">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Month</label>
+              <input class="form-input" type="text" id="wo-month-preview" readonly placeholder="Auto Month"
+                style="font-weight:700;">
+            </div>
+            <div class="form-group">
+              <label class="form-label">WO NO *</label>
+              <input class="form-input" type="text" id="wo-no" placeholder="e.g. WO-0024/2026-27-">
+            </div>
+            <div class="form-group">
+              <label class="form-label">WO Date *</label>
+              <input class="form-input" type="date" id="wo-date-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Project Name</label>
+              <input class="form-input" type="text" id="wo-project-name" placeholder="e.g. ZENTECH BUSINESS PARK">
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Order To (Contractor / Vendor Details) -->
+        <div
+          style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+          <div
+            style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:10px;">
+            🏢 2. Order To (Contractor / Vendor Information)</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:10px;">
+            <div class="form-group">
+              <label class="form-label">Contractor / Vendor Name *</label>
+              <div class="searchable-input-wrapper" style="position:relative; width:100%;">
+                <span class="search-input-icon" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
+                <input class="form-input custom-search-input-field" type="text" id="wo-vendor-select"
+                  placeholder="Search or enter Contractor / Vendor..." style="font-weight:600; padding-left:32px; padding-right:26px;" autocomplete="off">
+                <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.7rem; pointer-events:none;">▼</span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Kind Attn</label>
+              <input class="form-input" type="text" id="wo-kind-attn" placeholder="e.g. Mr. Sabu">
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1.5fr 1.5fr; gap:12px;">
+            <div class="form-group">
+              <label class="form-label">Contractor / Vendor Address</label>
+              <input class="form-input" type="text" id="wo-vendor-address"
+                placeholder="e.g. No.1680, Ground Floor, Patel Layout opp canara Bank, Begur Road, Bangalore, 560068">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Payment Terms *</label>
+              <div style="display: flex; gap: 6px;">
+                <select class="form-select" id="wo-payment-terms-days"
+                  style="flex: 0 0 145px; min-width: 135px; font-weight: 600; padding: 6px 20px 6px 8px; font-size: 0.82rem;">
+                  <option value="">Select Days...</option>
+                  <option value="15- 30 days" selected>15- 30 days</option>
+                  <option value="30 days">30 days</option>
+                  <option value="30-45 days">30-45 days</option>
+                  <option value="45 days">45 days</option>
+                  <option value="60 days">60 days</option>
+                  <option value="75-90 days">75-90 days</option>
+                  <option value="90 days">90 days</option>
+                  <option value="90-105 days">90-105 days</option>
+                  <option value="120 days">120 days</option>
+                </select>
+                <input class="form-input" type="text" id="wo-payment-terms-text"
+                  value="from the date invoice submission"
+                  placeholder="e.g. from the date invoice submission" style="flex: 1; min-width: 0; font-size: 0.82rem;">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: Billing & Order Details -->
+        <div
+          style="background:#f8fafc; border:1px solid #e2e8f0; padding:14px 16px; border-radius:8px; margin-bottom:16px;">
+          <div
+            style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:12px;">
+            📍 3. Billing & Order Details</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <!-- Billing Column -->
+            <div
+              style="background:#ffffff; border:1px solid #cbd5e1; padding:12px 14px; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
+              <div
+                style="font-size:0.75rem; font-weight:700; color:#334155; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+                <span>🏢</span> BILLING DETAILS
+              </div>
+              <div class="form-group" style="margin-bottom:10px;">
+                <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Billing Address</label>
+                <textarea class="form-input" id="wo-billing-address" rows="3"
+                  style="font-size:0.83rem; line-height:1.45; resize:vertical; min-height:74px;">Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR, Karnataka, 563130, India</textarea>
+              </div>
+              <div style="display:grid; grid-template-columns:1.2fr 1fr; gap:10px;">
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Name</label>
+                  <input class="form-input" type="text" id="wo-billing-name" value="Deepak KV"
+                    style="font-size:0.82rem;">
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Mobile</label>
+                  <input class="form-input" type="text" id="wo-billing-mobile" value="9845013267"
+                    style="font-size:0.82rem;">
+                </div>
+              </div>
+            </div>
+            <!-- Order Details Column -->
+            <div
+              style="background:#ffffff; border:1px solid #cbd5e1; padding:12px 14px; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,0.02);">
+              <div
+                style="font-size:0.75rem; font-weight:700; color:#334155; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
+                <span>📋</span> ORDER DETAILS (SITE)
+              </div>
+              <div class="form-group" style="margin-bottom:10px;">
+                <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Site Address</label>
+                <textarea class="form-input" id="wo-site-address" rows="3"
+                  style="font-size:0.83rem; line-height:1.45; resize:vertical; min-height:74px;">factory Plot no 94, KIADB Industrial Area, Malur 3rd Phase, Sy No 72, Nosigere Village, Kasaba Hobli, MALUR, Karnataka, 563130, India</textarea>
+              </div>
+              <div style="display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:10px;">
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Contact Name</label>
+                  <input class="form-input" type="text" id="wo-delivery-name" value="NAVEEN KUMAR S"
+                    style="font-size:0.82rem;">
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Mobile</label>
+                  <input class="form-input" type="text" id="wo-delivery-mobile" value="9845595113"
+                    style="font-size:0.82rem;">
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#475569;">Work Date</label>
+                  <input class="form-input" type="date" id="wo-delivery-date" style="font-size:0.82rem;">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: Item Details -->
+        <div
+          style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px; margin-bottom:16px;">
+          <div style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:12px;">
+            📦 4. Work Order Item Details & Specifications
+          </div>
+          <div id="wo-items-container" style="display:flex; flex-direction:column; gap:12px;"></div>
+          <div style="margin-top:12px; display:flex; justify-content:flex-start;">
+            <button type="button" class="btn btn-outline btn-sm" id="wo-add-item-btn"
+              style="font-weight:700; color:var(--accent); border-color:var(--accent); padding:6px 16px; font-size:0.84rem; display:inline-flex; align-items:center; gap:6px; cursor:pointer; background:#ffffff; border-radius:6px; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
+              ➕ Add Item
+            </button>
+          </div>
+        </div>
+
+        <!-- Section 5: Taxes, Charges & Total -->
+        <div
+          style="background:#f8fafc; border:1px solid #e2e8f0; padding:14px 16px; border-radius:8px; margin-bottom:16px;">
+          <div
+            style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:12px;">
+            💰 5. Tax & Total Invoicing Breakdown</div>
+
+          <!-- Row 1: Inputs (Tax %, Round Off) -->
+          <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:12px; margin-bottom:12px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-weight:700; color:#334155;">TAX PERCENTAGE (GST %) *</label>
+              <select class="form-select wo-calc-trigger" id="wo-tax-rate" style="font-weight:600;">
+                <option value="18_intra" selected>18% GST (9% CGST + 9% SGST)</option>
+                <option value="18_inter">18% IGST (Integrated Tax)</option>
+                <option value="9_intra">9% GST (4.5% CGST + 4.5% SGST)</option>
+                <option value="9_inter">9% IGST (Integrated Tax)</option>
+                <option value="12_intra">12% GST (6% CGST + 6% SGST)</option>
+                <option value="12_inter">12% IGST (Integrated Tax)</option>
+                <option value="5_intra">5% GST (2.5% CGST + 2.5% SGST)</option>
+                <option value="5_inter">5% IGST (Integrated Tax)</option>
+                <option value="28_intra">28% GST (14% CGST + 14% SGST)</option>
+                <option value="28_inter">28% IGST (Integrated Tax)</option>
+                <option value="0">0% (Nil / Exempt)</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label" style="font-weight:700; color:#334155;">ROUND OFF (₹)</label>
+              <input class="form-input wo-calc-trigger" type="number" step="0.01" id="wo-round-off" placeholder="0.00">
+            </div>
+          </div>
+
+          <!-- Row 2: Live Computed Breakdown & Grand Total -->
+          <div
+            style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; margin-top:8px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1.3fr; gap:10px; align-items:flex-end;">
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="font-size:0.72rem; color:#64748b;">TOTAL AMOUNT / TAXABLE (₹)</label>
+                <input class="form-input" type="text" id="wo-taxable-preview" readonly placeholder="0.00"
+                  style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="font-size:0.72rem; color:#64748b;">CGST (₹)</label>
+                <input class="form-input" type="text" id="wo-cgst" readonly placeholder="0.00"
+                  style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="font-size:0.72rem; color:#64748b;">SGST (₹)</label>
+                <input class="form-input" type="text" id="wo-sgst" readonly placeholder="0.00"
+                  style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="font-size:0.72rem; color:#64748b;">IGST (₹)</label>
+                <input class="form-input" type="text" id="wo-igst" readonly placeholder="0.00"
+                  style="font-weight:600; background:#f8fafc; font-size:0.82rem;">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" style="color:var(--accent); font-weight:800; font-size:0.75rem;">GRAND TOTAL (₹)</label>
+                <input class="form-input" type="text" id="wo-total-preview" readonly placeholder="0.00"
+                  style="font-weight:800; color:var(--accent); font-size:1.1rem; background:#f0fdf4; border:1.5px solid #86efac;">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 6: Remarks / Notes -->
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; padding:12px 16px; border-radius:8px;">
+          <div
+            style="font-size:0.8rem; font-weight:700; color:var(--accent); text-transform:uppercase; margin-bottom:8px;">
+            📝 6. Notes & Special Remarks</div>
+          <div class="form-group" style="margin:0;">
+            <textarea class="form-input" id="wo-remarks" rows="2"
+              placeholder="Additional notes or remarks for this work order..."></textarea>
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="cancel-add-wo-modal">Cancel</button>
+        <button class="btn btn-primary" id="save-wo-btn">Save WO Entry</button>
       </div>
     </div>
   </div>

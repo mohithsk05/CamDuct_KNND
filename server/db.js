@@ -11,12 +11,13 @@ let data = {
   notifications: [],
   power_grants: [],
   purchase_po: [],
+  purchase_wo: [],
   purchase_igr: [],
   purchase_bpr: [],
   rate_enquiries: [],
   consumption_entries: [],
   admin_authority: null,
-  autoInc: { users: 1, projects: 1, notifications: 1, power_grants: 1, purchase_po: 1, purchase_igr: 1, purchase_bpr: 1, rate_enquiries: 1, consumption_entries: 1 }
+  autoInc: { users: 1, projects: 1, notifications: 1, power_grants: 1, purchase_po: 1, purchase_wo: 1, purchase_igr: 1, purchase_bpr: 1, rate_enquiries: 1, consumption_entries: 1 }
 };
 
 const DEFAULT_PASSWORDS = {
@@ -44,12 +45,14 @@ if (fs.existsSync(DATA_FILE)) {
     const raw = fs.readFileSync(DATA_FILE, 'utf-8');
     data = JSON.parse(raw);
     if (!data.purchase_po) data.purchase_po = [];
+    if (!data.purchase_wo) data.purchase_wo = [];
     if (!data.purchase_igr) data.purchase_igr = [];
     if (!data.purchase_bpr) data.purchase_bpr = [];
     if (!data.rate_enquiries) data.rate_enquiries = [];
     if (!data.consumption_entries) data.consumption_entries = [];
-    if (!data.autoInc) data.autoInc = { users: 1, projects: 1, notifications: 1, power_grants: 1, purchase_po: 1, purchase_igr: 1, purchase_bpr: 1, rate_enquiries: 1, consumption_entries: 1 };
+    if (!data.autoInc) data.autoInc = { users: 1, projects: 1, notifications: 1, power_grants: 1, purchase_po: 1, purchase_wo: 1, purchase_igr: 1, purchase_bpr: 1, rate_enquiries: 1, consumption_entries: 1 };
     if (!data.autoInc.purchase_po) data.autoInc.purchase_po = 1;
+    if (!data.autoInc.purchase_wo) data.autoInc.purchase_wo = 1;
     if (!data.autoInc.purchase_igr) data.autoInc.purchase_igr = 1;
     if (!data.autoInc.purchase_bpr) data.autoInc.purchase_bpr = 1;
     if (!data.autoInc.rate_enquiries) data.autoInc.rate_enquiries = 1;

@@ -733,6 +733,7 @@ async function initPlanning() {
   setupZoneCombobox();
   setupPoUpdateModal();
   setupBillingModal();
+  setupProjectConversionModal();
   setupInsulationModal();
   setupReviewModal();
   setupDetailModal();
@@ -749,6 +750,7 @@ async function initPlanning() {
   if (monthSelect) {
     monthSelect.addEventListener('change', () => {
       currentMonthFilter = monthSelect.value;
+      updateBifurcationCounts();
       updateStatusCounts();
       updateConversionCounts();
       renderFilteredList(currentBranchProjects);
@@ -761,6 +763,7 @@ async function initPlanning() {
   if (yearSelect) {
     yearSelect.addEventListener('change', () => {
       currentYearFilter = yearSelect.value;
+      updateBifurcationCounts();
       updateStatusCounts();
       updateConversionCounts();
       renderFilteredList(currentBranchProjects);
@@ -1147,17 +1150,8 @@ async function loadProjects() {
     // Populate year filter based on branch projects
     populateYearFilter(currentBranchProjects);
 
-    // Update bifurcation counts
-    const cntAll = currentBranchProjects.length;
-    const cntKnnd = currentBranchProjects.filter(p => (p.customer_type || 'others').toLowerCase() === 'knnd').length;
-    const cntOthers = currentBranchProjects.filter(p => (p.customer_type || 'others').toLowerCase() === 'others').length;
-
-    const elAll = document.getElementById('cnt-all');
-    const elKnnd = document.getElementById('cnt-knnd');
-    const elOthers = document.getElementById('cnt-others');
-    if (elAll) elAll.textContent = cntAll;
-    if (elKnnd) elKnnd.textContent = cntKnnd;
-    if (elOthers) elOthers.textContent = cntOthers;
+    // Update bifurcation counts based on unique projects (not locations)
+    updateBifurcationCounts();
 
     // Attach bifurcation tab listeners if not attached
     const tabsContainer = document.getElementById('project-bifurcation-tabs');
@@ -1229,12 +1223,39 @@ async function loadProjects() {
       searchInput.oninput = () => renderFilteredList(currentBranchProjects, true);
     }
 
+    updateBifurcationCounts();
     updateStatusCounts();
     updateConversionCounts();
     renderFilteredList(currentBranchProjects, true);
   } catch (err) {
     listEl.innerHTML = `<p style="color:var(--danger); padding:16px;">Error: ${err.message}</p>`;
   }
+}
+
+function updateBifurcationCounts() {
+  const filtered = filterProjectsByMonthAndYear(currentBranchProjects, currentMonthFilter, currentYearFilter);
+
+  // Group by unique project identifier (job_no, or project_name if no job_no)
+  // This considers ONLY the project and NOT the individual location entries
+  const jobMap = {};
+  filtered.forEach(p => {
+    const key = p.job_no || p.project_name || String(p.id);
+    if (!jobMap[key]) {
+      jobMap[key] = (p.customer_type || 'others').toLowerCase();
+    }
+  });
+
+  const uniqueList = Object.values(jobMap);
+  const cntAll = uniqueList.length;
+  const cntKnnd = uniqueList.filter(ct => ct === 'knnd').length;
+  const cntOthers = uniqueList.filter(ct => ct !== 'knnd').length;
+
+  const elAll = document.getElementById('cnt-all');
+  const elKnnd = document.getElementById('cnt-knnd');
+  const elOthers = document.getElementById('cnt-others');
+  if (elAll) elAll.textContent = cntAll;
+  if (elKnnd) elKnnd.textContent = cntKnnd;
+  if (elOthers) elOthers.textContent = cntOthers;
 }
 
 function updateStatusCounts() {
@@ -1248,8 +1269,9 @@ function updateStatusCounts() {
   // Count unique job groups status
   const jobStatusMap = {};
   catProjects.forEach(p => {
-    if (!jobStatusMap[p.job_no]) {
-      jobStatusMap[p.job_no] = (p.status || '').toLowerCase();
+    const key = p.job_no || p.project_name || String(p.id);
+    if (!jobStatusMap[key]) {
+      jobStatusMap[key] = (p.status || '').toLowerCase();
     }
   });
 
@@ -1282,8 +1304,9 @@ function updateConversionCounts() {
 
   const jobConvMap = {};
   catProjects.forEach(p => {
-    if (!jobConvMap[p.job_no]) {
-      jobConvMap[p.job_no] = getProjectConversionStatus(p);
+    const key = p.job_no || p.project_name || String(p.id);
+    if (!jobConvMap[key]) {
+      jobConvMap[key] = getProjectConversionStatus(p);
     }
   });
 
@@ -1568,16 +1591,13 @@ function renderProjectCardGroup(group, serialNo) {
         ? `<span class="drawing-pill" data-file="${p.area_list_path}" data-name="${escapeHtml(p.area_list_name)}" style="font-size:0.8rem; background:#f8fafc; border:1px solid #cbd5e1; color:#334155; padding:3px 10px; border-radius:4px; cursor:pointer; white-space:nowrap;">📄 Area List</span>` : '';
       const numberingPill = p.numbering_drawing_name
         ? `<span class="drawing-pill" data-file="${p.numbering_drawing_path}" data-name="${escapeHtml(p.numbering_drawing_name)}" style="font-size:0.8rem; background:#f8fafc; border:1px solid #cbd5e1; color:#334155; padding:3px 10px; border-radius:4px; cursor:pointer; white-space:nowrap;">📄 Numbering</span>` : '';
-      const poFilePill = (p.conversion_status === 'converted' && p.po_file_path)
-        ? `<span class="drawing-pill" data-file="${p.po_file_path}" data-name="${escapeHtml(p.po_file_name)}" style="font-size:0.8rem; background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; padding:3px 10px; border-radius:4px; cursor:pointer; white-space:nowrap;" title="View PO Document">📄 PO Doc</span>`
-        : `<button type="button" class="btn btn-sm" data-action="billing" data-id="${p.id}" data-job="${p.job_no}" style="font-size:0.8rem; color:#9a3412; font-weight:700; padding:3px 10px; background:#fffbeb; border:1.5px solid #fde68a; border-radius:4px; white-space:nowrap; cursor:pointer; display:inline-flex; align-items:center; gap:4px; transition:all 0.15s ease;" onmouseenter="this.style.background='#fef3c7'; this.style.borderColor='#f59e0b';" onmouseleave="this.style.background='#fffbeb'; this.style.borderColor='#fde68a';" title="Click to upload PO Document & mark as Converted">⏳ Not Converted</button>`;
 
       const billingContent = billingDoneItems
         ? `<div style="border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff; display:flex; flex-direction:column; height:100%;">
              <div style="background:#f8fafc; padding:8px 14px; font-size:0.95rem; font-weight:700; color:#334155; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
                <span>💼 Billing Quantity</span>
                ${currentUser.role === 'planning' ? `
-                 <button class="btn btn-outline btn-sm" data-id="${p.id}" data-job="${p.job_no}" data-action="billing" style="font-size:0.75rem; padding:2px 8px; font-weight:600; cursor:pointer;" title="Edit Billing Quantities & Conversion">
+                 <button class="btn btn-outline btn-sm" data-id="${p.id}" data-job="${p.job_no}" data-action="billing" style="font-size:0.75rem; padding:2px 8px; font-weight:600; cursor:pointer;" title="Edit Billing Quantities">
                    ✏️ Edit
                  </button>
                ` : ''}
@@ -1585,7 +1605,7 @@ function renderProjectCardGroup(group, serialNo) {
              <div style="padding:12px 14px; display:flex; flex-direction:column; flex:1;">
                ${buildItemsRows(billingItems, 'billing')}
                <div style="margin-top:auto;">
-                 ${filePillsRow([areaListPill, numberingPill, poFilePill])}
+                 ${filePillsRow([areaListPill, numberingPill])}
                </div>
              </div>
            </div>`
@@ -1713,6 +1733,18 @@ function renderProjectCardGroup(group, serialNo) {
     `;
   }).join('');
 
+  const isProjectConverted = group.uploads.some(u => u.conversion_status === 'converted' && u.po_file_path);
+  const latestWithPo = group.uploads.find(u => u.conversion_status === 'converted' && u.po_file_path) || group.uploads[0];
+
+  const conversionWidget = isProjectConverted
+    ? `<span class="badge project-conv-badge" style="display:inline-flex; align-items:center; gap:6px; background:#ecfdf5; border:1.5px solid #a7f3d0; color:#047857; font-size:0.75rem; font-weight:700; padding:2px 8px; border-radius:6px; user-select:none; cursor:pointer;" onclick="event.stopPropagation(); openProjectConversionModal('${escapeHtml(group.job_no)}');" title="Click to view/change Conversion Status">
+         <span>✅ Converted</span>
+         ${latestWithPo.po_file_path ? `<span class="drawing-pill" data-file="${latestWithPo.po_file_path}" data-name="${escapeHtml(latestWithPo.po_file_name || 'PO Document')}" style="padding:1px 6px; font-size:0.7rem; background:#dcfce7; border:1px solid #86efac; color:#15803d; border-radius:4px; font-weight:600;" onclick="event.stopPropagation();" title="View Customer PO Document">📄 PO Doc</span>` : ''}
+       </span>`
+    : `<button type="button" class="btn btn-sm project-conv-btn" onclick="event.stopPropagation(); openProjectConversionModal('${escapeHtml(group.job_no)}');" style="font-size:0.75rem; color:#9a3412; font-weight:700; padding:2px 9px; background:#fffbeb; border:1.5px solid #fde68a; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; transition:all 0.15s ease;" onmouseenter="this.style.background='#fef3c7'; this.style.borderColor='#f59e0b';" onmouseleave="this.style.background='#fffbeb'; this.style.borderColor='#fde68a';" title="Click to update Project Conversion Status & attach Customer PO">
+         ⏳ Not Converted
+       </button>`;
+
   return `
     <div class="project-card" style="margin-bottom: 18px; border-left: 5px solid ${group.status === 'approved' ? '#10b981' : '#f59e0b'}; padding: 0;">
       <!-- Single Line Header -->
@@ -1725,6 +1757,7 @@ function renderProjectCardGroup(group, serialNo) {
           <span class="badge" style="background:#e0e7ff; color:#4338ca; text-transform:uppercase; font-size:0.7rem; font-weight:700;">${(group.branch || '').toUpperCase()}</span>
           <span style="font-weight: 600; color: var(--text-second);">📁 ${escapeHtml(group.project_name)}</span>
           <span style="color: var(--text-muted);">📍 ${escapeHtml(group.place)}</span>
+          ${conversionWidget}
         </div>
         <div style="display: flex; align-items: center; gap: 10px;">
           ${statusBadge}
@@ -2399,42 +2432,6 @@ function openBillingModalForProject(p) {
   if (areaNameEl) areaNameEl.textContent = p.area_list_name ? p.area_list_name : 'No file chosen';
   if (numNameEl) numNameEl.textContent = p.numbering_drawing_name ? p.numbering_drawing_name : 'No file chosen';
 
-  // Set conversion status & PO file fields
-  const convSelect = document.getElementById('billing-conversion-status');
-  const poContainer = document.getElementById('po-file-container');
-  const poFileName = document.getElementById('po-file-name');
-  const poFileInput = document.getElementById('billing-po-file');
-  const existingPoDisplay = document.getElementById('existing-po-display');
-
-  if (poFileInput) poFileInput.value = '';
-  const isConv = p.conversion_status === 'converted' && p.po_file_path;
-  if (convSelect) {
-    convSelect.value = isConv ? 'converted' : (p.conversion_status === 'not_converted' ? 'not_converted' : 'not_converted');
-  }
-  if (poContainer) {
-    if (convSelect && convSelect.value === 'converted') {
-      poContainer.classList.remove('hidden');
-    } else {
-      poContainer.classList.add('hidden');
-    }
-  }
-  if (poFileName) poFileName.textContent = 'No file chosen';
-  if (existingPoDisplay) {
-    existingPoDisplay.innerHTML = (p.po_file_name)
-      ? `📄 Current PO: <span class="drawing-pill" data-file="${p.po_file_path}" data-name="${escapeHtml(p.po_file_name)}" style="font-size:0.78rem; cursor:pointer;">${escapeHtml(p.po_file_name)}</span>`
-      : '';
-  }
-
-  if (convSelect && poContainer) {
-    convSelect.onchange = () => {
-      if (convSelect.value === 'converted') {
-        poContainer.classList.remove('hidden');
-      } else {
-        poContainer.classList.add('hidden');
-      }
-    };
-  }
-
   const modal = document.getElementById('billing-modal');
   if (modal) modal.classList.remove('hidden');
 }
@@ -2476,29 +2473,13 @@ function setupBillingModal() {
       }
     }
 
-    const conversionStatusSelect = document.getElementById('billing-conversion-status');
-    const conversionStatus = conversionStatusSelect ? conversionStatusSelect.value : 'not_converted';
-    const poFileInput = document.getElementById('billing-po-file');
-    const poFile = poFileInput && poFileInput.files ? poFileInput.files[0] : null;
-
-    if (conversionStatus === 'converted') {
-      const hasExistingPo = project && project.po_file_path;
-      if (!poFile && !hasExistingPo) {
-        errMsg.textContent = 'Uploading a PO file is mandatory when marking status as Converted.';
-        errEl.classList.remove('hidden');
-        return;
-      }
-    }
-
     errEl.classList.add('hidden');
 
     try {
       const formData = new FormData();
       formData.append('billing_items', JSON.stringify(items));
-      formData.append('conversion_status', conversionStatus);
       if (areaFile) formData.append('area_list', areaFile);
       if (numberingFile) formData.append('numbering_drawing', numberingFile);
-      if (poFile) formData.append('po_file', poFile);
 
       const token = getToken();
       const res = await fetch(`/api/planning/projects/${currentProjectId}/quantities`, {
@@ -2509,18 +2490,15 @@ function setupBillingModal() {
       const data = res ? await res.json() : null;
 
       if (res && res.ok) {
-        showToast('Billing details and conversion status saved ✅', 'success');
+        showToast('Billing details saved successfully ✅', 'success');
         document.getElementById('billing-modal').classList.add('hidden');
         // Clear file inputs
         if (areaListInput) areaListInput.value = '';
         if (numberingInput) numberingInput.value = '';
-        if (poFileInput) poFileInput.value = '';
         const aName = document.getElementById('area-list-name');
         const nName = document.getElementById('numbering-drawing-name');
-        const pName = document.getElementById('po-file-name');
         if (aName) aName.textContent = 'No file chosen';
         if (nName) nName.textContent = 'No file chosen';
-        if (pName) pName.textContent = 'No file chosen';
         await loadProjects();
       } else {
         errMsg.textContent = (data && data.error) || 'Failed to save billing details.';
@@ -2532,6 +2510,101 @@ function setupBillingModal() {
     }
   });
 }
+
+// ─── Project Conversion Modal (Project-Wide) ──────────────────────────────────
+function setupProjectConversionModal() {
+  const modal = document.getElementById('project-conversion-modal');
+  if (!modal) return;
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
+}
+
+window.openProjectConversionModal = function(jobNo) {
+  const projectGroup = currentBranchProjects.filter(p => p.job_no === jobNo);
+  if (!projectGroup.length) return;
+
+  const project = projectGroup.find(p => p.conversion_status === 'converted' && p.po_file_path) || projectGroup[0];
+  const modal = document.getElementById('project-conversion-modal');
+  if (!modal) return;
+
+  document.getElementById('proj-conv-job-no').textContent = `#${jobNo}`;
+  const statusSelect = document.getElementById('proj-conv-status');
+  const poContainer = document.getElementById('proj-conv-po-container');
+  const poFileInput = document.getElementById('proj-conv-po-file');
+  const poFileName = document.getElementById('proj-conv-po-file-name');
+  const existingPoDisplay = document.getElementById('proj-conv-existing-po');
+  const errEl = document.getElementById('proj-conv-error');
+
+  if (errEl) errEl.classList.add('hidden');
+  if (poFileInput) poFileInput.value = '';
+  if (poFileName) poFileName.textContent = 'No file chosen';
+
+  const isConv = project.conversion_status === 'converted' && project.po_file_path;
+  if (statusSelect) {
+    statusSelect.value = isConv ? 'converted' : 'not_converted';
+  }
+  if (poContainer) {
+    poContainer.classList.toggle('hidden', !isConv);
+  }
+  if (existingPoDisplay) {
+    existingPoDisplay.innerHTML = project.po_file_name
+      ? `📄 Current PO Document: <span class="drawing-pill" data-file="${project.po_file_path}" data-name="${escapeHtml(project.po_file_name)}" style="font-size:0.8rem; cursor:pointer; text-decoration:underline;">${escapeHtml(project.po_file_name)}</span>`
+      : '';
+  }
+
+  if (statusSelect && poContainer) {
+    statusSelect.onchange = () => {
+      poContainer.classList.toggle('hidden', statusSelect.value !== 'converted');
+    };
+  }
+
+  const saveBtn = document.getElementById('proj-conv-save-btn');
+  if (saveBtn) {
+    saveBtn.onclick = async () => {
+      const convStatus = statusSelect.value;
+      const poFile = poFileInput && poFileInput.files ? poFileInput.files[0] : null;
+      const hasExistingPo = project && project.po_file_path;
+
+      if (convStatus === 'converted' && !poFile && !hasExistingPo) {
+        document.getElementById('proj-conv-error-msg').textContent = 'Uploading a customer PO file is mandatory when marking status as Converted.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+
+      try {
+        const formData = new FormData();
+        formData.append('job_no', jobNo);
+        formData.append('conversion_status', convStatus);
+        if (poFile) formData.append('po_file', poFile);
+
+        const token = getToken();
+        const res = await fetch('/api/planning/projects/conversion-by-job', {
+          method: 'PATCH',
+          headers: { 'Authorization': `Bearer ${token}` },
+          body: formData
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to update conversion status');
+
+        showToast(`Project #${jobNo} conversion status updated successfully ✅`, 'success');
+        modal.classList.add('hidden');
+        await loadProjects();
+      } catch (err) {
+        document.getElementById('proj-conv-error-msg').textContent = err.message;
+        errEl.classList.remove('hidden');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = `<svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg> Save Conversion Status`;
+      }
+    };
+  }
+
+  modal.classList.remove('hidden');
+};
 
 // ─── Insulation Modal ──────────────────────────────────────────────────────────
 function setupInsulationModal() {

@@ -4879,51 +4879,72 @@ async function renderBalancePanel(container, role, user) {
   const PAGE_SIZE = 50;
   let balanceCurrentPage = 1;
   let currentFilteredList = [];
+  let fromDateVal = '';
+  let toDateVal = '';
 
   container.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px; flex-wrap:wrap; gap:16px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:12px;">
       <div>
-        <div style="display:flex; align-items:center; gap:10px;">
-          <span style="font-size:1.6rem;">⚖️</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:1.4rem;">⚖️</span>
           <div>
-            <h3 style="margin:0; font-size:1.35rem; color:var(--text-primary); font-weight:800; letter-spacing:-0.01em;">Materials Balance & Procurement Stock</h3>
-            <p style="margin:2px 0 0; font-size:0.84rem; color:var(--text-second); font-weight:500;">
+            <h3 style="margin:0; font-size:1.25rem; color:var(--text-primary); font-weight:800; letter-spacing:-0.01em;">Materials Balance & Procurement Stock</h3>
+            <p style="margin:1px 0 0; font-size:0.8rem; color:var(--text-second); font-weight:500;">
               ${capitalize(scopedBranch)} Branch • Real-time tracking of PO Orders, Inward Receipts, Consumption & Stock
             </p>
           </div>
         </div>
       </div>
-      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-left:auto;">
         <div style="position:relative;">
-          <input type="text" id="balance-search-input" placeholder="🔍 Search ${escapeHtml(currentTabConfig.singular)}..." style="width:230px; padding:7px 12px; font-size:0.83rem; border:1px solid #cbd5e1; border-radius:6px; background:#ffffff; color:#1e293b;" />
+          <input type="text" id="balance-search-input" placeholder="🔍 Search ${escapeHtml(currentTabConfig.singular)}..." style="width:165px; height:30px; padding:3px 10px; font-size:0.8rem; border:1px solid #cbd5e1; border-radius:6px; background:#ffffff; color:#1e293b;" />
         </div>
-        <button id="export-balance-excel-btn" class="btn btn-outline btn-sm" style="padding:7px 12px; font-size:0.8rem; font-weight:700; color:#0f766e; border-color:#99f6e4; background:#f0fdfa; display:inline-flex; align-items:center; gap:6px; cursor:pointer;" title="Download Excel (.xlsx) Balance Workbook">
-          📥 Export Excel
-        </button>
-        <button id="refresh-balance-btn" class="btn btn-sm" style="padding:7px 12px; font-size:0.8rem; font-weight:600; color:#475569; background:#f8fafc; border:1px solid #cbd5e1; cursor:pointer;" title="Refresh balance data">
-          🔄 Refresh
+        
+        <!-- Open Calendar & Combined 4-Subtabs Excel Download Group (Rightmost End) -->
+        <div class="balance-download-group" id="balance-download-group" style="margin:0; padding:2px 8px; border-radius:6px; height:30px; display:inline-flex; align-items:center; gap:6px;">
+          <div class="export-date-field">
+            <label for="balance-from-date" style="font-size:0.75rem;">📅 From:</label>
+            <input type="date" id="balance-from-date" title="Select From Date" style="height:24px; font-size:0.75rem; padding:1px 4px;">
+          </div>
+          <div class="export-date-field">
+            <label for="balance-to-date" style="font-size:0.75rem;">To:</label>
+            <input type="date" id="balance-to-date" title="Select To Date" style="height:24px; font-size:0.75rem; padding:1px 4px;">
+          </div>
+          <button id="export-all-balance-excel-btn" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.76rem; font-weight:700; color:#0f766e; border-color:#99f6e4; background:#f0fdfa; height:24px; display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Download All 4 Subtabs in One Excel Workbook">
+            📥 Export All Excel
+          </button>
+        </div>
+
+        <button id="refresh-balance-btn" class="btn btn-sm" style="padding:2px 8px; height:30px; font-size:0.78rem; font-weight:600; color:#475569; background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;" title="Refresh balance data">
+          🔄
         </button>
       </div>
     </div>
 
-    <!-- 4 Material Subtabs Bar with Pagination Controls -->
-    <div class="balance-subtabs-bar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px; border-bottom:1px solid #e2e8f0; padding-bottom:10px;">
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <!-- 4 Material Subtabs Bar with Active Tab Export & Pagination Controls -->
+    <div class="balance-subtabs-bar" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
         ${BALANCE_CATEGORIES.map(cat => {
           const isActive = (cat.id === activeBalanceCategoryTab);
           const activeStyle = isActive
             ? 'background:#2563eb; color:#ffffff; font-weight:700; border:1px solid #1d4ed8; box-shadow:0 2px 4px rgba(37,99,235,0.25);'
             : 'background:#ffffff; color:#475569; font-weight:600; border:1px solid #cbd5e1;';
           return `
-            <button type="button" class="balance-cat-tab-btn" data-category="${cat.id}" style="padding:7px 16px; border-radius:6px; font-size:0.84rem; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:all 0.15s ease; ${activeStyle}">
+            <button type="button" class="balance-cat-tab-btn" data-category="${cat.id}" style="padding:5px 12px; border-radius:6px; font-size:0.8rem; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.15s ease; ${activeStyle}">
               <span>${cat.icon}</span>
               <span>${escapeHtml(cat.label)}</span>
-              <span class="badge balance-tab-count" id="count-badge-${cat.id}" style="font-size:0.72rem; padding:1px 6px; border-radius:10px; ${isActive ? 'background:rgba(255,255,255,0.25); color:#ffffff;' : 'background:#f1f5f9; color:#64748b;'}">...</span>
+              <span class="badge balance-tab-count" id="count-badge-${cat.id}" style="font-size:0.7rem; padding:1px 5px; border-radius:10px; ${isActive ? 'background:rgba(255,255,255,0.25); color:#ffffff;' : 'background:#f1f5f9; color:#64748b;'}">...</span>
             </button>
           `;
         }).join('')}
       </div>
-      <div id="balance-pagination-top" style="display:inline-flex; align-items:center;"></div>
+
+      <div style="display:inline-flex; align-items:center; gap:8px; margin-left:auto;">
+        <button id="export-balance-active-tab-btn" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:0.76rem; font-weight:700; color:#1d4ed8; border-color:#bfdbfe; background:#eff6ff; display:inline-flex; align-items:center; gap:4px; cursor:pointer; border-radius:6px;" title="Download Excel for current active sub-tab">
+          📥 <span id="export-active-btn-label">Export ${escapeHtml(currentTabConfig.label)}</span>
+        </button>
+        <div id="balance-pagination-top" style="display:inline-flex; align-items:center;"></div>
+      </div>
     </div>
 
     <!-- Data Table Container -->
@@ -5178,8 +5199,12 @@ async function renderBalancePanel(container, role, user) {
     renderTableRows(filtered);
   }
 
-  try {
-    const res = await apiFetch(`/purchase/materials?branch=${scopedBranch}`);
+  async function loadBalanceData() {
+    let url = `/purchase/materials?branch=${scopedBranch}`;
+    if (fromDateVal) url += `&from=${encodeURIComponent(fromDateVal)}`;
+    if (toDateVal) url += `&to=${encodeURIComponent(toDateVal)}`;
+
+    const res = await apiFetch(url);
     if (!res || !res.ok) throw new Error('Failed to load materials data');
     let data = await res.json();
     allMaterialsData = {
@@ -5190,7 +5215,11 @@ async function renderBalancePanel(container, role, user) {
     };
 
     updateTabBadges();
-    applyActiveFilter(true);
+    applyActiveFilter(false);
+  }
+
+  try {
+    await loadBalanceData();
 
     // Wire Tab Switching Buttons
     const tabBtns = container.querySelectorAll('.balance-cat-tab-btn');
@@ -5230,6 +5259,12 @@ async function renderBalancePanel(container, role, user) {
             searchIn.placeholder = `🔍 Search ${curConf.singular}...`;
           }
 
+          // Update active subtab export button label & title
+          const activeBtnLabel = document.getElementById('export-active-btn-label');
+          const activeBtn = document.getElementById('export-balance-active-tab-btn');
+          if (activeBtnLabel) activeBtnLabel.textContent = `Export ${curConf.label}`;
+          if (activeBtn) activeBtn.title = `Download Excel (.xlsx) for ${curConf.label}`;
+
           applyActiveFilter(true);
         }
       });
@@ -5240,17 +5275,60 @@ async function renderBalancePanel(container, role, user) {
       searchInput.addEventListener('input', () => applyActiveFilter(true));
     }
 
+    // Wire Calendar Date Inputs (From - To)
+    const fromInput = document.getElementById('balance-from-date');
+    const toInput = document.getElementById('balance-to-date');
+
+    [fromInput, toInput].forEach(inp => {
+      if (inp) {
+        inp.addEventListener('change', async () => {
+          fromDateVal = fromInput ? fromInput.value : '';
+          toDateVal = toInput ? toInput.value : '';
+
+          try {
+            const tbody = document.getElementById('balance-tbody');
+            if (tbody) {
+              tbody.innerHTML = `<tr><td colspan="${tableColspan}" style="text-align:center; padding:32px; color:#64748b;"><span class="spinner"></span> Filtering balance for date range...</td></tr>`;
+            }
+            await loadBalanceData();
+          } catch (e) {
+            showToast(e.message, 'error');
+          }
+        });
+      }
+    });
+
     const refreshBtn = document.getElementById('refresh-balance-btn');
     if (refreshBtn) {
-      refreshBtn.addEventListener('click', () => {
-        renderBalancePanel(container, role, user);
+      refreshBtn.addEventListener('click', async () => {
+        try {
+          const tbody = document.getElementById('balance-tbody');
+          if (tbody) {
+            tbody.innerHTML = `<tr><td colspan="${tableColspan}" style="text-align:center; padding:32px; color:#64748b;"><span class="spinner"></span> Refreshing balance data...</td></tr>`;
+          }
+          await loadBalanceData();
+          showToast('Balance data refreshed successfully', 'success');
+        } catch (e) {
+          showToast(e.message, 'error');
+        }
       });
     }
 
-    const exportBtn = document.getElementById('export-balance-excel-btn');
-    if (exportBtn) {
-      exportBtn.addEventListener('click', () => {
-        exportBalanceTableToExcel(allMaterialsData, scopedBranch);
+    // Wire Active Sub-tab Export Button
+    const exportActiveBtn = document.getElementById('export-balance-active-tab-btn');
+    if (exportActiveBtn) {
+      exportActiveBtn.addEventListener('click', () => {
+        const activeCatConfig = BALANCE_CATEGORIES.find(c => c.id === activeBalanceCategoryTab) || BALANCE_CATEGORIES[0];
+        const items = getActiveTabItems();
+        exportBalanceCategoryToExcel(activeCatConfig, items, scopedBranch, fromDateVal, toDateVal);
+      });
+    }
+
+    // Wire All 4 Subtabs Combined Export Button (Rightmost End)
+    const exportAllBtn = document.getElementById('export-all-balance-excel-btn');
+    if (exportAllBtn) {
+      exportAllBtn.addEventListener('click', () => {
+        exportAllBalanceToExcel(allMaterialsData, scopedBranch, fromDateVal, toDateVal);
       });
     }
 
@@ -5259,11 +5337,10 @@ async function renderBalancePanel(container, role, user) {
   }
 }
 
-async function exportBalanceTableToExcel(allData, branch) {
+async function exportAllBalanceToExcel(allData, branch, fromDate, toDate) {
   try {
-    showToast('Preparing Materials Balance Excel workbook...', 'info');
+    showToast('Preparing combined 4-subtabs Balance Excel workbook...', 'info');
 
-    // 1. Try to load ExcelJS dynamically if not already available
     if (typeof ExcelJS === 'undefined') {
       try {
         await new Promise((resolve, reject) => {
@@ -5281,7 +5358,21 @@ async function exportBalanceTableToExcel(allData, branch) {
     const branchName = (branch || 'maalur').toUpperCase();
     const dateStr = new Date().toISOString().split('T')[0];
 
-    // Path A: Use ExcelJS for rich formatting and styling
+    // Format date range text
+    let dateRangeText = 'All Dates';
+    let fileDateSuffix = dateStr;
+    if (fromDate && toDate) {
+      dateRangeText = `${fromDate} to ${toDate}`;
+      fileDateSuffix = `${fromDate}_to_${toDate}`;
+    } else if (fromDate) {
+      dateRangeText = `From ${fromDate}`;
+      fileDateSuffix = `from_${fromDate}`;
+    } else if (toDate) {
+      dateRangeText = `Up to ${toDate}`;
+      fileDateSuffix = `upto_${toDate}`;
+    }
+
+    // Path A: ExcelJS
     if (typeof ExcelJS !== 'undefined') {
       const workbook = new ExcelJS.Workbook();
 
@@ -5296,7 +5387,7 @@ async function exportBalanceTableToExcel(allData, branch) {
         titleRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
         titleRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
 
-        const subRow = ws.addRow([`Generated on: ${new Date().toLocaleString('en-IN')}`]);
+        const subRow = ws.addRow([`Date Range: ${dateRangeText}  •  Generated on: ${new Date().toLocaleString('en-IN')}`]);
         subRow.height = 18;
         ws.mergeCells(2, 1, 2, 9);
         subRow.getCell(1).font = { italic: true, size: 9, color: { argb: 'FF64748B' } };
@@ -5380,12 +5471,12 @@ async function exportBalanceTableToExcel(allData, branch) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Materials_Balance_${branch}_${dateStr}.xlsx`;
+      a.download = `Materials_Balance_All_Tabs_${branch}_${fileDateSuffix}.xlsx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('Materials Balance Excel workbook exported successfully', 'success');
+      showToast('All 4 Subtabs Balance Excel exported successfully', 'success');
       return;
     }
 
@@ -5396,7 +5487,7 @@ async function exportBalanceTableToExcel(allData, branch) {
         const items = (allData && allData[cat.id]) ? allData[cat.id] : [];
         const rows = [
           [`${cat.label.toUpperCase()} BALANCE & PROCUREMENT STOCK - ${branchName} BRANCH`],
-          [`Generated on: ${new Date().toLocaleString('en-IN')}`],
+          [`Date Range: ${dateRangeText}  •  Generated on: ${new Date().toLocaleString('en-IN')}`],
           [],
           ['SL NO', cat.colName, 'UNIT', 'QTY ORDERED (PO)', 'QTY INWARD (IGR)', 'QTY YET TO ARRIVE', 'QTY IN STOCK (BALANCE)', 'MIN QTY', 'STATUS']
         ];
@@ -5432,8 +5523,203 @@ async function exportBalanceTableToExcel(allData, branch) {
         ws['!cols'] = [{ wch: 8 }, { wch: 35 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 22 }, { wch: 12 }, { wch: 15 }];
         XLSX.utils.book_append_sheet(wb, ws, cat.label);
       });
-      XLSX.writeFile(wb, `Materials_Balance_${branch}_${dateStr}.xlsx`);
-      showToast('Materials Balance Excel workbook exported successfully', 'success');
+      XLSX.writeFile(wb, `Materials_Balance_All_Tabs_${branch}_${fileDateSuffix}.xlsx`);
+      showToast('All 4 Subtabs Balance Excel exported successfully', 'success');
+      return;
+    }
+
+    throw new Error('Neither ExcelJS nor SheetJS library is available to generate export.');
+  } catch (err) {
+    console.error('Failed to export all balance tables:', err);
+    showToast('Failed to export Balance table: ' + err.message, 'error');
+  }
+}
+
+async function exportBalanceCategoryToExcel(catConfig, items, branch, fromDate, toDate) {
+  try {
+    showToast(`Preparing ${catConfig.label} Balance Excel export...`, 'info');
+
+    if (typeof ExcelJS === 'undefined') {
+      try {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+          s.onload = resolve;
+          s.onerror = () => reject(new Error('Failed to load ExcelJS'));
+          document.head.appendChild(s);
+        });
+      } catch (err) {
+        console.warn('ExcelJS could not be loaded, falling back to local XLSX engine:', err);
+      }
+    }
+
+    const branchName = (branch || 'maalur').toUpperCase();
+    const dateStr = new Date().toISOString().split('T')[0];
+
+    // Format date range text
+    let dateRangeText = 'All Dates';
+    let fileDateSuffix = dateStr;
+    if (fromDate && toDate) {
+      dateRangeText = `${fromDate} to ${toDate}`;
+      fileDateSuffix = `${fromDate}_to_${toDate}`;
+    } else if (fromDate) {
+      dateRangeText = `From ${fromDate}`;
+      fileDateSuffix = `from_${fromDate}`;
+    } else if (toDate) {
+      dateRangeText = `Up to ${toDate}`;
+      fileDateSuffix = `upto_${toDate}`;
+    }
+
+    const list = items || [];
+
+    // Path A: Use ExcelJS
+    if (typeof ExcelJS !== 'undefined') {
+      const workbook = new ExcelJS.Workbook();
+      const ws = workbook.addWorksheet(catConfig.label, { views: [{ showGridLines: true }] });
+
+      const titleRow = ws.addRow([`${catConfig.label.toUpperCase()} BALANCE & PROCUREMENT STOCK - ${branchName} BRANCH`]);
+      titleRow.height = 28;
+      ws.mergeCells(1, 1, 1, 9);
+      titleRow.getCell(1).font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+      titleRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+      titleRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+      const subRow = ws.addRow([`Date Range: ${dateRangeText}  •  Generated on: ${new Date().toLocaleString('en-IN')}`]);
+      subRow.height = 18;
+      ws.mergeCells(2, 1, 2, 9);
+      subRow.getCell(1).font = { italic: true, size: 9, color: { argb: 'FF64748B' } };
+      subRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+      ws.addRow([]);
+
+      const headers = ['SL NO', catConfig.colName, 'UNIT', 'QTY ORDERED (PO)', 'QTY INWARD (IGR)', 'QTY YET TO ARRIVE', 'QTY IN STOCK (BALANCE)', 'MIN QTY', 'STATUS'];
+      const hRow = ws.addRow(headers);
+      hRow.height = 24;
+      hRow.eachCell(cell => {
+        cell.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF334155' } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'medium' }, right: { style: 'thin' } };
+      });
+
+      list.forEach((m, idx) => {
+        const uom = m.displayed_unit || m.purchased_unit || m.uom || 'NOS';
+        const ord = parseFloat(m.qty_ordered) || 0;
+        const inw = parseFloat(m.qty_inward) || 0;
+        const pen = (m.qty_yet_to_arrive !== undefined) ? parseFloat(m.qty_yet_to_arrive) : Math.max(0, ord - inw);
+        const stk = (m.qty_instock !== undefined) ? parseFloat(m.qty_instock) : (parseFloat(m.qty) || 0);
+        const min = parseFloat(m.min_qty) || 0;
+
+        const isKg = uom.toLowerCase().includes('kg');
+        const balanceMTVal = isKg ? (stk / 1000) : stk;
+        let isLowStock = false;
+        if (min > 0) {
+          isLowStock = (isKg && min < 100) ? (balanceMTVal < min || stk < min) : (stk < min);
+        } else {
+          isLowStock = (stk <= 0);
+        }
+        const status = isLowStock ? 'LOW STOCK' : 'HEALTHY';
+
+        const row = ws.addRow([
+          idx + 1,
+          m.name || '—',
+          uom,
+          ord,
+          inw,
+          pen,
+          stk,
+          min,
+          status
+        ]);
+        row.height = 20;
+        row.getCell(1).alignment = { horizontal: 'center' };
+        row.getCell(2).alignment = { horizontal: 'left' };
+        row.getCell(3).alignment = { horizontal: 'center' };
+        row.getCell(4).alignment = { horizontal: 'right' };
+        row.getCell(5).alignment = { horizontal: 'right' };
+        row.getCell(6).alignment = { horizontal: 'right' };
+        row.getCell(7).alignment = { horizontal: 'right' };
+        row.getCell(8).alignment = { horizontal: 'right' };
+        row.getCell(9).alignment = { horizontal: 'center' };
+
+        if (isLowStock) {
+          row.getCell(7).font = { bold: true, color: { argb: 'FFDC2626' } };
+          row.getCell(9).font = { bold: true, color: { argb: 'FFDC2626' } };
+          row.getCell(9).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+        } else {
+          row.getCell(7).font = { bold: true, color: { argb: 'FF16A34A' } };
+          row.getCell(9).font = { bold: true, color: { argb: 'FF16A34A' } };
+          row.getCell(9).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+        }
+      });
+
+      for (let c = 1; c <= 9; c++) {
+        const col = ws.getColumn(c);
+        let maxLen = 0;
+        col.eachCell({ includeEmpty: false }, cell => {
+          const valStr = cell.value ? cell.value.toString() : '';
+          if (valStr.length > maxLen) maxLen = valStr.length;
+        });
+        col.width = Math.max(maxLen + 4, 13);
+      }
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const cleanCatName = catConfig.label.replace(/\s+/g, '_');
+      a.download = `${cleanCatName}_Balance_${branch}_${fileDateSuffix}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`${catConfig.label} Balance Excel exported successfully`, 'success');
+      return;
+    }
+
+    // Path B: Fallback using local SheetJS (XLSX)
+    if (typeof XLSX !== 'undefined') {
+      const wb = XLSX.utils.book_new();
+      const rows = [
+        [`${catConfig.label.toUpperCase()} BALANCE & PROCUREMENT STOCK - ${branchName} BRANCH`],
+        [`Date Range: ${dateRangeText}  •  Generated on: ${new Date().toLocaleString('en-IN')}`],
+        [],
+        ['SL NO', catConfig.colName, 'UNIT', 'QTY ORDERED (PO)', 'QTY INWARD (IGR)', 'QTY YET TO ARRIVE', 'QTY IN STOCK (BALANCE)', 'MIN QTY', 'STATUS']
+      ];
+      list.forEach((m, idx) => {
+        const uom = m.displayed_unit || m.purchased_unit || m.uom || 'NOS';
+        const ord = parseFloat(m.qty_ordered) || 0;
+        const inw = parseFloat(m.qty_inward) || 0;
+        const pen = (m.qty_yet_to_arrive !== undefined) ? parseFloat(m.qty_yet_to_arrive) : Math.max(0, ord - inw);
+        const stk = (m.qty_instock !== undefined) ? parseFloat(m.qty_instock) : (parseFloat(m.qty) || 0);
+        const min = parseFloat(m.min_qty) || 0;
+        const isKg = uom.toLowerCase().includes('kg');
+        const balanceMTVal = isKg ? (stk / 1000) : stk;
+        let isLowStock = false;
+        if (min > 0) {
+          isLowStock = (isKg && min < 100) ? (balanceMTVal < min || stk < min) : (stk < min);
+        } else {
+          isLowStock = (stk <= 0);
+        }
+        const status = isLowStock ? 'LOW STOCK' : 'HEALTHY';
+        rows.push([
+          idx + 1,
+          m.name || '—',
+          uom,
+          ord,
+          inw,
+          pen,
+          stk,
+          min,
+          status
+        ]);
+      });
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch: 8 }, { wch: 35 }, { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 22 }, { wch: 12 }, { wch: 15 }];
+      XLSX.utils.book_append_sheet(wb, ws, catConfig.label);
+      const cleanCatName = catConfig.label.replace(/\s+/g, '_');
+      XLSX.writeFile(wb, `${cleanCatName}_Balance_${branch}_${fileDateSuffix}.xlsx`);
+      showToast(`${catConfig.label} Balance Excel exported successfully`, 'success');
       return;
     }
 

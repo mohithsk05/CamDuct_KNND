@@ -420,29 +420,6 @@
         </div>
       </div>
 
-      <!-- Conversion Status & PO Upload -->
-      <div style="background:#f8fafc; padding:14px; border:1px solid var(--border); border-radius:8px; margin-top:6px; display:flex; flex-direction:column; gap:12px;">
-        <div class="form-group" style="margin:0;">
-          <label class="form-label" style="font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:6px;">
-            <span>🔄 Conversion Status *</span>
-          </label>
-          <select id="billing-conversion-status" class="form-input" style="font-size:0.88rem; font-weight:600; background:#ffffff;">
-            <option value="not_converted">⏳ Not Converted</option>
-            <option value="converted">✅ Converted</option>
-          </select>
-        </div>
-
-        <div id="po-file-container" class="hidden" style="display:flex; flex-direction:column; gap:6px; background:#eff6ff; padding:12px; border:1px solid #bfdbfe; border-radius:6px;">
-          <label class="form-label" style="font-weight:700; color:#1e40af; margin:0;">📄 Upload PO File *</label>
-          <input type="file" id="billing-po-file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xlsx,.xls" style="display:none;" onchange="document.getElementById('po-file-name').textContent = this.files[0] ? this.files[0].name : 'No file chosen'">
-          <div style="display:flex; align-items:center; gap:10px;">
-            <button type="button" class="btn btn-outline btn-md" onclick="document.getElementById('billing-po-file').click()" style="padding: 6px 12px; font-size: 0.85rem; background:#ffffff; border-color:#93c5fd; color:#1e40af;">📁 Choose PO File</button>
-            <span id="po-file-name" style="font-size: 0.82rem; color: #1e3a8a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; font-weight:500;">No file chosen</span>
-          </div>
-          <div id="existing-po-display" style="font-size:0.8rem; color:#1e40af; margin-top:4px; font-weight:600;"></div>
-        </div>
-      </div>
-
       <div id="billing-error" class="login-error hidden"><span id="billing-error-msg"></span></div>
     </div>
     <div class="modal-footer">
@@ -450,6 +427,48 @@
       <button class="btn btn-primary" id="billing-save-btn">
         <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
         Save Billing Quantities
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Project Conversion Status Modal (Project-Wide) ────────────────────── -->
+<div class="modal-backdrop hidden" id="project-conversion-modal">
+  <div class="modal" style="max-width: 520px;">
+    <div class="modal-header">
+      <h3 style="display:flex; align-items:center; gap:8px;">🔄 Project Conversion Status</h3>
+      <button class="modal-close" onclick="document.getElementById('project-conversion-modal').classList.add('hidden')">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:16px;">
+      <p style="font-size:0.85rem; color:var(--text-second); margin:0;">
+        Update customer order conversion status for Job <strong id="proj-conv-job-no" style="color:var(--accent); font-family:monospace; font-size:0.95rem;"></strong>
+      </p>
+
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-weight:700;">Conversion Status *</label>
+        <select id="proj-conv-status" class="form-input" style="font-size:0.9rem; font-weight:600; background:#ffffff;">
+          <option value="not_converted">⏳ Not Converted</option>
+          <option value="converted">✅ Converted (PO Received)</option>
+        </select>
+      </div>
+
+      <div id="proj-conv-po-container" class="hidden" style="display:flex; flex-direction:column; gap:8px; background:#eff6ff; padding:14px; border:1px solid #bfdbfe; border-radius:8px;">
+        <label class="form-label" style="font-weight:700; color:#1e40af; margin:0;">📄 Upload Customer PO Document *</label>
+        <input type="file" id="proj-conv-po-file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xlsx,.xls" style="display:none;" onchange="document.getElementById('proj-conv-po-file-name').textContent = this.files[0] ? this.files[0].name : 'No file chosen'">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button type="button" class="btn btn-outline btn-md" onclick="document.getElementById('proj-conv-po-file').click()" style="padding: 6px 14px; font-size: 0.85rem; background:#ffffff; border-color:#93c5fd; color:#1e40af; font-weight:600;">📁 Choose PO File</button>
+          <span id="proj-conv-po-file-name" style="font-size: 0.82rem; color: #1e3a8a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; font-weight:500;">No file chosen</span>
+        </div>
+        <div id="proj-conv-existing-po" style="font-size:0.8rem; color:#1e40af; margin-top:2px; font-weight:600;"></div>
+      </div>
+
+      <div id="proj-conv-error" class="login-error hidden"><span id="proj-conv-error-msg"></span></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="document.getElementById('project-conversion-modal').classList.add('hidden')">Cancel</button>
+      <button class="btn btn-primary" id="proj-conv-save-btn">
+        <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+        Save Conversion Status
       </button>
     </div>
   </div>

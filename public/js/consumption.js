@@ -822,6 +822,7 @@ function renderConsumptionTable(resetPage = false) {
         <td><span class="cell-badge-unit">${escapeHtml(c.units || '-')}</span></td>
         <td>${Number(e.planning_sqmt || 0).toFixed(2)}</td>
         <td>${Number(e.sline_rmt || 0).toFixed(2)}</td>
+        <td>${Number(e.vulcan_rmt || 0).toFixed(2)}</td>
         <td class="cell-feed">${c.feed_qty !== null && c.feed_qty !== undefined ? c.feed_qty.toFixed(2) : '-'}</td>
         <td><strong>${Number(e.bill_qty_sqmt || 0).toFixed(2)}</strong></td>
         <td>${Number(e.area_fold || 0).toFixed(2)}</td>

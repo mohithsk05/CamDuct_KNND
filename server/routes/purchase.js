@@ -61,6 +61,7 @@ function isEntryEditable(entry, user) {
 function ensureDbCollections() {
   if (!db.data) db.data = {};
   if (!db.data.purchase_po) db.data.purchase_po = [];
+  if (!db.data.purchase_wo) db.data.purchase_wo = [];
   if (!db.data.purchase_igr) db.data.purchase_igr = [];
   if (!db.data.purchase_bpr) db.data.purchase_bpr = [];
   if (!db.data.rate_enquiries) db.data.rate_enquiries = [];
@@ -70,6 +71,7 @@ function ensureDbCollections() {
   if (!db.data.custom_raw_materials) db.data.custom_raw_materials = [];
   if (!db.data.autoInc) db.data.autoInc = {};
   if (!db.data.autoInc.purchase_po) db.data.autoInc.purchase_po = 1;
+  if (!db.data.autoInc.purchase_wo) db.data.autoInc.purchase_wo = 1;
   if (!db.data.autoInc.purchase_igr) db.data.autoInc.purchase_igr = 1;
   if (!db.data.autoInc.purchase_bpr) db.data.autoInc.purchase_bpr = 1;
   if (!db.data.autoInc.rate_enquiries) db.data.autoInc.rate_enquiries = 1;
@@ -2186,6 +2188,585 @@ router.post('/po/:id/draft-download', auth, (req, res) => {
   }
 });
 
+// ─── WO (WORK ORDER) ROUTES ──────────────────────────────────────────────────
+
+// GET /api/purchase/wo
+router.get('/wo', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const branchArg = (req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
+    const monthArg = req.query.month;
+    const yearArg = req.query.year;
+    let list = db.data.purchase_wo.filter(item => (item.branch || 'maalur').toLowerCase() === branchArg);
+
+    if (monthArg && monthArg.toLowerCase() !== 'all') {
+      list = list.filter(item => {
+        const m = item.month || getMonthNameFromDate(item.date);
+        return (m || '').toLowerCase() === monthArg.toLowerCase();
+      });
+    }
+
+    if (yearArg && yearArg.toLowerCase() !== 'all') {
+      list = list.filter(item => String(getEntryYear(item)) === String(yearArg));
+    }
+
+    list.sort((a, b) => new Date(a.date || a.created_at) - new Date(b.date || b.created_at));
+
+    const formatted = list.map((item, idx) => ({
+      ...item,
+      sl_no: idx + 1,
+      is_editable: isEntryEditable(item, req.user)
+    }));
+
+    res.json(formatted);
+  } catch (err) {
+    console.error('Error fetching WO entries:', err);
+    res.status(500).json({ error: 'Failed to fetch WO entries: ' + err.message });
+  }
+});
+
+// POST /api/purchase/wo
+router.post('/wo', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+
+    if (!req.user || (req.user.role !== 'purchase' && req.user.role !== 'admin' && !req.user.hasAdminPower)) {
+      return res.status(403).json({ error: 'Only Purchase Department users or Admin can create WO entries' });
+    }
+
+    const {
+      date,
+      wo_no,
+      wo_date,
+      contractor_vendor,
+      vendor_name,
+      supplier,
+      vendor_address,
+      supplier_address,
+      payment_terms,
+      kind_attn,
+      project_name,
+      billing_address,
+      billing_name,
+      billing_mobile,
+      site_address,
+      delivery_address,
+      order_contact_name,
+      site_contact_name,
+      delivery_name,
+      order_contact_mobile,
+      site_mobile,
+      delivery_mobile,
+      delivery_date,
+      work_date,
+      description,
+      item_description,
+      hsn_code,
+      unit,
+      qty,
+      rate,
+      basic,
+      cgst,
+      sgst,
+      igst,
+      round_off,
+      remarks,
+      notes,
+      branch,
+      items,
+      tax_rate
+    } = req.body;
+
+    const parsedQty = parseFloat(qty) || 0;
+    const parsedRate = parseFloat(rate) || 0;
+    const parsedBasic = basic !== undefined ? parseFloat(basic) : (parsedQty * parsedRate);
+
+    const parsedCgst = parseFloat(cgst) || 0;
+    const parsedSgst = parseFloat(sgst) || 0;
+    const parsedIgst = parseFloat(igst) || 0;
+    const parsedRoundOff = parseFloat(round_off) || 0;
+
+    const total = parsedBasic + parsedCgst + parsedSgst + parsedIgst + parsedRoundOff;
+
+    const newId = db.data.autoInc.purchase_wo++;
+    const targetBranch = (branch || req.user.branch || 'maalur').toLowerCase();
+    const entryDate = date || new Date().toISOString().split('T')[0];
+    const month = getMonthNameFromDate(entryDate);
+
+    const defaultBillingAddr = "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli, MALUR,\nKarnataka, 563130\nIndia";
+    const defaultSiteAddr = "factory Plot no 94, KIADB Industrial Area,\nMalur 3rd Phase, Sy No 72, Nosigere Village, Kasaba Hobli, MALUR,\nKarnataka, 563130\nIndia";
+
+    const vName = vendor_name || contractor_vendor || supplier || '—';
+    const vAddr = vendor_address || supplier_address || '';
+    const sAddr = site_address || delivery_address || defaultSiteAddr;
+    const cName = order_contact_name || site_contact_name || delivery_name || 'NAVEEN KUMAR S';
+    const cMob = order_contact_mobile || site_mobile || delivery_mobile || '9845595113';
+    const dDate = delivery_date || work_date || wo_date || entryDate;
+    const itemDesc = item_description || description || '';
+
+    const newEntry = {
+      id: newId,
+      branch: targetBranch,
+      month,
+      date: entryDate,
+      wo_no: wo_no || '—',
+      wo_date: wo_date || entryDate,
+      vendor_name: vName,
+      contractor_vendor: vName,
+      supplier: vName,
+      vendor_address: vAddr,
+      supplier_address: vAddr,
+      payment_terms: payment_terms || '15- 30 days from the date invoice submission',
+      kind_attn: kind_attn || '',
+      project_name: project_name || '',
+      billing_address: billing_address || defaultBillingAddr,
+      billing_name: billing_name || 'Deepak KV',
+      billing_mobile: billing_mobile || '9845013267',
+      site_address: sAddr,
+      delivery_address: sAddr,
+      order_contact_name: cName,
+      site_contact_name: cName,
+      delivery_name: cName,
+      order_contact_mobile: cMob,
+      site_mobile: cMob,
+      delivery_mobile: cMob,
+      delivery_date: dDate,
+      work_date: dDate,
+      description: itemDesc,
+      item_description: itemDesc,
+      hsn_code: hsn_code || '-',
+      unit: unit || 'Sqmt',
+      qty: parsedQty,
+      rate: parsedRate,
+      basic: parsedBasic,
+      tax_rate: tax_rate || '18_intra',
+      cgst: parsedCgst,
+      sgst: parsedSgst,
+      igst: parsedIgst,
+      round_off: parsedRoundOff,
+      total: total,
+      remarks: remarks || notes || '',
+      notes: notes || remarks || '',
+      items: Array.isArray(items) ? items : undefined,
+      created_by: req.user.username || req.user.name,
+      created_at: new Date().toISOString(),
+      is_unlocked: false,
+      moderation_status: 'pending'
+    };
+
+    db.data.purchase_wo.push(newEntry);
+    db.saveData();
+
+    res.status(201).json(newEntry);
+  } catch (err) {
+    console.error('Error creating WO entry:', err);
+    res.status(500).json({ error: 'Failed to create WO entry: ' + err.message });
+  }
+});
+
+// PUT /api/purchase/wo/:id
+router.put('/wo/:id', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const id = parseInt(req.params.id, 10);
+    const entry = db.data.purchase_wo.find(x => x.id === id);
+
+    if (!entry) {
+      return res.status(404).json({ error: 'WO entry not found' });
+    }
+
+    if (!isEntryEditable(entry, req.user) && req.user.role !== 'admin' && !req.user.hasAdminPower) {
+      return res.status(403).json({ error: 'Editing window closed (48h limit). Request unlock from admin.' });
+    }
+
+    const {
+      date,
+      wo_no,
+      wo_date,
+      contractor_vendor,
+      vendor_name,
+      supplier,
+      vendor_address,
+      supplier_address,
+      payment_terms,
+      kind_attn,
+      project_name,
+      billing_address,
+      billing_name,
+      billing_mobile,
+      site_address,
+      delivery_address,
+      order_contact_name,
+      site_contact_name,
+      delivery_name,
+      order_contact_mobile,
+      site_mobile,
+      delivery_mobile,
+      delivery_date,
+      work_date,
+      description,
+      item_description,
+      hsn_code,
+      unit,
+      qty,
+      rate,
+      basic,
+      cgst,
+      sgst,
+      igst,
+      round_off,
+      remarks,
+      notes,
+      items,
+      tax_rate
+    } = req.body;
+
+    const parsedQty = parseFloat(qty) || 0;
+    const parsedRate = parseFloat(rate) || 0;
+    const parsedBasic = basic !== undefined ? parseFloat(basic) : (parsedQty * parsedRate);
+
+    const parsedCgst = parseFloat(cgst) || 0;
+    const parsedSgst = parseFloat(sgst) || 0;
+    const parsedIgst = parseFloat(igst) || 0;
+    const parsedRoundOff = parseFloat(round_off) || 0;
+
+    const total = parsedBasic + parsedCgst + parsedSgst + parsedIgst + parsedRoundOff;
+    const entryDate = date || entry.date;
+
+    entry.date = entryDate;
+    entry.month = getMonthNameFromDate(entryDate);
+    if (wo_no !== undefined) entry.wo_no = wo_no;
+    if (wo_date !== undefined) entry.wo_date = wo_date;
+    
+    const vName = vendor_name || contractor_vendor || supplier;
+    if (vName) {
+      entry.vendor_name = vName;
+      entry.contractor_vendor = vName;
+      entry.supplier = vName;
+    }
+    const vAddr = vendor_address !== undefined ? vendor_address : supplier_address;
+    if (vAddr !== undefined) {
+      entry.vendor_address = vAddr;
+      entry.supplier_address = vAddr;
+    }
+
+    if (payment_terms !== undefined) entry.payment_terms = payment_terms;
+    if (kind_attn !== undefined) entry.kind_attn = kind_attn;
+    if (project_name !== undefined) entry.project_name = project_name;
+    if (billing_address !== undefined) entry.billing_address = billing_address;
+    if (billing_name !== undefined) entry.billing_name = billing_name;
+    if (billing_mobile !== undefined) entry.billing_mobile = billing_mobile;
+    
+    const sAddr = site_address !== undefined ? site_address : delivery_address;
+    if (sAddr !== undefined) {
+      entry.site_address = sAddr;
+      entry.delivery_address = sAddr;
+    }
+
+    const cName = order_contact_name !== undefined ? order_contact_name : (site_contact_name !== undefined ? site_contact_name : delivery_name);
+    if (cName !== undefined) {
+      entry.order_contact_name = cName;
+      entry.site_contact_name = cName;
+      entry.delivery_name = cName;
+    }
+
+    const cMob = order_contact_mobile !== undefined ? order_contact_mobile : (site_mobile !== undefined ? site_mobile : delivery_mobile);
+    if (cMob !== undefined) {
+      entry.order_contact_mobile = cMob;
+      entry.site_mobile = cMob;
+      entry.delivery_mobile = cMob;
+    }
+
+    const dDate = delivery_date || work_date;
+    if (dDate !== undefined) {
+      entry.delivery_date = dDate;
+      entry.work_date = dDate;
+    }
+
+    const itemDesc = item_description !== undefined ? item_description : description;
+    if (itemDesc !== undefined) {
+      entry.description = itemDesc;
+      entry.item_description = itemDesc;
+    }
+
+    if (hsn_code !== undefined) entry.hsn_code = hsn_code;
+    if (unit !== undefined) entry.unit = unit;
+    entry.qty = parsedQty;
+    entry.rate = parsedRate;
+    entry.basic = parsedBasic;
+    entry.tax_rate = tax_rate || entry.tax_rate;
+    entry.cgst = parsedCgst;
+    entry.sgst = parsedSgst;
+    entry.igst = parsedIgst;
+    entry.round_off = parsedRoundOff;
+    entry.total = total;
+    
+    const rem = remarks !== undefined ? remarks : notes;
+    if (rem !== undefined) {
+      entry.remarks = rem;
+      entry.notes = rem;
+    }
+
+    if (items !== undefined) entry.items = items;
+    entry.updated_at = new Date().toISOString();
+
+    db.saveData();
+    res.json(entry);
+  } catch (err) {
+    console.error('Error updating WO entry:', err);
+    res.status(500).json({ error: 'Failed to update WO entry: ' + err.message });
+  }
+});
+
+// DELETE /api/purchase/wo/:id
+router.delete('/wo/:id', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const id = parseInt(req.params.id, 10);
+    const idx = db.data.purchase_wo.findIndex(x => x.id === id);
+
+    if (idx === -1) {
+      return res.status(404).json({ error: 'WO entry not found' });
+    }
+
+    const entry = db.data.purchase_wo[idx];
+    if (!isEntryEditable(entry, req.user) && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Entry is locked (48h window expired). Admin unlock required.' });
+    }
+
+    db.data.purchase_wo.splice(idx, 1);
+    db.saveData();
+
+    res.json({ success: true, message: 'WO entry deleted successfully' });
+  } catch (err) {
+    console.error('Error deleting WO entry:', err);
+    res.status(500).json({ error: 'Failed to delete WO entry: ' + err.message });
+  }
+});
+
+// POST /api/purchase/wo/:id/request-edit
+router.post('/wo/:id/request-edit', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    if (!req.user || req.user.role !== 'purchase') {
+      return res.status(403).json({ error: 'Only Purchase Department users can request edit access' });
+    }
+
+    const id = req.params.id;
+    const entry = db.data.purchase_wo.find(item => String(item.id) === String(id));
+    if (!entry) {
+      return res.status(404).json({ error: 'WO entry not found' });
+    }
+
+    entry.edit_requested = true;
+    entry.edit_requested_at = new Date().toISOString();
+
+    const notifId = db.data.autoInc.notifications++;
+    const now = new Date().toISOString();
+    const notifMsg = `🛒 Edit Access Request: Purchase Dept (${capitalize(entry.branch || 'maalur')}) requested edit access for WO Entry #${entry.wo_no || entry.id} (Contractor: ${entry.contractor_vendor || 'N/A'})`;
+
+    db.data.notifications.push({
+      id: notifId,
+      sender_id: req.user.id,
+      sender_name: req.user.full_name,
+      target_user_id: null,
+      target_user_name: 'Admin',
+      role: 'admin',
+      dept: 'purchase',
+      branch: entry.branch || null,
+      type: 'purchase_edit_request',
+      entry_type: 'wo',
+      entry_id: entry.id,
+      message: notifMsg,
+      validity: '1week',
+      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      is_read: 0,
+      created_at: now
+    });
+
+    db.saveData();
+    res.json({ success: true, message: 'Edit access request sent to Admin in real time', entry });
+  } catch (err) {
+    console.error('Error requesting WO edit access:', err);
+    res.status(500).json({ error: 'Failed to request edit access: ' + err.message });
+  }
+});
+
+// POST /api/purchase/wo/:id/unlock-edit
+router.post('/wo/:id/unlock-edit', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const isAdmin = req.user && (req.user.role === 'admin' || req.user.hasAdminPower);
+    if (!isAdmin) {
+      return res.status(403).json({ error: 'Only Admin users can grant edit access' });
+    }
+
+    const id = req.params.id;
+    const entry = db.data.purchase_wo.find(item => String(item.id) === String(id));
+    if (!entry) {
+      return res.status(404).json({ error: 'WO entry not found' });
+    }
+
+    entry.is_unlocked = true;
+    entry.edit_requested = false;
+    entry.unlocked_by = req.user.full_name;
+    entry.unlocked_at = new Date().toISOString();
+
+    db.saveData();
+    res.json({ success: true, message: 'WO entry unlocked successfully', entry });
+  } catch (err) {
+    console.error('Error unlocking WO entry:', err);
+    res.status(500).json({ error: 'Failed to unlock WO entry: ' + err.message });
+  }
+});
+
+// POST /api/purchase/wo/:id/lock-edit
+router.post('/wo/:id/lock-edit', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const isAdmin = req.user && (req.user.role === 'admin' || req.user.hasAdminPower);
+    if (!isAdmin) {
+      return res.status(403).json({ error: 'Only Admin users can lock entries' });
+    }
+
+    const id = req.params.id;
+    const entry = db.data.purchase_wo.find(item => String(item.id) === String(id));
+    if (!entry) {
+      return res.status(404).json({ error: 'WO entry not found' });
+    }
+
+    entry.is_unlocked = false;
+    entry.edit_requested = false;
+
+    db.saveData();
+    res.json({ success: true, message: 'WO entry locked successfully', entry });
+  } catch (err) {
+    console.error('Error locking WO entry:', err);
+    res.status(500).json({ error: 'Failed to lock WO entry: ' + err.message });
+  }
+});
+
+// PATCH /api/purchase/wo/:id/moderate
+router.patch('/wo/:id/moderate', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const isAdmin = req.user && (req.user.role === 'admin' || req.user.hasAdminPower);
+    if (!isAdmin) {
+      return res.status(403).json({ error: 'Only Admin can moderate WO entries' });
+    }
+
+    const id = req.params.id;
+    const entry = db.data.purchase_wo.find(item => String(item.id) === String(id));
+    if (!entry) {
+      return res.status(404).json({ error: 'WO entry not found' });
+    }
+
+    const { status } = req.body;
+    if (!['approved', 'rejected', 'revise'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status. Must be approved, rejected, or revise.' });
+    }
+
+    entry.moderation_status = status;
+    entry.moderated_by = req.user.full_name || req.user.username;
+    entry.moderated_at = new Date().toISOString();
+
+    if (status === 'revise') {
+      entry.is_unlocked = true;
+      entry.edit_requested = false;
+    }
+
+    const notifId = db.data.autoInc.notifications++;
+    const statusLabel = status === 'approved' ? '✅ Approved' : status === 'rejected' ? '❌ Rejected' : '🔁 Sent for Revision';
+    db.data.notifications.push({
+      id: notifId,
+      sender_id: req.user.id,
+      sender_name: req.user.full_name,
+      target_user_id: null,
+      target_user_name: 'Purchase',
+      role: 'purchase',
+      dept: 'purchase',
+      branch: entry.branch || null,
+      type: 'wo_moderation',
+      entry_type: 'wo',
+      entry_id: entry.id,
+      message: `${statusLabel}: WO #${entry.wo_no || entry.id} (${entry.contractor_vendor || 'N/A'}) has been ${status} by Admin`,
+      is_read: 0,
+      created_at: new Date().toISOString()
+    });
+
+    db.saveData();
+    res.json({ success: true, message: `WO entry ${status} successfully`, entry });
+  } catch (err) {
+    console.error('Error moderating WO entry:', err);
+    res.status(500).json({ error: 'Failed to moderate WO entry: ' + err.message });
+  }
+});
+
+// POST /api/purchase/wo/:id/draft-download
+router.post('/wo/:id/draft-download', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const id = req.params.id;
+    const entry = db.data.purchase_wo.find(item => String(item.id) === String(id));
+    if (!entry) {
+      return res.status(404).json({ error: 'WO entry not found' });
+    }
+
+    const now = new Date().toISOString();
+    const targetBranch = (entry.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
+    const senderName = req.user ? (req.user.full_name || req.user.username || 'Purchase Dept') : 'Purchase Dept';
+    const notifMsg = `📑 Draft WO Downloaded: ${senderName} (${capitalize(targetBranch)}) downloaded Draft WO #${entry.wo_no || entry.id} (Contractor: ${entry.contractor_vendor || 'N/A'}, Value: ₹${Number(entry.total || 0).toLocaleString('en-IN')})`;
+
+    if (!db.data.notifications) db.data.notifications = [];
+    if (!db.data.autoInc) db.data.autoInc = {};
+    if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
+
+    db.data.notifications.push({
+      id: db.data.autoInc.notifications++,
+      sender_id: req.user ? req.user.id : 0,
+      sender_name: senderName,
+      target_user_id: null,
+      target_user_name: 'Admin',
+      role: 'admin',
+      dept: 'purchase',
+      branch: targetBranch,
+      type: 'purchase',
+      entry_type: 'wo',
+      entry_id: entry.id,
+      message: notifMsg,
+      validity: '1week',
+      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      is_read: 0,
+      created_at: now
+    });
+
+    db.data.notifications.push({
+      id: db.data.autoInc.notifications++,
+      sender_id: req.user ? req.user.id : 0,
+      sender_name: senderName,
+      target_user_id: null,
+      target_user_name: 'Manager',
+      role: 'manager',
+      dept: 'purchase',
+      branch: targetBranch,
+      type: 'purchase',
+      entry_type: 'wo',
+      entry_id: entry.id,
+      message: notifMsg,
+      validity: '1week',
+      expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      is_read: 0,
+      created_at: now
+    });
+
+    db.saveData();
+    res.json({ success: true, message: 'Draft WO download notification recorded' });
+  } catch (err) {
+    console.error('Error notifying draft WO download:', err);
+    res.status(500).json({ error: 'Failed to record draft download notification: ' + err.message });
+  }
+});
+
 // ─── MATERIALS ROUTES ────────────────────────────────────────────────────────
 
 // Helper to enrich any material category list with dynamic PO, IGR and Balance statistics
@@ -2268,9 +2849,50 @@ router.get('/materials', auth, (req, res) => {
       });
     }
 
+    const { from, to } = req.query;
+
+    // Helper to normalize various date formats to YYYY-MM-DD
+    function normalizeDateStr(val) {
+      if (!val) return '';
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+      const match = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+      if (match) {
+        return `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+      }
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      return '';
+    }
+
     // Enrich materials across all categories with dynamic PO, IGR and Balance statistics
-    const poList = (db.data.purchase_po || []).filter(item => (item.branch || 'maalur').toLowerCase() === branch);
-    const igrList = (db.data.purchase_igr || []).filter(item => (item.branch || 'maalur').toLowerCase() === branch);
+    let poList = (db.data.purchase_po || []).filter(item => (item.branch || 'maalur').toLowerCase() === branch);
+    let igrList = (db.data.purchase_igr || []).filter(item => (item.branch || 'maalur').toLowerCase() === branch);
+
+    if (from || to) {
+      const fromFormatted = from ? normalizeDateStr(from) : null;
+      const toFormatted = to ? normalizeDateStr(to) : null;
+
+      if (fromFormatted || toFormatted) {
+        poList = poList.filter(item => {
+          const itemDate = normalizeDateStr(item.date || item.created_at);
+          if (!itemDate) return true;
+          if (fromFormatted && itemDate < fromFormatted) return false;
+          if (toFormatted && itemDate > toFormatted) return false;
+          return true;
+        });
+
+        igrList = igrList.filter(item => {
+          const itemDate = normalizeDateStr(item.date || item.created_at);
+          if (!itemDate) return true;
+          if (fromFormatted && itemDate < fromFormatted) return false;
+          if (toFormatted && itemDate > toFormatted) return false;
+          return true;
+        });
+      }
+    }
 
     const enrichedRawMaterials = enrichMaterialCategory(branchMaterials.raw_materials || [], poList, igrList);
     const enrichedConsumables = enrichMaterialCategory(branchMaterials.consumable_items || [], poList, igrList);

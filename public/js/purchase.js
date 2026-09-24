@@ -41,15 +41,19 @@ function syncPurchaseURLState() {
 }
 
 let currentPOEntries = [];
+let currentWOEntries = [];
 let currentIGREntries = [];
 let currentBPREntries = [];
 let currentPOStatusFilter = 'all'; // all, approved, rejected
+let currentWOStatusFilter = 'all'; // all, approved, rejected
 let editingPOId = null;
+let editingWOId = null;
 let editingIGRId = null;
 let editingBPRId = null;
 
 const PURCHASE_PAGE_SIZE = 50;
 let poCurrentPage = 1;
+let woCurrentPage = 1;
 let igrCurrentPage = 1;
 let bprCurrentPage = 1;
 let lowStockCurrentPage = 1;
@@ -815,6 +819,134 @@ function attachPOItemCardListeners() {
   updateSearchInputIcons(container);
 }
 
+function renderWOItemRows(itemsData) {
+  const container = document.getElementById('wo-items-container');
+  if (!container) return;
+
+  const items = Array.isArray(itemsData) && itemsData.length > 0 ? itemsData : [{
+    hsn_code: '-',
+    item_description: '',
+    qty: '',
+    unit: 'Sqmt',
+    rate: '',
+    basic: 0
+  }];
+
+  const canRemove = items.length > 1;
+
+  container.innerHTML = items.map((item, idx) => {
+    const qtyVal = (item.qty !== undefined && item.qty !== null && item.qty !== '') ? item.qty : '';
+    const rateVal = (item.rate !== undefined && item.rate !== null && item.rate !== '') ? item.rate : '';
+    const basicVal = ((parseFloat(qtyVal) || 0) * (parseFloat(rateVal) || 0)).toFixed(2);
+    const unitVal = item.unit || 'Sqmt';
+
+    return `
+      <div class="wo-item-card" data-item-index="${idx}" style="background:#ffffff; border:1px solid #cbd5e1; padding:12px; border-radius:6px; position:relative; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding-bottom:6px; border-bottom:1px dashed #e2e8f0;">
+          <span style="font-size:0.75rem; font-weight:700; color:#334155; display:flex; align-items:center; gap:6px;">
+            <span style="display:inline-block; width:18px; height:18px; line-height:18px; text-align:center; background:#eff6ff; color:var(--accent); border-radius:50%; font-size:0.7rem; font-weight:800;">${idx + 1}</span>
+            ITEM #${idx + 1}
+          </span>
+          ${canRemove ? `<button type="button" class="btn btn-outline btn-sm wo-remove-item-btn" data-remove-index="${idx}" style="padding:2px 8px; font-size:0.72rem; color:#dc2626; border-color:#fca5a5; cursor:pointer;" title="Remove this line item">🗑️ Remove Item</button>` : ''}
+        </div>
+
+        <div class="form-group" style="margin-bottom:10px;">
+          <label class="form-label" style="font-size:0.75rem; font-weight:700; color:#334155;">Work Description &amp; Scope *</label>
+          <textarea class="form-input wo-item-desc" rows="2" style="font-size:0.83rem; line-height:1.45; resize:vertical; min-height:58px;" placeholder="e.g. Labour Charges Towards Thermal insulation using Nitrile Rubber Closed Cell with Adhesive gum & tape.&#10;Supreme 9mm Thermal Insulation 10.1 Sqm.">${escapeHtml(item.item_description || item.description || '')}</textarea>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr 1.2fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label" style="font-size:0.75rem;">HSN / SAC Code</label>
+            <input class="form-input wo-item-hsn" type="text" value="${escapeHtml(item.hsn_code || '-')}" placeholder="e.g. 9954 or -">
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-size:0.75rem;">Quantity *</label>
+            <input class="form-input wo-item-qty wo-calc-trigger" type="number" step="0.01" value="${qtyVal}" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-size:0.75rem;">Unit (UOM) *</label>
+            <select class="form-select wo-item-unit" style="font-weight:600;">
+              ${getUnitOptionsHtml(unitVal)}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-size:0.75rem;">Rate (₹) *</label>
+            <input class="form-input wo-item-rate wo-calc-trigger" type="number" step="0.01" value="${rateVal}" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-size:0.75rem;">Amount (₹)</label>
+            <input class="form-input wo-item-basic" type="number" step="0.01" readonly value="${basicVal}" placeholder="0.00" style="font-weight:700; background:#f1f5f9;">
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  attachWOItemCardListeners();
+  recalculateWOModalFields();
+}
+
+function getWOModalItemsData() {
+  const container = document.getElementById('wo-items-container');
+  if (!container) return [];
+  const cards = container.querySelectorAll('.wo-item-card');
+  const items = [];
+  cards.forEach(card => {
+    const qtyVal = card.querySelector('.wo-item-qty')?.value;
+    const rateVal = card.querySelector('.wo-item-rate')?.value;
+    const q = parseFloat(qtyVal) || 0;
+    const r = parseFloat(rateVal) || 0;
+    items.push({
+      hsn_code: card.querySelector('.wo-item-hsn')?.value || '-',
+      item_description: card.querySelector('.wo-item-desc')?.value || '',
+      qty: qtyVal !== '' && !isNaN(qtyVal) ? parseFloat(qtyVal) : '',
+      unit: card.querySelector('.wo-item-unit')?.value || 'Sqmt',
+      rate: rateVal !== '' && !isNaN(rateVal) ? parseFloat(rateVal) : '',
+      basic: q * r
+    });
+  });
+  return items;
+}
+
+function attachWOItemCardListeners() {
+  const container = document.getElementById('wo-items-container');
+  if (!container) return;
+
+  container.querySelectorAll('.wo-item-card').forEach(card => {
+    const qtyInput = card.querySelector('.wo-item-qty');
+    const rateInput = card.querySelector('.wo-item-rate');
+    const basicInput = card.querySelector('.wo-item-basic');
+
+    const calcItemBasic = () => {
+      const q = parseFloat(qtyInput?.value) || 0;
+      const r = parseFloat(rateInput?.value) || 0;
+      if (basicInput) basicInput.value = (q * r).toFixed(2);
+      recalculateWOModalFields();
+    };
+
+    if (qtyInput) {
+      qtyInput.addEventListener('input', calcItemBasic);
+      qtyInput.addEventListener('change', calcItemBasic);
+    }
+    if (rateInput) {
+      rateInput.addEventListener('input', calcItemBasic);
+      rateInput.addEventListener('change', calcItemBasic);
+    }
+  });
+
+  container.querySelectorAll('.wo-remove-item-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.getAttribute('data-remove-index'), 10);
+      const currentItems = getWOModalItemsData();
+      if (currentItems.length > 1) {
+        currentItems.splice(idx, 1);
+        renderWOItemRows(currentItems);
+      }
+    });
+  });
+}
+
 function getAllMakesList() {
   const makeSet = new Set();
   PREDEFINED_MAKES.forEach(m => makeSet.add(m));
@@ -924,6 +1056,15 @@ function getAllSuppliersList() {
     });
   }
 
+  if (Array.isArray(currentWOEntries)) {
+    currentWOEntries.forEach(item => {
+      const v = item.vendor_name || item.supplier;
+      if (v && v.trim() && v !== '—') {
+        supplierSet.add(v.trim());
+      }
+    });
+  }
+
   if (Array.isArray(currentIGREntries)) {
     currentIGREntries.forEach(item => {
       if (item.supplier_name && item.supplier_name.trim() && item.supplier_name !== '—') {
@@ -970,12 +1111,13 @@ function populateSupplierDropdowns() {
   }
 
   const poExportSelect = document.getElementById('po-export-supplier-select');
-  [exportSelect, poExportSelect, subpanelSelect].forEach(selectEl => {
+  const woExportSelect = document.getElementById('wo-export-vendor-select');
+  [exportSelect, poExportSelect, woExportSelect, subpanelSelect].forEach(selectEl => {
     if (!selectEl) return;
     const currVal = selectEl.value;
 
-    let html = '<option value="all">All Suppliers</option>';
-    html += '<option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Supplier...</option>';
+    let html = '<option value="all">All Contractors / Suppliers</option>';
+    html += '<option value="__add_new__" style="font-weight:700; color:var(--accent);">➕ Add New Supplier / Contractor...</option>';
 
     sortedSuppliers.forEach(s => {
       html += `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`;
@@ -1159,6 +1301,7 @@ async function initPurchase() {
 
   // Initial load
   await loadPOEntries();
+  await loadWOEntries();
   await loadIGREntries();
   await loadBPREntries();
   await loadAbstractSummary();
@@ -1169,6 +1312,7 @@ async function initPurchase() {
     if (document.visibilityState === 'visible') {
       const isModalOpen = !!document.querySelector('.modal-backdrop:not(.hidden), .purchase-modal-backdrop:not(.hidden)');
       await loadPOEntries(true);
+      await loadWOEntries(true);
       await loadIGREntries(true);
       await loadBPREntries(true);
       if ((activeMainTab === 'materials' || activeMainTab === 'low_stock') && !isModalOpen) {
@@ -1239,15 +1383,18 @@ function checkAndTriggerNewPO() {
 function applyRolePermissions() {
   const isPurchaseUser = currentUser && currentUser.role === 'purchase';
   const openAddPOBtn = document.getElementById('open-add-po-btn');
+  const openAddWOBtn = document.getElementById('open-add-wo-btn');
   const openAddIGRBtn = document.getElementById('open-add-igr-btn');
   const openAddBPRBtn = document.getElementById('open-add-bpr-btn');
 
   if (!isPurchaseUser) {
     if (openAddPOBtn) openAddPOBtn.classList.add('hidden');
+    if (openAddWOBtn) openAddWOBtn.classList.add('hidden');
     if (openAddIGRBtn) openAddIGRBtn.classList.add('hidden');
     if (openAddBPRBtn) openAddBPRBtn.classList.add('hidden');
   } else {
     if (openAddPOBtn) openAddPOBtn.classList.remove('hidden');
+    if (openAddWOBtn) openAddWOBtn.classList.remove('hidden');
     if (openAddIGRBtn) openAddIGRBtn.classList.remove('hidden');
     if (openAddBPRBtn) openAddBPRBtn.classList.remove('hidden');
   }
@@ -1276,6 +1423,7 @@ function setupTopNavigation() {
         setTimeout(() => { icon.style.transform = 'rotate(0deg)'; }, 600);
       }
       await loadPOEntries();
+      await loadWOEntries();
       await loadIGREntries();
       await loadBPREntries();
       await loadAbstractSummary();
@@ -1305,6 +1453,9 @@ function setupTopNavigation() {
       if (activeKey === 'po') {
         poCurrentPage = 1;
         await loadPOEntries();
+      } else if (activeKey === 'wo') {
+        woCurrentPage = 1;
+        await loadWOEntries();
       } else if (activeKey === 'igr') {
         igrCurrentPage = 1;
         await loadIGREntries();
@@ -1334,6 +1485,9 @@ function setupTopNavigation() {
       if (activeKey === 'po') {
         poCurrentPage = 1;
         await loadPOEntries();
+      } else if (activeKey === 'wo') {
+        woCurrentPage = 1;
+        await loadWOEntries();
       } else if (activeKey === 'igr') {
         igrCurrentPage = 1;
         await loadIGREntries();
@@ -1364,6 +1518,9 @@ function setupTopNavigation() {
         if (activeMainTab === 'po') {
           poCurrentPage = 1;
           loadPOEntries(true);
+        } else if (activeMainTab === 'wo') {
+          woCurrentPage = 1;
+          loadWOEntries(true);
         } else if (activeSubTab === 'igr') {
           igrCurrentPage = 1;
           loadIGREntries(true);
@@ -1393,6 +1550,9 @@ function setupTopNavigation() {
       if (activeMainTab === 'po') {
         poCurrentPage = 1;
         loadPOEntries(true);
+      } else if (activeMainTab === 'wo') {
+        woCurrentPage = 1;
+        loadWOEntries(true);
       } else {
         const activeKey = getActiveTabKey();
         if (activeKey === 'igr') {
@@ -1412,6 +1572,9 @@ function setupTopNavigation() {
       if (activeMainTab === 'po') {
         poCurrentPage = 1;
         loadPOEntries(true);
+      } else if (activeMainTab === 'wo') {
+        woCurrentPage = 1;
+        loadWOEntries(true);
       }
     });
   }
@@ -1477,6 +1640,74 @@ function setupTopNavigation() {
     poExportBtn.addEventListener('click', exportInventoryToExcel);
   }
 
+  // WO-specific Calendar, Vendor & Status Export Controls
+  const woExportFromDate = document.getElementById('wo-export-from-date');
+  const woExportToDate = document.getElementById('wo-export-to-date');
+  const woExportVendorSelect = document.getElementById('wo-export-vendor-select');
+  const woExportTermsSelect = document.getElementById('wo-export-terms-select');
+  const woExportBtn = document.getElementById('wo-export-excel-btn');
+
+  [woExportFromDate, woExportToDate].forEach(el => {
+    if (el) {
+      el.addEventListener('change', () => {
+        woCurrentPage = 1;
+        loadWOEntries(true);
+      });
+    }
+  });
+
+  if (woExportVendorSelect) {
+    woExportVendorSelect.addEventListener('change', () => {
+      if (woExportVendorSelect.value === '__add_new__') {
+        const newVendor = prompt('Enter new Contractor / Vendor Name:');
+        if (newVendor && newVendor.trim()) {
+          const cleanName = newVendor.trim();
+          saveCustomSupplier(cleanName);
+          populateSupplierDropdowns();
+          woExportVendorSelect.value = cleanName;
+          showToast(`Added new contractor/vendor "${cleanName}"`, 'success');
+        } else {
+          woExportVendorSelect.value = 'all';
+        }
+      }
+      woCurrentPage = 1;
+      loadWOEntries(true);
+    });
+  }
+
+  if (woExportTermsSelect) {
+    woExportTermsSelect.addEventListener('change', () => {
+      woCurrentPage = 1;
+      loadWOEntries(true);
+    });
+  }
+
+  const woStatusBtns = document.querySelectorAll('.wo-status-btn');
+  woStatusBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      woStatusBtns.forEach(b => b.classList.remove('active', 'btn-primary'));
+      btn.classList.add('active');
+      
+      woStatusBtns.forEach(b => {
+        if (b.classList.contains('active')) {
+          b.style.background = '#4f46e5';
+          b.style.color = '#fff';
+        } else {
+          b.style.background = 'transparent';
+          b.style.color = '#475569';
+        }
+      });
+
+      currentWOStatusFilter = btn.getAttribute('data-status') || 'all';
+      woCurrentPage = 1;
+      loadWOEntries(true);
+    });
+  });
+
+  if (woExportBtn) {
+    woExportBtn.addEventListener('click', exportWOExcel);
+  }
+
   const subpanelSupplierSelect = document.getElementById('supplier-subpanel-select');
   if (subpanelSupplierSelect) {
     subpanelSupplierSelect.addEventListener('change', () => {
@@ -1516,7 +1747,12 @@ function setupPurchaseTabs() {
         targetPanel.classList.remove('hidden');
       }
 
-      if (tabKey === 'inventory') {
+      if (tabKey === 'wo') {
+        subtabsBar && subtabsBar.classList.add('hidden');
+        materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
+        updateMonthFilterVisibility();
+        loadWOEntries(true);
+      } else if (tabKey === 'inventory') {
         subtabsBar && subtabsBar.classList.remove('hidden');
         materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
         switchInventorySubTab(activeSubTab);
@@ -1671,6 +1907,82 @@ function setupModalsAndCalculations() {
   document.querySelectorAll('.po-calc-trigger').forEach(el => {
     el.addEventListener('input', recalculatePOModalFields);
     el.addEventListener('change', recalculatePOModalFields);
+  });
+
+  // Modal toggles for WO (Work Order)
+  const modalAddWO = document.getElementById('modal-add-wo');
+  const openAddWOBtn = document.getElementById('open-add-wo-btn');
+  const closeAddWOBtn = document.getElementById('close-add-wo-modal');
+  const cancelAddWOBtn = document.getElementById('cancel-add-wo-modal');
+  const saveWOBtn = document.getElementById('save-wo-btn');
+  const addWOItemBtn = document.getElementById('wo-add-item-btn');
+
+  if (openAddWOBtn) {
+    openAddWOBtn.addEventListener('click', openAddWOModal);
+  }
+  [closeAddWOBtn, cancelAddWOBtn].forEach(b => {
+    b && b.addEventListener('click', () => modalAddWO && modalAddWO.classList.add('hidden'));
+  });
+  if (saveWOBtn) {
+    saveWOBtn.addEventListener('click', submitWOEntry);
+  }
+  if (addWOItemBtn) {
+    addWOItemBtn.addEventListener('click', () => {
+      const currentItems = getWOModalItemsData();
+      currentItems.push({
+        hsn_code: '-',
+        item_description: '',
+        qty: '',
+        unit: 'Sqmt',
+        rate: '',
+        basic: 0
+      });
+      renderWOItemRows(currentItems);
+      const allCards = document.querySelectorAll('#wo-items-container .wo-item-card');
+      if (allCards.length > 0) {
+        const lastCard = allCards[allCards.length - 1];
+        lastCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        lastCard.querySelector('.wo-item-desc')?.focus();
+      }
+    });
+  }
+
+  // Auto Calculations for WO
+  const woDateInput = document.getElementById('wo-date');
+  const woMonthPreview = document.getElementById('wo-month-preview');
+  if (woDateInput) {
+    woDateInput.addEventListener('change', () => {
+      if (woMonthPreview) woMonthPreview.value = getRealTimeMonth(woDateInput.value);
+    });
+  }
+
+  const woVendorSelect = document.getElementById('wo-vendor-select');
+  if (woVendorSelect) {
+    woVendorSelect.classList.add('custom-search-input-field');
+    woVendorSelect.addEventListener('change', () => {
+      const val = woVendorSelect.value.trim();
+      if (val && val !== '—') {
+        saveCustomSupplier(val);
+        populateSupplierDropdowns();
+      }
+    });
+    woVendorSelect.addEventListener('focus', () => {
+      showSearchableDropdown(woVendorSelect, getAllSuppliersList, (selectedVal) => {
+        saveCustomSupplier(selectedVal);
+        populateSupplierDropdowns();
+      });
+    });
+    woVendorSelect.addEventListener('click', () => {
+      showSearchableDropdown(woVendorSelect, getAllSuppliersList, (selectedVal) => {
+        saveCustomSupplier(selectedVal);
+        populateSupplierDropdowns();
+      });
+    });
+  }
+
+  document.querySelectorAll('.wo-calc-trigger').forEach(el => {
+    el.addEventListener('input', recalculateWOModalFields);
+    el.addEventListener('change', recalculateWOModalFields);
   });
   // Modal toggles for IGR
   const modalAddIGR = document.getElementById('modal-add-igr');
@@ -3084,7 +3396,726 @@ async function deletePOEntry(id) {
 window.openEditPOModal = openEditPOModal;
 window.deletePOEntry = deletePOEntry;
 
-// ─── 48-HOUR EDIT STATUS & ACTIONS RENDERER ────────────────────────────────
+// ─── WO (WORK ORDER) DATA MODULE ─────────────────────────────────────────────
+
+async function loadWOEntries(silent = false) {
+  const tbody = document.getElementById('wo-tbody');
+  if (!tbody) return;
+
+  if (!silent && currentWOEntries.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="22" style="text-align:center; padding:24px; color:var(--text-muted);"><span class="spinner"></span> Loading Work Order records...</td></tr>`;
+  }
+
+  try {
+    const selectedMonth = tabMonthFilters['wo'] || 'all';
+    const selectedYear = tabYearFilters['wo'] || 'all';
+    const res = await apiFetch(`/purchase/wo?branch=${currentBranch}&month=${selectedMonth}&year=${selectedYear}&_t=${Date.now()}`);
+    if (!res || !res.ok) throw new Error('Failed to load WO entries');
+    const data = await res.json();
+    currentWOEntries = filterEntriesBySelectedMonthAndYear(data || [], selectedMonth, selectedYear);
+
+    populateSupplierDropdowns();
+
+    const selectedVendor = document.getElementById('wo-export-vendor-select')?.value || 'all';
+    const fromDate = document.getElementById('wo-export-from-date')?.value;
+    const toDate = document.getElementById('wo-export-to-date')?.value;
+    const selectedTerms = document.getElementById('wo-export-terms-select')?.value || 'all';
+    let filteredEntries = [...currentWOEntries];
+
+    if (fromDate || toDate) {
+      filteredEntries = filteredEntries.filter(item => {
+        const d = item.date ? item.date.split('T')[0] : '';
+        if (!d) return false;
+        if (fromDate && d < fromDate) return false;
+        if (toDate && d > toDate) return false;
+        return true;
+      });
+    }
+
+    if (selectedVendor !== 'all') {
+      const vLower = selectedVendor.toLowerCase();
+      filteredEntries = filteredEntries.filter(item => (item.vendor_name && item.vendor_name.toLowerCase().includes(vLower)) || (item.supplier && item.supplier.toLowerCase().includes(vLower)));
+    }
+
+    if (selectedTerms !== 'all') {
+      const tLower = selectedTerms.toLowerCase();
+      const numMatch = selectedTerms.match(/\d+/);
+      const daysNum = numMatch ? numMatch[0] : null;
+
+      filteredEntries = filteredEntries.filter(item => {
+        const terms = (item.payment_terms || '').toLowerCase();
+        if (terms.includes(tLower)) return true;
+        if (daysNum && terms.includes(daysNum)) return true;
+        return false;
+      });
+    }
+
+    if (currentWOStatusFilter !== 'all') {
+      filteredEntries = filteredEntries.filter(item => {
+        const s = item.moderation_status || 'approved';
+        return s === currentWOStatusFilter;
+      });
+    }
+
+    // Update Stat Cards
+    const countEl = document.getElementById('wo-stat-count');
+    const basicEl = document.getElementById('wo-stat-basic-val');
+    const gstEl = document.getElementById('wo-stat-gst-val');
+    const totalEl = document.getElementById('wo-stat-total-val');
+
+    let totBasic = 0, totGst = 0, totGrand = 0;
+    filteredEntries.forEach(item => {
+      totBasic += (item.basic || 0);
+      totGst += ((item.cgst || 0) + (item.sgst || 0) + (item.igst || 0));
+      totGrand += (item.total || 0);
+    });
+
+    if (countEl) countEl.textContent = filteredEntries.length;
+    if (basicEl) basicEl.textContent = `₹${totBasic.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (gstEl) gstEl.textContent = `₹${totGst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (totalEl) totalEl.textContent = `₹${totGrand.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+
+    woCurrentPage = renderGenericPagination({
+      containerIds: ['wo-pagination-top', 'wo-pagination-bottom'],
+      currentPage: woCurrentPage,
+      totalItems: filteredEntries.length,
+      pageSize: PURCHASE_PAGE_SIZE,
+      onPageChange: (newPage) => {
+        woCurrentPage = newPage;
+        loadWOEntries(true);
+      }
+    });
+
+    if (filteredEntries.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="22" style="text-align:center; padding:24px; color:var(--text-muted);">No Work Order entries found for ${capitalize(currentBranch)} (${selectedMonth})</td></tr>`;
+      requestAnimationFrame(() => setTimeout(() => fixStickyRightOffsets(tbody), 0));
+      return;
+    }
+
+    const startIdx = (woCurrentPage - 1) * PURCHASE_PAGE_SIZE;
+    const pagedEntries = filteredEntries.slice(startIdx, startIdx + PURCHASE_PAGE_SIZE);
+
+    tbody.innerHTML = pagedEntries.map((item, idx) => `
+      <tr>
+        <td style="font-weight:700; color:var(--text-primary); text-align:center;">${startIdx + idx + 1}</td>
+        <td style="font-weight:600;">${escapeHtml(item.month || getRealTimeMonth(item.date))}</td>
+        <td>${formatDate(item.date)}</td>
+        <td style="font-weight:600; color:var(--accent);">${escapeHtml(item.wo_no || '—')}</td>
+        <td>${formatDate(item.wo_date || item.date)}</td>
+        <td style="font-weight:600; color:#475569;">${escapeHtml(getPaymentTermsDays(item.payment_terms))}</td>
+        <td><strong>${escapeHtml(item.vendor_name || item.supplier || '—')}</strong></td>
+        <td>${escapeHtml(item.kind_attn || '—')}</td>
+        <td>${escapeHtml(item.project_name || '—')}</td>
+        <td style="max-width:260px; white-space:normal; line-height:1.35; font-size:0.83rem;">${escapeHtml(item.item_description || item.description || '—')}</td>
+        <td style="text-align:center;">${escapeHtml(item.hsn_code || '-')}</td>
+        <td style="font-weight:600; text-align:center; white-space:nowrap;">${escapeHtml(item.unit || 'Sqmt')}</td>
+        <td style="text-align:right; white-space:nowrap;">${(item.qty || 0).toLocaleString('en-IN')}</td>
+        <td style="text-align:right; white-space:nowrap;">₹${(item.rate || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:right; font-weight:600; white-space:nowrap;">₹${(item.basic || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:right; white-space:nowrap;">₹${(item.cgst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:right; white-space:nowrap;">₹${(item.sgst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:right; white-space:nowrap;">₹${(item.igst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:right; white-space:nowrap;">₹${(item.round_off || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:right; font-weight:700; color:var(--text-primary); white-space:nowrap;">₹${(item.total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td class="sticky-col-right sticky-col-right-2" style="text-align:center;">${renderWOAssetHtml(item)}</td>
+        <td class="sticky-col-right sticky-col-right-1" style="text-align:center;">${renderWOModerationHtml(item)}</td>
+      </tr>
+    `).join('');
+
+    requestAnimationFrame(() => setTimeout(() => fixStickyRightOffsets(tbody), 0));
+
+  } catch (err) {
+    if (!silent) showToast(`Error loading WO: ${err.message}`, 'error');
+  }
+}
+
+function recalculateWOModalFields() {
+  const itemCards = document.querySelectorAll('#wo-items-container .wo-item-card');
+  let totalBasic = 0;
+
+  itemCards.forEach(card => {
+    const qty = parseFloat(card.querySelector('.wo-item-qty')?.value) || 0;
+    const rate = parseFloat(card.querySelector('.wo-item-rate')?.value) || 0;
+    const basic = qty * rate;
+    const basicEl = card.querySelector('.wo-item-basic');
+    if (basicEl) basicEl.value = basic.toFixed(2);
+
+    totalBasic += basic;
+  });
+
+  const roundOff = parseFloat(document.getElementById('wo-round-off')?.value) || 0;
+  const taxableBase = totalBasic;
+
+  const taxSelection = document.getElementById('wo-tax-rate')?.value || '18_intra';
+  let cgstRate = 0, sgstRate = 0, igstRate = 0;
+
+  if (taxSelection === '18_intra') {
+    cgstRate = 0.09;
+    sgstRate = 0.09;
+  } else if (taxSelection === '18_inter') {
+    igstRate = 0.18;
+  } else if (taxSelection === '9_intra') {
+    cgstRate = 0.045;
+    sgstRate = 0.045;
+  } else if (taxSelection === '9_inter') {
+    igstRate = 0.09;
+  } else if (taxSelection === '12_intra') {
+    cgstRate = 0.06;
+    sgstRate = 0.06;
+  } else if (taxSelection === '12_inter') {
+    igstRate = 0.12;
+  } else if (taxSelection === '5_intra') {
+    cgstRate = 0.025;
+    sgstRate = 0.025;
+  } else if (taxSelection === '5_inter') {
+    igstRate = 0.05;
+  } else if (taxSelection === '28_intra') {
+    cgstRate = 0.14;
+    sgstRate = 0.14;
+  } else if (taxSelection === '28_inter') {
+    igstRate = 0.28;
+  } else if (taxSelection === '0') {
+    cgstRate = 0;
+    sgstRate = 0;
+    igstRate = 0;
+  }
+
+  const cgst = taxableBase * cgstRate;
+  const sgst = taxableBase * sgstRate;
+  const igst = taxableBase * igstRate;
+  const totalTax = cgst + sgst + igst;
+
+  const taxableBaseEl = document.getElementById('wo-taxable-preview');
+  if (taxableBaseEl) taxableBaseEl.value = taxableBase.toFixed(2);
+
+  const cgstEl = document.getElementById('wo-cgst');
+  if (cgstEl) cgstEl.value = cgst.toFixed(2);
+
+  const sgstEl = document.getElementById('wo-sgst');
+  if (sgstEl) sgstEl.value = sgst.toFixed(2);
+
+  const igstEl = document.getElementById('wo-igst');
+  if (igstEl) igstEl.value = igst.toFixed(2);
+
+  const grandTotal = taxableBase + totalTax + roundOff;
+  const totalEl = document.getElementById('wo-total-preview');
+  if (totalEl) totalEl.value = grandTotal.toFixed(2);
+}
+
+function resetWOForm(initialItems) {
+  editingWOId = null;
+  ['wo-no', 'wo-project-name', 'wo-taxable-preview', 'wo-cgst', 'wo-sgst', 'wo-igst', 'wo-total-preview', 'wo-vendor-address', 'wo-kind-attn', 'wo-round-off', 'wo-remarks'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const vendorEl = document.getElementById('wo-vendor-select');
+  if (vendorEl) vendorEl.value = '';
+
+  const taxRateEl = document.getElementById('wo-tax-rate');
+  if (taxRateEl) taxRateEl.value = '18_intra';
+
+  const roundOffEl = document.getElementById('wo-round-off');
+  if (roundOffEl) roundOffEl.value = '';
+
+  const termsDaysEl = document.getElementById('wo-payment-terms-days');
+  if (termsDaysEl) termsDaysEl.value = '15- 30 days';
+  const termsTextEl = document.getElementById('wo-payment-terms-text');
+  if (termsTextEl) termsTextEl.value = 'from the date invoice submission';
+
+  const defaultBillingAddr = "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR,\nKarnataka, 563130\nIndia";
+  const defaultSiteAddr = "factory Plot no 94, KIADB Industrial Area,\nMalur 3rd Phase, Sy No 72, Nosigere Village, Kasaba Hobli, MALUR,\nKarnataka, 563130\nIndia";
+
+  const bNameEl = document.getElementById('wo-billing-name');
+  if (bNameEl) bNameEl.value = 'Deepak KV';
+  const bMobEl = document.getElementById('wo-billing-mobile');
+  if (bMobEl) bMobEl.value = '9845013267';
+  const bAddrEl = document.getElementById('wo-billing-address');
+  if (bAddrEl) bAddrEl.value = defaultBillingAddr;
+
+  const sNameEl = document.getElementById('wo-delivery-name');
+  if (sNameEl) sNameEl.value = 'NAVEEN KUMAR S';
+  const sMobEl = document.getElementById('wo-delivery-mobile');
+  if (sMobEl) sMobEl.value = '9845595113';
+  const sAddrEl = document.getElementById('wo-site-address');
+  if (sAddrEl) sAddrEl.value = defaultSiteAddr;
+
+  const dDateEl = document.getElementById('wo-delivery-date');
+  if (dDateEl) dDateEl.value = '';
+
+  const defaultItems = (Array.isArray(initialItems) && initialItems.length > 0) ? initialItems : [{
+    hsn_code: '-',
+    item_description: '',
+    qty: '',
+    unit: 'Sqmt',
+    rate: '',
+    basic: 0
+  }];
+
+  renderWOItemRows(defaultItems);
+  updateSearchInputIcons();
+}
+
+function openAddWOModal(initialItems) {
+  editingWOId = null;
+  resetWOForm(initialItems);
+
+  const nextSl = currentWOEntries.length + 1;
+  const slPreview = document.getElementById('wo-sl-no-preview');
+  if (slPreview) slPreview.value = `#${nextSl}`;
+
+  const title = document.getElementById('wo-modal-title');
+  const saveBtn = document.getElementById('save-wo-btn');
+  if (title) title.textContent = 'New WO Entry';
+  if (saveBtn) saveBtn.textContent = 'Save WO Entry';
+
+  const today = new Date().toISOString().split('T')[0];
+  const dateInput = document.getElementById('wo-date');
+  if (dateInput) dateInput.value = today;
+
+  const woDateInput = document.getElementById('wo-date-input');
+  if (woDateInput) woDateInput.value = today;
+
+  const monthPreview = document.getElementById('wo-month-preview');
+  if (monthPreview) monthPreview.value = getRealTimeMonth(today);
+
+  populateSupplierDropdowns();
+
+  const modal = document.getElementById('modal-add-wo');
+  modal && modal.classList.remove('hidden');
+}
+
+function openEditWOModal(id) {
+  const item = currentWOEntries.find(x => String(x.id) === String(id));
+  if (!item) return;
+
+  editingWOId = id;
+  populateSupplierDropdowns();
+
+  const modal = document.getElementById('modal-add-wo');
+  const title = document.getElementById('wo-modal-title');
+  const saveBtn = document.getElementById('save-wo-btn');
+
+  if (title) title.textContent = `Edit WO Entry (#${item.sl_no || item.id})`;
+  if (saveBtn) saveBtn.textContent = 'Update WO Entry';
+
+  const slPreview = document.getElementById('wo-sl-no-preview');
+  if (slPreview) slPreview.value = `#${item.sl_no || item.id}`;
+
+  document.getElementById('wo-date').value = item.date ? item.date.split('T')[0] : '';
+  document.getElementById('wo-month-preview').value = item.month || getRealTimeMonth(item.date);
+  document.getElementById('wo-no').value = item.wo_no || '';
+  document.getElementById('wo-date-input').value = item.wo_date ? item.wo_date.split('T')[0] : '';
+  document.getElementById('wo-project-name').value = item.project_name || '';
+  document.getElementById('wo-vendor-select').value = item.vendor_name || item.supplier || '';
+  document.getElementById('wo-kind-attn').value = item.kind_attn || '';
+  document.getElementById('wo-vendor-address').value = item.vendor_address || item.supplier_address || '';
+
+  const terms = item.payment_terms || '';
+  const match = terms.match(/^(\d+(?:-\s*\d+)?\s*days)\b(.*)/i);
+  if (match) {
+    document.getElementById('wo-payment-terms-days').value = match[1].trim();
+    document.getElementById('wo-payment-terms-text').value = match[2].trim();
+  } else {
+    document.getElementById('wo-payment-terms-days').value = '15- 30 days';
+    document.getElementById('wo-payment-terms-text').value = terms;
+  }
+
+  document.getElementById('wo-billing-address').value = item.billing_address || "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR,\nKarnataka, 563130\nIndia";
+  document.getElementById('wo-billing-name').value = item.billing_name || 'Deepak KV';
+  document.getElementById('wo-billing-mobile').value = item.billing_mobile || '9845013267';
+  document.getElementById('wo-site-address').value = item.site_address || item.delivery_address || "factory Plot no 94, KIADB Industrial Area,\nMalur 3rd Phase, Sy No 72, Nosigere Village, Kasaba Hobli, MALUR,\nKarnataka, 563130\nIndia";
+  document.getElementById('wo-delivery-name').value = item.site_contact_name || item.delivery_name || 'NAVEEN KUMAR S';
+  document.getElementById('wo-delivery-mobile').value = item.site_mobile || item.delivery_mobile || '9845595113';
+  document.getElementById('wo-delivery-date').value = item.work_date ? item.work_date.split('T')[0] : (item.delivery_date ? item.delivery_date.split('T')[0] : '');
+
+  const taxRateEl = document.getElementById('wo-tax-rate');
+  if (taxRateEl) {
+    if (item.tax_rate) {
+      taxRateEl.value = item.tax_rate;
+    } else if (Number(item.igst || 0) > 0) {
+      taxRateEl.value = '18_inter';
+    } else {
+      taxRateEl.value = '18_intra';
+    }
+  }
+
+  document.getElementById('wo-round-off').value = (item.round_off && Number(item.round_off) !== 0) ? item.round_off : '';
+  document.getElementById('wo-remarks').value = item.remarks || item.notes || '';
+
+  if (Array.isArray(item.items) && item.items.length > 0) {
+    renderWOItemRows(item.items);
+  } else {
+    renderWOItemRows([{
+      hsn_code: item.hsn_code || '-',
+      item_description: item.item_description || item.description || '',
+      qty: item.qty || '',
+      unit: item.unit || 'Sqmt',
+      rate: item.rate || '',
+      basic: item.basic || 0
+    }]);
+  }
+
+  recalculateWOModalFields();
+  updateSearchInputIcons();
+  modal && modal.classList.remove('hidden');
+}
+
+async function submitWOEntry() {
+  const isPurchaseUser = currentUser && currentUser.role === 'purchase';
+  const isAdminUser = currentUser && (currentUser.role === 'admin' || currentUser.hasAdminPower);
+
+  if (!isPurchaseUser && !isAdminUser) {
+    showToast('Only Purchase Department users or Admin can save Work Orders', 'error');
+    return;
+  }
+
+  const saveBtn = document.getElementById('save-wo-btn');
+  const date = document.getElementById('wo-date').value;
+  const wo_no = document.getElementById('wo-no').value.trim();
+  const vendor_name = document.getElementById('wo-vendor-select').value.trim();
+
+  if (!date) {
+    showToast('Please select a Date', 'error');
+    return;
+  }
+  if (!vendor_name) {
+    showToast('Please select or enter Contractor / Vendor Name', 'error');
+    return;
+  }
+
+  const itemCards = document.querySelectorAll('#wo-items-container .wo-item-card');
+  if (itemCards.length === 0) {
+    showToast('Please add at least one Work Order Item', 'error');
+    return;
+  }
+
+  const items = [];
+  let totalQty = 0;
+  let totalBasic = 0;
+
+  for (let i = 0; i < itemCards.length; i++) {
+    const card = itemCards[i];
+    const item_description = card.querySelector('.wo-item-desc')?.value.trim() || '';
+    const hsn_code = card.querySelector('.wo-item-hsn')?.value.trim() || '-';
+    const qty = parseFloat(card.querySelector('.wo-item-qty')?.value) || 0;
+    const unit = card.querySelector('.wo-item-unit')?.value || 'Sqmt';
+    const rate = parseFloat(card.querySelector('.wo-item-rate')?.value) || 0;
+    const basic = qty * rate;
+
+    if (!item_description) {
+      showToast(`Item #${i + 1}: Please enter Work Description & Scope`, 'error');
+      return;
+    }
+    if (qty <= 0) {
+      showToast(`Item #${i + 1}: Please enter a valid Quantity greater than 0`, 'error');
+      return;
+    }
+
+    items.push({
+      item_index: i + 1,
+      item_description,
+      hsn_code,
+      qty,
+      unit,
+      rate,
+      basic
+    });
+
+    totalQty += qty;
+    totalBasic += basic;
+  }
+
+  const paymentTermsDays = document.getElementById('wo-payment-terms-days').value;
+  const paymentTermsText = document.getElementById('wo-payment-terms-text').value.trim();
+
+  const payment_terms = paymentTermsText ? (paymentTermsDays ? `${paymentTermsDays} ${paymentTermsText}` : paymentTermsText) : paymentTermsDays;
+  const primaryItem = items[0];
+
+  const payload = {
+    date,
+    wo_no: wo_no || '—',
+    wo_date: document.getElementById('wo-date-input').value || date,
+    project_name: document.getElementById('wo-project-name').value.trim(),
+    vendor_name: vendor_name || '—',
+    supplier: vendor_name || '—',
+    vendor_address: document.getElementById('wo-vendor-address').value.trim(),
+    supplier_address: document.getElementById('wo-vendor-address').value.trim(),
+    payment_terms,
+    kind_attn: document.getElementById('wo-kind-attn').value.trim(),
+    billing_address: document.getElementById('wo-billing-address').value.trim(),
+    billing_name: document.getElementById('wo-billing-name').value.trim(),
+    billing_mobile: document.getElementById('wo-billing-mobile').value.trim(),
+    site_address: document.getElementById('wo-site-address').value.trim(),
+    delivery_address: document.getElementById('wo-site-address').value.trim(),
+    site_contact_name: document.getElementById('wo-delivery-name').value.trim(),
+    delivery_name: document.getElementById('wo-delivery-name').value.trim(),
+    site_mobile: document.getElementById('wo-delivery-mobile').value.trim(),
+    delivery_mobile: document.getElementById('wo-delivery-mobile').value.trim(),
+    work_date: document.getElementById('wo-delivery-date').value || date,
+    delivery_date: document.getElementById('wo-delivery-date').value || date,
+    
+    // Multi-item payload
+    items,
+
+    // Summary fields for table & backward compatibility
+    item_description: items.length === 1 ? primaryItem.item_description : items.map((it, idx) => `(${idx + 1}) ${it.item_description}`).join(' | '),
+    description: items.length === 1 ? primaryItem.item_description : items.map((it, idx) => `(${idx + 1}) ${it.item_description}`).join(' | '),
+    hsn_code: primaryItem.hsn_code,
+    unit: primaryItem.unit,
+    qty: totalQty,
+    rate: items.length === 1 ? primaryItem.rate : (totalQty > 0 ? (totalBasic / totalQty) : primaryItem.rate),
+    basic: totalBasic,
+
+    tax_rate: document.getElementById('wo-tax-rate')?.value || '18_intra',
+    cgst: parseFloat(document.getElementById('wo-cgst').value) || 0,
+    sgst: parseFloat(document.getElementById('wo-sgst').value) || 0,
+    igst: parseFloat(document.getElementById('wo-igst').value) || 0,
+    round_off: parseFloat(document.getElementById('wo-round-off').value) || 0,
+    remarks: document.getElementById('wo-remarks').value.trim(),
+    notes: document.getElementById('wo-remarks').value.trim(),
+    branch: currentBranch
+  };
+
+  saveBtn.disabled = true;
+  saveBtn.textContent = editingWOId ? 'Updating...' : 'Saving...';
+
+  try {
+    const isEdit = editingWOId !== null;
+    const url = isEdit ? `/purchase/wo/${editingWOId}` : '/purchase/wo';
+    const method = isEdit ? 'PUT' : 'POST';
+
+    const res = await apiFetch(url, {
+      method,
+      body: JSON.stringify(payload)
+    });
+
+    if (!res || !res.ok) {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      throw new Error(err.error || `Server error (${res ? res.status : 'No response'})`);
+    }
+
+    if (vendor_name) saveCustomSupplier(vendor_name);
+
+    showToast(isEdit ? 'WO Entry updated successfully' : 'WO Entry created successfully', 'success');
+    document.getElementById('modal-add-wo').classList.add('hidden');
+    resetWOForm();
+    await loadWOEntries();
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    saveBtn.disabled = false;
+    saveBtn.textContent = editingWOId ? 'Update WO Entry' : 'Save WO Entry';
+  }
+}
+
+async function deleteWOEntry(id) {
+  if (!confirm('Are you sure you want to delete this WO entry?')) return;
+  try {
+    const res = await apiFetch(`/purchase/wo/${id}`, { method: 'DELETE' });
+    if (!res || !res.ok) {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      throw new Error(err.error || 'Failed to delete WO entry');
+    }
+    showToast('WO entry deleted successfully', 'success');
+    await loadWOEntries();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function renderWOAssetHtml(item) {
+  const status = item.moderation_status || 'approved';
+
+  const btnDl      = 'width:100%; padding:3px 8px; font-size:0.72rem; font-weight:600; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.3; display:inline-flex; align-items:center; justify-content:center; gap:4px; box-sizing:border-box;';
+  const btnView    = 'width:100%; padding:3px 8px; font-size:0.72rem; font-weight:600; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.3; background:#f8fafc; color:#475569; border-color:#cbd5e1; display:inline-flex; align-items:center; justify-content:center; gap:4px; box-sizing:border-box;';
+  const btnDraft   = 'width:100%; padding:3px 8px; font-size:0.72rem; font-weight:600; border-radius:4px; cursor:pointer; white-space:nowrap; border:1px solid; line-height:1.3; background:#fffbeb; color:#b45309; border-color:#fcd34d; display:inline-flex; align-items:center; justify-content:center; gap:4px; box-sizing:border-box;';
+  const wrap       = 'display:inline-flex; flex-direction:column; gap:4px; align-items:stretch; width:100%; max-width:120px; margin:0 auto;';
+
+  const eyeIconSvg = '<svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="display:inline-block; vertical-align:middle; margin-right:3px;"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>';
+
+  if (status === 'approved') {
+    return `<span style="${wrap}">
+      <button onclick="downloadWOPDF(${item.id},'approved')" style="${btnDl} background:#f0fdf4; color:#15803d; border-color:#86efac;" title="Download WO">⬇ Download</button>
+      <button onclick="downloadWOPDF(${item.id},'view')"     style="${btnView}" title="View WO">${eyeIconSvg}View</button>
+    </span>`;
+  }
+  if (status === 'rejected') {
+    return `<span style="${wrap}">
+      <button onclick="downloadWOPDF(${item.id},'rejected')" style="${btnDl} background:#fff1f2; color:#dc2626; border-color:#fca5a5;" title="Download WO">⬇ Download</button>
+      <button onclick="downloadWOPDF(${item.id},'view')"     style="${btnView}" title="View WO">${eyeIconSvg}View</button>
+    </span>`;
+  }
+  return `<span style="${wrap}">
+    <button onclick="downloadWOPDF(${item.id},'draft')" style="${btnDraft}" title="Download Draft WO with DRAFT watermark">📑 Draft Download</button>
+    <button onclick="downloadWOPDF(${item.id},'view')"  style="${btnView}"  title="Preview WO">${eyeIconSvg}View</button>
+  </span>`;
+}
+
+function renderWOModerationHtml(item) {
+  const status = item.moderation_status || 'approved';
+  const isAdminUser = currentUser && (currentUser.role === 'admin' || currentUser.hasAdminPower);
+
+  const badgeApproved = `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#dcfce7; color:#15803d; font-size:0.75rem; font-weight:600; white-space:nowrap;">✅ Approved</span>`;
+  const badgeRejected = `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#fee2e2; color:#991b1b; font-size:0.75rem; font-weight:600; white-space:nowrap;">❌ Rejected</span>`;
+  const badgePending  = `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#fef3c7; color:#b45309; font-size:0.75rem; font-weight:600; white-space:nowrap;">🕐 Pending</span>`;
+  const badgeRevise   = `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#e0e7ff; color:#3730a3; font-size:0.75rem; font-weight:600; white-space:nowrap;">🔁 Needs Revision</span>`;
+
+  if (isAdminUser) {
+    if (status === 'approved') return badgeApproved;
+    if (status === 'rejected') return badgeRejected;
+    if (status === 'revise') return `<span style="display:inline-block; padding:4px 10px; border-radius:12px; background:#ede9fe; color:#6d28d9; font-size:0.75rem; font-weight:600; white-space:nowrap;">🔁 Asked Revise</span>`;
+    return `
+      <div style="display:flex; flex-direction:column; gap:4px; align-items:center;">
+        <button onclick="moderateWO(${item.id}, 'approved')" style="width:100%; padding:3px 0; font-size:0.72rem; font-weight:600; background:#15803d; color:#fff; border:none; border-radius:5px; cursor:pointer; white-space:nowrap;">✅ Approve</button>
+        <button onclick="moderateWO(${item.id}, 'rejected')" style="width:100%; padding:3px 0; font-size:0.72rem; font-weight:600; background:#dc2626; color:#fff; border:none; border-radius:5px; cursor:pointer; white-space:nowrap;">❌ Reject</button>
+        <button onclick="moderateWO(${item.id}, 'revise')"   style="width:100%; padding:3px 0; font-size:0.72rem; font-weight:600; background:#7c3aed; color:#fff; border:none; border-radius:5px; cursor:pointer; white-space:nowrap;">🔁 Revise</button>
+      </div>
+    `;
+  }
+
+  if (status === 'approved') return badgeApproved;
+  if (status === 'rejected') return badgeRejected;
+  if (status === 'revise') {
+    const isPurchaseUser = currentUser && currentUser.role === 'purchase';
+    if (isPurchaseUser) {
+      return `<button class="btn btn-sm" onclick="openEditWOModal(${item.id})" style="padding:4px 10px; border-radius:12px; background:#e0e7ff; color:#3730a3; border:1px solid #c7d2fe; font-size:0.75rem; font-weight:600; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Click to Edit/Revise WO">🔁 Needs Revision</button>`;
+    }
+    return badgeRevise;
+  }
+  return badgePending;
+}
+
+window.moderateWO = async function(id, status) {
+  const labels = { approved: 'Approve', rejected: 'Reject', revise: 'Send for Revision' };
+  if (!confirm(`Are you sure you want to ${labels[status] || status} this Work Order?`)) return;
+  try {
+    const res = await apiFetch(`/purchase/wo/${id}/moderate`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status })
+    });
+    if (!res || !res.ok) {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      throw new Error(err.error || 'Server error');
+    }
+    const statusLabels = { approved: '✅ WO Approved', rejected: '❌ WO Rejected', revise: '🔁 Sent for Revision' };
+    showToast(statusLabels[status] || 'WO moderated', 'success');
+    await loadWOEntries();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+};
+
+async function exportWOExcel() {
+  if (typeof XLSX === 'undefined') {
+    try {
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = '/vendor/xlsx/xlsx.full.min.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Failed to load local XLSX'));
+        document.head.appendChild(s);
+      });
+    } catch (e) {
+      showToast('Excel export engine is initializing... Please try again in a moment.', 'warning');
+      return;
+    }
+  }
+
+  const selectedVendor = document.getElementById('wo-export-vendor-select')?.value || 'all';
+  const fromDate = document.getElementById('wo-export-from-date')?.value;
+  const toDate = document.getElementById('wo-export-to-date')?.value;
+  const selectedTerms = document.getElementById('wo-export-terms-select')?.value || 'all';
+  let filteredEntries = [...currentWOEntries];
+
+  if (fromDate || toDate) {
+    filteredEntries = filteredEntries.filter(item => {
+      const d = item.date ? item.date.split('T')[0] : '';
+      if (!d) return false;
+      if (fromDate && d < fromDate) return false;
+      if (toDate && d > toDate) return false;
+      return true;
+    });
+  }
+
+  if (selectedVendor !== 'all') {
+    const vLower = selectedVendor.toLowerCase();
+    filteredEntries = filteredEntries.filter(item => (item.vendor_name && item.vendor_name.toLowerCase().includes(vLower)) || (item.supplier && item.supplier.toLowerCase().includes(vLower)));
+  }
+
+  if (selectedTerms !== 'all') {
+    const tLower = selectedTerms.toLowerCase();
+    const numMatch = selectedTerms.match(/\d+/);
+    const daysNum = numMatch ? numMatch[0] : null;
+
+    filteredEntries = filteredEntries.filter(item => {
+      const terms = (item.payment_terms || '').toLowerCase();
+      if (terms.includes(tLower)) return true;
+      if (daysNum && terms.includes(daysNum)) return true;
+      return false;
+    });
+  }
+
+  if (currentWOStatusFilter !== 'all') {
+    filteredEntries = filteredEntries.filter(item => {
+      const s = item.moderation_status || 'approved';
+      return s === currentWOStatusFilter;
+    });
+  }
+
+  if (!filteredEntries || filteredEntries.length === 0) {
+    showToast('No Work Order entries to export.', 'warning');
+    return;
+  }
+
+  const wb = XLSX.utils.book_new();
+  const headers = [
+    'SI NO', 'MONTH', 'DATE', 'WO NO', 'WO DATE', 'PAYMENT TERMS',
+    'CONTRACTOR / VENDOR', 'KIND ATTN', 'PROJECT', 'DESCRIPTION', 'HSN',
+    'UNIT', 'QTY', 'RATE', 'BASIC', 'CGST', 'SGST', 'IGST', 'ROUND OFF', 'TOTAL', 'STATUS'
+  ];
+
+  const rows = [headers];
+  filteredEntries.forEach((item, idx) => {
+    rows.push([
+      idx + 1,
+      item.month || getRealTimeMonth(item.date),
+      formatDate(item.date),
+      item.wo_no || '',
+      formatDate(item.wo_date || item.date),
+      item.payment_terms || '',
+      item.vendor_name || item.supplier || '',
+      item.kind_attn || '',
+      item.project_name || '',
+      item.item_description || item.description || '',
+      item.hsn_code || '-',
+      item.unit || 'Sqmt',
+      item.qty || 0,
+      item.rate || 0,
+      item.basic || 0,
+      item.cgst || 0,
+      item.sgst || 0,
+      item.igst || 0,
+      item.round_off || 0,
+      item.total || 0,
+      item.moderation_status || 'approved'
+    ]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  XLSX.utils.book_append_sheet(wb, ws, 'Work Orders');
+
+  const dateStr = new Date().toISOString().split('T')[0];
+  const filename = `Work_Orders_${capitalize(currentBranch)}_${dateStr}.xlsx`;
+  XLSX.writeFile(wb, filename);
+  showToast(`Downloaded Work Orders Excel (.xlsx) data (${filteredEntries.length} entries)`, 'success');
+}
+
+window.openAddWOModal = openAddWOModal;
+window.openEditWOModal = openEditWOModal;
+window.deleteWOEntry = deleteWOEntry;
+window.renderWOAssetHtml = renderWOAssetHtml;
+window.renderWOModerationHtml = renderWOModerationHtml;
+window.exportWOExcel = exportWOExcel;
 
 // ─── 48-HOUR EDIT STATUS & ACTIONS RENDERER ────────────────────────────────
 
@@ -5031,6 +6062,157 @@ function isPurchaseUserRole() {
   return true;
 }
 
+async function exportMaterialSubTabToExcel(subtabKey) {
+  try {
+    const branch = (currentBranch || (currentUser && currentUser.branch) || 'maalur').toLowerCase();
+    const branchName = branch.toUpperCase();
+    const dateStr = new Date().toISOString().split('T')[0];
+
+    const catMap = {
+      raw_materials: { label: 'Raw Materials', colName: 'RAW MATERIAL NAME' },
+      consumable_items: { label: 'Consumable Items', colName: 'CONSUMABLE MATERIAL NAME' },
+      electric_materials: { label: 'Electric Materials', colName: 'ELECTRIC MATERIAL NAME' },
+      tools: { label: 'Tools', colName: 'TOOL NAME' }
+    };
+
+    const catConfig = catMap[subtabKey] || { label: 'Materials', colName: 'MATERIAL NAME' };
+    const items = (materialsData && materialsData[subtabKey]) ? materialsData[subtabKey] : [];
+
+    if (typeof ExcelJS === 'undefined' && typeof XLSX === 'undefined') {
+      try {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+          s.onload = resolve;
+          s.onerror = () => reject(new Error('Failed to load ExcelJS'));
+          document.head.appendChild(s);
+        });
+      } catch (err) {}
+    }
+
+    if (typeof ExcelJS !== 'undefined') {
+      const workbook = new ExcelJS.Workbook();
+      const ws = workbook.addWorksheet(catConfig.label, { views: [{ showGridLines: true }] });
+
+      const titleRow = ws.addRow([`${catConfig.label.toUpperCase()} INVENTORY - ${branchName} BRANCH`]);
+      titleRow.height = 28;
+      ws.mergeCells(1, 1, 1, 6);
+      titleRow.getCell(1).font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+      titleRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+      titleRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+      const subRow = ws.addRow([`Generated on: ${new Date().toLocaleString('en-IN')}`]);
+      subRow.height = 18;
+      ws.mergeCells(2, 1, 2, 6);
+      subRow.getCell(1).font = { italic: true, size: 9, color: { argb: 'FF64748B' } };
+      subRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+      ws.addRow([]);
+
+      let headers = ['SL NO', catConfig.colName, 'QTY', 'PURCHASED UNIT', 'CONSUMED UNIT', 'DISPLAYED UNIT'];
+      if (subtabKey !== 'raw_materials') {
+        headers = ['SL NO', catConfig.colName, 'QTY', 'UOM'];
+      }
+
+      const hRow = ws.addRow(headers);
+      hRow.height = 24;
+      hRow.eachCell(cell => {
+        cell.font = { bold: true, size: 9.5, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF334155' } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'medium' }, right: { style: 'thin' } };
+      });
+
+      items.forEach((m, idx) => {
+        let row;
+        if (subtabKey === 'raw_materials') {
+          row = ws.addRow([
+            idx + 1,
+            m.name || '—',
+            parseFloat(m.qty) || 0,
+            m.purchased_unit || "Kg's",
+            m.consumed_unit || "Sqmt",
+            m.displayed_unit || "Kg's"
+          ]);
+        } else {
+          row = ws.addRow([
+            idx + 1,
+            m.name || '—',
+            parseFloat(m.qty) || 0,
+            m.uom || m.displayed_unit || 'NOS'
+          ]);
+        }
+        row.height = 20;
+        row.getCell(1).alignment = { horizontal: 'center' };
+        row.getCell(2).alignment = { horizontal: 'left' };
+        row.getCell(3).alignment = { horizontal: 'right' };
+      });
+
+      for (let c = 1; c <= headers.length; c++) {
+        const col = ws.getColumn(c);
+        let maxLen = 0;
+        col.eachCell({ includeEmpty: false }, cell => {
+          const valStr = cell.value ? cell.value.toString() : '';
+          if (valStr.length > maxLen) maxLen = valStr.length;
+        });
+        col.width = Math.max(maxLen + 4, 12);
+      }
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${catConfig.label.replace(/\s+/g, '_')}_${branch}_${dateStr}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`${catConfig.label} exported successfully`, 'success');
+      return;
+    }
+
+    if (typeof XLSX !== 'undefined') {
+      const wb = XLSX.utils.book_new();
+      const rows = [
+        [`${catConfig.label.toUpperCase()} INVENTORY - ${branchName} BRANCH`],
+        [`Generated on: ${new Date().toLocaleString('en-IN')}`],
+        []
+      ];
+      if (subtabKey === 'raw_materials') {
+        rows.push(['SL NO', catConfig.colName, 'QTY', 'PURCHASED UNIT', 'CONSUMED UNIT', 'DISPLAYED UNIT']);
+        items.forEach((m, idx) => {
+          rows.push([
+            idx + 1,
+            m.name || '—',
+            parseFloat(m.qty) || 0,
+            m.purchased_unit || "Kg's",
+            m.consumed_unit || "Sqmt",
+            m.displayed_unit || "Kg's"
+          ]);
+        });
+      } else {
+        rows.push(['SL NO', catConfig.colName, 'QTY', 'UOM']);
+        items.forEach((m, idx) => {
+          rows.push([
+            idx + 1,
+            m.name || '—',
+            parseFloat(m.qty) || 0,
+            m.uom || m.displayed_unit || 'NOS'
+          ]);
+        });
+      }
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, catConfig.label);
+      XLSX.writeFile(wb, `${catConfig.label.replace(/\s+/g, '_')}_${branch}_${dateStr}.xlsx`);
+      showToast(`${catConfig.label} exported successfully`, 'success');
+      return;
+    }
+  } catch (e) {
+    console.error('Failed to export material sub-tab:', e);
+    showToast('Failed to export material list: ' + e.message, 'error');
+  }
+}
+
 function setupLowStockTabEvents() {
   const lowSearch = document.getElementById('low-stock-search');
   if (lowSearch) {
@@ -6853,7 +8035,355 @@ function fallbackPrintPO(element, poNo) {
   setTimeout(() => { win.print(); }, 500);
 }
 
+// ─── WO (WORK ORDER) PDF GENERATOR ───────────────────────────────────────────
+
+async function downloadWOPDF(id, mode) {
+  // mode: 'approved' (no watermark) | 'rejected' (NOT APPROVED watermark) | 'draft' (DRAFT watermark) | 'view' (preview, no download)
+  mode = mode || 'view';
+  const item = currentWOEntries.find(x => String(x.id) === String(id));
+  if (!item) {
+    showToast('Work Order entry not found', 'error');
+    return;
+  }
+
+  showToast('Generating Work Order PDF...', 'info');
+
+  const woDateFormatted = item.wo_date ? formatDate(item.wo_date) : formatDate(item.date);
+  
+  const basicAmt = Number(item.basic || 0);
+  const taxableVal = basicAmt;
+  const cgstAmt = Number(item.cgst || 0);
+  const sgstAmt = Number(item.sgst || 0);
+  const igstAmt = Number(item.igst || 0);
+  const roundOffAmt = Number(item.round_off || 0);
+  const grandTotal = Number(item.total || (taxableVal + cgstAmt + sgstAmt + igstAmt + roundOffAmt));
+  const words = numberToIndianWords(grandTotal);
+
+  const woItems = Array.isArray(item.items) && item.items.length > 0
+    ? item.items
+    : [{
+        item_index: 1,
+        hsn_code: item.hsn_code || '-',
+        item_description: item.item_description || item.description || '',
+        qty: item.qty,
+        unit: item.unit || 'Sqmt',
+        rate: item.rate,
+        basic: item.basic
+      }];
+
+  const totalTaxAmt = cgstAmt + sgstAmt + igstAmt;
+  const sgstPct = taxableVal > 0 && sgstAmt > 0 ? ((sgstAmt / taxableVal) * 100).toFixed(((sgstAmt / taxableVal) * 100) % 1 === 0 ? 0 : 1) : '9';
+  const cgstPct = taxableVal > 0 && cgstAmt > 0 ? ((cgstAmt / taxableVal) * 100).toFixed(((cgstAmt / taxableVal) * 100) % 1 === 0 ? 0 : 1) : '9';
+  const igstPct = taxableVal > 0 && igstAmt > 0 ? ((igstAmt / taxableVal) * 100).toFixed(((igstAmt / taxableVal) * 100) % 1 === 0 ? 0 : 1) : '18';
+  const totalTaxPct = taxableVal > 0 && totalTaxAmt > 0 ? Math.round((totalTaxAmt / taxableVal) * 100) : 18;
+
+  const formatINR = (val) => Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const woTableRowsHtml = woItems.map((wItem, wIdx) => {
+    let descText = (wItem.item_description || wItem.description || '').trim();
+    const lQty = Number(wItem.qty || 0);
+    const lRate = Number(wItem.rate || 0);
+    const lBasic = Number(wItem.basic || (lQty * lRate));
+    const lUnit = wItem.unit || 'Sqmt';
+    const lHsn = wItem.hsn_code || '-';
+
+    return `
+      <tr style="border-bottom: 1px solid #dee2e6;">
+        <td style="text-align:center; padding:9px 6px; font-size:12px; vertical-align:top;">${wIdx + 1}</td>
+        <td style="padding:9px 8px; font-size:12px; line-height:1.45; vertical-align:top; white-space:pre-wrap;">${escapeHtml(descText)}</td>
+        <td style="text-align:center; padding:9px 6px; font-size:12px; vertical-align:top;">${escapeHtml(lHsn)}</td>
+        <td style="text-align:center; padding:9px 6px; font-size:12px; line-height:1.3; vertical-align:top; white-space:nowrap;">
+          <div>${lQty.toLocaleString('en-IN')} ${escapeHtml(lUnit)}</div>
+        </td>
+        <td style="text-align:right; padding:9px 8px; font-size:12px; vertical-align:top; white-space:nowrap;">₹ ${formatINR(lRate)}</td>
+        <td style="text-align:right; padding:9px 8px; font-size:12px; font-weight:bold; vertical-align:top; white-space:nowrap;">₹ ${formatINR(lBasic)}</td>
+      </tr>
+    `;
+  }).join('');
+
+  const element = document.createElement('div');
+  element.style.width = '794px';
+  element.style.padding = '0';
+  element.style.margin = '0';
+  element.style.fontFamily = "Arial, Helvetica, sans-serif";
+  element.style.color = "#000000";
+  element.style.background = "#ffffff";
+  element.style.boxSizing = "border-box";
+
+  const defaultBillingAddr = "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR,\nKarnataka, 563130\nIndia";
+  const defaultSiteAddr = "factory Plot no 94, KIADB Industrial Area,\nMalur 3rd Phase, Sy No 72, Nosigere Village, Kasaba Hobli, MALUR,\nKarnataka, 563130\nIndia";
+
+  element.innerHTML = `
+    <style>
+      .wo-wrapper { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #000; line-height: 1.4; width: 794px; box-sizing: border-box; }
+      .wo-page { width: 794px; min-height: 1115px; height: 1115px; max-height: 1115px; box-sizing: border-box; position: relative; padding: 24px 32px 20px 32px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; }
+      .wo-title-text { font-size: 28px; font-weight: bold; color: #000; margin: 0 0 6px 0; line-height: 1.1; }
+      .wo-no-box { background: #e9ecef; padding: 8px 12px; font-size: 13.5px; font-weight: bold; color: #000; border-radius: 2px; display: inline-block; min-width: 230px; line-height: 1.35; }
+      .card-header-bar { background: #e9ecef; padding: 6px 10px; font-weight: bold; font-size: 13px; color: #000; border-radius: 2px; margin-bottom: 8px; }
+      .card-body-text { font-size: 11.5px; line-height: 1.45; color: #111; word-break: break-word; }
+      .wo-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+      .wo-table th { background: transparent; border-top: 1px solid #ced4da; border-bottom: 1px solid #ced4da; padding: 9px 7px; font-size: 12.5px; font-weight: bold; color: #000; }
+      .wm-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 9999; }
+      .wm-container span { font-size: 92px; font-weight: 900; color: rgba(0,0,0,0.11); transform: rotate(-35deg); letter-spacing: 6px; text-transform: uppercase; white-space: nowrap; font-family: Arial, sans-serif; }
+      .wm-draft { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 9999; }
+      .wm-draft span { font-size: 96px; font-weight: 900; color: rgba(0,0,0,0.11); transform: rotate(-35deg); letter-spacing: 8px; text-transform: uppercase; white-space: nowrap; font-family: Arial Black, Arial, sans-serif; border: 10px solid rgba(0,0,0,0.11); padding: 6px 24px; border-radius: 8px; line-height: 1; }
+      .footer-block { width: 100%; border-top: 1px solid #dee2e6; padding-top: 8px; font-size: 10px; color: #333; line-height: 1.4; text-align: center; }
+    </style>
+
+    <div class="wo-wrapper">
+      <!-- PAGE 1 -->
+      <div class="wo-page">
+        ${mode === 'draft'    ? '<div class="wm-draft"><span>DRAFT</span></div>' : ''}
+        ${mode === 'rejected' ? '<div class="wm-container"><span>Not Approved</span></div>' : ''}
+        
+        <div>
+          <!-- Header Table -->
+          <table style="width:100%; border-collapse:collapse; margin-bottom:14px;">
+            <tr>
+              <td style="vertical-align:top; width:46%;">
+                <div class="wo-title-text">Work Order</div>
+                <div class="wo-no-box">
+                  ${escapeHtml(item.wo_no || 'WO-0024/2026-27-')}<br>
+                  ${item.project_name ? `<span style="font-size:12.5px; font-weight:bold; color:#1e293b;">${escapeHtml(item.project_name)}</span><br>` : ''}
+                  <span style="font-size:12.5px; font-weight:normal;">Date: ${woDateFormatted}</span>
+                </div>
+              </td>
+              <td style="vertical-align:top; text-align:right; width:54%;">
+                <img src="/images/camduct_logo_official.jpg" style="height:78px; max-width:450px; display:inline-block;" />
+              </td>
+            </tr>
+          </table>
+
+          <!-- 3 Box Details: Order To | Billing Details | Order Details -->
+          <table style="width:100%; border-collapse:collapse; table-layout:fixed; margin-bottom:14px;">
+            <tr>
+              <td style="width:33.33%; vertical-align:top; padding:0 10px 0 0;">
+                <div class="card-header-bar">Order To</div>
+                <div class="card-body-text">
+                  <strong style="font-size:12.5px; color:#000;">${escapeHtml(item.vendor_name || item.supplier || '—')}</strong><br>
+                  ${escapeHtml(item.vendor_address || item.supplier_address || '—').replace(/\n/g, '<br>')}<br><br>
+                  <strong>Payment terms :</strong> ${escapeHtml(item.payment_terms || '15- 30 days from the date invoice submission')}
+                </div>
+              </td>
+              <td style="width:33.33%; vertical-align:top; padding:0 6px;">
+                <div class="card-header-bar">Billing Details</div>
+                <div class="card-body-text">
+                  <strong>Address</strong><br>${escapeHtml(item.billing_address || defaultBillingAddr).replace(/\n/g, '<br>')}<br><br>
+                  <strong>Name :</strong> ${escapeHtml(item.billing_name || 'Deepak KV')}<br>
+                  <strong>Mobile :</strong> ${escapeHtml(item.billing_mobile || '9845013267')}
+                </div>
+              </td>
+              <td style="width:33.33%; vertical-align:top; padding:0 0 0 10px;">
+                <div class="card-header-bar">Order Details</div>
+                <div class="card-body-text">
+                  <strong>Site Address</strong><br>${escapeHtml(item.site_address || item.delivery_address || defaultSiteAddr).replace(/\n/g, '<br>')}<br><br>
+                  <strong>Contact Name :</strong> ${escapeHtml(item.site_contact_name || item.delivery_name || 'NAVEEN KUMAR S')}<br>
+                  <strong>Mobile :</strong> ${escapeHtml(item.site_mobile || item.delivery_mobile || '9845595113')}
+                </div>
+              </td>
+            </tr>
+          </table>
+
+          <!-- Kind Attn -->
+          <div style="font-size:13px; font-weight:bold; margin:14px 0 12px 0; color:#000;">
+            Kind Attn: ${escapeHtml(item.kind_attn || 'Mr. Sabu')}
+          </div>
+
+          <!-- Line Items Table -->
+          <table class="wo-table">
+            <thead>
+              <tr>
+                <th style="width:8%; text-align:center;">Item code</th>
+                <th style="width:48%; text-align:left;">Description</th>
+                <th style="width:12%; text-align:center;">HSN Code</th>
+                <th style="width:12%; text-align:center;">Qty</th>
+                <th style="width:10%; text-align:right;">Rate</th>
+                <th style="width:10%; text-align:right;">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${woTableRowsHtml}
+            </tbody>
+          </table>
+
+          <!-- Summary Table -->
+          <div style="width:100%; margin-bottom:12px; overflow:hidden;">
+            <table style="width:420px; float:right; border-collapse:collapse; font-size:12px;">
+              <tr>
+                <td style="padding:5px 8px; color:#222; text-align:left; width:65%;">Total Amount</td>
+                <td style="padding:5px 8px; font-weight:bold; color:#000; text-align:right; width:35%;">₹ ${formatINR(basicAmt)}</td>
+              </tr>
+              ${sgstAmt > 0 ? `
+              <tr>
+                <td style="padding:5px 8px; color:#222; text-align:left;">Input State Tax @ ${sgstPct}% on ₹ ${formatINR(taxableVal)}</td>
+                <td style="padding:5px 8px; font-weight:bold; color:#000; text-align:right;">₹ ${formatINR(sgstAmt)}</td>
+              </tr>` : ''}
+              ${cgstAmt > 0 ? `
+              <tr>
+                <td style="padding:5px 8px; color:#222; text-align:left;">Input Central Tax @ ${cgstPct}% on ₹ ${formatINR(taxableVal)}</td>
+                <td style="padding:5px 8px; font-weight:bold; color:#000; text-align:right;">₹ ${formatINR(cgstAmt)}</td>
+              </tr>` : ''}
+              ${igstAmt > 0 ? `
+              <tr>
+                <td style="padding:5px 8px; color:#222; text-align:left;">Input Integrated Tax @ ${igstPct}% on ₹ ${formatINR(taxableVal)}</td>
+                <td style="padding:5px 8px; font-weight:bold; color:#000; text-align:right;">₹ ${formatINR(igstAmt)}</td>
+              </tr>` : ''}
+              <tr>
+                <td style="padding:5px 8px; color:#222; text-align:left;">Round off</td>
+                <td style="padding:5px 8px; font-weight:bold; color:#000; text-align:right;">₹ ${formatINR(roundOffAmt)}</td>
+              </tr>
+              <tr style="background:#e9ecef;">
+                <td style="font-weight:bold; font-size:13.5px; padding:8px 10px; text-align:right; background:#e9ecef;">GRAND TOTAL</td>
+                <td style="font-weight:bold; font-size:14px; padding:8px 10px; text-align:right; background:#e9ecef;">₹ ${formatINR(grandTotal)}</td>
+              </tr>
+            </table>
+            <div style="clear:both;"></div>
+          </div>
+
+          <!-- Total in Words -->
+          <div style="background:#e9ecef; padding:9px 12px; font-size:12.5px; font-weight:bold; margin-bottom:12px; border-radius:2px;">
+            Final Total in words : ${words}
+          </div>
+
+          <div style="font-size:12px; margin-bottom:14px;">
+            <strong>Notes:</strong> ${escapeHtml(item.remarks || item.notes || '')}
+          </div>
+        </div>
+
+        <!-- Page 1 Footer -->
+        <div class="footer-block">
+          <div style="margin-bottom:2px;">🌐 www.camduct.in</div>
+          Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR, Karnataka, 563130.<br>
+          <table style="width:100%; border-collapse:collapse; margin-top:3px;">
+            <tr>
+              <td style="width:20%;"></td>
+              <td style="width:60%; text-align:center; font-size:10px;">GSTIN: 29AACCC6025E2ZW, PAN No: 29AACCC6025E2</td>
+              <td style="width:20%; text-align:right; font-size:10px; color:#555; white-space:nowrap;">Page 1 of 2</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <!-- EXPLICIT HTML2PDF PAGE BREAK -->
+      <div class="html2pdf__page-break" style="page-break-before: always; height: 0; line-height: 0; clear: both;"></div>
+
+      <!-- PAGE 2 -->
+      <div class="wo-page">
+        ${mode === 'draft'    ? '<div class="wm-draft"><span>DRAFT</span></div>' : ''}
+        ${mode === 'rejected' ? '<div class="wm-container"><span>Not Approved</span></div>' : ''}
+        
+        <div>
+          <div style="background:#e9ecef; padding:8px 12px; font-weight:bold; font-size:13.5px; border-radius:2px; margin-bottom:14px;">
+            Terms and Conditions
+          </div>
+
+          <div style="margin-bottom:14px;">
+            <div style="font-weight:bold; font-size:11.5px; margin-bottom:4px; text-transform:uppercase;">COMPLIANCE WITH GOVT. RULES AND REGULATIONS ss</div>
+            <div style="font-size:10.5px; line-height:1.55; text-align:justify; color:#111; margin-bottom:6px;">
+              You shallensure compliance with all statutes, law, rules and regulations of the Centraland/or State Govt. such as contract labour (regulation & Abolition) Act1970. Workmen compensation Act 1923,industrial Dispute Act, payment of Wages Act 1936, Minimum Wages Act 1948,Employees Provident Fund Act 1952, etc., in connection with the work menengaged by you for the jobs at the work site as well as take adequate personalaccident coverage for them. You willproduce documentary evidence confirming compliance with the various statutoryrequirements applicable to you, as and when required by us. In the event you fail to comply with theabove, forcing us thereby to face financial liabilities, we reserve the rightto deduct the quantum of such liabilities from the amount payable to youagainst your bills.
+            </div>
+            <div style="font-size:10.5px; line-height:1.55; text-align:justify; color:#111; margin-bottom:6px;">
+              You willcover all your employees’ workmen under ESI scheme. Please inform us about your ESI scheme codeNo. for our records. In case you are notregistered, please note that we will deduct 6.25% of the value of your billsfor labour towards ESI contribution.
+            </div>
+            <div style="font-size:10.5px; line-height:1.55; text-align:justify; color:#111;">
+              In case ofindividual works we will deduct 6.25% of your bill value towards ESIcontribution.
+            </div>
+          </div>
+
+          <div style="margin-bottom:14px;">
+            <div style="font-weight:bold; font-size:11.5px; margin-bottom:4px; text-transform:uppercase;">INDEMNITY</div>
+            <div style="font-size:10.5px; line-height:1.55; text-align:justify; color:#111;">
+              Your workmenwill observe the disciplines to the standard set by the establishment at thejob site. You will indemnify us againstany injury/loss/damage to the persons/property of our/our clients/othercontractors at the work site caused by your workmen either accidentally or bynegligence. Also you will be solelyresponsible for any consequent damages/claims arising out of any injurydamage/loss to your workmen/property while they are at the job site.
+            </div>
+          </div>
+
+          <div style="margin-bottom:14px;">
+            <div style="font-weight:bold; font-size:11.5px; margin-bottom:4px; text-transform:uppercase;">TAXES & DUTY</div>
+            <div style="font-size:10.5px; line-height:1.55; text-align:justify; color:#111; margin-bottom:6px;">
+              The rates tobe quoted by you shall be firm and shall cover and include all statutory leviesarising from Acts passed by the parliament or by state legislature. The rates shall further be deemed to includethe statutory levies arising from such Acts. Central or state, which may come into force subsequently. You shall note that no claim for enhancementof rates, on the ground that existing statutory levies have come into effect oran any other ground will be entertained on any account.
+            </div>
+            <div style="font-size:10.5px; line-height:1.55; text-align:justify; color:#111;">
+              It is furtherunderstood that by interpretation of the existing law or any other amendmentthereof, if any higher new levies and taxes imposed by the Central/State Govt.or Local Sectors in respect of this contract the same be to your account.
+            </div>
+          </div>
+
+          <div style="border:1px solid #444; padding:8px; text-align:center; font-size:12px; font-weight:bold; margin:16px 0 16px 0;">
+            This is system generated document, signature not required
+          </div>
+        </div>
+
+        <!-- Page 2 Footer -->
+        <div class="footer-block">
+          <div style="margin-bottom:2px;">🌐 www.camduct.in</div>
+          Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR, Karnataka, 563130.<br>
+          <table style="width:100%; border-collapse:collapse; margin-top:3px;">
+            <tr>
+              <td style="width:20%;"></td>
+              <td style="width:60%; text-align:center; font-size:10px;">GSTIN: 29AACCC6025E2ZW, PAN No: 29AACCC6025E2</td>
+              <td style="width:20%; text-align:right; font-size:10px; color:#555; white-space:nowrap;">Page 2 of 2</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+
+  if (window.html2pdf) {
+    let filenameStr;
+    if (mode === 'rejected') filenameStr = `WO_${item.wo_no || item.id}_NOT_APPROVED.pdf`;
+    else if (mode === 'draft') filenameStr = `WO_${item.wo_no || item.id}_DRAFT.pdf`;
+    else filenameStr = `WO_${item.wo_no || item.id}.pdf`;
+
+    const opt = {
+      margin:       [0, 0, 0, 0],
+      filename:     filenameStr,
+      image:        { type: 'jpeg', quality: 0.98 },
+      html2canvas:  { scale: 2, useCORS: true, logging: false, scrollY: 0 },
+      jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak:    { mode: ['css', 'legacy'], before: '.html2pdf__page-break' }
+    };
+
+    const pdfWorker = window.html2pdf().set(opt).from(element);
+
+    if (mode === 'view') {
+      pdfWorker.outputPdf('bloburl').then(blobUrl => {
+        window.open(blobUrl, '_blank');
+        showToast('Work Order preview opened in new tab', 'info');
+      }).catch(err => {
+        console.error('html2pdf preview error:', err);
+        fallbackPrintWO(element, item.wo_no);
+      });
+    } else {
+      pdfWorker.save().then(() => {
+        let toastMsg;
+        if (mode === 'draft')    toastMsg = '📑 Draft Work Order downloaded!';
+        else if (mode === 'approved') toastMsg = '✅ Work Order downloaded!';
+        else                    toastMsg = '📄 Work Order downloaded!';
+        showToast(toastMsg, 'success');
+
+        if (mode === 'draft') {
+          apiFetch(`/purchase/wo/${id}/draft-download`, { method: 'POST' }).catch(() => {});
+        }
+      }).catch(err => {
+        console.error('html2pdf error:', err);
+        fallbackPrintWO(element, item.wo_no);
+      });
+    }
+  } else {
+    fallbackPrintWO(element, item.wo_no);
+  }
+}
+
+function fallbackPrintWO(element, woNo) {
+  const win = window.open('', '_blank');
+  win.document.write('<html><head><title>Work Order ' + (woNo || '') + '</title></head><body>' + element.innerHTML + '</body></html>');
+  win.document.close();
+  win.focus();
+  setTimeout(() => { win.print(); }, 500);
+}
+
 window.downloadPOPDF = downloadPOPDF;
+window.downloadWOPDF = downloadWOPDF;
 window.handleKnowRate = handleKnowRate;
 window.openKnowRateModal = openKnowRateModal;
 window.openUpdateMaterialModal = openUpdateMaterialModal;
@@ -6883,3 +8413,4 @@ document.addEventListener('DOMContentLoaded', () => {
     checkAndTriggerNewPO();
   }, 600);
 });
+

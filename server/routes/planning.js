@@ -373,6 +373,69 @@ router.patch('/projects/:id/quantities', auth, upload.fields([
   res.json({ success: true, project: updated });
 });
 
+// PATCH /api/planning/projects/conversion-by-job — Update conversion status & PO file project-wide for all locations with that job_no
+router.patch('/projects/conversion-by-job', auth, upload.single('po_file'), (req, res) => {
+  try {
+    const { job_no, conversion_status } = req.body;
+    if (!job_no) return res.status(400).json({ error: 'job_no is required' });
+
+    const poFile = req.file;
+    if (conversion_status === 'converted' && !poFile) {
+      const existing = db.data.projects.find(p => p.job_no === job_no && p.po_file_path);
+      if (!existing) {
+        return res.status(400).json({ error: 'Customer PO Document file is mandatory when marking status as Converted.' });
+      }
+    }
+
+    const projectsToUpdate = db.data.projects.filter(p => p.job_no === job_no);
+    if (!projectsToUpdate.length) return res.status(404).json({ error: 'Projects not found for job_no: ' + job_no });
+
+    projectsToUpdate.forEach(p => {
+      if (conversion_status !== undefined) {
+        p.conversion_status = conversion_status;
+      }
+      if (poFile) {
+        p.po_file_path = `/uploads/${poFile.filename}`;
+        p.po_file_name = poFile.originalname;
+      }
+      p.updated_at = new Date().toISOString();
+      
+      // Update SQLite table if prepare is supported
+      if (db.prepare) {
+        try {
+          if (poFile) {
+            db.prepare("UPDATE projects SET conversion_status = ?, po_file_path = ?, po_file_name = ?, updated_at = datetime('now') WHERE id = ?")
+              .run(p.conversion_status, p.po_file_path, p.po_file_name, p.id);
+          } else {
+            db.prepare("UPDATE projects SET conversion_status = ?, updated_at = datetime('now') WHERE id = ?")
+              .run(p.conversion_status, p.id);
+          }
+        } catch(e) { }
+      }
+    });
+
+    db.saveData();
+
+    const targetBranch = projectsToUpdate[0]?.branch || 'maalur';
+    const statusLabel = conversion_status === 'converted' ? 'Converted' : 'Not Converted';
+    notifyAdminAndManagers(
+      projectsToUpdate[0].id, targetBranch,
+      `Conversion status updated: Job #${job_no} marked as ${statusLabel} (${targetBranch.toUpperCase()})`
+    );
+
+    res.json({
+      success: true,
+      message: 'Project conversion status updated',
+      job_no,
+      conversion_status,
+      po_file_path: projectsToUpdate[0].po_file_path,
+      po_file_name: projectsToUpdate[0].po_file_name
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // POST /api/planning/projects/:id/request-location-edit — Planning requests location unlock
 router.post('/projects/:id/request-location-edit', auth, (req, res) => {
   const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id);
@@ -536,22 +599,6 @@ router.get('/export', auth, (req, res) => {
     return [];
   }
 
-  const headers = [
-    'Sl.No',
-    'Job.No',
-    'Date uploaded',
-    'Date bill qty was uploaded',
-    'Customer name',
-    'Project Name',
-    'Place',
-    'Location',
-    'Zone',
-    'Product name',
-    'material',
-    'unit',
-    'qty',
-    'status'
-  ];
 
   // Filter by month, year, and conversion status in memory
   const MONTH_NAMES = [
