@@ -254,7 +254,9 @@
       "updated_at": "2026-09-24T07:39:36.199Z",
       "conversion_status": "converted",
       "po_file_path": "/uploads/1790235576190_drawing.png",
-      "po_file_name": "drawing.png"
+      "po_file_name": "drawing.png",
+      "location_edit_requested": false,
+      "location_unlocked_at": null
     }
   ],
   "notifications": [
