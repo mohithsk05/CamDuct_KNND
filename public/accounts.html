@@ -210,21 +210,75 @@
     <!-- 1b. Accounts Receivable (AR) Subpanel -->
     <div class="accounts-subpanel hidden" id="subpanel-ar">
       <div class="accounts-card">
-        <div class="accounts-card-header">
+        <div class="accounts-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
           <div class="accounts-card-title">
             <div class="accounts-card-icon">📥</div>
             <div>
-              <h3>Accounts Receivable (AR)</h3>
-              <p>Track client billing, customer receipts, invoices issued, and collections</p>
+              <h3>Accounts Receivable (AR) — Billing & Tally Sales Register</h3>
+              <p>Upload Tally Sales Register sheets, parse product/raw material billing data, and download billing reports</p>
             </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <input type="file" id="tally-file-input" accept=".xls,.xlsx" style="position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0;">
+            <label for="tally-file-input" class="btn btn-primary" id="upload-tally-btn" style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:9px 18px; border-radius:8px; background:linear-gradient(135deg, #1d4ed8, #2563eb); color:#ffffff; box-shadow:0 2px 6px rgba(37,99,235,0.25); cursor:pointer;">
+              <span>📤 Upload Tally Sheet</span>
+            </label>
+            <button class="btn btn-outline" id="download-billing-btn" type="button" style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:9px 18px; border-radius:8px; border-color:#16a34a; color:#15803d; background:#f0fdf4; box-shadow:0 1px 3px rgba(22,163,74,0.15); cursor:pointer;">
+              <span>📊 Download Billing Data</span>
+            </button>
           </div>
         </div>
 
-        <div class="accounts-placeholder-box">
-          <div class="accounts-placeholder-icon">💳</div>
-          <h4>Accounts Receivable (AR) Initialized</h4>
-          <p>This workspace is set up and ready. Specific customer ledger entries, billing registers, and receipt tracking will be configured in the next step.</p>
+        <!-- Summary KPI Cards -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin:20px 0; padding:0 4px;">
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+            <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.04em;">Total Revenue Billed</div>
+            <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px;" id="stat-ar-revenue">₹ 0.00</div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+            <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.04em;">Total Line Items</div>
+            <div style="font-size:1.45rem; font-weight:800; color:#2563eb; margin-top:4px;" id="stat-ar-items">0</div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+            <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.04em;">Total Billed Qty</div>
+            <div style="font-size:1.45rem; font-weight:800; color:#16a34a; margin-top:4px;" id="stat-ar-qty">0</div>
+          </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+            <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.04em;">Total Invoices</div>
+            <div style="font-size:1.45rem; font-weight:800; color:#7c3aed; margin-top:4px;" id="stat-ar-invoices">0</div>
+          </div>
         </div>
+
+        <!-- Billing Data Table Container -->
+        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px; background:#ffffff; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+          <table style="width:100%; border-collapse:collapse; font-size:0.85rem; text-align:left;">
+            <thead>
+              <tr style="background:#f1f5f9; border-bottom:2px solid #cbd5e1; color:#475569; font-weight:700; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.05em;">
+                <th style="padding:12px 14px;">SI NO</th>
+                <th style="padding:12px 14px;">Month</th>
+                <th style="padding:12px 14px;">Date</th>
+                <th style="padding:12px 14px;">OTF</th>
+                <th style="padding:12px 14px;">Invoice No</th>
+                <th style="padding:12px 14px;">Party Name</th>
+                <th style="padding:12px 14px;">Site</th>
+                <th style="padding:12px 14px;">Product</th>
+                <th style="padding:12px 14px;">Raw Material</th>
+                <th style="padding:12px 14px;">Units</th>
+                <th style="padding:12px 14px; text-align:right;">Qty</th>
+                <th style="padding:12px 14px; text-align:right;">Price</th>
+                <th style="padding:12px 14px; text-align:right;">Total (₹)</th>
+              </tr>
+            </thead>
+            <tbody id="billing-data-tbody">
+              <tr>
+                <td colspan="13" style="text-align:center; padding:36px; color:#64748b;">
+                  Loading Billing Data...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
       </div>
     </div>
 

@@ -1,0 +1,5 @@
+Loading workbook with BytesIO openpyxl...
+Opened sheet GST Sales Register, max_row=504, max_column=32
+Successfully parsed 330 billing rows!
+Total August Sales Value: ₹53,634,004.00
+Saved preview to scratch/aug_billing_data_preview.csv

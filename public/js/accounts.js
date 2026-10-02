@@ -42,7 +42,7 @@ const CURRENT_REALTIME_YEAR = String(new Date().getFullYear());
 // Month & Year filters
 const tabMonthFilters = {
   ledger_ap: CURRENT_REALTIME_MONTH,
-  ledger_ar: CURRENT_REALTIME_MONTH
+  ledger_ar: 'all'
 };
 const tabYearFilters = {
   ledger_ap: CURRENT_REALTIME_YEAR,
@@ -70,6 +70,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupUI();
   setupNotifications();
   setupTabHandlers();
+  setupAccountsReceivableHandlers();
   setupPlanningRequests();
   checkPlanningRequests();
 
@@ -231,6 +232,214 @@ function switchSubTab(subtab) {
   }
 
   syncAccountsURLState();
+
+  if (subtab === 'ar') {
+    loadAccountsReceivableData();
+  }
+}
+
+// ─── Accounts Receivable (AR) Handling ─────────────────────────────────────
+
+function setupAccountsReceivableHandlers() {
+  const uploadBtn = document.getElementById('upload-tally-btn');
+  const fileInput = document.getElementById('tally-file-input');
+  const downloadBtn = document.getElementById('download-billing-btn');
+
+  if (fileInput) {
+    if (uploadBtn) {
+      uploadBtn.addEventListener('click', () => {
+        fileInput.value = '';
+      });
+    }
+
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append('tally_file', file);
+      formData.append('branch', currentBranch);
+
+      if (uploadBtn) {
+        uploadBtn.style.pointerEvents = 'none';
+        uploadBtn.style.opacity = '0.7';
+        uploadBtn.innerHTML = '<span>⏳ Uploading & Parsing...</span>';
+      }
+
+      try {
+        const token = getToken();
+        const res = await fetch(`/api/accounts/upload-tally-sheet?branch=${currentBranch}`, {
+          method: 'POST',
+          headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+          body: formData
+        });
+
+        const data = await res.json();
+        if (res.ok && data.success) {
+          showToast(`✅ ${data.message}`, 'success');
+
+          // Auto-select the uploaded month in the filter dropdown
+          if (data.month) {
+            const monthFilterSelect = document.getElementById('month-filter-select');
+            if (monthFilterSelect) {
+              monthFilterSelect.value = data.month;
+            }
+            const key = `${activeMainTab}_${activeSubTab}`;
+            tabMonthFilters[key] = data.month;
+          }
+
+          await loadAccountsReceivableData();
+        } else {
+          showToast(`❌ ${data.error || 'Failed to parse Tally file'}`, 'error');
+        }
+      } catch (err) {
+        console.error('Tally upload error:', err);
+        showToast('❌ Network error uploading Tally sheet', 'error');
+      } finally {
+        if (uploadBtn) {
+          uploadBtn.style.pointerEvents = 'auto';
+          uploadBtn.style.opacity = '1';
+          uploadBtn.innerHTML = '<span>📤 Upload Tally Sheet</span>';
+        }
+        fileInput.value = '';
+      }
+    });
+  }
+
+  if (downloadBtn) {
+    downloadBtn.addEventListener('click', async () => {
+      const key = `${activeMainTab}_${activeSubTab}`;
+      const month = tabMonthFilters[key] || 'all';
+      const year = tabYearFilters[key] || 'all';
+      const token = getToken();
+
+      if (!token) {
+        showToast('❌ Session expired. Please log in again.', 'error');
+        window.location.href = '/portal.html';
+        return;
+      }
+
+      showToast('⏬ Generating Billing Data Excel download...', 'info');
+
+      try {
+        const downloadUrl = `/api/accounts/download-billing-data?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}&branch=${encodeURIComponent(currentBranch)}&token=${encodeURIComponent(token)}`;
+        
+        const res = await fetch(downloadUrl, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          showToast(`❌ ${errJson.error || 'Failed to download Excel'}`, 'error');
+          return;
+        }
+
+        const blob = await res.blob();
+        const a = document.createElement('a');
+        const objectUrl = URL.createObjectURL(blob);
+        a.href = objectUrl;
+        a.download = (month && month !== 'all') ? `${month}_Billing_Data.xlsx` : 'Billing_Data.xlsx';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        showToast('✅ Downloaded Billing Data Excel successfully', 'success');
+      } catch (err) {
+        console.error('Download error:', err);
+        showToast('❌ Error downloading Excel file', 'error');
+      }
+    });
+  }
+
+  // Reload when Month/Year filter changes
+  const monthFilterSelect = document.getElementById('month-filter-select');
+  if (monthFilterSelect) {
+    monthFilterSelect.addEventListener('change', () => {
+      if (activeSubTab === 'ar') loadAccountsReceivableData();
+    });
+  }
+  const yearFilterSelect = document.getElementById('year-filter-select');
+  if (yearFilterSelect) {
+    yearFilterSelect.addEventListener('change', () => {
+      if (activeSubTab === 'ar') loadAccountsReceivableData();
+    });
+  }
+}
+
+async function loadAccountsReceivableData() {
+  const tbody = document.getElementById('billing-data-tbody');
+  const statRevenue = document.getElementById('stat-ar-revenue');
+  const statItems = document.getElementById('stat-ar-items');
+  const statQty = document.getElementById('stat-ar-qty');
+  const statInvoices = document.getElementById('stat-ar-invoices');
+
+  if (tbody) {
+    tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:32px; color:#64748b;">Loading Billing Data...</td></tr>`;
+  }
+
+  try {
+    const key = `${activeMainTab}_${activeSubTab}`;
+    const month = tabMonthFilters[key] || 'all';
+    const year = tabYearFilters[key] || 'all';
+
+    const res = await apiFetch(`/accounts/billing-data?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}&branch=${encodeURIComponent(currentBranch)}`);
+    if (!res || !res.ok) {
+      if (tbody) tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:32px; color:#ef4444;">Failed to load Billing Data</td></tr>`;
+      return;
+    }
+
+    const payload = await res.json();
+    const rows = payload.data || [];
+
+    // Calculate Summary Stats
+    const totalRev = payload.total_revenue || rows.reduce((s, r) => s + (parseFloat(r.total) || 0), 0);
+    const totalQtyVal = rows.reduce((s, r) => s + (parseFloat(r.qty) || 0), 0);
+    const uniqueInvoices = new Set(rows.map(r => r.invoice_no).filter(Boolean)).size;
+
+    if (statRevenue) statRevenue.textContent = `₹ ${totalRev.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (statItems) statItems.textContent = rows.length.toLocaleString('en-IN');
+    if (statQty) statQty.textContent = totalQtyVal.toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    if (statInvoices) statInvoices.textContent = uniqueInvoices.toLocaleString('en-IN');
+
+    if (rows.length === 0) {
+      if (tbody) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="13" style="text-align:center; padding:48px 24px; color:#64748b;">
+              <div style="font-size:2rem; margin-bottom:8px;">📄</div>
+              <h4 style="margin:0 0 4px; color:#0f172a; font-weight:700;">No Billing Data Found</h4>
+              <p style="margin:0; font-size:0.82rem;">Click <strong>Upload Tally Sheet</strong> to import and parse a Tally sales register file.</p>
+            </td>
+          </tr>
+        `;
+      }
+      return;
+    }
+
+    if (tbody) {
+      tbody.innerHTML = rows.map((r, idx) => `
+        <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+          <td style="padding: 10px 14px; font-weight: 700; color: #64748b;">${r.si_no || (idx + 1)}</td>
+          <td style="padding: 10px 14px;"><span style="background:#f1f5f9; color:#475569; font-weight:700; font-size:0.75rem; padding:3px 8px; border-radius:4px;">${escapeHtml(r.month || 'August')}</span></td>
+          <td style="padding: 10px 14px; color: #475569; font-size:0.8rem; white-space:nowrap;">📅 ${escapeHtml(String(r.date || '').split(' ')[0])}</td>
+          <td style="padding: 10px 14px; font-family: monospace; font-weight: 700; color: #2563eb;">${escapeHtml(r.otf || '—')}</td>
+          <td style="padding: 10px 14px; font-weight: 700; color: #0f172a;">${escapeHtml(r.invoice_no || '—')}</td>
+          <td style="padding: 10px 14px; font-weight: 600; color: #1e293b; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(r.party_name)}">🏢 ${escapeHtml(r.party_name)}</td>
+          <td style="padding: 10px 14px; color: #475569; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(r.site)}">📍 ${escapeHtml(r.site)}</td>
+          <td style="padding: 10px 14px; font-weight: 700; color: #1e40af;">${escapeHtml(r.product)}</td>
+          <td style="padding: 10px 14px; color: #047857; font-weight:600;">${escapeHtml(r.raw_material)}</td>
+          <td style="padding: 10px 14px; color: #64748b; font-size:0.8rem;">${escapeHtml(r.units)}</td>
+          <td style="padding: 10px 14px; text-align:right; font-weight:700; color:#0f172a;">${(parseFloat(r.qty) || 0).toLocaleString('en-IN')}</td>
+          <td style="padding: 10px 14px; text-align:right; color:#475569;">₹ ${(parseFloat(r.price) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td style="padding: 10px 14px; text-align:right; font-weight:800; color:#15803d;">₹ ${(parseFloat(r.total) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        </tr>
+      `).join('');
+    }
+
+  } catch (err) {
+    console.error('Error loading Billing Data:', err);
+    if (tbody) tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:32px; color:#ef4444;">Error loading Billing Data</td></tr>`;
+  }
 }
 
 // ─── Planning Requests Handling ─────────────────────────────────────────────
