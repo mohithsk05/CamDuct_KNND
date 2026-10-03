@@ -1105,6 +1105,1735 @@
       "purchased_unit": "Kg's",
       "consumed_unit": "Sqmt",
       "displayed_unit": "Sqmt"
+    },
+    {
+      "id": 159,
+      "name": "120gsm Slit 16G",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 160,
+      "name": "180gsm Slit 26G",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 161,
+      "name": "180gsm Slit 24G",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 162,
+      "name": "180gsm Slit 22G",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 163,
+      "name": "180gsm Slit 20G",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 164,
+      "name": "180gsm Slit 18G",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 165,
+      "name": "180gsm Slit 16G",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 166,
+      "name": "275gsm Slit 26G",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 167,
+      "name": "275gsm Slit 24G",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 168,
+      "name": "275gsm Slit 22G",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 169,
+      "name": "275gsm Slit 20G",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 170,
+      "name": "275gsm Slit 18G",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 171,
+      "name": "275gsm Slit 16G",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 172,
+      "name": "120gsm 26G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 173,
+      "name": "120gsm 26G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 174,
+      "name": "120gsm 26G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 175,
+      "name": "120gsm 24G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 176,
+      "name": "120gsm 24G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 177,
+      "name": "120gsm 24G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 178,
+      "name": "120gsm 22G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 179,
+      "name": "120gsm 22G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 180,
+      "name": "120gsm 22G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 181,
+      "name": "120gsm 20G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 182,
+      "name": "120gsm 20G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 183,
+      "name": "120gsm 20G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 184,
+      "name": "120gsm 18G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 185,
+      "name": "120gsm 18G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 186,
+      "name": "120gsm 18G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 187,
+      "name": "120gsm 16G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 188,
+      "name": "120gsm 16G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 189,
+      "name": "120gsm 16G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 190,
+      "name": "180gsm 26G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 191,
+      "name": "180gsm 26G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 192,
+      "name": "180gsm 26G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 193,
+      "name": "180gsm 24G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 194,
+      "name": "180gsm 24G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 195,
+      "name": "180gsm 24G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 196,
+      "name": "180gsm 22G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 197,
+      "name": "180gsm 22G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 198,
+      "name": "180gsm 22G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 199,
+      "name": "180gsm 20G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 200,
+      "name": "180gsm 20G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 201,
+      "name": "180gsm 20G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 202,
+      "name": "180gsm 18G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 203,
+      "name": "180gsm 18G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 204,
+      "name": "180gsm 18G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 205,
+      "name": "180gsm 16G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 206,
+      "name": "180gsm 16G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 207,
+      "name": "180gsm 16G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 208,
+      "name": "275gsm 26G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 209,
+      "name": "275gsm 26G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 210,
+      "name": "275gsm 26G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 211,
+      "name": "275gsm 24G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 212,
+      "name": "275gsm 24G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 213,
+      "name": "275gsm 24G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 214,
+      "name": "275gsm 22G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 215,
+      "name": "275gsm 22G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 216,
+      "name": "275gsm 22G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 217,
+      "name": "275gsm 20G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 218,
+      "name": "275gsm 20G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 219,
+      "name": "275gsm 20G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 220,
+      "name": "275gsm 18G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 221,
+      "name": "275gsm 18G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 222,
+      "name": "275gsm 18G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 223,
+      "name": "275gsm 16G 1220 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 224,
+      "name": "275gsm 16G 1250 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 225,
+      "name": "275gsm 16G 1500 Coil mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 226,
+      "name": "120gsm Slit 26G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 227,
+      "name": "120gsm Slit 26G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 228,
+      "name": "120gsm Slit 26G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 229,
+      "name": "120gsm Slit 26G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 230,
+      "name": "120gsm Slit 26G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 231,
+      "name": "120gsm Slit 26G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 232,
+      "name": "120gsm Slit 26G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 233,
+      "name": "120gsm Slit 26G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 234,
+      "name": "120gsm Slit 26G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 235,
+      "name": "120gsm Slit 26G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 236,
+      "name": "120gsm Slit 24G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 237,
+      "name": "120gsm Slit 24G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 238,
+      "name": "120gsm Slit 24G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 239,
+      "name": "120gsm Slit 24G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 240,
+      "name": "120gsm Slit 24G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 241,
+      "name": "120gsm Slit 24G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 242,
+      "name": "120gsm Slit 24G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 243,
+      "name": "120gsm Slit 24G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 244,
+      "name": "120gsm Slit 24G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 245,
+      "name": "120gsm Slit 24G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 246,
+      "name": "120gsm Slit 22G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 247,
+      "name": "120gsm Slit 22G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 248,
+      "name": "120gsm Slit 22G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 249,
+      "name": "120gsm Slit 22G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 250,
+      "name": "120gsm Slit 22G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 251,
+      "name": "120gsm Slit 22G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 252,
+      "name": "120gsm Slit 22G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 253,
+      "name": "120gsm Slit 22G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 254,
+      "name": "120gsm Slit 22G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 255,
+      "name": "120gsm Slit 22G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 256,
+      "name": "120gsm Slit 20G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 257,
+      "name": "120gsm Slit 20G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 258,
+      "name": "120gsm Slit 20G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 259,
+      "name": "120gsm Slit 20G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 260,
+      "name": "120gsm Slit 20G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 261,
+      "name": "120gsm Slit 20G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 262,
+      "name": "120gsm Slit 20G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 263,
+      "name": "120gsm Slit 20G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 264,
+      "name": "120gsm Slit 20G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 265,
+      "name": "120gsm Slit 20G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 266,
+      "name": "120gsm Slit 18G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 267,
+      "name": "120gsm Slit 18G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 268,
+      "name": "120gsm Slit 18G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 269,
+      "name": "120gsm Slit 18G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 270,
+      "name": "120gsm Slit 18G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 271,
+      "name": "120gsm Slit 18G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 272,
+      "name": "120gsm Slit 18G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 273,
+      "name": "120gsm Slit 18G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 274,
+      "name": "120gsm Slit 18G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 275,
+      "name": "120gsm Slit 18G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 276,
+      "name": "120gsm Slit 16G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 277,
+      "name": "120gsm Slit 16G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 278,
+      "name": "120gsm Slit 16G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 279,
+      "name": "120gsm Slit 16G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 280,
+      "name": "120gsm Slit 16G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 281,
+      "name": "120gsm Slit 16G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 282,
+      "name": "120gsm Slit 16G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 283,
+      "name": "120gsm Slit 16G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 284,
+      "name": "120gsm Slit 16G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 285,
+      "name": "120gsm Slit 16G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 286,
+      "name": "180gsm Slit 26G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 287,
+      "name": "180gsm Slit 26G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 288,
+      "name": "180gsm Slit 26G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 289,
+      "name": "180gsm Slit 26G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 290,
+      "name": "180gsm Slit 26G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 291,
+      "name": "180gsm Slit 26G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 292,
+      "name": "180gsm Slit 26G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 293,
+      "name": "180gsm Slit 26G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 294,
+      "name": "180gsm Slit 26G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 295,
+      "name": "180gsm Slit 26G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 296,
+      "name": "180gsm Slit 24G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 297,
+      "name": "180gsm Slit 24G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 298,
+      "name": "180gsm Slit 24G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 299,
+      "name": "180gsm Slit 24G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 300,
+      "name": "180gsm Slit 24G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 301,
+      "name": "180gsm Slit 24G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 302,
+      "name": "180gsm Slit 24G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 303,
+      "name": "180gsm Slit 24G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 304,
+      "name": "180gsm Slit 24G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 305,
+      "name": "180gsm Slit 24G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 306,
+      "name": "180gsm Slit 22G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 307,
+      "name": "180gsm Slit 22G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 308,
+      "name": "180gsm Slit 22G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 309,
+      "name": "180gsm Slit 22G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 310,
+      "name": "180gsm Slit 22G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 311,
+      "name": "180gsm Slit 22G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 312,
+      "name": "180gsm Slit 22G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 313,
+      "name": "180gsm Slit 22G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 314,
+      "name": "180gsm Slit 22G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 315,
+      "name": "180gsm Slit 22G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 316,
+      "name": "180gsm Slit 20G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 317,
+      "name": "180gsm Slit 20G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 318,
+      "name": "180gsm Slit 20G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 319,
+      "name": "180gsm Slit 20G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 320,
+      "name": "180gsm Slit 20G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 321,
+      "name": "180gsm Slit 20G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 322,
+      "name": "180gsm Slit 20G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 323,
+      "name": "180gsm Slit 20G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 324,
+      "name": "180gsm Slit 20G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 325,
+      "name": "180gsm Slit 20G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 326,
+      "name": "180gsm Slit 18G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 327,
+      "name": "180gsm Slit 18G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 328,
+      "name": "180gsm Slit 18G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 329,
+      "name": "180gsm Slit 18G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 330,
+      "name": "180gsm Slit 18G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 331,
+      "name": "180gsm Slit 18G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 332,
+      "name": "180gsm Slit 18G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 333,
+      "name": "180gsm Slit 18G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 334,
+      "name": "180gsm Slit 18G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 335,
+      "name": "180gsm Slit 18G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 336,
+      "name": "180gsm Slit 16G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 337,
+      "name": "180gsm Slit 16G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 338,
+      "name": "180gsm Slit 16G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 339,
+      "name": "180gsm Slit 16G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 340,
+      "name": "180gsm Slit 16G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 341,
+      "name": "180gsm Slit 16G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 342,
+      "name": "180gsm Slit 16G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 343,
+      "name": "180gsm Slit 16G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 344,
+      "name": "180gsm Slit 16G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 345,
+      "name": "180gsm Slit 16G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 346,
+      "name": "275gsm Slit 26G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 347,
+      "name": "275gsm Slit 26G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 348,
+      "name": "275gsm Slit 26G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 349,
+      "name": "275gsm Slit 26G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 350,
+      "name": "275gsm Slit 26G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 351,
+      "name": "275gsm Slit 26G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 352,
+      "name": "275gsm Slit 26G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 353,
+      "name": "275gsm Slit 26G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 354,
+      "name": "275gsm Slit 26G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 355,
+      "name": "275gsm Slit 26G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 356,
+      "name": "275gsm Slit 24G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 357,
+      "name": "275gsm Slit 24G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 358,
+      "name": "275gsm Slit 24G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 359,
+      "name": "275gsm Slit 24G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 360,
+      "name": "275gsm Slit 24G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 361,
+      "name": "275gsm Slit 24G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 362,
+      "name": "275gsm Slit 24G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 363,
+      "name": "275gsm Slit 24G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 364,
+      "name": "275gsm Slit 24G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 365,
+      "name": "275gsm Slit 24G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 366,
+      "name": "275gsm Slit 22G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 367,
+      "name": "275gsm Slit 22G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 368,
+      "name": "275gsm Slit 22G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 369,
+      "name": "275gsm Slit 22G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 370,
+      "name": "275gsm Slit 22G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 371,
+      "name": "275gsm Slit 22G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 372,
+      "name": "275gsm Slit 22G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 373,
+      "name": "275gsm Slit 22G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 374,
+      "name": "275gsm Slit 22G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 375,
+      "name": "275gsm Slit 22G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 376,
+      "name": "275gsm Slit 20G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 377,
+      "name": "275gsm Slit 20G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 378,
+      "name": "275gsm Slit 20G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 379,
+      "name": "275gsm Slit 20G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 380,
+      "name": "275gsm Slit 20G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 381,
+      "name": "275gsm Slit 20G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 382,
+      "name": "275gsm Slit 20G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 383,
+      "name": "275gsm Slit 20G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 384,
+      "name": "275gsm Slit 20G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 385,
+      "name": "275gsm Slit 20G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 386,
+      "name": "275gsm Slit 18G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 387,
+      "name": "275gsm Slit 18G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 388,
+      "name": "275gsm Slit 18G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 389,
+      "name": "275gsm Slit 18G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 390,
+      "name": "275gsm Slit 18G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 391,
+      "name": "275gsm Slit 18G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 392,
+      "name": "275gsm Slit 18G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 393,
+      "name": "275gsm Slit 18G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 394,
+      "name": "275gsm Slit 18G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 395,
+      "name": "275gsm Slit 18G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 396,
+      "name": "275gsm Slit 16G 100 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 397,
+      "name": "275gsm Slit 16G 100mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 398,
+      "name": "275gsm Slit 16G 120 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 399,
+      "name": "275gsm Slit 16G 120mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 400,
+      "name": "275gsm Slit 16G 137 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 401,
+      "name": "275gsm Slit 16G 137mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 402,
+      "name": "275gsm Slit 16G 300 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 403,
+      "name": "275gsm Slit 16G 300mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 404,
+      "name": "275gsm Slit 16G 600 Slit mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
+    },
+    {
+      "id": 405,
+      "name": "275gsm Slit 16G 600mm",
+      "purchased_unit": "Kg's",
+      "consumed_unit": "Sqmt",
+      "displayed_unit": "Kg's"
     }
   ],
   "consumable_items": [

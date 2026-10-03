@@ -114,7 +114,7 @@ function ensureDbCollections() {
   }
 
   ['maalur', 'haryana'].forEach(b => {
-    if (!db.data.purchase_materials[b] || !db.data.purchase_materials[b].raw_materials || db.data.purchase_materials[b].raw_materials.length < 158 || !db.data.purchase_materials[b].tools || db.data.purchase_materials[b].tools.length < 85) {
+    if (!db.data.purchase_materials[b] || !db.data.purchase_materials[b].raw_materials || db.data.purchase_materials[b].raw_materials.length < 400 || !db.data.purchase_materials[b].tools || db.data.purchase_materials[b].tools.length < 85) {
       db.data.purchase_materials[b] = b === 'haryana' ? makeFreshBranch(seedData) : JSON.parse(JSON.stringify(seedData));
       db.saveData();
     }
