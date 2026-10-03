@@ -1172,6 +1172,7 @@ function handleFileSelected(file) {
 
     document.getElementById('s-job-no').value = revisingProject.job_no || '';
     document.getElementById('s-job-no').readOnly = true;
+    if (document.getElementById('s-otf')) document.getElementById('s-otf').value = revisingProject.otf || '';
 
     document.getElementById('s-customer').value = revisingProject.customer_name || '';
     document.getElementById('s-project-name').value = revisingProject.project_name || '';
@@ -1794,6 +1795,7 @@ function renderFilteredList(branchProjects, resetPage = true) {
     if (!groupsMap[p.job_no]) {
       groupsMap[p.job_no] = {
         job_no: p.job_no,
+        otf: p.otf || '',
         customer_name: p.customer_name,
         customer_type: p.customer_type,
         created_at: p.created_at,
@@ -2096,6 +2098,7 @@ function renderProjectCardGroup(group, serialNo) {
         <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 0.85rem; color: var(--text-primary);">
           <span style="font-weight: 800; background: #e2e8f0; color: #475569; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem;">S.No ${serialNo}</span>
           <span style="font-family: monospace; font-weight: 700; color: var(--accent); letter-spacing: 0.3px;">#${escapeHtml(group.job_no)}</span>
+          ${(group.otf || latestProj.otf) ? `<span style="background:#fff7ed; color:#c2410c; border:1px solid #ffedd5; font-weight:700; padding:2px 8px; border-radius:4px; font-size:0.75rem;">OTF: ${escapeHtml(group.otf || latestProj.otf)}</span>` : ''}
           <span style="font-weight: 700;">🏢 ${escapeHtml(group.customer_name)}</span>
           <span style="color: var(--text-second);">📅 ${new Date(group.created_at).toLocaleDateString('en-IN')}</span>
           <span class="badge" style="background:#e0e7ff; color:#4338ca; text-transform:uppercase; font-size:0.7rem; font-weight:700;">${(group.branch || '').toUpperCase()}</span>

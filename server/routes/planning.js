@@ -99,7 +99,7 @@ router.get('/next-job-no', auth, (req, res) => {
 // POST /api/planning/submit — Upload drawing & create project
 router.post('/submit', auth, upload.single('drawing'), (req, res) => {
   try {
-    const { job_no, customer_name, customer_type, project_name, place, zone, location, po_quantity } = req.body;
+    const { job_no, otf, customer_name, customer_type, project_name, place, zone, location, po_quantity } = req.body;
     const branch = req.user.branch || req.body.branch || 'maalur';
 
     if (!job_no || !customer_name || !customer_type || !project_name || !place || !zone || !location) {
@@ -826,7 +826,7 @@ const handleProjectRevision = (req, res) => {
 
   db.prepare(`
     UPDATE projects SET
-      job_no = ?, customer_name = ?, customer_type = ?, project_name = ?,
+      job_no = ?, otf = ?, customer_name = ?, customer_type = ?, project_name = ?,
       place = ?, zone = ?, location = ?, po_quantity = ?, po_items = ?,
       drawing_path = ?, drawing_name = ?,
       status = 'pending', is_revised = 1, revise_remark = NULL,

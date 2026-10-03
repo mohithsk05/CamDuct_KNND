@@ -445,9 +445,11 @@ function executeMutation(sql, args) {
   // Projects insert
   if (sql.includes('INSERT INTO projects')) {
     const id = data.autoInc.projects++;
-    let job_no, branch, customer_name, customer_type, project_name, place, zone, location, po_quantity, po_items, drawing_path, drawing_name, status, submitted_by;
+    let job_no, otf, branch, customer_name, customer_type, project_name, place, zone, location, po_quantity, po_items, drawing_path, drawing_name, status, submitted_by;
     
-    if (args.length === 14) {
+    if (sql.includes('otf')) {
+      [job_no, otf, branch, customer_name, customer_type, project_name, place, zone, location, po_quantity, po_items, drawing_path, drawing_name, status, submitted_by] = args;
+    } else if (args.length === 14) {
       [job_no, branch, customer_name, customer_type, project_name, place, zone, location, po_quantity, po_items, drawing_path, drawing_name, status, submitted_by] = args;
     } else if (args.length === 13) {
       [job_no, branch, customer_name, customer_type, project_name, place, location, po_quantity, po_items, drawing_path, drawing_name, status, submitted_by] = args;
@@ -463,6 +465,7 @@ function executeMutation(sql, args) {
     const project = {
       id,
       job_no,
+      otf: otf || null,
       branch: (branch || 'maalur').toLowerCase(),
       customer_name,
       customer_type: customer_type || (customer_name && customer_name.toLowerCase() === 'knnd' ? 'knnd' : 'others'),
@@ -505,7 +508,12 @@ function executeMutation(sql, args) {
   // Projects revision resubmit update (Planning re-upload & resubmit)
   if (sql.includes('UPDATE projects SET job_no = ?') || (sql.includes('UPDATE projects SET') && sql.includes('is_revised'))) {
     const id = args[args.length - 1];
-    const [job_no, customer_name, customer_type, project_name, place, zone, location, po_quantity, po_items, drawing_path, drawing_name] = args;
+    let job_no, otf, customer_name, customer_type;
+    if (sql.includes('otf = ?')) {
+      [job_no, otf, customer_name, customer_type, project_name, place, zone, location, po_quantity, po_items, drawing_path, drawing_name] = args;
+    } else {
+      [job_no, customer_name, customer_type, project_name, place, zone, location, po_quantity, po_items, drawing_path, drawing_name] = args;
+    }
     const p = data.projects.find(x => x.id == id);
     if (p) {
       p.job_no = job_no;
