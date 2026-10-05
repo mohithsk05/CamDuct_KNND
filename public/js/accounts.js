@@ -247,6 +247,13 @@ function switchSubTab(subtab) {
 }
 
 function syncFiltersWithActiveSubtab() {
+  const monthFilterContainer = document.getElementById('month-filter-container');
+  const yearFilterContainer = document.getElementById('year-filter-container');
+
+  // Month & Year filters are active and accessible across all tabs and subtabs
+  if (monthFilterContainer) monthFilterContainer.style.display = 'flex';
+  if (yearFilterContainer) yearFilterContainer.style.display = 'flex';
+
   const key = getActiveFilterKey();
   const monthFilterSelect = document.getElementById('month-filter-select');
   if (monthFilterSelect) {
@@ -514,10 +521,10 @@ async function loadPayableData() {
           <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.supplier_name || '—')}</td>
           <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.75rem;">${escapeHtml(r.category || 'Suppliers')}</span></td>
           <td style="padding:11px 14px; text-align:right; color:#64748b;">₹ ${Number(r.opening_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#b91c1c;">₹ ${Number(r.pending_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-          <td style="padding:11px 14px; text-align:center; color:#e11d48; font-weight:700;">${r.due_days ? `${r.due_days}d` : '—'}</td>
+          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8;">₹ ${Number(r.pending_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td style="padding:11px 14px; text-align:center; color:#2563eb; font-weight:700;">${r.due_days ? `${r.due_days}d` : '—'}</td>
           <td style="padding:11px 14px; text-align:center;">
-            <span style="font-size:0.75rem; font-weight:800; padding:3px 10px; border-radius:12px; background:${r.pending_amount > 0 ? '#fef2f2' : '#f0fdf4'}; color:${r.pending_amount > 0 ? '#b91c1c' : '#15803d'}; border:1px solid ${r.pending_amount > 0 ? '#fecaca' : '#bbf7d0'};">
+            <span style="font-size:0.75rem; font-weight:800; padding:3px 10px; border-radius:12px; background:${r.pending_amount > 0 ? '#eff6ff' : '#f0fdf4'}; color:${r.pending_amount > 0 ? '#1d4ed8' : '#15803d'}; border:1px solid ${r.pending_amount > 0 ? '#bfdbfe' : '#bbf7d0'};">
               ${escapeHtml(r.status || 'Pending')}
             </span>
           </td>
@@ -715,9 +722,9 @@ async function loadPaidData() {
           <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
           <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.voucher_no || '—')}</td>
           <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.supplier_name || '—')}</td>
-          <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#fffbeb; color:#b45309; padding:2px 8px; border-radius:6px; font-size:0.75rem; border:1px solid #fde68a;">${escapeHtml(r.voucher_type || 'Payment')}</span></td>
+          <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#eff6ff; color:#1d4ed8; padding:2px 8px; border-radius:6px; font-size:0.75rem; border:1px solid #bfdbfe;">${escapeHtml(r.voucher_type || 'Payment')}</span></td>
           <td style="padding:11px 14px; color:#475569; font-size:0.8rem;">${escapeHtml(r.ref_no || '—')}</td>
-          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#d97706;">₹ ${Number(r.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#0f172a;">₹ ${Number(r.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
           <td style="padding:11px 14px; text-align:center; color:#64748b; font-size:0.8rem;">${escapeHtml(r.payment_mode || 'Bank/Cash')}</td>
         </tr>
       `).join('');
@@ -777,9 +784,9 @@ async function loadReceivedData() {
           <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
           <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.voucher_no || '—')}</td>
           <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.customer_name || '—')}</td>
-          <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#f0fdf4; color:#15803d; padding:2px 8px; border-radius:6px; font-size:0.75rem; border:1px solid #bbf7d0;">${escapeHtml(r.voucher_type || 'Receipt')}</span></td>
+          <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#eff6ff; color:#1d4ed8; padding:2px 8px; border-radius:6px; font-size:0.75rem; border:1px solid #bfdbfe;">${escapeHtml(r.voucher_type || 'Receipt')}</span></td>
           <td style="padding:11px 14px; color:#475569; font-size:0.8rem;">${escapeHtml(r.ref_no || '—')}</td>
-          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#15803d;">₹ ${Number(r.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#0f172a;">₹ ${Number(r.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
           <td style="padding:11px 14px; text-align:center; color:#64748b; font-size:0.8rem;">${escapeHtml(r.payment_mode || 'Bank/Cash')}</td>
         </tr>
       `).join('');

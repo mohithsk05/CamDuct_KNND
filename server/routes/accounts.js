@@ -211,14 +211,15 @@ router.get('/payable-data', auth, (req, res) => {
     const { month, year, branch } = req.query;
     let list = getPayableData();
 
+    if (branch && branch !== 'all') {
+      list = list.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
+    }
+    // Only filter by month/year if explicitly requested and not 'all'
     if (month && month !== 'all') {
       list = list.filter(item => (item.month || '').toLowerCase() === month.toLowerCase());
     }
     if (year && year !== 'all') {
       list = list.filter(item => String(item.date || item.year || '').includes(year));
-    }
-    if (branch && branch !== 'all') {
-      list = list.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
     }
 
     const totalPayable = list.reduce((sum, item) => sum + (parseFloat(item.pending_amount) || parseFloat(item.opening_amount) || 0), 0);
@@ -594,50 +595,132 @@ router.post('/upload-received', auth, upload.single('tally_file'), (req, res) =>
 
 // ═════════════════════════════════════════════════════════════════════════════
 // 6. BALANCE CALCULATION ROUTES (To be PAID & To be RECEIVED)
+// Balance is carry-forwarded across months until cleared (cumulative as-of period)
 // ═════════════════════════════════════════════════════════════════════════════
+
+const MONTH_ORDER_MAP = {
+  'january': 1, 'jan': 1,
+  'february': 2, 'feb': 2,
+  'march': 3, 'mar': 3,
+  'april': 4, 'apr': 4,
+  'may': 5,
+  'june': 6, 'jun': 6,
+  'july': 7, 'jul': 7,
+  'august': 8, 'aug': 8,
+  'september': 9, 'sep': 9, 'sept': 9,
+  'october': 10, 'oct': 10,
+  'november': 11, 'nov': 11,
+  'december': 12, 'dec': 12
+};
+
+function getItemPeriodKey(item) {
+  let y = 0;
+  let m = 0;
+
+  if (item.year && !isNaN(parseInt(item.year, 10))) {
+    const py = parseInt(item.year, 10);
+    if (py >= 2000 && py <= 2100) y = py;
+  }
+  if (!y && item.date) {
+    const match = String(item.date).match(/\b(20\d\d)\b/);
+    if (match) y = parseInt(match[1], 10);
+  }
+  if (!y) y = new Date().getFullYear();
+
+  if (item.month) {
+    const cleanM = String(item.month).trim().toLowerCase();
+    if (MONTH_ORDER_MAP[cleanM]) {
+      m = MONTH_ORDER_MAP[cleanM];
+    }
+  }
+  if (!m && item.date) {
+    const dStr = String(item.date).trim();
+    for (const [k, v] of Object.entries(MONTH_ORDER_MAP)) {
+      const regex = new RegExp(`\\b${k}\\b`, 'i');
+      if (regex.test(dStr)) {
+        m = v;
+        break;
+      }
+    }
+    if (!m) {
+      const ymd = dStr.match(/^(\d{4})[\-\/\.](\d{1,2})/);
+      if (ymd) {
+        m = parseInt(ymd[2], 10);
+      } else {
+        const dmy = dStr.match(/^(\d{1,2})[\-\/\.](\d{1,2})[\-\/\.](\d{2,4})/);
+        if (dmy) {
+          m = parseInt(dmy[2], 10);
+        }
+      }
+    }
+  }
+  if (!m || m < 1 || m > 12) m = 1;
+
+  return y * 12 + m;
+}
+
+function isItemOnOrBeforePeriod(item, targetMonth, targetYear) {
+  if (!targetMonth || targetMonth === 'all') {
+    if (!targetYear || targetYear === 'all') {
+      return true;
+    }
+    const ty = parseInt(targetYear, 10);
+    if (isNaN(ty)) return true;
+    const targetPeriod = ty * 12 + 12;
+    return getItemPeriodKey(item) <= targetPeriod;
+  }
+
+  const tm = MONTH_ORDER_MAP[String(targetMonth).trim().toLowerCase()];
+  if (!tm) return true;
+
+  const ty = (targetYear && targetYear !== 'all' && !isNaN(parseInt(targetYear, 10)))
+    ? parseInt(targetYear, 10)
+    : new Date().getFullYear();
+
+  const targetPeriod = ty * 12 + tm;
+  return getItemPeriodKey(item) <= targetPeriod;
+}
 
 router.get('/balance-data', auth, (req, res) => {
   try {
     const { month, year, branch, type = 'paid' } = req.query; // type: 'paid' (To be PAID) or 'received' (To be RECEIVED)
 
     if (type === 'paid') {
-      // Balance To be PAID = Accounts Payable - Amount Paid
+      // Balance To be PAID = Accounts Payable - Amount Paid (Carry forwarded until settled)
       let payables = getPayableData();
       let paids = getPaidData();
 
-      if (month && month !== 'all') {
-        payables = payables.filter(item => (item.month || '').toLowerCase() === month.toLowerCase());
-        paids = paids.filter(item => (item.month || '').toLowerCase() === month.toLowerCase());
-      }
-      if (year && year !== 'all') {
-        payables = payables.filter(item => String(item.date || item.year || '').includes(year));
-        paids = paids.filter(item => String(item.date || item.year || '').includes(year));
-      }
       if (branch && branch !== 'all') {
         payables = payables.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
         paids = paids.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
       }
 
+      // Filter cumulatively up to the selected month & year
+      payables = payables.filter(item => isItemOnOrBeforePeriod(item, month, year));
+      paids = paids.filter(item => isItemOnOrBeforePeriod(item, month, year));
+
       // Group by supplier
       const supplierMap = {};
 
       payables.forEach(p => {
-        const name = (p.supplier_name || 'Unknown Supplier').trim();
-        if (!supplierMap[name]) {
-          supplierMap[name] = { party_name: name, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
+        const rawName = (p.supplier_name || 'Unknown Supplier').trim();
+        const key = rawName.toLowerCase();
+        if (!supplierMap[key]) {
+          supplierMap[key] = { party_name: rawName, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
         }
         const amt = parseFloat(p.pending_amount) || parseFloat(p.opening_amount) || 0;
-        supplierMap[name].total_invoiced += amt;
-        supplierMap[name].invoices.push({ ref_no: p.ref_no, date: p.date, amount: amt });
+        supplierMap[key].total_invoiced += amt;
+        supplierMap[key].invoices.push({ ref_no: p.ref_no, date: p.date, amount: amt, month: p.month, year: p.year });
       });
 
       paids.forEach(p => {
-        const name = (p.supplier_name || 'Unknown Supplier').trim();
-        if (!supplierMap[name]) {
-          supplierMap[name] = { party_name: name, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
+        const rawName = (p.supplier_name || 'Unknown Supplier').trim();
+        const key = rawName.toLowerCase();
+        if (!supplierMap[key]) {
+          supplierMap[key] = { party_name: rawName, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
         }
         const amt = parseFloat(p.amount) || 0;
-        supplierMap[name].total_settled += amt;
+        supplierMap[key].total_settled += amt;
       });
 
       const list = Object.values(supplierMap).map((item, idx) => {
@@ -646,6 +729,10 @@ router.get('/balance-data', auth, (req, res) => {
         item.status = item.balance <= 0 ? 'Fully Paid' : (item.total_settled > 0 ? 'Partially Paid' : 'Pending Payment');
         return item;
       });
+
+      // Sort by balance descending (highest pending balance first)
+      list.sort((a, b) => b.balance - a.balance);
+      list.forEach((item, idx) => { item.si_no = idx + 1; });
 
       const totalInvoiced = list.reduce((sum, i) => sum + i.total_invoiced, 0);
       const totalSettled = list.reduce((sum, i) => sum + i.total_settled, 0);
@@ -661,51 +748,53 @@ router.get('/balance-data', auth, (req, res) => {
       });
 
     } else {
-      // Balance To be RECEIVED = Accounts Receivable - Amount Received
+      // Balance To be RECEIVED = Accounts Receivable - Amount Received (Carry forwarded until collected)
       let receivables = getReceivableData();
       let receiveds = getReceivedData();
 
-      if (month && month !== 'all') {
-        receivables = receivables.filter(item => (item.month || '').toLowerCase() === month.toLowerCase());
-        receiveds = receiveds.filter(item => (item.month || '').toLowerCase() === month.toLowerCase());
-      }
-      if (year && year !== 'all') {
-        receivables = receivables.filter(item => String(item.date || item.year || '').includes(year));
-        receiveds = receiveds.filter(item => String(item.date || item.year || '').includes(year));
-      }
       if (branch && branch !== 'all') {
         receivables = receivables.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
         receiveds = receiveds.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
       }
 
+      // Filter cumulatively up to the selected month & year
+      receivables = receivables.filter(item => isItemOnOrBeforePeriod(item, month, year));
+      receiveds = receiveds.filter(item => isItemOnOrBeforePeriod(item, month, year));
+
       // Group by client
       const clientMap = {};
 
       receivables.forEach(r => {
-        const name = (r.customer_name || 'Unknown Client').trim();
-        if (!clientMap[name]) {
-          clientMap[name] = { party_name: name, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
+        const rawName = (r.customer_name || 'Unknown Client').trim();
+        const key = rawName.toLowerCase();
+        if (!clientMap[key]) {
+          clientMap[key] = { party_name: rawName, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
         }
         const amt = parseFloat(r.pending_amount) || parseFloat(r.opening_amount) || 0;
-        clientMap[name].total_invoiced += amt;
-        clientMap[name].invoices.push({ ref_no: r.ref_no, date: r.date, amount: amt });
+        clientMap[key].total_invoiced += amt;
+        clientMap[key].invoices.push({ ref_no: r.ref_no, date: r.date, amount: amt, month: r.month, year: r.year });
       });
 
       receiveds.forEach(r => {
-        const name = (r.customer_name || 'Unknown Client').trim();
-        if (!clientMap[name]) {
-          clientMap[name] = { party_name: name, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
+        const rawName = (r.customer_name || 'Unknown Client').trim();
+        const key = rawName.toLowerCase();
+        if (!clientMap[key]) {
+          clientMap[key] = { party_name: rawName, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
         }
         const amt = parseFloat(r.amount) || 0;
-        clientMap[name].total_settled += amt;
+        clientMap[key].total_settled += amt;
       });
 
       const list = Object.values(clientMap).map((item, idx) => {
         item.si_no = idx + 1;
         item.balance = Math.max(0, item.total_invoiced - item.total_settled);
-        item.status = item.balance <= 0 ? 'Fully Received' : (item.total_settled > 0 ? 'Partially Received' : 'Pending Receipt');
+        item.status = item.balance <= 0 ? 'Fully Received' : (item.total_settled > 0 ? 'Partially Received' : 'Pending Collection');
         return item;
       });
+
+      // Sort by balance descending
+      list.sort((a, b) => b.balance - a.balance);
+      list.forEach((item, idx) => { item.si_no = idx + 1; });
 
       const totalInvoiced = list.reduce((sum, i) => sum + i.total_invoiced, 0);
       const totalSettled = list.reduce((sum, i) => sum + i.total_settled, 0);
