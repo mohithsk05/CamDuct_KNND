@@ -1,5 +1,124 @@
 const XLSX = require('xlsx');
 
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+
+const MONTH_MAP = {
+  'jan': 'January', 'january': 'January',
+  'feb': 'February', 'february': 'February',
+  'mar': 'March', 'march': 'March',
+  'apr': 'April', 'april': 'April',
+  'may': 'May',
+  'jun': 'June', 'june': 'June',
+  'jul': 'July', 'july': 'July',
+  'aug': 'August', 'august': 'August',
+  'sep': 'September', 'sept': 'September', 'september': 'September',
+  'oct': 'October', 'october': 'October',
+  'nov': 'November', 'november': 'November',
+  'dec': 'December', 'december': 'December'
+};
+
+function parseDateAndMonth(rawVal, headerContext = '') {
+  if (rawVal === null || rawVal === undefined || String(rawVal).trim() === '') {
+    return extractMonthAndYearFromText(headerContext);
+  }
+
+  // 1. If Excel serial number (e.g. 46235)
+  if (typeof rawVal === 'number') {
+    const jsDate = XLSX.SSF.parse_date_code(rawVal);
+    if (jsDate && jsDate.m >= 1 && jsDate.m <= 12) {
+      const monthName = MONTH_NAMES[jsDate.m - 1];
+      const mStr = String(jsDate.m).padStart(2, '0');
+      const dStr = String(jsDate.d).padStart(2, '0');
+      const dtStr = `${jsDate.y}-${mStr}-${dStr} 00:00:00`;
+      return { dateStr: dtStr, month: monthName, year: String(jsDate.y) };
+    }
+  }
+
+  const str = String(rawVal).trim();
+
+  // 2. Pattern DD-MMM-YYYY or DD-MMM-YY (e.g., "1-Aug-26", "05-Oct-2026", "25-Dec-2027", "1-Dec-26")
+  const dMmmYMatch = str.match(/^(\d{1,2})[\s\-\/\.]([A-Za-z]{3,9})[\s\-\/\.](\d{2,4})/);
+  if (dMmmYMatch) {
+    const day = parseInt(dMmmYMatch[1], 10);
+    const monStr = dMmmYMatch[2].toLowerCase().substring(0, 3);
+    let year = dMmmYMatch[3];
+    if (year.length === 2) year = '20' + year;
+    const monthName = MONTH_MAP[monStr] || MONTH_NAMES[new Date().getMonth()];
+    const mIdx = MONTH_NAMES.indexOf(monthName) + 1;
+    const mStr = String(mIdx).padStart(2, '0');
+    const dStr = String(day).padStart(2, '0');
+    return { dateStr: `${year}-${mStr}-${dStr} 00:00:00`, month: monthName, year: String(year) };
+  }
+
+  // 3. Pattern DD-MM-YYYY or DD/MM/YYYY (e.g., "05/10/2026", "01-12-2026")
+  const dMYMatch = str.match(/^(\d{1,2})[\-\/\.](\d{1,2})[\-\/\.](\d{2,4})/);
+  if (dMYMatch) {
+    const day = parseInt(dMYMatch[1], 10);
+    const mNum = parseInt(dMYMatch[2], 10);
+    let year = dMYMatch[3];
+    if (year.length === 2) year = '20' + year;
+    if (mNum >= 1 && mNum <= 12) {
+      const monthName = MONTH_NAMES[mNum - 1];
+      const mStr = String(mNum).padStart(2, '0');
+      const dStr = String(day).padStart(2, '0');
+      return { dateStr: `${year}-${mStr}-${dStr} 00:00:00`, month: monthName, year: String(year) };
+    }
+  }
+
+  // 4. Pattern YYYY-MM-DD (e.g., "2026-10-05")
+  const yMDMatch = str.match(/^(\d{4})[\-\/\.](\d{1,2})[\-\/\.](\d{1,2})/);
+  if (yMDMatch) {
+    const year = yMDMatch[1];
+    const mNum = parseInt(yMDMatch[2], 10);
+    const day = parseInt(yMDMatch[3], 10);
+    if (mNum >= 1 && mNum <= 12) {
+      const monthName = MONTH_NAMES[mNum - 1];
+      const mStr = String(mNum).padStart(2, '0');
+      const dStr = String(day).padStart(2, '0');
+      return { dateStr: `${year}-${mStr}-${dStr} 00:00:00`, month: monthName, year: String(year) };
+    }
+  }
+
+  // 5. Standard JS Date parser fallback
+  const dObj = new Date(str);
+  if (!isNaN(dObj.getTime())) {
+    const monthName = MONTH_NAMES[dObj.getMonth()];
+    const year = String(dObj.getFullYear());
+    return { dateStr: str, month: monthName, year: year };
+  }
+
+  // 6. Text fallback
+  return extractMonthAndYearFromText(str + ' ' + headerContext);
+}
+
+function extractMonthAndYearFromText(text) {
+  const currentMonth = MONTH_NAMES[new Date().getMonth()];
+  const currentYear = String(new Date().getFullYear());
+  if (!text) return { dateStr: '', month: currentMonth, year: currentYear };
+
+  let foundMonth = null;
+  const lower = text.toLowerCase();
+  for (const [k, v] of Object.entries(MONTH_MAP)) {
+    const regex = new RegExp(`\\b${k}\\b|\\b${v.toLowerCase()}\\b`, 'i');
+    if (regex.test(lower)) {
+      foundMonth = v;
+      break;
+    }
+  }
+
+  const yMatch = text.match(/\b(20\d\d)\b/);
+  const foundYear = yMatch ? yMatch[1] : currentYear;
+
+  return {
+    dateStr: text,
+    month: foundMonth || currentMonth,
+    year: foundYear
+  };
+}
+
 function cleanStr(val) {
   if (val === null || val === undefined) return '';
   return String(val).trim();
@@ -244,33 +363,14 @@ function parseTallySheet(filePathOrBuffer) {
       const { otf, partyName } = extractOtfAndParty(pStr);
       const site = extractSite(consignee, consigneeAddr, partyName);
 
-      let dtStr = '';
-      if (dt) {
-        if (typeof dt === 'number') {
-          const jsDate = XLSX.SSF.parse_date_code(dt);
-          if (jsDate) {
-            const mStr = String(jsDate.m).padStart(2, '0');
-            const dStr = String(jsDate.d).padStart(2, '0');
-            dtStr = `${jsDate.y}-${mStr}-${dStr} 00:00:00`;
-          } else {
-            dtStr = String(dt);
-          }
-        } else {
-          dtStr = String(dt);
-        }
-      }
-
-      // Determine Month
-      let monthName = 'August';
-      if (dtStr) {
-        const dObj = new Date(dtStr);
-        if (!isNaN(dObj.getTime())) {
-          monthName = dObj.toLocaleString('en-US', { month: 'long' });
-        }
-      }
+      const parsedDt = parseDateAndMonth(dt, sheetName);
+      const dtStr = parsedDt.dateStr;
+      const monthName = parsedDt.month;
+      const yearStr = parsedDt.year;
 
       currentInv = {
         month: monthName,
+        year: yearStr,
         date: dtStr,
         otf: otf,
         invoiceNo: vNoStr,
@@ -327,9 +427,363 @@ function parseTallySheet(filePathOrBuffer) {
   return parsedRows;
 }
 
+/**
+ * Parse Tally Accounts Payable Sheet
+ */
+function parseTallyPayable(filePathOrBuffer) {
+  const wb = (typeof filePathOrBuffer === 'string')
+    ? XLSX.readFile(filePathOrBuffer)
+    : XLSX.read(filePathOrBuffer, { type: 'buffer' });
+
+  const parsedRows = [];
+  let siNo = 1;
+
+  for (const sheetName of wb.SheetNames) {
+    if (['Bank Statement', 'Summary', 'Total'].includes(sheetName)) continue;
+    const ws = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+    if (!rows || rows.length < 2) continue;
+
+    let headerIdx = -1;
+    let colMap = {};
+
+    for (let i = 0; i < Math.min(15, rows.length); i++) {
+      const r = rows[i] || [];
+      const rStr = r.map(c => cleanStr(c).toLowerCase());
+      if (rStr.some(c => c.includes('party') || c.includes('ref') || c.includes('pending') || c.includes('amount'))) {
+        headerIdx = i;
+        rStr.forEach((h, colIdx) => {
+          if (h.includes('date') && !colMap.date) colMap.date = colIdx;
+          if ((h.includes('ref') || h.includes('bill')) && colMap.ref === undefined) colMap.ref = colIdx;
+          if (h.includes('party') || h.includes('supplier') || h.includes('contractor') || h.includes('particulars')) colMap.party = colIdx;
+          if (h.includes('opening') && colMap.opening === undefined) colMap.opening = colIdx;
+          if ((h.includes('pending') || h.includes('payable') || h.includes('due amount') || h.includes('net amount')) && colMap.amount === undefined) colMap.amount = colIdx;
+          if (h.includes('due') && h.includes('day')) colMap.dueDays = colIdx;
+        });
+        break;
+      }
+    }
+
+    if (headerIdx === -1) headerIdx = 0;
+    if (colMap.date === undefined) colMap.date = 0;
+    if (colMap.ref === undefined) colMap.ref = 2;
+    if (colMap.party === undefined) colMap.party = 4;
+    if (colMap.amount === undefined) colMap.amount = (colMap.opening !== undefined ? colMap.opening : 6);
+
+    let currentParty = '';
+    for (let r = headerIdx + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      if (row.length === 0) continue;
+
+      const rawDate = row[colMap.date];
+      const rawRef = cleanStr(row[colMap.ref]);
+      const rawParty = cleanStr(row[colMap.party]);
+      const rawOpening = parseFloat(row[colMap.opening]) || 0;
+      const rawAmount = parseFloat(row[colMap.amount]) || rawOpening || 0;
+      const rawDueDays = parseInt(row[colMap.dueDays], 10) || 0;
+
+      if (rawParty && !rawRef && !rawAmount) {
+        currentParty = rawParty;
+        continue;
+      }
+      if (rawParty) currentParty = rawParty;
+
+      if (!rawRef && rawAmount <= 0) continue;
+      if (cleanStr(row[0]).toUpperCase().includes('TOTAL') || currentParty.toUpperCase().includes('TOTAL')) continue;
+
+      const parsedDt = parseDateAndMonth(rawDate, sheetName);
+
+      parsedRows.push({
+        si_no: siNo++,
+        month: parsedDt.month,
+        year: parsedDt.year,
+        date: parsedDt.dateStr || new Date().toISOString().split('T')[0],
+        category: sheetName,
+        supplier_name: currentParty || 'Unknown Supplier',
+        ref_no: rawRef || `REF-${siNo}`,
+        opening_amount: rawOpening || rawAmount,
+        pending_amount: rawAmount,
+        due_days: rawDueDays,
+        status: rawAmount > 0 ? 'Pending' : 'Settled'
+      });
+    }
+  }
+
+  return parsedRows;
+}
+
+/**
+ * Parse Tally Accounts Receivable Sheet
+ */
+function parseTallyReceivable(filePathOrBuffer) {
+  const wb = (typeof filePathOrBuffer === 'string')
+    ? XLSX.readFile(filePathOrBuffer)
+    : XLSX.read(filePathOrBuffer, { type: 'buffer' });
+
+  const parsedRows = [];
+  let siNo = 1;
+
+  for (const sheetName of wb.SheetNames) {
+    const ws = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+    if (!rows || rows.length < 2) continue;
+
+    let headerIdx = -1;
+    let colMap = {};
+
+    for (let i = 0; i < Math.min(15, rows.length); i++) {
+      const r = rows[i] || [];
+      const rStr = r.map(c => cleanStr(c).toLowerCase());
+      if (rStr.some(c => c.includes('party') || c.includes('ref') || c.includes('pending') || c.includes('opening'))) {
+        headerIdx = i;
+        rStr.forEach((h, colIdx) => {
+          if (h.includes('date') && !colMap.date) colMap.date = colIdx;
+          if ((h.includes('ref') || h.includes('bill') || h.includes('inv')) && colMap.ref === undefined) colMap.ref = colIdx;
+          if (h.includes('party') || h.includes('client') || h.includes('customer') || h.includes('particulars')) colMap.party = colIdx;
+          if (h.includes('opening') && colMap.opening === undefined) colMap.opening = colIdx;
+          if ((h.includes('pending') || h.includes('receivable') || h.includes('due') || h.includes('net')) && colMap.amount === undefined) colMap.amount = colIdx;
+          if (h.includes('due') && h.includes('day')) colMap.dueDays = colIdx;
+        });
+        break;
+      }
+    }
+
+    if (headerIdx === -1) headerIdx = 0;
+    if (colMap.date === undefined) colMap.date = 0;
+    if (colMap.ref === undefined) colMap.ref = 1;
+    if (colMap.party === undefined) colMap.party = 2;
+    if (colMap.amount === undefined) colMap.amount = (colMap.opening !== undefined ? colMap.opening : 6);
+
+    let currentParty = '';
+    for (let r = headerIdx + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      if (row.length === 0) continue;
+
+      const rawDate = row[colMap.date];
+      const rawRef = cleanStr(row[colMap.ref]);
+      const rawParty = cleanStr(row[colMap.party]);
+      const rawOpening = parseFloat(row[colMap.opening]) || 0;
+      const rawAmount = parseFloat(row[colMap.amount]) || rawOpening || 0;
+      const rawDueDays = parseInt(row[colMap.dueDays], 10) || 0;
+
+      if (rawParty && !rawRef && !rawAmount) {
+        currentParty = rawParty;
+        continue;
+      }
+      if (rawParty) currentParty = rawParty;
+
+      if (!rawRef && rawAmount <= 0) continue;
+      if (cleanStr(row[0]).toUpperCase().includes('TOTAL') || currentParty.toUpperCase().includes('TOTAL')) continue;
+
+      const parsedDt = parseDateAndMonth(rawDate, sheetName);
+
+      parsedRows.push({
+        si_no: siNo++,
+        month: parsedDt.month,
+        year: parsedDt.year,
+        date: parsedDt.dateStr || new Date().toISOString().split('T')[0],
+        category: sheetName,
+        customer_name: currentParty || 'Unknown Client',
+        ref_no: rawRef || `REC-${siNo}`,
+        opening_amount: rawOpening || rawAmount,
+        pending_amount: rawAmount,
+        due_days: rawDueDays,
+        status: rawAmount > 0 ? 'Pending' : 'Received'
+      });
+    }
+  }
+
+  return parsedRows;
+}
+
+/**
+ * Parse Tally Amount Paid Sheet (Payment Register / Vouchers)
+ */
+function parseTallyPaid(filePathOrBuffer) {
+  const wb = (typeof filePathOrBuffer === 'string')
+    ? XLSX.readFile(filePathOrBuffer)
+    : XLSX.read(filePathOrBuffer, { type: 'buffer' });
+
+  const parsedRows = [];
+  let siNo = 1;
+
+  for (const sheetName of wb.SheetNames) {
+    const ws = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+    if (!rows || rows.length < 2) continue;
+
+    let headerIdx = -1;
+    for (let i = 0; i < Math.min(15, rows.length); i++) {
+      const r = rows[i] || [];
+      const rStr = r.map(c => cleanStr(c).toLowerCase());
+      if (rStr.some(c => c.includes('particulars') || c.includes('debit') || c.includes('vch') || c.includes('amount'))) {
+        headerIdx = i;
+        break;
+      }
+    }
+
+    if (headerIdx === -1) headerIdx = 0;
+
+    let currentEntry = null;
+
+    for (let r = headerIdx + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      if (row.length === 0) continue;
+
+      const dt = row[0];
+      const pStr = cleanStr(row[1]);
+      const vType = cleanStr(row[6] || row[4] || '');
+      const vNo = cleanStr(row[7] || row[5] || '');
+      const debit = parseFloat(row[8] || row[6] || 0) || 0;
+      const credit = parseFloat(row[9] || row[7] || 0) || 0;
+      const amt = debit || credit || parseFloat(row[row.length - 1]) || 0;
+
+      if (pStr.toUpperCase().includes('TOTAL')) continue;
+
+      if (vNo || dt) {
+        const parsedDt = parseDateAndMonth(dt, sheetName);
+        currentEntry = {
+          date: parsedDt.dateStr || new Date().toISOString().split('T')[0],
+          month: parsedDt.month,
+          year: parsedDt.year,
+          supplier_name: pStr || 'Vendor',
+          voucher_type: vType || 'Payment',
+          voucher_no: vNo || `PAY-${siNo}`,
+          bank_account: '',
+          amount: amt
+        };
+        if (amt > 0) {
+          parsedRows.push({
+            si_no: siNo++,
+            month: currentEntry.month,
+            year: currentEntry.year,
+            date: currentEntry.date,
+            supplier_name: currentEntry.supplier_name,
+            voucher_no: currentEntry.voucher_no,
+            voucher_type: currentEntry.voucher_type,
+            ref_no: currentEntry.voucher_no,
+            amount: amt,
+            payment_mode: 'Bank/Cash'
+          });
+        }
+      } else if (currentEntry && pStr && amt > 0) {
+        parsedRows.push({
+          si_no: siNo++,
+          month: currentEntry.month,
+          year: currentEntry.year,
+          date: currentEntry.date,
+          supplier_name: currentEntry.supplier_name,
+          voucher_no: currentEntry.voucher_no,
+          voucher_type: currentEntry.voucher_type,
+          ref_no: pStr,
+          amount: amt,
+          payment_mode: 'Bank/Cash'
+        });
+      }
+    }
+  }
+
+  return parsedRows;
+}
+
+/**
+ * Parse Tally Amount Received Sheet (Receipt Register / Bank Receipts)
+ */
+function parseTallyReceived(filePathOrBuffer) {
+  const wb = (typeof filePathOrBuffer === 'string')
+    ? XLSX.readFile(filePathOrBuffer)
+    : XLSX.read(filePathOrBuffer, { type: 'buffer' });
+
+  const parsedRows = [];
+  let siNo = 1;
+
+  for (const sheetName of wb.SheetNames) {
+    const ws = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+    if (!rows || rows.length < 2) continue;
+
+    let headerIdx = -1;
+    for (let i = 0; i < Math.min(15, rows.length); i++) {
+      const r = rows[i] || [];
+      const rStr = r.map(c => cleanStr(c).toLowerCase());
+      if (rStr.some(c => c.includes('particulars') || c.includes('credit') || c.includes('vch') || c.includes('register'))) {
+        headerIdx = i;
+        break;
+      }
+    }
+
+    if (headerIdx === -1) headerIdx = 0;
+
+    let currentEntry = null;
+
+    for (let r = headerIdx + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      if (row.length === 0) continue;
+
+      const dt = row[0];
+      const pStr = cleanStr(row[1]);
+      const vType = cleanStr(row[6] || row[4] || '');
+      const vNo = cleanStr(row[7] || row[5] || '');
+      const debit = parseFloat(row[8] || row[6] || 0) || 0;
+      const credit = parseFloat(row[9] || row[7] || 0) || 0;
+      const amt = credit || debit || parseFloat(row[row.length - 1]) || 0;
+
+      if (pStr.toUpperCase().includes('TOTAL')) continue;
+
+      if (vNo || dt) {
+        const parsedDt = parseDateAndMonth(dt, sheetName);
+        currentEntry = {
+          date: parsedDt.dateStr || new Date().toISOString().split('T')[0],
+          month: parsedDt.month,
+          year: parsedDt.year,
+          customer_name: pStr || 'Client',
+          voucher_type: vType || 'Receipt',
+          voucher_no: vNo || `REC-${siNo}`,
+          bank_account: '',
+          amount: amt
+        };
+        if (amt > 0) {
+          parsedRows.push({
+            si_no: siNo++,
+            month: currentEntry.month,
+            year: currentEntry.year,
+            date: currentEntry.date,
+            customer_name: currentEntry.customer_name,
+            voucher_no: currentEntry.voucher_no,
+            voucher_type: currentEntry.voucher_type,
+            ref_no: currentEntry.voucher_no,
+            amount: amt,
+            payment_mode: 'Bank/Cash'
+          });
+        }
+      } else if (currentEntry && pStr && amt > 0) {
+        parsedRows.push({
+          si_no: siNo++,
+          month: currentEntry.month,
+          year: currentEntry.year,
+          date: currentEntry.date,
+          customer_name: currentEntry.customer_name,
+          voucher_no: currentEntry.voucher_no,
+          voucher_type: currentEntry.voucher_type,
+          ref_no: pStr,
+          amount: amt,
+          payment_mode: 'Bank/Cash'
+        });
+      }
+    }
+  }
+
+  return parsedRows;
+}
+
 module.exports = {
   parseTallySheet,
+  parseTallyPayable,
+  parseTallyReceivable,
+  parseTallyPaid,
+  parseTallyReceived,
   parseItemDetails,
   extractOtfAndParty,
-  extractSite
+  extractSite,
+  parseDateAndMonth
 };
