@@ -4817,15 +4817,15 @@ async function loadIGREntries(silent = false) {
         <td><strong>${escapeHtml(item.supplier_name || '—')}</strong></td>
         <td style="font-weight:600; color:#475569;">${escapeHtml(item.payment_terms || '—')}</td>
         <td>${renderIGRDescriptionsHtml(item)}</td>
-        <td>₹${item.material_value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td>₹${item.transport.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td>₹${item.labour_charges.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td style="font-weight:600;">₹${item.taxable_value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td>${(item.taxable_rate * 100).toFixed(0)}%</td>
-        <td>₹${item.igst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td>₹${item.cgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td>₹${item.sgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td style="font-weight:700; color:var(--success);">₹${item.invoice_value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="white-space:nowrap; text-align:right;">₹${item.material_value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="white-space:nowrap; text-align:right;">₹${item.transport.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="white-space:nowrap; text-align:right;">₹${item.labour_charges.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="font-weight:600; white-space:nowrap; text-align:right;">₹${item.taxable_value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:center;">${(item.taxable_rate * 100).toFixed(0)}%</td>
+        <td style="white-space:nowrap; text-align:right;">₹${item.igst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="white-space:nowrap; text-align:right;">₹${item.cgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="white-space:nowrap; text-align:right;">₹${item.sgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="font-weight:700; color:var(--success); white-space:nowrap; text-align:right;">₹${item.invoice_value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         ${showActions ? `<td>${renderIGRActionsHtml(item)}</td>` : ''}
       </tr>
     `).join('');
@@ -5082,12 +5082,12 @@ async function loadBPREntries(silent = false) {
         <td>${escapeHtml(item.invoice_no_date || '—')}</td>
         <td>${escapeHtml(item.particulars || '—')}</td>
         <td>${escapeHtml(item.description || '—')}</td>
-        <td style="font-weight:600;">₹${item.taxable_value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td>${(item.taxable_rate * 100).toFixed(0)}%</td>
-        <td>₹${item.igst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td>₹${item.cgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td>₹${item.sgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td style="font-weight:700; color:var(--success);">₹${item.invoice_value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="font-weight:600; white-space:nowrap; text-align:right;">₹${item.taxable_value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="text-align:center;">${(item.taxable_rate * 100).toFixed(0)}%</td>
+        <td style="white-space:nowrap; text-align:right;">₹${item.igst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="white-space:nowrap; text-align:right;">₹${item.cgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="white-space:nowrap; text-align:right;">₹${item.sgst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="font-weight:700; color:var(--success); white-space:nowrap; text-align:right;">₹${item.invoice_value.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         <td style="color:var(--text-muted); font-size:0.78rem;">${escapeHtml(item.remarks || '—')}</td>
         ${showActions ? `<td>${renderBPRActionsHtml(item)}</td>` : ''}
       </tr>

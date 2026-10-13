@@ -214,3 +214,28 @@
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ─── Currency / Rupee & Numeric Formatting (Never Wrap Above Amount) ───── */
+.currency-cell,
+.table-amount,
+.amount-cell,
+.nowrap {
+  white-space: nowrap !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Guarantee all table cells displaying amounts stay strictly on a single line */
+table th[style*="text-align:right"],
+table td[style*="text-align:right"],
+table th[style*="text-align: right"],
+table td[style*="text-align: right"] {
+  white-space: nowrap !important;
+}
+
+/* Guarantee all KPI cards with amounts never wrap the ₹ symbol onto a separate line */
+[id^="stat-"][id$="-amount"],
+[id^="stat-"][id$="-revenue"],
+[id^="stat-balance-"] {
+  white-space: nowrap !important;
+}
+

@@ -15,6 +15,24 @@ const MONTH_NAMES = [
 const CURRENT_REALTIME_MONTH = MONTH_NAMES[new Date().getMonth()];
 const CURRENT_REALTIME_YEAR = String(new Date().getFullYear());
 
+/**
+ * Universal Indian Currency Formatter:
+ * Formats a number with commas according to Indian numbering system and
+ * pairs it with the rupee symbol (₹) via a non-breaking space (&nbsp;)
+ * so the symbol NEVER wraps onto a line above or below the amount.
+ */
+function formatINR(val, decimals = 2) {
+  const num = Number(val || 0);
+  return num.toLocaleString('en-IN', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  });
+}
+
+function formatCurrency(val, decimals = 2) {
+  return `₹&nbsp;${formatINR(val, decimals)}`;
+}
+
 // Filters state
 const tabMonthFilters = {
   ledger_ap: CURRENT_REALTIME_MONTH,
@@ -479,8 +497,9 @@ async function loadPayableData() {
   const statAmount = document.getElementById('stat-ap-amount');
   const statBills = document.getElementById('stat-ap-bills');
   const statSuppliers = document.getElementById('stat-ap-suppliers');
+  const statOverdue = document.getElementById('stat-ap-overdue');
 
-  if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:36px; color:#64748b;">Loading Accounts Payable...</td></tr>`;
+  if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:36px; color:#64748b;">Loading Accounts Payable...</td></tr>`;
 
   try {
     const month = getActiveMonth();
@@ -488,21 +507,22 @@ async function loadPayableData() {
 
     const res = await apiFetch(`/accounts/payable-data?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}&branch=${encodeURIComponent(currentBranch)}`);
     if (!res || !res.ok) {
-      if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Accounts Payable data</td></tr>`;
+      if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Accounts Payable data</td></tr>`;
       return;
     }
 
     const payload = await res.json();
     const list = payload.data || [];
 
-    if (statAmount) statAmount.textContent = `₹ ${Number(payload.total_payable || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (statAmount) statAmount.innerHTML = formatCurrency(payload.total_payable);
     if (statBills) statBills.textContent = String(payload.total_bills || 0);
     if (statSuppliers) statSuppliers.textContent = String(payload.total_suppliers || 0);
+    if (statOverdue) statOverdue.textContent = String(payload.total_overdue || 0);
 
     if (list.length === 0) {
       if (tbody) tbody.innerHTML = `
         <tr>
-          <td colspan="9" style="text-align:center; padding:48px 24px; color:#64748b;">
+          <td colspan="10" style="text-align:center; padding:48px 24px; color:#64748b;">
             <div style="font-size:2.4rem; margin-bottom:8px;">📤</div>
             <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Accounts Payable for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
             <p style="margin:4px 0 0; font-size:0.85rem;">Upload a Payable Tally sheet using the "Upload Tally Sheet" button.</p>
@@ -513,27 +533,127 @@ async function loadPayableData() {
     }
 
     if (tbody) {
-      tbody.innerHTML = list.map((r, idx) => `
-        <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-          <td style="padding:11px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
-          <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
-          <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.ref_no || '—')}</td>
-          <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.supplier_name || '—')}</td>
-          <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.75rem;">${escapeHtml(r.category || 'Suppliers')}</span></td>
-          <td style="padding:11px 14px; text-align:right; color:#64748b;">₹ ${Number(r.opening_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8;">₹ ${Number(r.pending_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-          <td style="padding:11px 14px; text-align:center; color:#2563eb; font-weight:700;">${r.due_days ? `${r.due_days}d` : '—'}</td>
-          <td style="padding:11px 14px; text-align:center;">
-            <span style="font-size:0.75rem; font-weight:800; padding:3px 10px; border-radius:12px; background:${r.pending_amount > 0 ? '#eff6ff' : '#f0fdf4'}; color:${r.pending_amount > 0 ? '#1d4ed8' : '#15803d'}; border:1px solid ${r.pending_amount > 0 ? '#bfdbfe' : '#bbf7d0'};">
-              ${escapeHtml(r.status || 'Pending')}
+      tbody.innerHTML = list.map((r, idx) => {
+        // Linked PO Number cell
+        const poNo = (r.po_no || '').trim();
+        let poCellHtml = '<span style="color:#94a3b8; font-weight:600;">—</span>';
+        if (poNo && poNo !== '—' && poNo !== '-') {
+          poCellHtml = `
+            <button type="button" class="btn-po-link" onclick="window.viewPurchaseOrder('${escapeHtml(poNo)}')"
+              style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:4px 10px; border-radius:6px; font-size:0.78rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.15s;"
+              onmouseover="this.style.background='#dbeafe'; this.style.borderColor='#93c5fd';"
+              onmouseout="this.style.background='#eff6ff'; this.style.borderColor='#bfdbfe';"
+              title="Click to view Purchase Order ${escapeHtml(poNo)}">
+              <span>📋</span>
+              <span>${escapeHtml(poNo)}</span>
+            </button>
+          `;
+        }
+
+        // Realtime calculation of due date and due days
+        let dueDays = r.due_days;
+        let isOverdue = r.is_overdue || false;
+        let overdueDays = r.overdue_days || 0;
+        let dueDateStr = r.due_date_str || '';
+
+        if (r.date) {
+          const invDate = new Date(String(r.date).split(' ')[0]);
+          if (!isNaN(invDate.getTime())) {
+            invDate.setHours(0, 0, 0, 0);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            let creditDays = 30;
+            if (r.payment_terms) {
+              const m = String(r.payment_terms).match(/\d+/);
+              if (m) creditDays = parseInt(m[0], 10);
+            } else if (r.credit_days && r.credit_days > 0) {
+              creditDays = r.credit_days;
+            } else if (r.original_due_days && r.original_due_days > 0) {
+              creditDays = r.original_due_days;
+            } else if (typeof r.due_days === 'number' && r.due_days > 0 && !r.is_overdue) {
+              creditDays = r.due_days;
+            }
+
+            const deadline = new Date(invDate.getTime() + creditDays * 24 * 60 * 60 * 1000);
+            dueDateStr = deadline.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+            const diffMs = deadline.getTime() - today.getTime();
+            dueDays = Math.ceil(diffMs / (24 * 60 * 60 * 1000));
+            isOverdue = (dueDays < 0 && (Number(r.pending_amount) > 0));
+            overdueDays = isOverdue ? Math.abs(dueDays) : 0;
+          }
+        }
+
+        let dueDaysHtml = '—';
+        if (Number(r.pending_amount) <= 0) {
+          dueDaysHtml = `<span style="color:#16a34a; font-weight:700;">Settled</span>`;
+        } else if (isOverdue) {
+          dueDaysHtml = `
+            <div style="font-weight:800; color:#dc2626; font-size:0.86rem; display:inline-flex; align-items:center; gap:4px;">
+              <span>⚠️</span>
+              <span>${overdueDays}d overdue</span>
+            </div>
+            <div style="font-size:0.72rem; color:#ef4444; margin-top:2px;">Deadline: ${dueDateStr}</div>
+          `;
+        } else if (dueDays === 0) {
+          dueDaysHtml = `
+            <div style="font-weight:800; color:#d97706; font-size:0.86rem;">Due Today</div>
+            <div style="font-size:0.72rem; color:#64748b; margin-top:2px;">Deadline: ${dueDateStr}</div>
+          `;
+        } else {
+          dueDaysHtml = `
+            <div style="font-weight:700; color:#2563eb; font-size:0.86rem;">${dueDays}d</div>
+            <div style="font-size:0.72rem; color:#64748b; margin-top:2px;">Deadline: ${dueDateStr}</div>
+          `;
+        }
+
+        // Status badge: if passed deadline and pending, appears in RED telling "Pending"
+        let statusBadgeHtml = '';
+        if (Number(r.pending_amount) <= 0) {
+          statusBadgeHtml = `
+            <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; display:inline-flex; align-items:center; gap:5px;">
+              <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#16a34a;"></span>
+              Settled
             </span>
-          </td>
-        </tr>
-      `).join('');
+          `;
+        } else if (isOverdue) {
+          statusBadgeHtml = `
+            <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 3px rgba(220,38,38,0.12);">
+              <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#dc2626;"></span>
+              Pending
+            </span>
+          `;
+        } else {
+          statusBadgeHtml = `
+            <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; display:inline-flex; align-items:center; gap:5px;">
+              <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#2563eb;"></span>
+              Pending
+            </span>
+          `;
+        }
+
+        return `
+          <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+            <td style="padding:11px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
+            <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
+            <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.ref_no || '—')}</td>
+            <td style="padding:11px 14px; white-space:nowrap;">${poCellHtml}</td>
+            <td style="padding:11px 14px; font-weight:700; color:#0f172a;">
+              ${escapeHtml(r.supplier_name || '—')}
+              ${r.is_igr_linked ? '<span style="margin-left:6px; font-size:0.68rem; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; border-radius:4px; padding:1px 5px; font-weight:700;" title="Linked with IGR Invoice">IGR Linked</span>' : ''}
+            </td>
+            <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.75rem;">${escapeHtml(r.category || 'Suppliers')}</span></td>
+            <td style="padding:11px 14px; text-align:right; color:#64748b; white-space:nowrap;">${formatCurrency(r.opening_amount)}</td>
+            <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8; white-space:nowrap;">${formatCurrency(r.pending_amount)}</td>
+            <td style="padding:11px 14px; text-align:center;">${dueDaysHtml}</td>
+            <td style="padding:11px 14px; text-align:center;">${statusBadgeHtml}</td>
+          </tr>
+        `;
+      }).join('');
     }
   } catch (e) {
     console.error('Error loading payable data:', e);
-    if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:36px; color:#ef4444;">Error loading Accounts Payable</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:36px; color:#ef4444;">Error loading Accounts Payable</td></tr>`;
   }
 }
 
@@ -562,7 +682,7 @@ async function loadReceivableData() {
     const payload = await res.json();
     const list = payload.data || [];
 
-    if (statAmount) statAmount.textContent = `₹ ${Number(payload.total_receivable || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (statAmount) statAmount.innerHTML = formatCurrency(payload.total_receivable);
     if (statBills) statBills.textContent = String(payload.total_bills || 0);
     if (statClients) statClients.textContent = String(payload.total_clients || 0);
 
@@ -587,8 +707,8 @@ async function loadReceivableData() {
           <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.ref_no || '—')}</td>
           <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.customer_name || '—')}</td>
           <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.75rem;">${escapeHtml(r.category || 'Customers')}</span></td>
-          <td style="padding:11px 14px; text-align:right; color:#64748b;">₹ ${Number(r.opening_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8;">₹ ${Number(r.pending_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td style="padding:11px 14px; text-align:right; color:#64748b; white-space:nowrap;">${formatCurrency(r.opening_amount)}</td>
+          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8; white-space:nowrap;">${formatCurrency(r.pending_amount)}</td>
           <td style="padding:11px 14px; text-align:center; color:#2563eb; font-weight:700;">${r.due_days ? `${r.due_days}d` : '—'}</td>
           <td style="padding:11px 14px; text-align:center;">
             <span style="font-size:0.75rem; font-weight:800; padding:3px 10px; border-radius:12px; background:${r.pending_amount > 0 ? '#eff6ff' : '#f0fdf4'}; color:${r.pending_amount > 0 ? '#1d4ed8' : '#15803d'}; border:1px solid ${r.pending_amount > 0 ? '#bfdbfe' : '#bbf7d0'};">
@@ -630,7 +750,7 @@ async function loadBillingData() {
     const payload = await res.json();
     const list = payload.data || [];
 
-    if (statRev) statRev.textContent = `₹ ${Number(payload.total_revenue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (statRev) statRev.innerHTML = formatCurrency(payload.total_revenue);
     if (statItems) statItems.textContent = String(payload.count || 0);
     if (statQty) statQty.textContent = Number(payload.total_qty || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
     if (statInvoices) statInvoices.textContent = String(payload.total_invoices || 0);
@@ -661,9 +781,9 @@ async function loadBillingData() {
           <td style="padding:10px 12px; font-weight:600; color:#0f172a;">${escapeHtml(r.product || '')}</td>
           <td style="padding:10px 12px; color:#475569;">${escapeHtml(r.raw_material || '')}</td>
           <td style="padding:10px 12px; color:#64748b;">${escapeHtml(r.units || '')}</td>
-          <td style="padding:10px 12px; text-align:right; font-weight:600; color:#0f172a;">${Number(r.qty || 0).toLocaleString('en-IN')}</td>
-          <td style="padding:10px 12px; text-align:right; color:#475569;">₹ ${Number(r.price || 0).toLocaleString('en-IN')}</td>
-          <td style="padding:10px 12px; text-align:right; font-weight:800; color:#0f172a;">₹ ${Number(r.total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td style="padding:10px 12px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${Number(r.qty || 0).toLocaleString('en-IN')}</td>
+          <td style="padding:10px 12px; text-align:right; color:#475569; white-space:nowrap;">${formatCurrency(r.price, 2)}</td>
+          <td style="padding:10px 12px; text-align:right; font-weight:800; color:#0f172a; white-space:nowrap;">${formatCurrency(r.total, 2)}</td>
         </tr>
       `).join('');
     }
@@ -698,7 +818,7 @@ async function loadPaidData() {
     const payload = await res.json();
     const list = payload.data || [];
 
-    if (statAmount) statAmount.textContent = `₹ ${Number(payload.total_paid || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (statAmount) statAmount.innerHTML = formatCurrency(payload.total_paid);
     if (statCount) statCount.textContent = String(payload.total_transactions || 0);
     if (statSuppliers) statSuppliers.textContent = String(payload.total_suppliers || 0);
 
@@ -724,7 +844,7 @@ async function loadPaidData() {
           <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.supplier_name || '—')}</td>
           <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#eff6ff; color:#1d4ed8; padding:2px 8px; border-radius:6px; font-size:0.75rem; border:1px solid #bfdbfe;">${escapeHtml(r.voucher_type || 'Payment')}</span></td>
           <td style="padding:11px 14px; color:#475569; font-size:0.8rem;">${escapeHtml(r.ref_no || '—')}</td>
-          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#0f172a;">₹ ${Number(r.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#0f172a; white-space:nowrap;">${formatCurrency(r.amount)}</td>
           <td style="padding:11px 14px; text-align:center; color:#64748b; font-size:0.8rem;">${escapeHtml(r.payment_mode || 'Bank/Cash')}</td>
         </tr>
       `).join('');
@@ -760,7 +880,7 @@ async function loadReceivedData() {
     const payload = await res.json();
     const list = payload.data || [];
 
-    if (statAmount) statAmount.textContent = `₹ ${Number(payload.total_received || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (statAmount) statAmount.innerHTML = formatCurrency(payload.total_received);
     if (statCount) statCount.textContent = String(payload.total_transactions || 0);
     if (statClients) statClients.textContent = String(payload.total_clients || 0);
 
@@ -786,7 +906,7 @@ async function loadReceivedData() {
           <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.customer_name || '—')}</td>
           <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#eff6ff; color:#1d4ed8; padding:2px 8px; border-radius:6px; font-size:0.75rem; border:1px solid #bfdbfe;">${escapeHtml(r.voucher_type || 'Receipt')}</span></td>
           <td style="padding:11px 14px; color:#475569; font-size:0.8rem;">${escapeHtml(r.ref_no || '—')}</td>
-          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#0f172a;">₹ ${Number(r.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#0f172a; white-space:nowrap;">${formatCurrency(r.amount)}</td>
           <td style="padding:11px 14px; text-align:center; color:#64748b; font-size:0.8rem;">${escapeHtml(r.payment_mode || 'Bank/Cash')}</td>
         </tr>
       `).join('');
@@ -849,9 +969,9 @@ async function loadBalanceData() {
     const payload = await res.json();
     const list = payload.data || [];
 
-    if (statInvoiced) statInvoiced.textContent = `₹ ${Number(payload.total_invoiced || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
-    if (statSettled) statSettled.textContent = `₹ ${Number(payload.total_settled || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
-    if (statRemaining) statRemaining.textContent = `₹ ${Number(payload.total_balance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    if (statInvoiced) statInvoiced.innerHTML = formatCurrency(payload.total_invoiced);
+    if (statSettled) statSettled.innerHTML = formatCurrency(payload.total_settled);
+    if (statRemaining) statRemaining.innerHTML = formatCurrency(payload.total_balance);
     if (statCount) statCount.textContent = String(payload.count || 0);
 
     if (list.length === 0) {
@@ -879,9 +999,9 @@ async function loadBalanceData() {
           <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
             <td style="padding:12px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
             <td style="padding:12px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.party_name)}</td>
-            <td style="padding:12px 14px; text-align:right; font-weight:600; color:#334155;">₹ ${Number(r.total_invoiced || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-            <td style="padding:12px 14px; text-align:right; font-weight:600; color:#16a34a;">₹ ${Number(r.total_settled || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-            <td style="padding:12px 14px; text-align:right; font-weight:800; color:${r.balance > 0 ? '#dc2626' : '#15803d'};">₹ ${Number(r.balance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+            <td style="padding:12px 14px; text-align:right; font-weight:600; color:#334155; white-space:nowrap;">${formatCurrency(r.total_invoiced)}</td>
+            <td style="padding:12px 14px; text-align:right; font-weight:600; color:#16a34a; white-space:nowrap;">${formatCurrency(r.total_settled)}</td>
+            <td style="padding:12px 14px; text-align:right; font-weight:800; color:${r.balance > 0 ? '#dc2626' : '#15803d'}; white-space:nowrap;">${formatCurrency(r.balance)}</td>
             <td style="padding:12px 14px; text-align:center;">
               <span style="font-size:0.75rem; font-weight:800; padding:3px 10px; border-radius:12px; background:${statusBg}; color:${statusColor}; border:1px solid ${statusBorder};">
                 ${escapeHtml(r.status)}
@@ -1292,3 +1412,421 @@ async function unlockLocationRequest(projectId) {
     showToast('❌ Error: ' + err.message, 'error');
   }
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 8. PURCHASE ORDER (PO) VIEWER MODAL MODULE
+// ═════════════════════════════════════════════════════════════════════════════
+
+let currentViewedPO = null;
+
+function numberToIndianWords(num) {
+  num = Math.round(Number(num) || 0);
+  if (num === 0) return 'Zero Rupees Only';
+
+  const a = [
+    '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+    'Seventeen', 'Eighteen', 'Nineteen'
+  ];
+  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  function convertHundreds(n) {
+    let str = '';
+    if (n > 99) {
+      str += a[Math.floor(n / 100)] + ' Hundred ';
+      n %= 100;
+    }
+    if (n > 19) {
+      str += b[Math.floor(n / 10)] + ' ' + a[n % 10];
+    } else if (n > 0) {
+      str += a[n];
+    }
+    return str.trim();
+  }
+
+  let crore = Math.floor(num / 10000000);
+  num %= 10000000;
+  let lakh = Math.floor(num / 100000);
+  num %= 100000;
+  let thousand = Math.floor(num / 1000);
+  num %= 1000;
+  let hundreds = num;
+
+  let res = '';
+  if (crore > 0) res += convertHundreds(crore) + ' Crore ';
+  if (lakh > 0) res += convertHundreds(lakh) + ' Lakh ';
+  if (thousand > 0) res += convertHundreds(thousand) + ' Thousand ';
+  if (hundreds > 0) res += convertHundreds(hundreds) + ' ';
+
+  return (res.trim() + ' Rupees Only').replace(/\s+/g, ' ');
+}
+
+async function viewPurchaseOrder(poNo) {
+  if (!poNo) return;
+  const modal = document.getElementById('modal-po-viewer');
+  const titleEl = document.getElementById('po-viewer-title');
+  const subtitleEl = document.getElementById('po-viewer-subtitle');
+  const bodyEl = document.getElementById('po-viewer-body');
+
+  if (titleEl) titleEl.textContent = `Purchase Order — ${poNo}`;
+  if (subtitleEl) subtitleEl.textContent = 'Fetching order details...';
+  if (bodyEl) {
+    bodyEl.innerHTML = `
+      <div style="text-align:center; padding:60px 20px; color:#64748b;">
+        <div class="spinner" style="margin:0 auto 12px; width:32px; height:32px; border:3px solid #e2e8f0; border-top-color:#2563eb; border-radius:50%; animation:spin 0.8s linear infinite;"></div>
+        <div style="font-weight:700; color:#0f172a; margin-top:8px;">Loading Purchase Order <strong>${escapeHtml(poNo)}</strong>...</div>
+      </div>
+    `;
+  }
+  if (modal) modal.classList.remove('hidden');
+
+  try {
+    const res = await apiFetch(`/accounts/po-details/${encodeURIComponent(poNo)}`);
+    if (!res || !res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Failed to fetch PO details (${res.status})`);
+    }
+
+    const data = await res.json();
+    const po = data.po;
+    currentViewedPO = po;
+
+    if (titleEl) titleEl.textContent = `Purchase Order — ${po.po_no || poNo}`;
+    if (subtitleEl) subtitleEl.innerHTML = `Supplier: ${escapeHtml(po.supplier || 'N/A')} • Total Value: <span style="white-space:nowrap;">${formatCurrency(po.total)}</span>`;
+
+    renderPODocument(po);
+  } catch (err) {
+    console.error('viewPurchaseOrder error:', err);
+    if (bodyEl) {
+      bodyEl.innerHTML = `
+        <div style="text-align:center; padding:48px 24px; color:#ef4444;">
+          <div style="font-size:2.4rem; margin-bottom:8px;">⚠️</div>
+          <div style="font-weight:700; font-size:1.1rem; color:#991b1b;">Could not load Purchase Order</div>
+          <p style="margin:6px 0 0; color:#b91c1c; font-size:0.88rem;">${escapeHtml(err.message)}</p>
+        </div>
+      `;
+    }
+    showToast(err.message, 'error');
+  }
+}
+window.viewPurchaseOrder = viewPurchaseOrder;
+
+function renderPODocument(item) {
+  const bodyEl = document.getElementById('po-viewer-body');
+  if (!bodyEl) return;
+
+  const formatINR = (val) => Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const poDateFormatted = item.po_date ? item.po_date.split('T')[0] : (item.date ? item.date.split('T')[0] : '—');
+  const deliveryDateFormatted = item.delivery_date ? item.delivery_date.split('T')[0] : poDateFormatted;
+
+  const basicAmt = Number(item.basic || 0);
+  const transAmt = Number(item.trans_as_invoice || 0);
+  const taxableVal = basicAmt + transAmt;
+  const cgstAmt = Number(item.cgst || 0);
+  const sgstAmt = Number(item.sgst || 0);
+  const igstAmt = Number(item.igst || 0);
+  const roundOffAmt = Number(item.round_off || 0);
+  const grandTotal = Number(item.total || (taxableVal + cgstAmt + sgstAmt + igstAmt + roundOffAmt));
+  const words = numberToIndianWords(grandTotal);
+
+  const poItems = Array.isArray(item.items) && item.items.length > 0
+    ? item.items
+    : [{
+        item_index: 1,
+        make: item.make || 'Standard',
+        raw_material: item.raw_material || item.item_description || 'Material',
+        hsn_code: item.hsn_code || '-',
+        item_description: item.item_description || item.raw_material || '',
+        qty: item.qty || 1,
+        unit: item.unit || 'NOS',
+        rate: item.rate || basicAmt,
+        basic: item.basic || basicAmt
+      }];
+
+  const totalTaxAmt = cgstAmt + sgstAmt + igstAmt;
+  const totalTaxPct = taxableVal > 0 && totalTaxAmt > 0 ? Math.round((totalTaxAmt / taxableVal) * 100) : 18;
+
+  const poTableRowsHtml = poItems.map((pItem, pIdx) => {
+    const rmName = (pItem.raw_material && pItem.raw_material !== '—') ? pItem.raw_material.trim() : '';
+    let descText = (pItem.item_description || '').trim();
+    const makeText = (pItem.make && pItem.make !== '—') ? pItem.make.trim() : '';
+    const lQty = Number(pItem.qty || 0);
+    const lRate = Number(pItem.rate || 0);
+    const lBasic = Number(pItem.basic || (lQty * lRate));
+    const lUnit = pItem.unit || 'NOS';
+    const lHsn = pItem.hsn_code || '-';
+
+    return `
+      <tr style="border-bottom: 1px solid #e2e8f0;">
+        <td style="text-align:center; padding:10px 8px; font-size:12px; vertical-align:top; color:#475569;">${pIdx + 1}</td>
+        <td style="padding:10px 10px; font-size:12px; line-height:1.45; vertical-align:top;">
+          ${rmName ? `<div style="font-weight:700; color:#0f172a; margin-bottom:2px;">${escapeHtml(rmName)}</div>` : ''}
+          ${descText && descText.toLowerCase() !== rmName.toLowerCase() ? `<div style="color:#334155;">${escapeHtml(descText)}</div>` : ''}
+          ${makeText ? `<div style="color:#64748b; font-size:11px; margin-top:3px;">Make: <strong>${escapeHtml(makeText)}</strong></div>` : ''}
+        </td>
+        <td style="text-align:center; padding:10px 8px; font-size:12px; vertical-align:top; color:#64748b;">${escapeHtml(lHsn)}</td>
+        <td style="text-align:center; padding:10px 8px; font-size:12px; line-height:1.3; vertical-align:top;">
+          <div style="font-weight:700; color:#0f172a;">${lQty.toLocaleString('en-IN')}</div>
+          <div style="color:#64748b; font-size:11px;">${escapeHtml(lUnit)}</div>
+        </td>
+        <td style="text-align:right; padding:10px 10px; font-size:12px; vertical-align:top; color:#334155; white-space:nowrap;">${formatCurrency(lRate)}</td>
+        <td style="text-align:center; padding:10px 8px; font-size:12px; vertical-align:top; color:#64748b;">GST @ ${totalTaxPct}%</td>
+        <td style="text-align:right; padding:10px 10px; font-size:12px; font-weight:700; color:#0f172a; vertical-align:top; white-space:nowrap;">${formatCurrency(lBasic)}</td>
+      </tr>
+    `;
+  }).join('');
+
+  bodyEl.innerHTML = `
+    <div id="po-printable-doc" style="max-width:820px; margin:0 auto; background:#ffffff; padding:28px 32px; border-radius:10px; box-shadow:0 2px 10px rgba(0,0,0,0.06); font-family:Arial, Helvetica, sans-serif; color:#0f172a; line-height:1.4;">
+      
+      <!-- Document Header -->
+      <table style="width:100%; border-collapse:collapse; margin-bottom:18px;">
+        <tr>
+          <td style="vertical-align:top; width:50%;">
+            <div style="font-size:26px; font-weight:800; color:#0f172a; line-height:1.1; margin-bottom:8px;">PURCHASE ORDER</div>
+            <div style="background:#f1f5f9; border-left:4px solid #2563eb; padding:8px 12px; border-radius:0 6px 6px 0; display:inline-block; min-width:230px;">
+              <div style="font-size:14px; font-weight:800; color:#1e293b;">${escapeHtml(item.po_no || 'PO-001')}</div>
+              <div style="font-size:12px; color:#64748b; margin-top:2px;">Date: <strong>${escapeHtml(poDateFormatted)}</strong></div>
+            </div>
+          </td>
+          <td style="vertical-align:top; text-align:right; width:50%;">
+            <img src="/images/camduct_logo_official.jpg" style="height:72px; max-width:380px; display:inline-block; object-fit:contain;" alt="CAMDUCT Logo" onerror="this.style.display='none'" />
+            <div style="font-size:11px; color:#64748b; margin-top:4px;">Camduct Ducting Solutions</div>
+          </td>
+        </tr>
+      </table>
+
+      <!-- 3 Info Box Section -->
+      <table style="width:100%; border-collapse:collapse; table-layout:fixed; margin-bottom:16px;">
+        <tr>
+          <td style="width:33.33%; vertical-align:top; padding:0 8px 0 0;">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px 12px; height:100%; box-sizing:border-box;">
+              <div style="font-size:11px; font-weight:800; color:#2563eb; text-transform:uppercase; margin-bottom:6px; letter-spacing:0.5px;">📦 ORDER TO</div>
+              <div style="font-size:13px; font-weight:800; color:#0f172a; margin-bottom:4px;">${escapeHtml(item.supplier || '—')}</div>
+              <div style="font-size:11.5px; color:#475569; line-height:1.4;">${escapeHtml(item.supplier_address || '—').replace(/\n/g, '<br>')}</div>
+              <div style="font-size:11px; color:#334155; margin-top:8px;">
+                <strong>Payment Terms:</strong> ${escapeHtml(item.payment_terms || '—')}<br>
+                <strong>Warehouse:</strong> ${escapeHtml(item.warehouse || 'Camduct Warehouse')}
+              </div>
+            </div>
+          </td>
+          <td style="width:33.33%; vertical-align:top; padding:0 4px;">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px 12px; height:100%; box-sizing:border-box;">
+              <div style="font-size:11px; font-weight:800; color:#2563eb; text-transform:uppercase; margin-bottom:6px; letter-spacing:0.5px;">🏢 BILLING DETAILS</div>
+              <div style="font-size:11.5px; color:#475569; line-height:1.4;">
+                ${escapeHtml(item.billing_address || 'Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli, MALUR, Karnataka, 563130, India').replace(/\n/g, '<br>')}
+              </div>
+              <div style="font-size:11px; color:#334155; margin-top:8px;">
+                <strong>Contact Name:</strong> ${escapeHtml(item.billing_name || 'Deepak KV')}<br>
+                <strong>Mobile:</strong> ${escapeHtml(item.billing_mobile || '9845013267')}
+              </div>
+            </div>
+          </td>
+          <td style="width:33.33%; vertical-align:top; padding:0 0 0 8px;">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px 12px; height:100%; box-sizing:border-box;">
+              <div style="font-size:11px; font-weight:800; color:#2563eb; text-transform:uppercase; margin-bottom:6px; letter-spacing:0.5px;">🚚 DELIVERY DETAILS</div>
+              <div style="font-size:11.5px; color:#475569; line-height:1.4;">
+                ${escapeHtml(item.delivery_address || 'Plot No. 94, KIADB Industrial Area, Malur, 3rd phase, Sy No. 72, Nosigere village Kasaba Hobli, MALUR, Karnataka, 563130, India').replace(/\n/g, '<br>')}
+              </div>
+              <div style="font-size:11px; color:#334155; margin-top:8px;">
+                <strong>Contact Name:</strong> ${escapeHtml(item.delivery_name || 'NAVEEN KUMAR S')}<br>
+                <strong>Mobile:</strong> ${escapeHtml(item.delivery_mobile || '9845595113')}<br>
+                <strong>Delivery Date:</strong> ${escapeHtml(deliveryDateFormatted)}
+              </div>
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <!-- Kind Attn -->
+      <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:8px 14px; font-size:12px; color:#1e40af; margin-bottom:16px;">
+        <strong>Kind Attn:</strong> ${escapeHtml(item.kind_attn || 'Purchase Department')}
+      </div>
+
+      <!-- Line Items Table -->
+      <div style="border:1px solid #cbd5e1; border-radius:8px; overflow:hidden; margin-bottom:16px;">
+        <table style="width:100%; border-collapse:collapse; font-size:12px;">
+          <thead>
+            <tr style="background:#f1f5f9; border-bottom:2px solid #cbd5e1; color:#334155; font-weight:700; text-transform:uppercase; font-size:11px;">
+              <th style="padding:10px 8px; width:7%; text-align:center;">#</th>
+              <th style="padding:10px 10px; width:39%; text-align:left;">Description</th>
+              <th style="padding:10px 8px; width:11%; text-align:center;">HSN</th>
+              <th style="padding:10px 8px; width:11%; text-align:center;">Qty</th>
+              <th style="padding:10px 10px; width:11%; text-align:right;">Rate</th>
+              <th style="padding:10px 8px; width:10%; text-align:center;">Tax</th>
+              <th style="padding:10px 10px; width:11%; text-align:right;">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${poTableRowsHtml}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Financial Summary Table -->
+      <div style="display:flex; justify-content:flex-end; margin-bottom:14px;">
+        <table style="width:380px; border-collapse:collapse; font-size:12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;">
+          <tr>
+            <td style="padding:7px 12px; color:#475569; white-space:nowrap;">Total Amount (Basic)</td>
+            <td style="padding:7px 12px; font-weight:700; text-align:right; color:#0f172a; white-space:nowrap;">${formatCurrency(basicAmt)}</td>
+          </tr>
+          ${transAmt > 0 ? `
+          <tr>
+            <td style="padding:7px 12px; color:#475569; white-space:nowrap;">Transportation Charges</td>
+            <td style="padding:7px 12px; font-weight:700; text-align:right; color:#0f172a; white-space:nowrap;">${formatCurrency(transAmt)}</td>
+          </tr>` : ''}
+          ${sgstAmt > 0 ? `
+          <tr>
+            <td style="padding:7px 12px; color:#475569; white-space:nowrap;">Input State Tax (SGST)</td>
+            <td style="padding:7px 12px; font-weight:700; text-align:right; color:#0f172a; white-space:nowrap;">${formatCurrency(sgstAmt)}</td>
+          </tr>` : ''}
+          ${cgstAmt > 0 ? `
+          <tr>
+            <td style="padding:7px 12px; color:#475569; white-space:nowrap;">Input Central Tax (CGST)</td>
+            <td style="padding:7px 12px; font-weight:700; text-align:right; color:#0f172a; white-space:nowrap;">${formatCurrency(cgstAmt)}</td>
+          </tr>` : ''}
+          ${igstAmt > 0 ? `
+          <tr>
+            <td style="padding:7px 12px; color:#475569; white-space:nowrap;">Input Integrated Tax (IGST)</td>
+            <td style="padding:7px 12px; font-weight:700; text-align:right; color:#0f172a; white-space:nowrap;">${formatCurrency(igstAmt)}</td>
+          </tr>` : ''}
+          ${roundOffAmt !== 0 ? `
+          <tr>
+            <td style="padding:7px 12px; color:#475569; white-space:nowrap;">Round Off</td>
+            <td style="padding:7px 12px; font-weight:700; text-align:right; color:#0f172a; white-space:nowrap;">${formatCurrency(roundOffAmt)}</td>
+          </tr>` : ''}
+          <tr style="background:#e2e8f0; border-top:1.5px solid #cbd5e1;">
+            <td style="padding:10px 12px; font-weight:800; font-size:13px; color:#0f172a; white-space:nowrap;">GRAND TOTAL</td>
+            <td style="padding:10px 12px; font-weight:800; font-size:14px; text-align:right; color:#1d4ed8; white-space:nowrap;">${formatCurrency(grandTotal)}</td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Amount in Words -->
+      <div style="background:#f1f5f9; border-left:4px solid #10b981; padding:9px 14px; border-radius:0 6px 6px 0; font-size:12px; font-weight:700; color:#0f172a; margin-bottom:14px;">
+        Final Total in Words : <span style="color:#047857;">${words}</span>
+      </div>
+
+      ${item.remarks ? `
+      <div style="font-size:12px; margin-bottom:14px; color:#334155;">
+        <strong>Notes / Remarks:</strong> ${escapeHtml(item.remarks)}
+      </div>` : ''}
+
+      <!-- Terms and Conditions -->
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:12px 14px; margin-bottom:16px;">
+        <div style="font-size:12px; font-weight:800; color:#0f172a; margin-bottom:6px;">Terms and Conditions</div>
+        <ol style="font-size:11px; line-height:1.55; color:#475569; padding-left:18px; margin:0;">
+          <li style="margin-bottom:4px;">Please submit 3 copies of invoice to our office along with dispatch documents.</li>
+          <li style="margin-bottom:4px;">While dispatching material ordered, our Purchase Order Number must be visibly marked on packages.</li>
+          <li style="margin-bottom:4px;">All test certificates and inspection reports must be sent along with supply.</li>
+          <li style="margin-bottom:4px;">Payment will be effected as per agreed payment terms from receipt and inspection of supplies.</li>
+        </ol>
+      </div>
+
+      <div style="border-top:1px dashed #cbd5e1; padding-top:10px; text-align:center; font-size:11px; color:#64748b;">
+        This is a system generated document from Camduct ERP, signature not required.
+      </div>
+
+    </div>
+  `;
+}
+
+// ─── Modal close & Print / PDF listeners ──────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  const modal = document.getElementById('modal-po-viewer');
+  const closeBtn = document.getElementById('close-po-viewer-btn');
+  const printBtn = document.getElementById('po-viewer-print-btn');
+  const downloadBtn = document.getElementById('po-viewer-download-btn');
+
+  if (closeBtn && modal) {
+    closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
+  }
+
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.add('hidden');
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal && !modal.classList.contains('hidden')) {
+      modal.classList.add('hidden');
+    }
+  });
+
+  if (printBtn) {
+    printBtn.addEventListener('click', () => {
+      const doc = document.getElementById('po-printable-doc');
+      if (!doc) {
+        showToast('No PO content to print', 'error');
+        return;
+      }
+      const printWin = window.open('', '_blank', 'width=900,height=800');
+      if (!printWin) {
+        window.print();
+        return;
+      }
+      printWin.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>${currentViewedPO ? currentViewedPO.po_no : 'Purchase Order'}</title>
+          <style>
+            body { font-family: Arial, sans-serif; margin: 20px; color: #000; }
+            table { border-collapse: collapse; width: 100%; }
+            @media print {
+              body { margin: 0; }
+              @page { margin: 15mm; size: portrait; }
+            }
+          </style>
+        </head>
+        <body>
+          ${doc.outerHTML}
+          <script>
+            window.onload = function() {
+              window.focus();
+              window.print();
+              setTimeout(function(){ window.close(); }, 500);
+            };
+          </script>
+        </body>
+        </html>
+      `);
+      printWin.document.close();
+    });
+  }
+
+  if (downloadBtn) {
+    downloadBtn.addEventListener('click', () => {
+      const doc = document.getElementById('po-printable-doc');
+      if (!doc) {
+        showToast('No PO content to export', 'error');
+        return;
+      }
+
+      const poNo = currentViewedPO ? (currentViewedPO.po_no || 'PO') : 'PO';
+      const cleanName = poNo.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+      if (window.html2pdf) {
+        showToast('Generating PO PDF document...', 'info');
+        const opt = {
+          margin: [8, 8, 8, 8],
+          filename: `${cleanName}.pdf`,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, logging: false },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+        window.html2pdf().set(opt).from(doc).save().then(() => {
+          showToast('✅ Purchase Order PDF downloaded successfully!', 'success');
+        }).catch(err => {
+          console.error('html2pdf error:', err);
+          showToast('Failed to generate PDF, trying print dialog', 'warning');
+          window.print();
+        });
+      } else {
+        window.print();
+      }
+    });
+  }
+});
+

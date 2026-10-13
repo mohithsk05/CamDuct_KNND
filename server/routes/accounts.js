@@ -44,9 +44,162 @@ function getBillingData() {
   if (!db.data.accounts_billing) db.data.accounts_billing = [];
   return db.data.accounts_billing;
 }
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+function getMonthNameFromDate(dateStr) {
+  if (!dateStr) return MONTH_NAMES[new Date().getMonth()];
+  const d = new Date(String(dateStr).split(' ')[0]);
+  if (isNaN(d.getTime())) return MONTH_NAMES[new Date().getMonth()];
+  return MONTH_NAMES[d.getMonth()];
+}
+
 function getPayableData() {
   if (!db.data.accounts_payable) db.data.accounts_payable = [];
-  return db.data.accounts_payable;
+  if (!db.data.purchase_igr) db.data.purchase_igr = [];
+  if (!db.data.purchase_po) db.data.purchase_po = [];
+
+  const rawPayables = db.data.accounts_payable;
+  const igrList = db.data.purchase_igr;
+  const poList = db.data.purchase_po;
+
+  const cleanStr = s => String(s || '').trim().toLowerCase();
+  const cleanAlphaNum = s => cleanStr(s).replace(/[^a-z0-9]/g, '');
+
+  const matchedIgrIds = new Set();
+
+  const result = rawPayables.map((item) => {
+    const copy = { ...item };
+
+    // Find matching IGR
+    const matchedIgr = igrList.find(igr => {
+      if (copy.igr_id && String(copy.igr_id) === String(igr.id)) return true;
+
+      const igrSup = cleanStr(igr.supplier_name);
+      const apSup = cleanStr(copy.supplier_name);
+      const supMatch = igrSup && apSup && (igrSup === apSup || igrSup.includes(apSup) || apSup.includes(igrSup));
+      if (!supMatch) return false;
+
+      const apRef = cleanAlphaNum(copy.ref_no);
+      const igrInv = cleanAlphaNum(igr.invoice_no_date);
+      const igrNo = cleanAlphaNum(igr.igr_no);
+
+      if (apRef && igrInv && (igrInv.includes(apRef) || apRef.includes(igrInv))) return true;
+      if (apRef && igrNo && (igrNo.includes(apRef) || apRef.includes(igrNo))) return true;
+
+      if (igr.date && copy.date) {
+        const d1 = String(igr.date).split(' ')[0].split('T')[0];
+        const d2 = String(copy.date).split(' ')[0].split('T')[0];
+        if (d1 === d2) return true;
+      }
+      return false;
+    });
+
+    if (matchedIgr) {
+      matchedIgrIds.add(matchedIgr.id);
+      copy.igr_id = matchedIgr.id;
+      copy.is_igr_linked = true;
+      // Amount payable is same as the amount in IGR
+      copy.opening_amount = Number(matchedIgr.invoice_value) || copy.opening_amount;
+      copy.pending_amount = Number(matchedIgr.invoice_value) || copy.pending_amount;
+      copy.po_no = matchedIgr.po_no || copy.po_no || '';
+      copy.payment_terms = matchedIgr.payment_terms || copy.payment_terms || '';
+      if (matchedIgr.date) copy.date = matchedIgr.date;
+    }
+
+    // If still no po_no, check purchase_po for supplier match
+    if (!copy.po_no) {
+      const apSup = cleanStr(copy.supplier_name);
+      const matchedPO = poList.find(po => {
+        const pSup = cleanStr(po.supplier);
+        return pSup && apSup && (pSup === apSup || pSup.includes(apSup) || apSup.includes(pSup));
+      });
+      if (matchedPO && matchedPO.po_no) {
+        copy.po_no = matchedPO.po_no;
+      }
+    }
+
+    return copy;
+  });
+
+  // Add unmatched IGRs to payables
+  igrList.forEach(igr => {
+    if (!matchedIgrIds.has(igr.id)) {
+      let linkedPo = igr.po_no || '';
+      if (!linkedPo) {
+        const igrSup = cleanStr(igr.supplier_name);
+        const mPo = poList.find(p => {
+          const pSup = cleanStr(p.supplier);
+          return pSup && igrSup && (pSup === igrSup || pSup.includes(igrSup) || igrSup.includes(pSup));
+        });
+        if (mPo && mPo.po_no) linkedPo = mPo.po_no;
+      }
+
+      result.unshift({
+        si_no: 0,
+        date: igr.date || new Date().toISOString().split('T')[0],
+        month: igr.month || getMonthNameFromDate(igr.date),
+        year: igr.date ? igr.date.split('-')[0] : String(new Date().getFullYear()),
+        category: 'Suppliers',
+        supplier_name: igr.supplier_name || 'Unknown Supplier',
+        ref_no: igr.invoice_no_date ? (igr.invoice_no_date.split('/')[0].trim()) : (igr.igr_no || `IGR-${igr.id}`),
+        opening_amount: Number(igr.invoice_value) || 0,
+        pending_amount: Number(igr.invoice_value) || 0,
+        po_no: linkedPo,
+        payment_terms: igr.payment_terms || '30 days',
+        branch: igr.branch || 'maalur',
+        status: (Number(igr.invoice_value) || 0) > 0 ? 'Pending' : 'Settled',
+        igr_id: igr.id,
+        is_igr_linked: true,
+        source: 'igr'
+      });
+    }
+  });
+
+  // Compute realtime due days, due date, overdue status
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  result.forEach((item, idx) => {
+    item.si_no = idx + 1;
+    let creditDays = 30;
+
+    if (item.payment_terms) {
+      const match = String(item.payment_terms).match(/\d+/);
+      if (match) creditDays = parseInt(match[0], 10);
+    } else if (item.original_due_days && item.original_due_days > 0) {
+      creditDays = item.original_due_days;
+    } else if (typeof item.due_days === 'number' && item.due_days > 0 && !item.is_overdue) {
+      item.original_due_days = item.due_days;
+      creditDays = item.due_days;
+    }
+
+    let invDate = new Date();
+    if (item.date) {
+      const parsed = new Date(String(item.date).split(' ')[0]);
+      if (!isNaN(parsed.getTime())) invDate = parsed;
+    }
+    invDate.setHours(0, 0, 0, 0);
+
+    const deadline = new Date(invDate.getTime() + creditDays * 24 * 60 * 60 * 1000);
+    const diffMs = deadline.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffMs / (24 * 60 * 60 * 1000));
+
+    item.due_date_str = deadline.toISOString().split('T')[0];
+    item.credit_days = creditDays;
+    item.due_days = diffDays;
+    item.is_overdue = (diffDays < 0 && (Number(item.pending_amount) > 0));
+    item.overdue_days = diffDays < 0 ? Math.abs(diffDays) : 0;
+
+    if (Number(item.pending_amount) <= 0) {
+      item.status = 'Settled';
+    } else {
+      item.status = 'Pending';
+    }
+  });
+
+  return result;
 }
 function getReceivableData() {
   if (!db.data.accounts_receivable) db.data.accounts_receivable = [];
@@ -225,16 +378,94 @@ router.get('/payable-data', auth, (req, res) => {
     const totalPayable = list.reduce((sum, item) => sum + (parseFloat(item.pending_amount) || parseFloat(item.opening_amount) || 0), 0);
     const totalBills = list.length;
     const uniqueSuppliers = new Set(list.map(i => i.supplier_name).filter(Boolean)).size;
+    const overdueCount = list.filter(i => i.is_overdue).length;
 
     res.json({
       count: list.length,
       total_payable: totalPayable,
       total_bills: totalBills,
       total_suppliers: uniqueSuppliers,
+      total_overdue: overdueCount,
       data: list
     });
   } catch (err) {
     console.error('GET /api/accounts/payable-data error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/accounts/po-details/:po_no — Fetch complete Purchase Order details for modal display
+router.get('/po-details/:po_no', auth, (req, res) => {
+  try {
+    const rawPoNo = req.params.po_no;
+    if (!rawPoNo) return res.status(400).json({ error: 'PO number is required' });
+    const poNo = decodeURIComponent(rawPoNo).trim();
+
+    if (!db.data.purchase_po) db.data.purchase_po = [];
+    if (!db.data.purchase_igr) db.data.purchase_igr = [];
+
+    // 1. Search in purchase_po
+    const po = db.data.purchase_po.find(p => (p.po_no || '').toLowerCase() === poNo.toLowerCase());
+    if (po) {
+      return res.json({ success: true, po });
+    }
+
+    // 2. Search in purchase_igr if not directly in purchase_po
+    const igr = db.data.purchase_igr.find(g => (g.po_no || '').toLowerCase() === poNo.toLowerCase());
+    if (igr) {
+      const reconstructedPO = {
+        po_no: igr.po_no || poNo,
+        po_date: igr.date,
+        date: igr.date,
+        month: igr.month,
+        branch: igr.branch,
+        supplier: igr.supplier_name,
+        supplier_address: '—',
+        payment_terms: igr.payment_terms || '30 days',
+        warehouse: 'Camduct Warehouse',
+        kind_attn: 'Purchase Department',
+        billing_address: 'Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India',
+        billing_name: 'Deepak KV',
+        billing_mobile: '9845013267',
+        delivery_address: 'Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India',
+        delivery_name: 'NAVEEN KUMAR S',
+        delivery_mobile: '9845595113',
+        delivery_date: igr.date,
+        basic: igr.material_value || 0,
+        cgst: igr.cgst || 0,
+        sgst: igr.sgst || 0,
+        igst: igr.igst || 0,
+        trans_as_invoice: igr.transport || 0,
+        round_off: igr.round_off || 0,
+        total: igr.invoice_value || 0,
+        remarks: igr.description || '',
+        items: (igr.items && igr.items.length > 0) ? igr.items.map((it, idx) => ({
+          item_index: idx + 1,
+          raw_material: it.description,
+          item_description: it.description,
+          hsn_code: '-',
+          qty: it.qty || 1,
+          unit: it.unit || 'NOS',
+          rate: it.rate || it.material_value,
+          basic: it.material_value || 0
+        })) : [{
+          item_index: 1,
+          raw_material: igr.description || 'Goods Inward Item',
+          item_description: igr.description || 'Goods Inward Item',
+          hsn_code: '-',
+          qty: 1,
+          unit: 'LOT',
+          rate: igr.material_value || igr.invoice_value,
+          basic: igr.material_value || igr.invoice_value
+        }],
+        moderation_status: 'approved'
+      };
+      return res.json({ success: true, po: reconstructedPO });
+    }
+
+    res.status(404).json({ error: `Purchase Order '${poNo}' not found.` });
+  } catch (err) {
+    console.error('GET /api/accounts/po-details error:', err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -955,10 +1186,11 @@ router.get('/download-report', auth, (req, res) => {
         'SI NO': idx + 1,
         'Date': r.date || '',
         'Ref. No.': r.ref_no || '',
+        'PO. No.': r.po_no || '—',
         'Supplier / Vendor Name': r.supplier_name || '',
         'Opening Amount': r.opening_amount || 0,
         'Pending Amount (₹)': r.pending_amount || 0,
-        'Due Days': r.due_days || 0,
+        'Due Days': r.is_overdue ? `${r.overdue_days}d overdue` : `${r.due_days}d`,
         'Status': r.status || 'Pending'
       }));
     } else if (type === 'receivable' || type === 'ar') {

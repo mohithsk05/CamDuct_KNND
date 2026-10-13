@@ -259,98 +259,7 @@
       "location_unlocked_at": null
     }
   ],
-  "notifications": [
-    {
-      "id": 60,
-      "role": "admin",
-      "branch": null,
-      "type": "planning",
-      "message": "📥 Tally Sales Sheet uploaded for August (329 items, Total: ₹2,68,17,002)",
-      "is_read": 1,
-      "created_at": "2026-10-05T05:23:22.667Z"
-    },
-    {
-      "id": 61,
-      "role": "accounts",
-      "branch": "maalur",
-      "type": "planning",
-      "message": "📥 Tally Sales Sheet uploaded for August (329 items, Total: ₹2,68,17,002)",
-      "is_read": 1,
-      "created_at": "2026-10-05T05:23:22.675Z"
-    },
-    {
-      "id": 62,
-      "role": "admin",
-      "branch": null,
-      "type": "planning",
-      "message": "📥 Tally Sales Sheet uploaded for August (329 items, Total: ₹2,68,17,002)",
-      "is_read": 1,
-      "created_at": "2026-10-05T05:25:10.440Z"
-    },
-    {
-      "id": 63,
-      "role": "accounts",
-      "branch": "maalur",
-      "type": "planning",
-      "message": "📥 Tally Sales Sheet uploaded for August (329 items, Total: ₹2,68,17,002)",
-      "is_read": 1,
-      "created_at": "2026-10-05T05:25:10.447Z"
-    },
-    {
-      "id": 64,
-      "role": "admin",
-      "branch": null,
-      "type": "planning",
-      "message": "📥 Tally Sales Sheet uploaded for August (329 items, Total: ₹2,68,17,002)",
-      "is_read": 1,
-      "created_at": "2026-10-05T05:26:01.373Z"
-    },
-    {
-      "id": 65,
-      "role": "accounts",
-      "branch": "maalur",
-      "type": "planning",
-      "message": "📥 Tally Sales Sheet uploaded for August (329 items, Total: ₹2,68,17,002)",
-      "is_read": 1,
-      "created_at": "2026-10-05T05:26:01.380Z"
-    },
-    {
-      "id": 66,
-      "role": "admin",
-      "branch": null,
-      "type": "planning",
-      "message": "📥 Tally Sales Sheet uploaded for August (329 items, Total: ₹2,68,17,002)",
-      "is_read": 1,
-      "created_at": "2026-10-05T05:30:16.696Z"
-    },
-    {
-      "id": 67,
-      "role": "accounts",
-      "branch": "maalur",
-      "type": "planning",
-      "message": "📥 Tally Sales Sheet uploaded for August (329 items, Total: ₹2,68,17,002)",
-      "is_read": 1,
-      "created_at": "2026-10-05T05:30:16.709Z"
-    },
-    {
-      "id": 68,
-      "role": "admin",
-      "branch": null,
-      "type": "planning",
-      "message": "📥 Tally Sales Sheet uploaded for September (31 items, Total: ₹37,79,933.5)",
-      "is_read": 1,
-      "created_at": "2026-10-05T05:38:13.868Z"
-    },
-    {
-      "id": 69,
-      "role": "accounts",
-      "branch": "maalur",
-      "type": "planning",
-      "message": "📥 Tally Sales Sheet uploaded for September (31 items, Total: ₹37,79,933.5)",
-      "is_read": 1,
-      "created_at": "2026-10-05T05:38:13.875Z"
-    }
-  ],
+  "notifications": [],
   "power_grants": [],
   "purchase_po": [
     {
@@ -905,6 +814,202 @@
       "created_at": "2026-09-22T06:46:25.521Z",
       "is_unlocked": false,
       "moderation_status": "pending"
+    },
+    {
+      "id": 9,
+      "branch": "maalur",
+      "month": "August",
+      "date": "2026-08-01",
+      "billing_address": "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India",
+      "billing_name": "Deepak KV",
+      "billing_mobile": "9845013267",
+      "delivery_address": "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India",
+      "delivery_name": "NAVEEN KUMAR S",
+      "delivery_mobile": "9845595113",
+      "delivery_date": "2026-08-01",
+      "created_by": "purchase_maalur",
+      "created_at": "2026-10-13T06:31:06.510Z",
+      "is_unlocked": false,
+      "moderation_status": "approved",
+      "moderated_by": "Admin / Owner",
+      "moderated_at": "2026-10-13T06:31:06.515Z",
+      "po_no": "PO-0086/2026-27",
+      "po_date": "2026-08-01",
+      "supplier": "Aloukik Agencies",
+      "supplier_address": "No. 42, Industrial Suburb, Yeshwanthpur, Bangalore - 560022",
+      "payment_terms": "30 days from the date of invoice submission",
+      "warehouse": "Camduct Warehouse",
+      "kind_attn": "Mr. Rajesh Sharma / 9845112233",
+      "make": "Standard",
+      "inv_no": "HA2209",
+      "igr_no": "168/26-27",
+      "raw_material": "Sheet Metal Flanges, Hardware Accessories",
+      "item_description": "Sheet Metal Flanges 24G, Hardware Accessories",
+      "hsn_code": "73269099",
+      "unit": "NOS",
+      "qty": 700,
+      "rate": 60.53,
+      "basic": 42372.88,
+      "tax_rate": "18_intra",
+      "cgst": 3813.56,
+      "sgst": 3813.56,
+      "igst": 0,
+      "trans_as_invoice": 0,
+      "trans_per_unit": 0,
+      "round_off": 0,
+      "total": 50000,
+      "remarks": "Supply as per standard specs",
+      "items": [
+        {
+          "item_index": 1,
+          "make": "Standard",
+          "raw_material": "Sheet Metal Flanges 24G",
+          "hsn_code": "73269099",
+          "item_description": "Sheet Metal Flanges 24G",
+          "qty": 500,
+          "unit": "NOS",
+          "rate": 70,
+          "basic": 35000
+        },
+        {
+          "item_index": 2,
+          "make": "Standard",
+          "raw_material": "Hardware Accessories",
+          "hsn_code": "73269099",
+          "item_description": "Hardware Accessories",
+          "qty": 200,
+          "unit": "NOS",
+          "rate": 36.86,
+          "basic": 7372.88
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "branch": "maalur",
+      "month": "August",
+      "date": "2026-08-01",
+      "billing_address": "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India",
+      "billing_name": "Deepak KV",
+      "billing_mobile": "9845013267",
+      "delivery_address": "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India",
+      "delivery_name": "NAVEEN KUMAR S",
+      "delivery_mobile": "9845595113",
+      "delivery_date": "2026-08-01",
+      "created_by": "purchase_maalur",
+      "created_at": "2026-10-13T06:31:06.515Z",
+      "is_unlocked": false,
+      "moderation_status": "approved",
+      "moderated_by": "Admin / Owner",
+      "moderated_at": "2026-10-13T06:31:06.515Z",
+      "po_no": "PO-0087/2026-27",
+      "po_date": "2026-08-01",
+      "supplier": "Ashoka Sales Corporation",
+      "supplier_address": "B-12, Peenya Industrial Area, 1st Stage, Bangalore - 560058",
+      "payment_terms": "30 days from the date of invoice submission",
+      "warehouse": "Camduct Warehouse",
+      "kind_attn": "Mr. Ashoka / 9845012345",
+      "make": "Standard",
+      "inv_no": "0177/",
+      "igr_no": "—",
+      "raw_material": "Hardware Clamps & Fasteners",
+      "item_description": "Standard Hardware Clamps & Fasteners",
+      "hsn_code": "73181500",
+      "unit": "NOS",
+      "qty": 1000,
+      "rate": 8.55,
+      "basic": 8550,
+      "tax_rate": "18_intra",
+      "cgst": 769.5,
+      "sgst": 769.5,
+      "igst": 0,
+      "trans_as_invoice": 0,
+      "trans_per_unit": 0,
+      "round_off": 0,
+      "total": 10089,
+      "remarks": "Fasteners order for ducting fabrication",
+      "items": [
+        {
+          "item_index": 1,
+          "make": "Standard",
+          "raw_material": "Hardware Clamps & Fasteners",
+          "hsn_code": "73181500",
+          "item_description": "Standard Hardware Clamps & Fasteners",
+          "qty": 1000,
+          "unit": "NOS",
+          "rate": 8.55,
+          "basic": 8550
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "branch": "maalur",
+      "month": "August",
+      "date": "2026-08-01",
+      "billing_address": "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India",
+      "billing_name": "Deepak KV",
+      "billing_mobile": "9845013267",
+      "delivery_address": "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,\nMALUR, Karnataka, 563130, India",
+      "delivery_name": "NAVEEN KUMAR S",
+      "delivery_mobile": "9845595113",
+      "delivery_date": "2026-08-01",
+      "created_by": "purchase_maalur",
+      "created_at": "2026-10-13T06:31:06.515Z",
+      "is_unlocked": false,
+      "moderation_status": "approved",
+      "moderated_by": "Admin / Owner",
+      "moderated_at": "2026-10-13T06:31:06.515Z",
+      "po_no": "PO-0088/2026-27",
+      "po_date": "2026-08-01",
+      "supplier": "Kothari Metals",
+      "supplier_address": "Plot 105, Bommasandra Industrial Area, Bangalore - 560099",
+      "payment_terms": "30 days from the date of invoice submission",
+      "warehouse": "Camduct Warehouse",
+      "kind_attn": "Mr. Kothari / 9880123456",
+      "make": "JSW Steel",
+      "inv_no": "KM/07274/2026-27",
+      "igr_no": "—",
+      "raw_material": "Galvanized Plain Steel Coils (GP)",
+      "item_description": "GP Steel Coils 0.8mm & 1.0mm Thick",
+      "hsn_code": "72104900",
+      "unit": "Kgs",
+      "qty": 24000,
+      "rate": 75.87,
+      "basic": 1820997.46,
+      "tax_rate": "18_intra",
+      "cgst": 163889.77,
+      "sgst": 163889.77,
+      "igst": 0,
+      "trans_as_invoice": 0,
+      "trans_per_unit": 0,
+      "round_off": 0,
+      "total": 2148777,
+      "remarks": "GP coils for HVAC duct manufacturing",
+      "items": [
+        {
+          "item_index": 1,
+          "make": "JSW Steel",
+          "raw_material": "GP Steel Coils 0.8mm",
+          "hsn_code": "72104900",
+          "item_description": "GP Steel Coils 0.8mm Thick",
+          "qty": 12000,
+          "unit": "Kgs",
+          "rate": 75.87,
+          "basic": 910498.73
+        },
+        {
+          "item_index": 2,
+          "make": "JSW Steel",
+          "raw_material": "GP Steel Coils 1.0mm",
+          "hsn_code": "72104900",
+          "item_description": "GP Steel Coils 1.0mm Thick",
+          "qty": 12000,
+          "unit": "Kgs",
+          "rate": 75.87,
+          "basic": 910498.73
+        }
+      ]
     }
   ],
   "purchase_igr": [
@@ -943,7 +1048,8 @@
       "created_at": "2026-09-22T07:03:57.867Z",
       "created_by": 6,
       "is_unlocked": false,
-      "edit_requested": false
+      "edit_requested": false,
+      "po_no": "PO-0075/2026-27"
     },
     {
       "id": 2,
@@ -990,7 +1096,8 @@
       "created_at": "2026-09-22T07:07:19.309Z",
       "created_by": 6,
       "is_unlocked": false,
-      "edit_requested": false
+      "edit_requested": false,
+      "po_no": "PO-0076/2026-27"
     },
     {
       "id": 3,
@@ -1027,7 +1134,8 @@
       "created_at": "2026-09-22T07:15:35.691Z",
       "created_by": 6,
       "is_unlocked": false,
-      "edit_requested": false
+      "edit_requested": false,
+      "po_no": "PO-0083/2026-27"
     },
     {
       "id": 4,
@@ -1064,7 +1172,8 @@
       "created_at": "2026-09-22T07:16:54.209Z",
       "created_by": 6,
       "is_unlocked": false,
-      "edit_requested": false
+      "edit_requested": false,
+      "po_no": "PO-0083/2026-27"
     },
     {
       "id": 5,
@@ -1121,7 +1230,8 @@
       "created_at": "2026-09-22T07:21:07.465Z",
       "created_by": 6,
       "is_unlocked": false,
-      "edit_requested": false
+      "edit_requested": false,
+      "po_no": "PO-0082/2026-27"
     },
     {
       "id": 6,
@@ -1168,7 +1278,8 @@
       "created_at": "2026-09-22T07:30:08.375Z",
       "created_by": 6,
       "is_unlocked": false,
-      "edit_requested": false
+      "edit_requested": false,
+      "po_no": "PO-0077/2026-27"
     },
     {
       "id": 7,
@@ -1203,6 +1314,60 @@
       "invoice_value": 56640,
       "branch": "maalur",
       "created_at": "2026-09-22T07:34:14.980Z",
+      "created_by": 6,
+      "is_unlocked": false,
+      "edit_requested": false,
+      "po_no": "PO-0078/2026-27"
+    },
+    {
+      "id": 8,
+      "month": "August",
+      "date": "2026-08-07",
+      "igr_no": "168/26-27",
+      "invoice_no_date": "HA2209 / 07.08.2026",
+      "supplier_name": "Aloukik Agencies",
+      "payment_terms": "30 days",
+      "po_no": "PO-0086/2026-27",
+      "description": "Sheet Metal Flanges, Hardware Accessories",
+      "items": [
+        {
+          "description": "Sheet Metal Flanges 24G",
+          "qty": 500,
+          "unit": "NOS",
+          "rate": 70,
+          "material_value": 35000,
+          "taxable_value": 35000,
+          "tax_mode": "18_intra",
+          "igst": 0,
+          "cgst": 3150,
+          "sgst": 3150
+        },
+        {
+          "description": "Hardware Accessories",
+          "qty": 200,
+          "unit": "NOS",
+          "rate": 36.86,
+          "material_value": 7372.88,
+          "taxable_value": 7372.88,
+          "tax_mode": "18_intra",
+          "igst": 0,
+          "cgst": 663.56,
+          "sgst": 663.56
+        }
+      ],
+      "tax_mode": "18_intra",
+      "material_value": 42372.88,
+      "transport": 0,
+      "round_off": 0,
+      "labour_charges": 0,
+      "taxable_value": 42372.88,
+      "taxable_rate": 0.18,
+      "igst": 0,
+      "cgst": 3813.56,
+      "sgst": 3813.56,
+      "invoice_value": 50000,
+      "branch": "maalur",
+      "created_at": "2026-08-07T10:00:00.000Z",
       "created_by": 6,
       "is_unlocked": false,
       "edit_requested": false
@@ -10997,8 +11162,8 @@
     "projects": 4,
     "notifications": 70,
     "power_grants": 4,
-    "purchase_po": 9,
-    "purchase_igr": 8,
+    "purchase_po": 12,
+    "purchase_igr": 9,
     "purchase_bpr": 1,
     "rate_enquiries": 1,
     "consumption_entries": 2,
