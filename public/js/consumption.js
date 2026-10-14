@@ -148,6 +148,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   setupUI();
   loadConsumptionEntries();
+
+  // Handle browser Back & Forward navigation
+  window.addEventListener('popstate', () => {
+    const branchParam = new URLSearchParams(window.location.search).get('branch');
+    if (branchParam && branchParam.toLowerCase() !== currentBranch) {
+      currentBranch = branchParam.toLowerCase();
+      sessionStorage.setItem('active_branch', currentBranch);
+      localStorage.setItem('active_branch', currentBranch);
+      const branchPillText = document.getElementById('branch-pill-text');
+      if (branchPillText) branchPillText.textContent = `${currentBranch.toUpperCase()} BRANCH`;
+      loadConsumptionEntries();
+    }
+  });
 });
 
 function setupUI() {

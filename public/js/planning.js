@@ -1032,6 +1032,19 @@ async function initPlanning() {
   const pillText = document.getElementById('branch-pill-text');
   if (pillText) pillText.textContent = capitalize(currentBranch || '—');
 
+  // Handle browser Back & Forward navigation
+  window.addEventListener('popstate', async () => {
+    const branchFromQuery = new URLSearchParams(window.location.search).get('branch');
+    if (branchFromQuery && branchFromQuery.toLowerCase() !== currentBranch) {
+      currentBranch = branchFromQuery.toLowerCase();
+      sessionStorage.setItem('active_branch', currentBranch);
+      localStorage.setItem('active_branch', currentBranch);
+      if (pillText) pillText.textContent = capitalize(currentBranch || '—');
+      if (typeof loadAllData === 'function') await loadAllData();
+      else if (typeof fetchPlanningData === 'function') await fetchPlanningData();
+    }
+  });
+
   // Back button — navigate directly to role dashboard page
   const backBtn = document.getElementById('back-btn');
   if (backBtn) {

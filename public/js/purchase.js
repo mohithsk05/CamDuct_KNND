@@ -9,7 +9,7 @@ let activeMainTab = 'po';
 let activeSubTab = 'igr';
 let activeMaterialsSubTab = 'raw_materials';
 
-function syncPurchaseURLState() {
+function syncPurchaseURLState(options = {}) {
   try {
     const url = new URL(window.location.href);
     if (currentBranch) {
@@ -34,7 +34,22 @@ function syncPurchaseURLState() {
     localStorage.setItem('purchase_active_materials_subtab', activeMaterialsSubTab);
     localStorage.setItem('active_branch', currentBranch);
 
-    window.history.replaceState({}, '', url.toString());
+    const targetUrl = url.toString();
+    const shouldPush = options.pushHistory === true && targetUrl !== window.location.href;
+
+    if (shouldPush) {
+      window.history.pushState({
+        tab: activeMainTab,
+        subtab: activeMainTab === 'materials' ? activeMaterialsSubTab : activeSubTab,
+        branch: currentBranch
+      }, '', targetUrl);
+    } else {
+      window.history.replaceState({
+        tab: activeMainTab,
+        subtab: activeMainTab === 'materials' ? activeMaterialsSubTab : activeSubTab,
+        branch: currentBranch
+      }, '', targetUrl);
+    }
   } catch (e) {
     // ignore
   }
@@ -1716,26 +1731,46 @@ async function initPurchase() {
   }, 30000);
 
   // Trigger URL or stored specified tab/subtab on reload / refresh
-  const urlTab = params.get('tab') || sessionStorage.getItem('purchase_active_tab') || localStorage.getItem('purchase_active_tab');
+  const urlTab = params.get('tab') || sessionStorage.getItem('purchase_active_tab') || localStorage.getItem('purchase_active_tab') || 'po';
   const urlSubTab = params.get('subtab') || (urlTab === 'materials' 
     ? (sessionStorage.getItem('purchase_active_materials_subtab') || localStorage.getItem('purchase_active_materials_subtab'))
     : (sessionStorage.getItem('purchase_active_inventory_subtab') || localStorage.getItem('purchase_active_inventory_subtab')));
 
-  if (urlTab) {
-    const targetTabBtn = document.querySelector(`.purchase-tab-btn[data-tab="${urlTab}"]`);
-    if (targetTabBtn) {
-      targetTabBtn.click();
-      if (urlSubTab) {
-        if (urlTab === 'inventory') {
-          switchInventorySubTab(urlSubTab);
-        } else if (urlTab === 'materials') {
-          switchMaterialsSubTab(urlSubTab);
-        }
-      }
+  activatePurchaseMainTab(urlTab, { pushHistory: false });
+  if (urlSubTab) {
+    if (urlTab === 'inventory') {
+      switchInventorySubTab(urlSubTab, { pushHistory: false });
+    } else if (urlTab === 'materials') {
+      switchMaterialsSubTab(urlSubTab, { pushHistory: false });
     }
   } else {
-    syncPurchaseURLState();
+    syncPurchaseURLState({ pushHistory: false });
   }
+
+  // Handle browser Back & Forward navigation
+  window.addEventListener('popstate', () => {
+    const p = new URLSearchParams(window.location.search);
+    const targetBranch = p.get('branch');
+    const targetTab = p.get('tab') || 'po';
+    const targetSubTab = p.get('subtab') || (targetTab === 'materials' ? 'raw_materials' : 'stock');
+
+    if (targetBranch && targetBranch.toLowerCase() !== (currentBranch || '').toLowerCase()) {
+      currentBranch = targetBranch.toLowerCase();
+      sessionStorage.setItem('active_branch', currentBranch);
+      localStorage.setItem('active_branch', currentBranch);
+      const branchPillText = document.getElementById('branch-pill-text');
+      if (branchPillText) branchPillText.textContent = capitalize(currentBranch);
+    }
+
+    if (targetTab !== activeMainTab) {
+      activatePurchaseMainTab(targetTab, { pushHistory: false });
+    }
+    if (targetTab === 'inventory') {
+      switchInventorySubTab(targetSubTab, { pushHistory: false });
+    } else if (targetTab === 'materials') {
+      switchMaterialsSubTab(targetSubTab, { pushHistory: false });
+    }
+  });
 
   // Trigger New PO modal if action=newPO query parameter is present
   checkAndTriggerNewPO();
@@ -2113,57 +2148,66 @@ function setupTopNavigation() {
   }
 }
 
+function activatePurchaseMainTab(tabKey, options = {}) {
+  if (!tabKey) return;
+  const pushHistory = options.pushHistory === true;
+  const changed = activeMainTab !== tabKey;
+  activeMainTab = tabKey;
+
+  const mainTabBtns = document.querySelectorAll('.purchase-tab-btn');
+  const subtabsBar = document.getElementById('inventory-subtabs-bar');
+  const materialsSubtabsBar = document.getElementById('materials-subtabs-bar');
+
+  mainTabBtns.forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tabKey);
+  });
+
+  document.querySelectorAll('.purchase-content-panel').forEach(panel => {
+    panel.classList.add('hidden');
+  });
+
+  const targetPanel = document.getElementById(`panel-${tabKey}`);
+  if (targetPanel) {
+    targetPanel.classList.remove('hidden');
+  }
+
+  if (tabKey === 'wo') {
+    subtabsBar && subtabsBar.classList.add('hidden');
+    materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
+    updateMonthFilterVisibility();
+    loadWOEntries(true);
+  } else if (tabKey === 'inventory') {
+    subtabsBar && subtabsBar.classList.remove('hidden');
+    materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
+    switchInventorySubTab(activeSubTab, { pushHistory: false });
+  } else if (tabKey === 'materials') {
+    subtabsBar && subtabsBar.classList.add('hidden');
+    materialsSubtabsBar && materialsSubtabsBar.classList.remove('hidden');
+    loadMaterialsData(true);
+    switchMaterialsSubTab(activeMaterialsSubTab, { pushHistory: false });
+  } else if (tabKey === 'low_stock') {
+    subtabsBar && subtabsBar.classList.add('hidden');
+    materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
+    updateMonthFilterVisibility();
+    renderLowStockTable();
+  } else {
+    subtabsBar && subtabsBar.classList.add('hidden');
+    materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
+    updateMonthFilterVisibility();
+  }
+
+  syncPurchaseURLState({ pushHistory: pushHistory && changed });
+}
+
 function setupPurchaseTabs() {
   const mainTabBtns = document.querySelectorAll('.purchase-tab-btn');
   const subTabBtns = document.querySelectorAll('.purchase-subtab-btn');
-  const subtabsBar = document.getElementById('inventory-subtabs-bar');
-  const materialsSubtabsBar = document.getElementById('materials-subtabs-bar');
 
   mainTabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       const tabKey = btn.dataset.tab;
       if (!tabKey) return;
-
-      activeMainTab = tabKey;
-
-      mainTabBtns.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-
-      document.querySelectorAll('.purchase-content-panel').forEach(panel => {
-        panel.classList.add('hidden');
-      });
-
-      const targetPanel = document.getElementById(`panel-${tabKey}`);
-      if (targetPanel) {
-        targetPanel.classList.remove('hidden');
-      }
-
-      if (tabKey === 'wo') {
-        subtabsBar && subtabsBar.classList.add('hidden');
-        materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
-        updateMonthFilterVisibility();
-        loadWOEntries(true);
-      } else if (tabKey === 'inventory') {
-        subtabsBar && subtabsBar.classList.remove('hidden');
-        materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
-        switchInventorySubTab(activeSubTab);
-      } else if (tabKey === 'materials') {
-        subtabsBar && subtabsBar.classList.add('hidden');
-        materialsSubtabsBar && materialsSubtabsBar.classList.remove('hidden');
-        loadMaterialsData(true);
-        switchMaterialsSubTab(activeMaterialsSubTab);
-      } else if (tabKey === 'low_stock') {
-        subtabsBar && subtabsBar.classList.add('hidden');
-        materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
-        updateMonthFilterVisibility();
-        renderLowStockTable();
-      } else {
-        subtabsBar && subtabsBar.classList.add('hidden');
-        materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
-        updateMonthFilterVisibility();
-      }
-
-      syncPurchaseURLState();
+      activatePurchaseMainTab(tabKey, { pushHistory: true });
     });
   });
 
@@ -2171,13 +2215,14 @@ function setupPurchaseTabs() {
     btn.addEventListener('click', () => {
       const subtabKey = btn.dataset.subtab;
       if (!subtabKey) return;
-
-      switchInventorySubTab(subtabKey);
+      switchInventorySubTab(subtabKey, { pushHistory: true });
     });
   });
 }
 
-function switchInventorySubTab(subtabKey) {
+function switchInventorySubTab(subtabKey, options = {}) {
+  const pushHistory = options.pushHistory === true;
+  const changed = activeSubTab !== subtabKey;
   activeSubTab = subtabKey;
   const subTabBtns = document.querySelectorAll('.purchase-subtab-btn');
 
@@ -2216,7 +2261,7 @@ function switchInventorySubTab(subtabKey) {
     loadAbstractSummary();
   }
 
-  syncPurchaseURLState();
+  syncPurchaseURLState({ pushHistory: pushHistory && changed });
 }
 
 // ─── MODALS & CALCULATION LOGIC ─────────────────────────────────────────────
@@ -6180,7 +6225,7 @@ function setupMaterialsSubTabs() {
     btn.addEventListener('click', () => {
       const subtabKey = btn.dataset.subtab;
       if (!subtabKey) return;
-      switchMaterialsSubTab(subtabKey);
+      switchMaterialsSubTab(subtabKey, { pushHistory: true });
     });
   });
 
@@ -6357,7 +6402,9 @@ function setupMaterialsSubTabs() {
   document.getElementById('export-tools-excel-btn')?.addEventListener('click', () => exportMaterialSubTabToExcel('tools'));
 }
 
-function switchMaterialsSubTab(subtabKey) {
+function switchMaterialsSubTab(subtabKey, options = {}) {
+  const pushHistory = options.pushHistory === true;
+  const changed = activeMaterialsSubTab !== subtabKey;
   activeMaterialsSubTab = subtabKey;
   const materialsSubTabBtns = document.querySelectorAll('.materials-subtab-btn');
   materialsSubTabBtns.forEach(b => {
@@ -6379,7 +6426,7 @@ function switchMaterialsSubTab(subtabKey) {
   toolsCurrentPage = 1;
 
   renderAllMaterialsTables();
-  syncPurchaseURLState();
+  syncPurchaseURLState({ pushHistory: pushHistory && changed });
 }
 
 function renderActiveMaterialsTable() {

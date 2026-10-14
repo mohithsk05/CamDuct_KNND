@@ -33,6 +33,8 @@ let overviewActiveMonth = CURRENT_REALTIME_MONTH;
 let overviewActiveYear = CURRENT_REALTIME_YEAR;
 let activeOverviewDept = 'planning';
 let reloadActiveOverviewTab = null;
+let adminActivateBranch = null;
+let adminDeactivateBranch = null;
 
 async function initDashboard(role) {
   currentRole = role;
@@ -126,11 +128,17 @@ async function initDashboard(role) {
     const initialBranch = urlBranch || storedBranch;
 
     // Helper to activate branch dashboard
-    const activateBranchDashboard = (branchName) => {
+    const activateBranchDashboard = (branchName, options = {}) => {
       currentBranch = branchName.toLowerCase();
       sessionStorage.setItem('active_branch', currentBranch);
       try {
-        history.replaceState(null, '', `?branch=${currentBranch}`);
+        const url = new URL(window.location.href);
+        url.searchParams.set('branch', currentBranch);
+        if (options.pushHistory === true && url.toString() !== window.location.href) {
+          history.pushState({ branch: currentBranch }, '', url.toString());
+        } else {
+          history.replaceState({ branch: currentBranch }, '', url.toString());
+        }
       } catch (e) { }
 
       if (selector) selector.classList.add('hidden');
@@ -143,6 +151,26 @@ async function initDashboard(role) {
 
       setupAdminTiles(user);
     };
+
+    const deactivateBranchDashboard = (options = {}) => {
+      sessionStorage.removeItem('active_branch');
+      currentBranch = null;
+      try {
+        if (options.pushHistory === true && window.location.search) {
+          history.pushState({ branch: null }, '', window.location.pathname);
+        } else {
+          history.replaceState({ branch: null }, '', window.location.pathname);
+        }
+      } catch (e) { }
+      if (mainDash) mainDash.classList.add('hidden');
+      const panel = document.getElementById('content-panel');
+      if (panel) panel.classList.add('hidden');
+      if (selector) selector.classList.remove('hidden');
+      if (backBtn) backBtn.classList.add('hidden');
+    };
+
+    adminActivateBranch = activateBranchDashboard;
+    adminDeactivateBranch = deactivateBranchDashboard;
 
     // Elevated Manager (hasAdminPower) - branch-locked admin view
     if (user.hasAdminPower && user.branch) {
@@ -172,7 +200,7 @@ async function initDashboard(role) {
 
     } else if (initialBranch) {
       // True Admin — auto-restore active branch if previously selected
-      activateBranchDashboard(initialBranch);
+      activateBranchDashboard(initialBranch, { pushHistory: false });
     } else {
       // True Admin — normal branch selector flow
       if (selector) selector.classList.remove('hidden');
@@ -183,22 +211,13 @@ async function initDashboard(role) {
     // Branch card click listeners
     document.querySelectorAll('.branch-card').forEach(function (card) {
       card.addEventListener('click', function () {
-        activateBranchDashboard(card.dataset.branch);
+        activateBranchDashboard(card.dataset.branch, { pushHistory: true });
       });
     });
 
     if (switchBtn) {
       switchBtn.addEventListener('click', function () {
-        sessionStorage.removeItem('active_branch');
-        currentBranch = null;
-        try {
-          history.replaceState(null, '', window.location.pathname);
-        } catch (e) { }
-        if (mainDash) mainDash.classList.add('hidden');
-        const panel = document.getElementById('content-panel');
-        if (panel) panel.classList.add('hidden');
-        if (selector) selector.classList.remove('hidden');
-        if (backBtn) backBtn.classList.add('hidden');
+        deactivateBranchDashboard({ pushHistory: true });
       });
     }
 
@@ -207,18 +226,10 @@ async function initDashboard(role) {
       backBtn.addEventListener('click', function () {
         const panel = document.getElementById('content-panel');
         if (panel && !panel.classList.contains('hidden')) {
-          panel.classList.add('hidden');
-          if (mainDash) mainDash.classList.remove('hidden');
+          closeDeptPanel({ pushHistory: true });
         } else {
           // In grid view: return to branch selector
-          sessionStorage.removeItem('active_branch');
-          currentBranch = null;
-          try {
-            history.replaceState(null, '', window.location.pathname);
-          } catch (e) { }
-          if (mainDash) mainDash.classList.add('hidden');
-          if (selector) selector.classList.remove('hidden');
-          backBtn.classList.add('hidden');
+          deactivateBranchDashboard({ pushHistory: true });
         }
       });
     }
@@ -237,10 +248,7 @@ async function initDashboard(role) {
       backBtn.addEventListener('click', function () {
         const panel = document.getElementById('content-panel');
         if (panel && !panel.classList.contains('hidden')) {
-          panel.classList.add('hidden');
-          const mainDash = document.getElementById('main-dashboard');
-          if (mainDash) mainDash.classList.remove('hidden');
-          backBtn.classList.add('hidden');
+          closeDeptPanel({ pushHistory: true });
         }
       });
     }
@@ -261,14 +269,45 @@ async function initDashboard(role) {
       backBtn.addEventListener('click', function () {
         const panel = document.getElementById('content-panel');
         if (panel && !panel.classList.contains('hidden')) {
-          panel.classList.add('hidden');
-          const mainDash = document.getElementById('main-dashboard');
-          if (mainDash) mainDash.classList.remove('hidden');
-          backBtn.classList.add('hidden');
+          closeDeptPanel({ pushHistory: true });
         }
       });
     }
   }
+
+  // Restore dept panel if present in URL on load
+  const initialDept = new URLSearchParams(window.location.search).get('dept');
+  if (initialDept && ['overview', 'users', 'dispatch', 'balance'].includes(initialDept)) {
+    openDeptPanel(initialDept, role, user, { pushHistory: false });
+  }
+
+  // Handle browser Back & Forward navigation
+  window.addEventListener('popstate', () => {
+    const params = new URLSearchParams(window.location.search);
+    const branchParam = params.get('branch');
+    const deptParam = params.get('dept');
+
+    if (role === 'admin') {
+      if (branchParam) {
+        if (branchParam.toLowerCase() !== (currentBranch || '').toLowerCase()) {
+          adminActivateBranch && adminActivateBranch(branchParam, { pushHistory: false });
+        }
+      } else {
+        adminDeactivateBranch && adminDeactivateBranch({ pushHistory: false });
+        return;
+      }
+    }
+
+    if (deptParam && ['overview', 'users', 'dispatch', 'balance'].includes(deptParam)) {
+      if (deptParam !== activePanelDept) {
+        openDeptPanel(deptParam, role, user, { pushHistory: false });
+      }
+    } else {
+      if (activePanelDept) {
+        closeDeptPanel({ pushHistory: false });
+      }
+    }
+  });
 
 }
 
@@ -286,7 +325,7 @@ async function setupAdminTiles(user) {
     tile.addEventListener('click', (e) => {
       // Don't trigger tile click when power button clicked
       if (e.target.closest('.tile-power-btn')) return;
-      openDeptPanel(dept, 'admin', user);
+      openDeptPanel(dept, 'admin', user, { pushHistory: true });
     });
   });
 
@@ -328,12 +367,12 @@ async function setupManagerTiles(user) {
         tile.classList.remove('locked');
         const lockIcon = tile.querySelector('.tile-lock-icon');
         if (lockIcon) lockIcon.remove();
-        tile.addEventListener('click', () => openDeptPanel(dept, 'manager', user));
+        tile.addEventListener('click', () => openDeptPanel(dept, 'manager', user, { pushHistory: true }));
       }
       // If no grant, tile stays locked (no click handler)
     } else {
       tile.addEventListener('click', () => {
-        openDeptPanel(dept, 'manager', user);
+        openDeptPanel(dept, 'manager', user, { pushHistory: true });
       });
     }
   });
@@ -360,14 +399,39 @@ function setupDeptTiles(user) {
 
     if (isAccessible) {
       tile.classList.remove('locked');
-      tile.addEventListener('click', () => openDeptPanel(dept, 'department', user));
+      tile.addEventListener('click', () => openDeptPanel(dept, 'department', user, { pushHistory: true }));
     } else {
       tile.classList.add('locked');
     }
   });
 }
 
-function openDeptPanel(dept, role, user) {
+function closeDeptPanel(options = {}) {
+  activePanelDept = null;
+  const mainDash = document.getElementById('main-dashboard');
+  const panel = document.getElementById('content-panel');
+  if (panel) panel.classList.add('hidden');
+  if (mainDash) mainDash.classList.remove('hidden');
+
+  const backBtn = document.getElementById('back-btn');
+  const user = getUser();
+  if (backBtn && (!user || user.role !== 'admin')) {
+    backBtn.classList.add('hidden');
+  }
+
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('dept');
+    if (currentBranch) url.searchParams.set('branch', currentBranch);
+    if (options.pushHistory === true && url.toString() !== window.location.href) {
+      history.pushState({ branch: currentBranch }, '', url.toString());
+    } else {
+      history.replaceState({ branch: currentBranch }, '', url.toString());
+    }
+  } catch (e) {}
+}
+
+function openDeptPanel(dept, role, user, options = {}) {
   activePanelDept = dept;
   const mainDash = document.getElementById('main-dashboard');
   const panel = document.getElementById('content-panel');
@@ -377,6 +441,20 @@ function openDeptPanel(dept, role, user) {
   const yearFilterContainer = document.getElementById('panel-year-filter-container');
 
   if (!panel || !contentEl) return;
+
+  const inPageDepts = ['overview', 'users', 'dispatch', 'balance'];
+  if (inPageDepts.includes(dept)) {
+    try {
+      const url = new URL(window.location.href);
+      if (currentBranch) url.searchParams.set('branch', currentBranch);
+      url.searchParams.set('dept', dept);
+      if (options.pushHistory === true && url.toString() !== window.location.href) {
+        history.pushState({ branch: currentBranch, dept: dept }, '', url.toString());
+      } else {
+        history.replaceState({ branch: currentBranch, dept: dept }, '', url.toString());
+      }
+    } catch (e) {}
+  }
 
   const info = DEPT_LABELS[dept] || { label: capitalize(dept), icon: '📁' };
   if (titleEl) titleEl.textContent = `${info.icon} ${info.label}`;

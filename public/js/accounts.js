@@ -65,7 +65,7 @@ function getActiveYear() {
   return (yearSelect ? yearSelect.value : null) || tabYearFilters[getActiveFilterKey()] || CURRENT_REALTIME_YEAR;
 }
 
-function syncAccountsURLState() {
+function syncAccountsURLState(options = {}) {
   try {
     const url = new URL(window.location.href);
     if (currentBranch) {
@@ -86,7 +86,14 @@ function syncAccountsURLState() {
     localStorage.setItem('accounts_active_subtab', activeSubTab);
     localStorage.setItem('active_branch', currentBranch);
 
-    window.history.replaceState({}, '', url.toString());
+    const targetUrl = url.toString();
+    const shouldPush = options.pushHistory === true && targetUrl !== window.location.href;
+
+    if (shouldPush) {
+      window.history.pushState({ tab: activeMainTab, subtab: activeSubTab, branch: currentBranch }, '', targetUrl);
+    } else {
+      window.history.replaceState({ tab: activeMainTab, subtab: activeSubTab, branch: currentBranch }, '', targetUrl);
+    }
   } catch (e) {}
 }
 
@@ -121,16 +128,39 @@ document.addEventListener('DOMContentLoaded', async () => {
   const initialSubTab = urlParams.get('subtab') || sessionStorage.getItem('accounts_active_subtab') || localStorage.getItem('accounts_active_subtab');
 
   if (initialTab) {
-    switchMainTab(initialTab);
+    switchMainTab(initialTab, { pushHistory: false });
     if (initialSubTab && initialTab === 'ledger') {
-      switchSubTab(initialSubTab);
+      switchSubTab(initialSubTab, { pushHistory: false });
     } else {
-      switchSubTab('ap');
+      switchSubTab('ap', { pushHistory: false });
     }
   } else {
-    switchSubTab('ap');
-    syncAccountsURLState();
+    switchSubTab('ap', { pushHistory: false });
+    syncAccountsURLState({ pushHistory: false });
   }
+
+  // Handle browser Back & Forward buttons
+  window.addEventListener('popstate', () => {
+    const params = new URLSearchParams(window.location.search);
+    const targetBranch = params.get('branch');
+    const targetTab = params.get('tab') || 'ledger';
+    const targetSubTab = params.get('subtab') || 'ap';
+
+    if (targetBranch && targetBranch.toLowerCase() !== (currentBranch || '').toLowerCase()) {
+      currentBranch = targetBranch.toLowerCase();
+      sessionStorage.setItem('active_branch', currentBranch);
+      localStorage.setItem('active_branch', currentBranch);
+      const branchPillText = document.getElementById('branch-pill-text');
+      if (branchPillText) branchPillText.textContent = `${currentBranch.toUpperCase()} BRANCH`;
+    }
+
+    if (targetTab !== activeMainTab) {
+      switchMainTab(targetTab, { pushHistory: false });
+    }
+    if (targetSubTab !== activeSubTab || (document.getElementById(`subpanel-${targetSubTab}`) && document.getElementById(`subpanel-${targetSubTab}`).classList.contains('hidden'))) {
+      switchSubTab(targetSubTab, { pushHistory: false });
+    }
+  });
 });
 
 function setupUI() {
@@ -216,7 +246,7 @@ function setupTabHandlers() {
   mainTabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       const tab = btn.dataset.tab;
-      switchMainTab(tab);
+      switchMainTab(tab, { pushHistory: true });
     });
   });
 
@@ -224,12 +254,14 @@ function setupTabHandlers() {
   subTabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       const subtab = btn.dataset.subtab;
-      switchSubTab(subtab);
+      switchSubTab(subtab, { pushHistory: true });
     });
   });
 }
 
-function switchMainTab(tab) {
+function switchMainTab(tab, options = {}) {
+  const pushHistory = options.pushHistory === true;
+  const changed = activeMainTab !== tab;
   activeMainTab = tab;
   document.querySelectorAll('.accounts-tab-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.tab === tab);
@@ -241,10 +273,12 @@ function switchMainTab(tab) {
   }
 
   syncFiltersWithActiveSubtab();
-  syncAccountsURLState();
+  syncAccountsURLState({ pushHistory: pushHistory && changed });
 }
 
-function switchSubTab(subtab) {
+function switchSubTab(subtab, options = {}) {
+  const pushHistory = options.pushHistory === true;
+  const changed = activeSubTab !== subtab;
   activeSubTab = subtab;
   document.querySelectorAll('.accounts-subtab-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.subtab === subtab);
@@ -260,7 +294,7 @@ function switchSubTab(subtab) {
   }
 
   syncFiltersWithActiveSubtab();
-  syncAccountsURLState();
+  syncAccountsURLState({ pushHistory: pushHistory && changed });
   refreshActiveSubtabData();
 }
 
