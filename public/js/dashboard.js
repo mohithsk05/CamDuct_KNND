@@ -343,38 +343,15 @@ async function setupAdminTiles(user) {
 
 // ─── Manager Tiles Setup ────────────────────────────────────────────────────
 async function setupManagerTiles(user) {
-  // Fetch power grants for this manager's branch
-  let managerGrants = [];
-  try {
-    const res = await apiFetch('/users/power-grants');
-    if (res && res.ok) {
-      const all = await res.json();
-      // Power grants for 'manager' role in this branch
-      managerGrants = all
-        .filter(g => g.granted_to_role === 'manager' && (g.granted_branch || '').toLowerCase() === (user.branch || '').toLowerCase())
-        .map(g => g.granted_dept);
-    }
-  } catch (e) { }
-
-  const usersTile = document.getElementById('tile-users');
-  const hasUsersGrant = managerGrants.includes('users');
-
   document.querySelectorAll('.dept-tile').forEach(tile => {
     const dept = tile.dataset.dept;
-    if (dept === 'users') {
-      if (hasUsersGrant) {
-        // Unlock the tile
-        tile.classList.remove('locked');
-        const lockIcon = tile.querySelector('.tile-lock-icon');
-        if (lockIcon) lockIcon.remove();
-        tile.addEventListener('click', () => openDeptPanel(dept, 'manager', user, { pushHistory: true }));
-      }
-      // If no grant, tile stays locked (no click handler)
-    } else {
-      tile.addEventListener('click', () => {
-        openDeptPanel(dept, 'manager', user, { pushHistory: true });
-      });
-    }
+    tile.classList.remove('locked');
+    const lockIcon = tile.querySelector('.tile-lock-icon');
+    if (lockIcon) lockIcon.remove();
+
+    tile.addEventListener('click', () => {
+      openDeptPanel(dept, 'manager', user, { pushHistory: true });
+    });
   });
 }
 
@@ -685,9 +662,20 @@ async function renderUsersPanel(container, role, user) {
       document.getElementById('users-panel').innerHTML = renderTable(data[branchKey] || [], branchLabel);
     } else {
       // Manager: only their branch
-      const branchUsers = data[user.branch] || [];
+      const branchKey = (user.branch || '').toLowerCase();
+      const rawBranchUsers = data[branchKey] || data[user.branch] || [];
+      const ROLE_ORDER = ['manager', 'planning', 'purchase', 'consumption', 'dispatch', 'accounts', 'security'];
+      const branchUsers = [...rawBranchUsers].sort((a, b) => {
+        const idxA = ROLE_ORDER.indexOf((a.role || '').toLowerCase());
+        const idxB = ROLE_ORDER.indexOf((b.role || '').toLowerCase());
+        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+        if (idxA !== -1) return -1;
+        if (idxB !== -1) return 1;
+        return (a.role || '').localeCompare(b.role || '');
+      });
+      const branchLabel = '🏗️ ' + capitalize(user.branch || branchKey) + ' Branch Users';
       document.getElementById('users-panel').innerHTML =
-        renderTable(branchUsers, '👥 ' + capitalize(user.branch) + ' Branch Users');
+        renderTable(branchUsers, branchLabel);
     }
 
     const SVG_EYE_SHOW = `<svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>`;

@@ -22,20 +22,20 @@ router.get('/', auth, (req, res) => {
     plain_password: u.plain_password || (db.DEFAULT_PASSWORDS && db.DEFAULT_PASSWORDS[u.username]) || ''
   });
 
-  // Elevated manager: return only their branch users
+  // Manager (elevated or regular): return only their branch users
   if (isElevatedManager && req.user.branch) {
-    const rawUsers = db.prepare("SELECT id, username, role, branch, full_name, created_at FROM users WHERE role != 'gate' AND branch = ? ORDER BY role").all(req.user.branch);
+    const branch = req.user.branch.toLowerCase();
+    const rawUsers = db.prepare("SELECT id, username, role, branch, full_name, created_at FROM users WHERE role != 'gate' AND branch = ? ORDER BY role").all(branch);
     const users = rawUsers.map(formatUser);
-    return res.json({ maalur: [], haryana: [], admins: [], [req.user.branch]: users });
+    return res.json({ maalur: branch === 'maalur' ? users : [], haryana: branch === 'haryana' ? users : [], admins: [], [branch]: users, [req.user.branch]: users });
   }
 
-  // Regular Manager: check users-view power grant for their branch
-  if (isManager) {
-    const grant = db.prepare('SELECT * FROM power_grants WHERE granted_to_role = ? AND granted_branch = ? AND granted_dept = ?').get('manager', req.user.branch, 'users');
-    if (!grant) return res.status(403).json({ error: 'Users view not permitted for this branch manager. Contact Admin.' });
-    const rawUsers = db.prepare("SELECT id, username, role, branch, full_name, created_at FROM users WHERE role != 'gate' AND branch = ? ORDER BY role").all(req.user.branch);
+  // Regular Manager: always permitted to view own branch users
+  if (isManager && req.user.branch) {
+    const branch = req.user.branch.toLowerCase();
+    const rawUsers = db.prepare("SELECT id, username, role, branch, full_name, created_at FROM users WHERE role != 'gate' AND branch = ? ORDER BY role").all(branch);
     const users = rawUsers.map(formatUser);
-    return res.json({ [req.user.branch]: users });
+    return res.json({ maalur: branch === 'maalur' ? users : [], haryana: branch === 'haryana' ? users : [], admins: [], [branch]: users, [req.user.branch]: users });
   }
 
   // True Admin: return all users

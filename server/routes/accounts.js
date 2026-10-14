@@ -912,134 +912,114 @@ function isItemOnOrBeforePeriod(item, targetMonth, targetYear) {
   return getItemPeriodKey(item) <= targetPeriod;
 }
 
+function computeBalanceList(month, year, branch, type = 'paid') {
+  if (type === 'paid') {
+    let payables = getPayableData();
+    let paids = getPaidData();
+
+    if (branch && branch !== 'all') {
+      payables = payables.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
+      paids = paids.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
+    }
+
+    payables = payables.filter(item => isItemOnOrBeforePeriod(item, month, year));
+    paids = paids.filter(item => isItemOnOrBeforePeriod(item, month, year));
+
+    const supplierMap = {};
+    payables.forEach(p => {
+      const rawName = (p.supplier_name || 'Unknown Supplier').trim();
+      const key = rawName.toLowerCase();
+      if (!supplierMap[key]) {
+        supplierMap[key] = { party_name: rawName, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
+      }
+      const amt = parseFloat(p.pending_amount) || parseFloat(p.opening_amount) || 0;
+      supplierMap[key].total_invoiced += amt;
+      supplierMap[key].invoices.push({ ref_no: p.ref_no, date: p.date, amount: amt, month: p.month, year: p.year });
+    });
+
+    paids.forEach(p => {
+      const rawName = (p.supplier_name || 'Unknown Supplier').trim();
+      const key = rawName.toLowerCase();
+      if (!supplierMap[key]) {
+        supplierMap[key] = { party_name: rawName, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
+      }
+      const amt = parseFloat(p.amount) || 0;
+      supplierMap[key].total_settled += amt;
+    });
+
+    const list = Object.values(supplierMap).map((item, idx) => {
+      item.si_no = idx + 1;
+      item.balance = Math.max(0, item.total_invoiced - item.total_settled);
+      item.status = item.balance <= 0 ? 'Fully Paid' : (item.total_settled > 0 ? 'Partially Paid' : 'Pending Payment');
+      return item;
+    });
+
+    list.sort((a, b) => b.balance - a.balance);
+    list.forEach((item, idx) => { item.si_no = idx + 1; });
+    return list;
+  } else {
+    let receivables = getReceivableData();
+    let receiveds = getReceivedData();
+
+    if (branch && branch !== 'all') {
+      receivables = receivables.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
+      receiveds = receiveds.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
+    }
+
+    receivables = receivables.filter(item => isItemOnOrBeforePeriod(item, month, year));
+    receiveds = receiveds.filter(item => isItemOnOrBeforePeriod(item, month, year));
+
+    const clientMap = {};
+    receivables.forEach(r => {
+      const rawName = (r.customer_name || 'Unknown Client').trim();
+      const key = rawName.toLowerCase();
+      if (!clientMap[key]) {
+        clientMap[key] = { party_name: rawName, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
+      }
+      const amt = parseFloat(r.pending_amount) || parseFloat(r.opening_amount) || 0;
+      clientMap[key].total_invoiced += amt;
+      clientMap[key].invoices.push({ ref_no: r.ref_no, date: r.date, amount: amt, month: r.month, year: r.year });
+    });
+
+    receiveds.forEach(r => {
+      const rawName = (r.customer_name || 'Unknown Client').trim();
+      const key = rawName.toLowerCase();
+      if (!clientMap[key]) {
+        clientMap[key] = { party_name: rawName, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
+      }
+      const amt = parseFloat(r.amount) || 0;
+      clientMap[key].total_settled += amt;
+    });
+
+    const list = Object.values(clientMap).map((item, idx) => {
+      item.si_no = idx + 1;
+      item.balance = Math.max(0, item.total_invoiced - item.total_settled);
+      item.status = item.balance <= 0 ? 'Fully Received' : (item.total_settled > 0 ? 'Partially Received' : 'Pending Collection');
+      return item;
+    });
+
+    list.sort((a, b) => b.balance - a.balance);
+    list.forEach((item, idx) => { item.si_no = idx + 1; });
+    return list;
+  }
+}
+
 router.get('/balance-data', auth, (req, res) => {
   try {
     const { month, year, branch, type = 'paid' } = req.query; // type: 'paid' (To be PAID) or 'received' (To be RECEIVED)
+    const list = computeBalanceList(month, year, branch, type);
+    const totalInvoiced = list.reduce((sum, i) => sum + i.total_invoiced, 0);
+    const totalSettled = list.reduce((sum, i) => sum + i.total_settled, 0);
+    const totalBalance = list.reduce((sum, i) => sum + i.balance, 0);
 
-    if (type === 'paid') {
-      // Balance To be PAID = Accounts Payable - Amount Paid (Carry forwarded until settled)
-      let payables = getPayableData();
-      let paids = getPaidData();
-
-      if (branch && branch !== 'all') {
-        payables = payables.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
-        paids = paids.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
-      }
-
-      // Filter cumulatively up to the selected month & year
-      payables = payables.filter(item => isItemOnOrBeforePeriod(item, month, year));
-      paids = paids.filter(item => isItemOnOrBeforePeriod(item, month, year));
-
-      // Group by supplier
-      const supplierMap = {};
-
-      payables.forEach(p => {
-        const rawName = (p.supplier_name || 'Unknown Supplier').trim();
-        const key = rawName.toLowerCase();
-        if (!supplierMap[key]) {
-          supplierMap[key] = { party_name: rawName, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
-        }
-        const amt = parseFloat(p.pending_amount) || parseFloat(p.opening_amount) || 0;
-        supplierMap[key].total_invoiced += amt;
-        supplierMap[key].invoices.push({ ref_no: p.ref_no, date: p.date, amount: amt, month: p.month, year: p.year });
-      });
-
-      paids.forEach(p => {
-        const rawName = (p.supplier_name || 'Unknown Supplier').trim();
-        const key = rawName.toLowerCase();
-        if (!supplierMap[key]) {
-          supplierMap[key] = { party_name: rawName, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
-        }
-        const amt = parseFloat(p.amount) || 0;
-        supplierMap[key].total_settled += amt;
-      });
-
-      const list = Object.values(supplierMap).map((item, idx) => {
-        item.si_no = idx + 1;
-        item.balance = Math.max(0, item.total_invoiced - item.total_settled);
-        item.status = item.balance <= 0 ? 'Fully Paid' : (item.total_settled > 0 ? 'Partially Paid' : 'Pending Payment');
-        return item;
-      });
-
-      // Sort by balance descending (highest pending balance first)
-      list.sort((a, b) => b.balance - a.balance);
-      list.forEach((item, idx) => { item.si_no = idx + 1; });
-
-      const totalInvoiced = list.reduce((sum, i) => sum + i.total_invoiced, 0);
-      const totalSettled = list.reduce((sum, i) => sum + i.total_settled, 0);
-      const totalBalance = list.reduce((sum, i) => sum + i.balance, 0);
-
-      return res.json({
-        type: 'paid',
-        count: list.length,
-        total_invoiced: totalInvoiced,
-        total_settled: totalSettled,
-        total_balance: totalBalance,
-        data: list
-      });
-
-    } else {
-      // Balance To be RECEIVED = Accounts Receivable - Amount Received (Carry forwarded until collected)
-      let receivables = getReceivableData();
-      let receiveds = getReceivedData();
-
-      if (branch && branch !== 'all') {
-        receivables = receivables.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
-        receiveds = receiveds.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
-      }
-
-      // Filter cumulatively up to the selected month & year
-      receivables = receivables.filter(item => isItemOnOrBeforePeriod(item, month, year));
-      receiveds = receiveds.filter(item => isItemOnOrBeforePeriod(item, month, year));
-
-      // Group by client
-      const clientMap = {};
-
-      receivables.forEach(r => {
-        const rawName = (r.customer_name || 'Unknown Client').trim();
-        const key = rawName.toLowerCase();
-        if (!clientMap[key]) {
-          clientMap[key] = { party_name: rawName, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
-        }
-        const amt = parseFloat(r.pending_amount) || parseFloat(r.opening_amount) || 0;
-        clientMap[key].total_invoiced += amt;
-        clientMap[key].invoices.push({ ref_no: r.ref_no, date: r.date, amount: amt, month: r.month, year: r.year });
-      });
-
-      receiveds.forEach(r => {
-        const rawName = (r.customer_name || 'Unknown Client').trim();
-        const key = rawName.toLowerCase();
-        if (!clientMap[key]) {
-          clientMap[key] = { party_name: rawName, total_invoiced: 0, total_settled: 0, balance: 0, invoices: [] };
-        }
-        const amt = parseFloat(r.amount) || 0;
-        clientMap[key].total_settled += amt;
-      });
-
-      const list = Object.values(clientMap).map((item, idx) => {
-        item.si_no = idx + 1;
-        item.balance = Math.max(0, item.total_invoiced - item.total_settled);
-        item.status = item.balance <= 0 ? 'Fully Received' : (item.total_settled > 0 ? 'Partially Received' : 'Pending Collection');
-        return item;
-      });
-
-      // Sort by balance descending
-      list.sort((a, b) => b.balance - a.balance);
-      list.forEach((item, idx) => { item.si_no = idx + 1; });
-
-      const totalInvoiced = list.reduce((sum, i) => sum + i.total_invoiced, 0);
-      const totalSettled = list.reduce((sum, i) => sum + i.total_settled, 0);
-      const totalBalance = list.reduce((sum, i) => sum + i.balance, 0);
-
-      return res.json({
-        type: 'received',
-        count: list.length,
-        total_invoiced: totalInvoiced,
-        total_settled: totalSettled,
-        total_balance: totalBalance,
-        data: list
-      });
-    }
+    return res.json({
+      type,
+      count: list.length,
+      total_invoiced: totalInvoiced,
+      total_settled: totalSettled,
+      total_balance: totalBalance,
+      data: list
+    });
   } catch (err) {
     console.error('GET /api/accounts/balance-data error:', err);
     res.status(500).json({ error: err.message });
@@ -1245,11 +1225,50 @@ router.get('/download-report', auth, (req, res) => {
         'Amount Received (₹)': r.amount || 0,
         'Payment Mode': r.payment_mode || 'Bank/Cash'
       }));
+    } else if (type === 'balance') {
+      const bType = balance_type === 'received' ? 'received' : 'paid';
+      const list = computeBalanceList(month, year, branch, bType);
+      const isPaid = bType === 'paid';
+      sheetTitle = isPaid ? 'Balance To be Paid' : 'Balance To be Collected';
+      fileName = isPaid
+        ? `${month || 'All'}_Balance_Payable_Statement.xlsx`
+        : `${month || 'All'}_Balance_Receivable_Statement.xlsx`;
+
+      exportRows = list.map((r, idx) => {
+        if (isPaid) {
+          return {
+            'SI NO': idx + 1,
+            'Supplier / Vendor Name': r.party_name || '',
+            'Total Payable (₹)': r.total_invoiced || 0,
+            'Total Paid (₹)': r.total_settled || 0,
+            'Balance To be Paid (₹)': r.balance || 0,
+            'Payment Status': r.status || ''
+          };
+        } else {
+          return {
+            'SI NO': idx + 1,
+            'Client / Customer Name': r.party_name || '',
+            'Total Receivable (₹)': r.total_invoiced || 0,
+            'Total Received (₹)': r.total_settled || 0,
+            'Balance To be Collected (₹)': r.balance || 0,
+            'Payment Status': r.status || ''
+          };
+        }
+      });
     }
 
     const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(exportRows);
-    XLSX.utils.book_append_sheet(wb, ws, sheetTitle);
+    let ws;
+    if (exportRows.length > 0) {
+      ws = XLSX.utils.json_to_sheet(exportRows);
+    } else {
+      // Empty sheet safeguard to prevent file corruption
+      ws = XLSX.utils.aoa_to_sheet([
+        ['No records found for the selected period'],
+        [`Filters - Month: ${month || 'All'}, Year: ${year || 'All'}, Branch: ${branch || 'All'}`]
+      ]);
+    }
+    XLSX.utils.book_append_sheet(wb, ws, sheetTitle.substring(0, 31));
 
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

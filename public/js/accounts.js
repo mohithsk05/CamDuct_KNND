@@ -480,9 +480,7 @@ function setupAllSubtabHandlers() {
 
     if (downloadBtn) {
       downloadBtn.addEventListener('click', () => {
-        const m = getActiveMonth();
-        const y = getActiveYear();
-        window.location.href = `/api/accounts/download-report?type=${cfg.downloadType}&month=${encodeURIComponent(m)}&year=${encodeURIComponent(y)}&branch=${encodeURIComponent(currentBranch)}`;
+        downloadReportFile(cfg.downloadType, null, downloadBtn);
       });
     }
   });
@@ -490,6 +488,13 @@ function setupAllSubtabHandlers() {
   // Balance view toggles
   const togglePaid = document.getElementById('balance-toggle-paid');
   const toggleReceived = document.getElementById('balance-toggle-received');
+  const downloadBalanceBtn = document.getElementById('download-balance-btn');
+
+  if (downloadBalanceBtn) {
+    downloadBalanceBtn.addEventListener('click', () => {
+      downloadReportFile('balance', balanceActiveType, downloadBalanceBtn);
+    });
+  }
 
   if (togglePaid) {
     togglePaid.addEventListener('click', () => {
@@ -519,6 +524,69 @@ function setupAllSubtabHandlers() {
       }
       loadBalanceData();
     });
+  }
+}
+
+async function downloadReportFile(downloadType, balanceType = null, btnElement = null) {
+  const m = getActiveMonth();
+  const y = getActiveYear();
+  const token = getToken();
+  let originalHtml = '';
+
+  if (btnElement) {
+    btnElement.style.pointerEvents = 'none';
+    btnElement.style.opacity = '0.7';
+    originalHtml = btnElement.innerHTML;
+    btnElement.innerHTML = '<span>⏳ Preparing Download...</span>';
+  }
+
+  showToast('Preparing Excel report download...', 'info');
+
+  try {
+    let url = `/accounts/download-report?type=${encodeURIComponent(downloadType)}&month=${encodeURIComponent(m)}&year=${encodeURIComponent(y)}&branch=${encodeURIComponent(currentBranch)}`;
+    if (downloadType === 'balance' && balanceType) {
+      url += `&balance_type=${encodeURIComponent(balanceType)}`;
+    }
+    if (token) {
+      url += `&token=${encodeURIComponent(token)}`;
+    }
+
+    const res = await apiFetch(url);
+    if (!res || !res.ok) {
+      let errMsg = 'Failed to download report';
+      try {
+        const errJson = await res.json();
+        if (errJson.error) errMsg = errJson.error;
+      } catch (e) {}
+      throw new Error(errMsg);
+    }
+
+    const blob = await res.blob();
+    const disposition = res.headers ? res.headers.get('Content-Disposition') : null;
+    let fileName = `${m || 'All'}_${capitalize(downloadType)}_Report.xlsx`;
+    if (disposition && disposition.includes('filename=')) {
+      const match = disposition.match(/filename="?([^";]+)"?/);
+      if (match && match[1]) fileName = match[1];
+    }
+
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(link.href);
+
+    showToast(`✅ ${fileName} downloaded successfully!`, 'success');
+  } catch (err) {
+    console.error('Download error:', err);
+    showToast(`❌ ${err.message}`, 'error');
+  } finally {
+    if (btnElement) {
+      btnElement.style.pointerEvents = 'auto';
+      btnElement.style.opacity = '1';
+      btnElement.innerHTML = originalHtml;
+    }
   }
 }
 

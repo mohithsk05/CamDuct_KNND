@@ -237,10 +237,19 @@ function executeQuery(sql, args) {
   // Branch-filtered users query (for manager users view)
   if (sql.includes('FROM users WHERE role != \'gate\' AND branch = ?')) {
     const [branch] = args;
+    const branchLower = (branch || '').toLowerCase();
+    const ROLE_ORDER = ['manager', 'planning', 'purchase', 'consumption', 'dispatch', 'accounts', 'security'];
     return data.users
-      .filter(u => u.role !== 'gate' && u.branch === branch)
+      .filter(u => u.role !== 'gate' && (u.branch || '').toLowerCase() === branchLower)
       .map(u => ({ ...u, plain_password: u.plain_password || DEFAULT_PASSWORDS[u.username] || '' }))
-      .sort((a, b) => a.role.localeCompare(b.role));
+      .sort((a, b) => {
+        const idxA = ROLE_ORDER.indexOf((a.role || '').toLowerCase());
+        const idxB = ROLE_ORDER.indexOf((b.role || '').toLowerCase());
+        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+        if (idxA !== -1) return -1;
+        if (idxB !== -1) return 1;
+        return (a.role || '').localeCompare(b.role || '');
+      });
   }
   if (sql.includes('FROM users')) {
     return [...data.users.filter(u => u.role !== 'gate')]
