@@ -1753,7 +1753,8 @@ router.post('/po', auth, (req, res) => {
       remarks,
       branch,
       items,
-      tax_rate
+      tax_rate,
+      po_category
     } = req.body;
 
     const parsedQty = parseFloat(qty) || 0;
@@ -1814,6 +1815,7 @@ router.post('/po', auth, (req, res) => {
       trans_per_unit: transPerUnit,
       round_off: parsedRoundOff,
       total: total,
+      po_category: po_category || 'raw_materials',
       remarks: remarks || '',
       items: Array.isArray(items) ? items : undefined,
       created_by: req.user.username || req.user.name,
@@ -1879,8 +1881,11 @@ router.put('/po/:id', auth, (req, res) => {
       round_off,
       remarks,
       items,
-      tax_rate
+      tax_rate,
+      po_category
     } = req.body;
+
+    if (po_category !== undefined) entry.po_category = po_category;
 
     if (date !== undefined) entry.date = date;
     if (date) entry.month = getMonthNameFromDate(date);

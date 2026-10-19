@@ -4957,6 +4957,15 @@
           "displayed_unit": "Kg's",
           "qty": 0,
           "min_qty": 0
+        },
+        {
+          "id": 418,
+          "name": "Safety Goggles",
+          "purchased_unit": "NOS",
+          "consumed_unit": "NOS",
+          "displayed_unit": "NOS",
+          "qty": 0,
+          "min_qty": 0
         }
       ],
       "consumable_items": [
@@ -9866,6 +9875,15 @@
           "displayed_unit": "Kg's",
           "qty": 0,
           "min_qty": 0
+        },
+        {
+          "id": 418,
+          "name": "Safety Goggles",
+          "purchased_unit": "NOS",
+          "consumed_unit": "NOS",
+          "displayed_unit": "NOS",
+          "qty": 0,
+          "min_qty": 0
         }
       ],
       "consumable_items": [
@@ -11274,7 +11292,7 @@
     "projects": 4,
     "notifications": 70,
     "power_grants": 7,
-    "purchase_po": 12,
+    "purchase_po": 13,
     "purchase_igr": 9,
     "purchase_bpr": 1,
     "rate_enquiries": 1,
@@ -11293,7 +11311,8 @@
     "HR PRECISIONS",
     "Aloukik Agencies",
     "Ashoka Sales Corporation",
-    "Kothari Metals"
+    "Kothari Metals",
+    "Test Supplier Automation"
   ],
   "custom_makes": [
     "JSW",
@@ -11305,7 +11324,8 @@
     "SS",
     "XLPE",
     "Standard",
-    "JSW Steel"
+    "JSW Steel",
+    "3M"
   ],
   "custom_raw_materials": [
     "Test Titanium Strip 9693",
@@ -11330,7 +11350,8 @@
     "Hardware Accessories",
     "Hardware Clamps & Fasteners",
     "GP Steel Coils 0.8mm",
-    "GP Steel Coils 1.0mm"
+    "GP Steel Coils 1.0mm",
+    "Safety Goggles"
   ],
   "purchase_wo": [
     {

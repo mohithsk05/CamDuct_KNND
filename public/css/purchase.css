@@ -457,8 +457,8 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* ─── Materials Subtab Buttons & Badges ───────────────────────────────────── */
-.purchase-subtab-btn, .materials-subtab-btn, .enquiry-role-tab-btn {
+/* ─── Materials & PO Subtab Buttons & Badges ────────────────────────────── */
+.purchase-subtab-btn, .materials-subtab-btn, .enquiry-role-tab-btn, .po-subtab-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -474,16 +474,29 @@
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.purchase-subtab-btn:hover, .materials-subtab-btn:hover, .enquiry-role-tab-btn:hover {
+.purchase-subtab-btn:hover, .materials-subtab-btn:hover, .enquiry-role-tab-btn:hover, .po-subtab-btn:hover {
   background: #e2e8f0;
   color: var(--text-primary);
 }
 
-.purchase-subtab-btn.active, .materials-subtab-btn.active, .enquiry-role-tab-btn.active {
+.purchase-subtab-btn.active, .materials-subtab-btn.active, .enquiry-role-tab-btn.active, .po-subtab-btn.active {
   background: var(--accent);
   color: var(--white);
   border-color: var(--accent);
   box-shadow: 0 2px 6px rgba(37, 99, 235, 0.2);
+}
+
+.po-category-choice-card:hover {
+  border-color: var(--accent, #2563eb) !important;
+  background: #f8faff !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.14) !important;
+  transform: translateY(-2px);
+}
+
+.po-category-choice-card.active-choice {
+  border-color: #2563eb !important;
+  background: #eff6ff !important;
+  box-shadow: 0 0 0 1px #2563eb, 0 6px 16px rgba(37, 99, 235, 0.14) !important;
 }
 
 .unit-badge {

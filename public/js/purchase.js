@@ -6,6 +6,8 @@
 let currentUser = null;
 let currentBranch = 'maalur';
 let activeMainTab = 'po';
+let activePOSubTab = 'raw_materials';
+let currentAddPOCategory = 'raw_materials';
 let activeSubTab = 'igr';
 let activeMaterialsSubTab = 'raw_materials';
 
@@ -16,7 +18,9 @@ function syncPurchaseURLState(options = {}) {
       url.searchParams.set('branch', currentBranch);
     }
     url.searchParams.set('tab', activeMainTab);
-    if (activeMainTab === 'inventory') {
+    if (activeMainTab === 'po') {
+      url.searchParams.set('subtab', activePOSubTab);
+    } else if (activeMainTab === 'inventory') {
       url.searchParams.set('subtab', activeSubTab);
     } else if (activeMainTab === 'materials') {
       url.searchParams.set('subtab', activeMaterialsSubTab);
@@ -25,11 +29,13 @@ function syncPurchaseURLState(options = {}) {
     }
 
     sessionStorage.setItem('purchase_active_tab', activeMainTab);
+    sessionStorage.setItem('purchase_active_po_subtab', activePOSubTab);
     sessionStorage.setItem('purchase_active_inventory_subtab', activeSubTab);
     sessionStorage.setItem('purchase_active_materials_subtab', activeMaterialsSubTab);
     sessionStorage.setItem('active_branch', currentBranch);
 
     localStorage.setItem('purchase_active_tab', activeMainTab);
+    localStorage.setItem('purchase_active_po_subtab', activePOSubTab);
     localStorage.setItem('purchase_active_inventory_subtab', activeSubTab);
     localStorage.setItem('purchase_active_materials_subtab', activeMaterialsSubTab);
     localStorage.setItem('active_branch', currentBranch);
@@ -37,16 +43,17 @@ function syncPurchaseURLState(options = {}) {
     const targetUrl = url.toString();
     const shouldPush = options.pushHistory === true && targetUrl !== window.location.href;
 
+    const currentSubTab = activeMainTab === 'po' ? activePOSubTab : (activeMainTab === 'materials' ? activeMaterialsSubTab : activeSubTab);
     if (shouldPush) {
       window.history.pushState({
         tab: activeMainTab,
-        subtab: activeMainTab === 'materials' ? activeMaterialsSubTab : activeSubTab,
+        subtab: currentSubTab,
         branch: currentBranch
       }, '', targetUrl);
     } else {
       window.history.replaceState({
         tab: activeMainTab,
-        subtab: activeMainTab === 'materials' ? activeMaterialsSubTab : activeSubTab,
+        subtab: currentSubTab,
         branch: currentBranch
       }, '', targetUrl);
     }
@@ -675,6 +682,241 @@ function getUnitForRawMaterial(rawMaterialName) {
   return "NOS";
 }
 
+function normalizePOUnit(u) {
+  if (!u) return 'NOS';
+  const s = u.toString().trim();
+  const lower = s.toLowerCase();
+  if (lower === "kg's" || lower === 'kgs' || lower === 'kg') return 'Kgs';
+  if (lower === "no's" || lower === 'nos' || lower === 'no') return 'NOS';
+  if (lower === 'sqmt' || lower === 'sqm') return 'Sqmt';
+  if (lower === 'box' || lower === 'boxes') return 'Box';
+  if (lower === 'set' || lower === 'sets') return 'Set';
+  if (lower === 'meter' || lower === 'meters' || lower === 'mtr') return 'Meter';
+  if (lower === 'ltr' || lower === 'liters' || lower === 'litre') return 'Ltr';
+  if (lower === 'roll' || lower === 'rolls') return 'Roll';
+  if (lower === 'can' || lower === 'cans') return 'Can';
+  if (lower === 'tin' || lower === 'tins') return 'Tin';
+  if (lower === 'pair' || lower === 'pairs') return 'Pair';
+  if (lower === 'pocket' || lower === 'pkt' || lower === 'packets') return 'Pocket';
+  if (lower === 'coil' || lower === 'coils') return 'Coil';
+  if (lower === 'mt') return 'MT';
+  if (lower === 'rmt') return 'Rmt';
+  if (lower === 'pcs' || lower === 'piece' || lower === 'pieces') return 'Pcs';
+  return s;
+}
+
+function getPOCategory(item) {
+  if (!item) return 'raw_materials';
+  if (item.po_category) return item.po_category;
+
+  const candidateNames = [];
+  if (Array.isArray(item.items) && item.items.length > 0) {
+    item.items.forEach(it => {
+      if (it.raw_material) candidateNames.push(it.raw_material.trim().toLowerCase());
+      if (it.item_description) candidateNames.push(it.item_description.trim().toLowerCase());
+    });
+  }
+  if (item.raw_material) {
+    item.raw_material.split(',').forEach(s => candidateNames.push(s.trim().toLowerCase()));
+  }
+
+  if (materialsData && typeof materialsData === 'object') {
+    if (Array.isArray(materialsData.consumable_items)) {
+      for (const name of candidateNames) {
+        if (materialsData.consumable_items.some(m => m.name && (m.name.toLowerCase() === name || name.includes(m.name.toLowerCase())))) {
+          return 'consumable_items';
+        }
+      }
+    }
+    if (Array.isArray(materialsData.electric_materials)) {
+      for (const name of candidateNames) {
+        if (materialsData.electric_materials.some(m => m.name && (m.name.toLowerCase() === name || name.includes(m.name.toLowerCase())))) {
+          return 'electric_materials';
+        }
+      }
+    }
+    if (Array.isArray(materialsData.tools)) {
+      for (const name of candidateNames) {
+        if (materialsData.tools.some(m => m.name && (m.name.toLowerCase() === name || name.includes(m.name.toLowerCase())))) {
+          return 'tools';
+        }
+      }
+    }
+  }
+
+  return 'raw_materials';
+}
+
+function getCategoryDisplayName(cat) {
+  switch (cat) {
+    case 'consumable_items': return 'Consumable Items';
+    case 'electric_materials': return 'Electric Materials';
+    case 'tools': return 'Tools';
+    case 'raw_materials':
+    default: return 'Raw Materials';
+  }
+}
+
+function getCategoryIcon(cat) {
+  switch (cat) {
+    case 'consumable_items': return '🧰';
+    case 'electric_materials': return '⚡';
+    case 'tools': return '🛠️';
+    case 'raw_materials':
+    default: return '📥';
+  }
+}
+
+function getCategoryFieldLabel(cat) {
+  switch (cat) {
+    case 'consumable_items': return 'Consumable Item Category *';
+    case 'electric_materials': return 'Electric Material Category *';
+    case 'tools': return 'Tool Category *';
+    case 'raw_materials':
+    default: return 'Raw Material Category *';
+  }
+}
+
+function getCategoryFieldPlaceholder(cat) {
+  switch (cat) {
+    case 'consumable_items': return 'Search or select Consumable Item...';
+    case 'electric_materials': return 'Search or select Electric Material...';
+    case 'tools': return 'Search or select Tool...';
+    case 'raw_materials':
+    default: return 'Search or select Raw Material...';
+  }
+}
+
+function getUnitForCategoryItem(itemName, category) {
+  if (!itemName) return (category === 'raw_materials' ? 'Kgs' : 'NOS');
+  const cat = category || currentAddPOCategory || 'raw_materials';
+  const cleanName = itemName.toString().trim().toLowerCase();
+
+  if (materialsData && Array.isArray(materialsData[cat])) {
+    const found = materialsData[cat].find(m => m && m.name && m.name.trim().toLowerCase() === cleanName);
+    if (found) {
+      const u = found.purchased_unit || found.uom || found.displayed_unit || found.consumed_unit || found.unit;
+      if (u) return normalizePOUnit(u);
+    }
+  }
+
+  if (materialsData) {
+    for (const c of ['raw_materials', 'consumable_items', 'electric_materials', 'tools']) {
+      if (Array.isArray(materialsData[c])) {
+        const found = materialsData[c].find(m => m && m.name && m.name.trim().toLowerCase() === cleanName);
+        if (found) {
+          const u = found.purchased_unit || found.uom || found.displayed_unit || found.consumed_unit || found.unit;
+          if (u) return normalizePOUnit(u);
+        }
+      }
+    }
+  }
+
+  if (cat === 'raw_materials') {
+    return getUnitForRawMaterial(itemName);
+  }
+  return 'NOS';
+}
+
+function getMaterialsListByCategory(category) {
+  const cat = category || currentAddPOCategory || 'raw_materials';
+  const itemSet = new Set();
+
+  if (cat === 'raw_materials') {
+    PREDEFINED_RAW_MATERIALS.forEach(r => itemSet.add(r));
+    customRawMaterials.forEach(r => itemSet.add(r));
+    if (materialsData && Array.isArray(materialsData.raw_materials)) {
+      materialsData.raw_materials.forEach(m => {
+        if (m && m.name && m.name.trim()) itemSet.add(m.name.trim());
+      });
+    }
+    if (Array.isArray(currentPOEntries)) {
+      currentPOEntries.forEach(item => {
+        if (getPOCategory(item) === 'raw_materials') {
+          if (item.raw_material && item.raw_material.trim() && item.raw_material !== '—') {
+            item.raw_material.split(',').forEach(s => itemSet.add(s.trim()));
+          }
+          if (Array.isArray(item.items)) {
+            item.items.forEach(it => {
+              if (it.raw_material && it.raw_material.trim() && it.raw_material !== '—') {
+                itemSet.add(it.raw_material.trim());
+              }
+            });
+          }
+        }
+      });
+    }
+  } else if (cat === 'consumable_items') {
+    if (materialsData && Array.isArray(materialsData.consumable_items)) {
+      materialsData.consumable_items.forEach(m => {
+        if (m && m.name && m.name.trim()) itemSet.add(m.name.trim());
+      });
+    }
+    if (Array.isArray(currentPOEntries)) {
+      currentPOEntries.forEach(item => {
+        if (getPOCategory(item) === 'consumable_items') {
+          if (item.raw_material && item.raw_material.trim() && item.raw_material !== '—') {
+            item.raw_material.split(',').forEach(s => itemSet.add(s.trim()));
+          }
+          if (Array.isArray(item.items)) {
+            item.items.forEach(it => {
+              if (it.raw_material && it.raw_material.trim() && it.raw_material !== '—') {
+                itemSet.add(it.raw_material.trim());
+              }
+            });
+          }
+        }
+      });
+    }
+  } else if (cat === 'electric_materials') {
+    if (materialsData && Array.isArray(materialsData.electric_materials)) {
+      materialsData.electric_materials.forEach(m => {
+        if (m && m.name && m.name.trim()) itemSet.add(m.name.trim());
+      });
+    }
+    if (Array.isArray(currentPOEntries)) {
+      currentPOEntries.forEach(item => {
+        if (getPOCategory(item) === 'electric_materials') {
+          if (item.raw_material && item.raw_material.trim() && item.raw_material !== '—') {
+            item.raw_material.split(',').forEach(s => itemSet.add(s.trim()));
+          }
+          if (Array.isArray(item.items)) {
+            item.items.forEach(it => {
+              if (it.raw_material && it.raw_material.trim() && it.raw_material !== '—') {
+                itemSet.add(it.raw_material.trim());
+              }
+            });
+          }
+        }
+      });
+    }
+  } else if (cat === 'tools') {
+    if (materialsData && Array.isArray(materialsData.tools)) {
+      materialsData.tools.forEach(m => {
+        if (m && m.name && m.name.trim()) itemSet.add(m.name.trim());
+      });
+    }
+    if (Array.isArray(currentPOEntries)) {
+      currentPOEntries.forEach(item => {
+        if (getPOCategory(item) === 'tools') {
+          if (item.raw_material && item.raw_material.trim() && item.raw_material !== '—') {
+            item.raw_material.split(',').forEach(s => itemSet.add(s.trim()));
+          }
+          if (Array.isArray(item.items)) {
+            item.items.forEach(it => {
+              if (it.raw_material && it.raw_material.trim() && it.raw_material !== '—') {
+                itemSet.add(it.raw_material.trim());
+              }
+            });
+          }
+        }
+      });
+    }
+  }
+
+  return Array.from(itemSet).filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+}
+
 function getUnitOptionsHtml(selectedVal) {
   let normalized = (selectedVal || 'Kgs').toString().trim();
   if (normalized.toLowerCase() === "kg's" || normalized.toLowerCase() === "kg") normalized = 'Kgs';
@@ -1026,13 +1268,14 @@ function renderPOItemRows(itemsData) {
   const container = document.getElementById('po-items-container');
   if (!container) return;
 
+  const defaultUnit = (currentAddPOCategory === 'raw_materials') ? 'Kgs' : 'NOS';
   const items = Array.isArray(itemsData) && itemsData.length > 0 ? itemsData : [{
     make: '',
     raw_material: '',
     hsn_code: '',
     item_description: '',
     qty: '',
-    unit: 'Kgs',
+    unit: defaultUnit,
     rate: '',
     basic: 0
   }];
@@ -1043,7 +1286,7 @@ function renderPOItemRows(itemsData) {
     const qtyVal = (item.qty !== undefined && item.qty !== null && item.qty !== '') ? item.qty : '';
     const rateVal = (item.rate !== undefined && item.rate !== null && item.rate !== '') ? item.rate : '';
     const basicVal = ((parseFloat(qtyVal) || 0) * (parseFloat(rateVal) || 0)).toFixed(2);
-    const unitVal = item.unit || (item.raw_material ? getUnitForRawMaterial(item.raw_material) : 'Kgs');
+    const unitVal = item.unit || (item.raw_material ? getUnitForCategoryItem(item.raw_material, currentAddPOCategory) : defaultUnit);
 
     return `
       <div class="po-item-card" data-item-index="${idx}" style="background:#ffffff; border:1px solid #cbd5e1; padding:12px; border-radius:6px; position:relative; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
@@ -1065,10 +1308,10 @@ function renderPOItemRows(itemsData) {
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label" style="font-size:0.75rem;">Raw Material Category *</label>
+            <label class="form-label po-item-category-label" style="font-size:0.75rem;">${getCategoryFieldLabel(currentAddPOCategory)}</label>
             <div class="searchable-input-wrapper" style="position:relative; width:100%;">
               <span class="search-input-icon" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
-              <input class="form-input po-item-raw-material custom-search-input-field" type="text" placeholder="Search or select Raw Material..." value="${escapeHtml(item.raw_material || '')}" style="font-weight:600; padding-left:32px; padding-right:26px;" autocomplete="off">
+              <input class="form-input po-item-raw-material custom-search-input-field" type="text" placeholder="${getCategoryFieldPlaceholder(currentAddPOCategory)}" value="${escapeHtml(item.raw_material || '')}" style="font-weight:600; padding-left:32px; padding-right:26px;" autocomplete="off">
               <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.7rem; pointer-events:none;">▼</span>
             </div>
           </div>
@@ -1116,6 +1359,7 @@ function getPOModalItemsData() {
   if (!container) return [];
   const cards = container.querySelectorAll('.po-item-card');
   const items = [];
+  const defaultUnit = (currentAddPOCategory === 'raw_materials') ? 'Kgs' : 'NOS';
   cards.forEach(card => {
     const qtyVal = card.querySelector('.po-item-qty')?.value;
     const rateVal = card.querySelector('.po-item-rate')?.value;
@@ -1127,7 +1371,7 @@ function getPOModalItemsData() {
       hsn_code: card.querySelector('.po-item-hsn')?.value || '',
       item_description: card.querySelector('.po-item-desc')?.value || '',
       qty: qtyVal !== '' && !isNaN(qtyVal) ? parseFloat(qtyVal) : '',
-      unit: card.querySelector('.po-item-unit')?.value || 'Kgs',
+      unit: card.querySelector('.po-item-unit')?.value || defaultUnit,
       rate: rateVal !== '' && !isNaN(rateVal) ? parseFloat(rateVal) : '',
       basic: q * r
     });
@@ -1151,22 +1395,22 @@ function attachPOItemCardListeners() {
       const handleRMUpdate = () => {
         const val = rmInput.value.trim();
         if (unitSelect && val) {
-          unitSelect.value = getUnitForRawMaterial(val);
+          unitSelect.value = getUnitForCategoryItem(val, currentAddPOCategory);
         }
       };
       rmInput.addEventListener('input', handleRMUpdate);
       rmInput.addEventListener('change', handleRMUpdate);
       rmInput.addEventListener('focus', () => {
-        showSearchableDropdown(rmInput, getAllRawMaterialsList, (selectedVal) => {
+        showSearchableDropdown(rmInput, () => getMaterialsListByCategory(currentAddPOCategory), (selectedVal) => {
           if (unitSelect && selectedVal) {
-            unitSelect.value = getUnitForRawMaterial(selectedVal);
+            unitSelect.value = getUnitForCategoryItem(selectedVal, currentAddPOCategory);
           }
         }, 'raw_material');
       });
       rmInput.addEventListener('click', () => {
-        showSearchableDropdown(rmInput, getAllRawMaterialsList, (selectedVal) => {
+        showSearchableDropdown(rmInput, () => getMaterialsListByCategory(currentAddPOCategory), (selectedVal) => {
           if (unitSelect && selectedVal) {
-            unitSelect.value = getUnitForRawMaterial(selectedVal);
+            unitSelect.value = getUnitForCategoryItem(selectedVal, currentAddPOCategory);
           }
         }, 'raw_material');
       });
@@ -1732,13 +1976,17 @@ async function initPurchase() {
 
   // Trigger URL or stored specified tab/subtab on reload / refresh
   const urlTab = params.get('tab') || sessionStorage.getItem('purchase_active_tab') || localStorage.getItem('purchase_active_tab') || 'po';
-  const urlSubTab = params.get('subtab') || (urlTab === 'materials' 
-    ? (sessionStorage.getItem('purchase_active_materials_subtab') || localStorage.getItem('purchase_active_materials_subtab'))
-    : (sessionStorage.getItem('purchase_active_inventory_subtab') || localStorage.getItem('purchase_active_inventory_subtab')));
+  const urlSubTab = params.get('subtab') || (urlTab === 'po'
+    ? (sessionStorage.getItem('purchase_active_po_subtab') || localStorage.getItem('purchase_active_po_subtab'))
+    : (urlTab === 'materials' 
+      ? (sessionStorage.getItem('purchase_active_materials_subtab') || localStorage.getItem('purchase_active_materials_subtab'))
+      : (sessionStorage.getItem('purchase_active_inventory_subtab') || localStorage.getItem('purchase_active_inventory_subtab'))));
 
   activatePurchaseMainTab(urlTab, { pushHistory: false });
   if (urlSubTab) {
-    if (urlTab === 'inventory') {
+    if (urlTab === 'po') {
+      switchPOSubTab(urlSubTab, { pushHistory: false });
+    } else if (urlTab === 'inventory') {
       switchInventorySubTab(urlSubTab, { pushHistory: false });
     } else if (urlTab === 'materials') {
       switchMaterialsSubTab(urlSubTab, { pushHistory: false });
@@ -1752,7 +2000,7 @@ async function initPurchase() {
     const p = new URLSearchParams(window.location.search);
     const targetBranch = p.get('branch');
     const targetTab = p.get('tab') || 'po';
-    const targetSubTab = p.get('subtab') || (targetTab === 'materials' ? 'raw_materials' : 'stock');
+    const targetSubTab = p.get('subtab') || (targetTab === 'po' ? 'raw_materials' : (targetTab === 'materials' ? 'raw_materials' : 'stock'));
 
     if (targetBranch && targetBranch.toLowerCase() !== (currentBranch || '').toLowerCase()) {
       currentBranch = targetBranch.toLowerCase();
@@ -1765,7 +2013,9 @@ async function initPurchase() {
     if (targetTab !== activeMainTab) {
       activatePurchaseMainTab(targetTab, { pushHistory: false });
     }
-    if (targetTab === 'inventory') {
+    if (targetTab === 'po') {
+      switchPOSubTab(targetSubTab, { pushHistory: false });
+    } else if (targetTab === 'inventory') {
       switchInventorySubTab(targetSubTab, { pushHistory: false });
     } else if (targetTab === 'materials') {
       switchMaterialsSubTab(targetSubTab, { pushHistory: false });
@@ -1784,9 +2034,10 @@ function checkAndTriggerNewPO() {
     hasHandledNewPO = true;
     const rawMaterialParam = params.get('rawMaterial');
     const unitParam = params.get('unit');
+    const categoryParam = params.get('category') || params.get('subtab') || activePOSubTab || 'raw_materials';
     let initialItems = null;
     if (rawMaterialParam) {
-      const u = unitParam || (typeof getUnitForRawMaterial === 'function' ? getUnitForRawMaterial(rawMaterialParam) : 'Kgs');
+      const u = unitParam || (typeof getUnitForCategoryItem === 'function' ? getUnitForCategoryItem(rawMaterialParam, categoryParam) : (typeof getUnitForRawMaterial === 'function' ? getUnitForRawMaterial(rawMaterialParam) : 'Kgs'));
       initialItems = [{
         make: '',
         raw_material: rawMaterialParam,
@@ -1800,7 +2051,7 @@ function checkAndTriggerNewPO() {
     }
     const poTab = document.getElementById('tab-btn-po');
     if (poTab && !poTab.classList.contains('active')) poTab.click();
-    openAddPOModal(initialItems);
+    openAddPOModal(initialItems, categoryParam);
     showToast(`Preparing Purchase Order for ${rawMaterialParam || 'item'}...`, 'info');
   }
 }
@@ -2155,6 +2406,7 @@ function activatePurchaseMainTab(tabKey, options = {}) {
   activeMainTab = tabKey;
 
   const mainTabBtns = document.querySelectorAll('.purchase-tab-btn');
+  const poSubtabsBar = document.getElementById('po-subtabs-bar');
   const subtabsBar = document.getElementById('inventory-subtabs-bar');
   const materialsSubtabsBar = document.getElementById('materials-subtabs-bar');
 
@@ -2171,26 +2423,37 @@ function activatePurchaseMainTab(tabKey, options = {}) {
     targetPanel.classList.remove('hidden');
   }
 
-  if (tabKey === 'wo') {
+  if (tabKey === 'po') {
+    poSubtabsBar && poSubtabsBar.classList.remove('hidden');
+    subtabsBar && subtabsBar.classList.add('hidden');
+    materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
+    updateMonthFilterVisibility();
+    switchPOSubTab(activePOSubTab, { pushHistory: false });
+  } else if (tabKey === 'wo') {
+    poSubtabsBar && poSubtabsBar.classList.add('hidden');
     subtabsBar && subtabsBar.classList.add('hidden');
     materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
     updateMonthFilterVisibility();
     loadWOEntries(true);
   } else if (tabKey === 'inventory') {
+    poSubtabsBar && poSubtabsBar.classList.add('hidden');
     subtabsBar && subtabsBar.classList.remove('hidden');
     materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
     switchInventorySubTab(activeSubTab, { pushHistory: false });
   } else if (tabKey === 'materials') {
+    poSubtabsBar && poSubtabsBar.classList.add('hidden');
     subtabsBar && subtabsBar.classList.add('hidden');
     materialsSubtabsBar && materialsSubtabsBar.classList.remove('hidden');
     loadMaterialsData(true);
     switchMaterialsSubTab(activeMaterialsSubTab, { pushHistory: false });
   } else if (tabKey === 'low_stock') {
+    poSubtabsBar && poSubtabsBar.classList.add('hidden');
     subtabsBar && subtabsBar.classList.add('hidden');
     materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
     updateMonthFilterVisibility();
     renderLowStockTable();
   } else {
+    poSubtabsBar && poSubtabsBar.classList.add('hidden');
     subtabsBar && subtabsBar.classList.add('hidden');
     materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
     updateMonthFilterVisibility();
@@ -2199,8 +2462,24 @@ function activatePurchaseMainTab(tabKey, options = {}) {
   syncPurchaseURLState({ pushHistory: pushHistory && changed });
 }
 
+function switchPOSubTab(subtabKey, options = {}) {
+  const pushHistory = options.pushHistory === true;
+  const changed = activePOSubTab !== subtabKey;
+  activePOSubTab = subtabKey || 'raw_materials';
+
+  const poSubTabBtns = document.querySelectorAll('.po-subtab-btn');
+  poSubTabBtns.forEach(b => {
+    b.classList.toggle('active', b.dataset.subtab === activePOSubTab);
+  });
+
+  poCurrentPage = 1;
+  loadPOEntries(true);
+  syncPurchaseURLState({ pushHistory: pushHistory && changed });
+}
+
 function setupPurchaseTabs() {
   const mainTabBtns = document.querySelectorAll('.purchase-tab-btn');
+  const poSubTabBtns = document.querySelectorAll('.po-subtab-btn');
   const subTabBtns = document.querySelectorAll('.purchase-subtab-btn');
 
   mainTabBtns.forEach(btn => {
@@ -2208,6 +2487,14 @@ function setupPurchaseTabs() {
       const tabKey = btn.dataset.tab;
       if (!tabKey) return;
       activatePurchaseMainTab(tabKey, { pushHistory: true });
+    });
+  });
+
+  poSubTabBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const subtabKey = btn.dataset.subtab;
+      if (!subtabKey) return;
+      switchPOSubTab(subtabKey, { pushHistory: true });
     });
   });
 
@@ -2264,9 +2551,68 @@ function switchInventorySubTab(subtabKey, options = {}) {
   syncPurchaseURLState({ pushHistory: pushHistory && changed });
 }
 
+// ─── PO CATEGORY SELECTION POPUP LOGIC ──────────────────────────────────────
+
+function openSelectPOCategoryModal(preSelectedCat) {
+  const modal = document.getElementById('modal-select-po-category');
+  if (!modal) return;
+
+  const targetCategory = preSelectedCat || currentAddPOCategory || activePOSubTab || 'raw_materials';
+  const choiceCards = modal.querySelectorAll('.po-category-choice-card');
+  choiceCards.forEach(card => {
+    const cat = card.dataset.category;
+    card.classList.toggle('active-choice', cat === targetCategory);
+  });
+
+  modal.classList.remove('hidden');
+}
+
+function closeSelectPOCategoryModal() {
+  const modal = document.getElementById('modal-select-po-category');
+  if (modal) modal.classList.add('hidden');
+}
+
+function setupSelectPOCategoryModal() {
+  const modal = document.getElementById('modal-select-po-category');
+  const closeBtn = document.getElementById('close-select-po-category-modal');
+  const cancelBtn = document.getElementById('cancel-select-po-category-modal');
+  const choiceCards = modal ? modal.querySelectorAll('.po-category-choice-card') : [];
+
+  [closeBtn, cancelBtn].forEach(b => {
+    b && b.addEventListener('click', closeSelectPOCategoryModal);
+  });
+
+  choiceCards.forEach(card => {
+    card.addEventListener('click', () => {
+      const chosenCategory = card.dataset.category;
+      if (!chosenCategory) return;
+
+      closeSelectPOCategoryModal();
+
+      // Check if modal-add-po is currently open (user clicked "Change" inside PO modal)
+      const poModal = document.getElementById('modal-add-po');
+      const isPOModalOpen = poModal && !poModal.classList.contains('hidden');
+
+      if (isPOModalOpen) {
+        currentAddPOCategory = chosenCategory;
+        updatePOModalCategoryHeader();
+        const currentItems = getPOModalItemsData();
+        renderPOItemRows(currentItems);
+        switchPOSubTab(chosenCategory, { pushHistory: true });
+        showToast(`Category switched to ${getCategoryDisplayName(chosenCategory)}`, 'info');
+      } else {
+        switchPOSubTab(chosenCategory, { pushHistory: true });
+        openAddPOModal(null, chosenCategory);
+      }
+    });
+  });
+}
+
 // ─── MODALS & CALCULATION LOGIC ─────────────────────────────────────────────
 
 function setupModalsAndCalculations() {
+  setupSelectPOCategoryModal();
+
   // Modal toggles for PO
   const modalAddPO = document.getElementById('modal-add-po');
   const openAddPOBtn = document.getElementById('open-add-po-btn');
@@ -2274,9 +2620,18 @@ function setupModalsAndCalculations() {
   const cancelAddPOBtn = document.getElementById('cancel-add-po-modal');
   const savePOBtn = document.getElementById('save-po-btn');
   const addPOItemBtn = document.getElementById('po-add-item-btn');
+  const switchCatBtn = document.getElementById('po-switch-category-btn');
 
   if (openAddPOBtn) {
-    openAddPOBtn.addEventListener('click', openAddPOModal);
+    openAddPOBtn.addEventListener('click', () => {
+      openSelectPOCategoryModal(activePOSubTab);
+    });
+  }
+  if (switchCatBtn) {
+    switchCatBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      openSelectPOCategoryModal(currentAddPOCategory);
+    });
   }
   [closeAddPOBtn, cancelAddPOBtn].forEach(b => {
     b && b.addEventListener('click', () => modalAddPO && modalAddPO.classList.add('hidden'));
@@ -2287,13 +2642,14 @@ function setupModalsAndCalculations() {
   if (addPOItemBtn) {
     addPOItemBtn.addEventListener('click', () => {
       const currentItems = getPOModalItemsData();
+      const defaultUnit = (currentAddPOCategory === 'raw_materials') ? 'Kgs' : 'NOS';
       currentItems.push({
         make: '',
         raw_material: '',
         hsn_code: '',
         item_description: '',
         qty: '',
-        unit: 'Kgs',
+        unit: defaultUnit,
         rate: '',
         basic: 0
       });
@@ -3188,6 +3544,12 @@ async function loadPOEntries(silent = false) {
       });
     }
 
+    if (activePOSubTab) {
+      filteredEntries = filteredEntries.filter(item => {
+        return getPOCategory(item) === activePOSubTab;
+      });
+    }
+
     // Update Stat Cards
     const countEl = document.getElementById('po-stat-count');
     const basicEl = document.getElementById('po-stat-basic-val');
@@ -3218,7 +3580,7 @@ async function loadPOEntries(silent = false) {
     });
 
     if (filteredEntries.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="23" style="text-align:center; padding:24px; color:var(--text-muted);">No PO entries found for ${capitalize(currentBranch)} (${selectedMonth})</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="21" style="text-align:center; padding:24px; color:var(--text-muted);">No ${getCategoryDisplayName(activePOSubTab)} PO entries found for ${capitalize(currentBranch)} (${selectedMonth})</td></tr>`;
       // Still fix offsets so the header sticky columns are properly positioned
       requestAnimationFrame(() => setTimeout(() => fixStickyRightOffsets(tbody), 0));
       return;
@@ -3237,8 +3599,6 @@ async function loadPOEntries(silent = false) {
         <td style="font-weight:600; color:#475569;">${escapeHtml(getPaymentTermsDays(item.payment_terms))}</td>
         <td><strong>${escapeHtml(item.supplier || '—')}</strong></td>
         <td>${escapeHtml(item.make || '—')}</td>
-        <td>${escapeHtml(item.inv_no || '—')}</td>
-        <td>${escapeHtml(item.igr_no || '—')}</td>
         <td><strong>${escapeHtml(item.raw_material || '—')}</strong></td>
         <td style="font-weight:600; text-align:center; white-space:nowrap;">${escapeHtml(item.unit || getUnitForRawMaterial(item.raw_material))}</td>
         <td style="text-align:right; white-space:nowrap;">${(item.qty || 0).toLocaleString('en-IN')}</td>
@@ -3398,9 +3758,22 @@ window.moderatePO = async function(id, status) {
 window.renderAssetHtml = renderAssetHtml;
 window.renderModerationHtml = renderModerationHtml;
 
-function openAddPOModal(initialItems) {
+function updatePOModalCategoryHeader() {
+  const catTextEl = document.getElementById('po-modal-category-text');
+  if (catTextEl) {
+    catTextEl.textContent = `${getCategoryIcon(currentAddPOCategory)} ${getCategoryDisplayName(currentAddPOCategory)}`;
+  }
+  const titleEl = document.getElementById('po-modal-title');
+  if (titleEl && !editingPOId) {
+    titleEl.textContent = `New PO Entry — ${getCategoryDisplayName(currentAddPOCategory)}`;
+  }
+}
+
+function openAddPOModal(initialItems, category) {
   editingPOId = null;
+  currentAddPOCategory = category || activePOSubTab || 'raw_materials';
   resetPOForm(initialItems);
+  updatePOModalCategoryHeader();
 
   const nextSl = currentPOEntries.length + 1;
   const slPreview = document.getElementById('po-sl-no-preview');
@@ -3408,7 +3781,7 @@ function openAddPOModal(initialItems) {
 
   const title = document.getElementById('po-modal-title');
   const saveBtn = document.getElementById('save-po-btn');
-  if (title) title.textContent = 'New PO Entry';
+  if (title) title.textContent = `New PO Entry — ${getCategoryDisplayName(currentAddPOCategory)}`;
   if (saveBtn) saveBtn.textContent = 'Save PO Entry';
 
   const today = new Date().toISOString().split('T')[0];
@@ -3461,13 +3834,14 @@ function resetPOForm(initialItems) {
   const dAddrEl = document.getElementById('po-delivery-address');
   if (dAddrEl) dAddrEl.value = defaultAddr;
 
+  const defaultUnit = (currentAddPOCategory === 'raw_materials') ? 'Kgs' : 'NOS';
   const defaultItems = (Array.isArray(initialItems) && initialItems.length > 0) ? initialItems : [{
     make: '',
     raw_material: '',
     hsn_code: '',
     item_description: '',
     qty: '',
-    unit: 'Kgs',
+    unit: defaultUnit,
     rate: '',
     basic: 0
   }];
@@ -3682,7 +4056,8 @@ async function submitPOEntry() {
     trans_as_invoice: parseFloat(document.getElementById('po-trans-as-invoice').value) || 0,
     round_off: parseFloat(document.getElementById('po-round-off').value) || 0,
     remarks: document.getElementById('po-remarks').value.trim(),
-    branch: currentBranch
+    branch: currentBranch,
+    po_category: currentAddPOCategory || 'raw_materials'
   };
 
   saveBtn.disabled = true;
@@ -3708,6 +4083,7 @@ async function submitPOEntry() {
     showToast(isEdit ? 'PO Entry updated successfully' : 'PO Entry created successfully', 'success');
     document.getElementById('modal-add-po').classList.add('hidden');
     resetPOForm();
+    switchPOSubTab(currentAddPOCategory, { pushHistory: true });
     await loadPOEntries();
   } catch (err) {
     showToast(err.message, 'error');
@@ -3722,13 +4098,15 @@ function openEditPOModal(id) {
   if (!item) return;
 
   editingPOId = id;
+  currentAddPOCategory = item.po_category || getPOCategory(item) || 'raw_materials';
+  updatePOModalCategoryHeader();
   populateSupplierDropdowns();
 
   const modal = document.getElementById('modal-add-po');
   const title = document.getElementById('po-modal-title');
   const saveBtn = document.getElementById('save-po-btn');
 
-  if (title) title.textContent = `Edit PO Entry (#${item.sl_no})`;
+  if (title) title.textContent = `Edit PO Entry (#${item.sl_no}) — ${getCategoryDisplayName(currentAddPOCategory)}`;
   if (saveBtn) saveBtn.textContent = 'Update PO Entry';
 
   const slPreview = document.getElementById('po-sl-no-preview');
@@ -3803,7 +4181,7 @@ function openEditPOModal(id) {
       hsn_code: item.hsn_code || '',
       item_description: item.item_description || '',
       qty: item.qty || '',
-      unit: item.unit || getUnitForRawMaterial(item.raw_material),
+      unit: item.unit || getUnitForCategoryItem(item.raw_material, currentAddPOCategory),
       rate: item.rate || '',
       basic: item.basic || 0
     }]);
@@ -5730,6 +6108,10 @@ async function exportInventoryToExcel() {
   if (activeMainTab === 'po') {
     let entries = [...currentPOEntries];
 
+    if (activePOSubTab) {
+      entries = entries.filter(item => getPOCategory(item) === activePOSubTab);
+    }
+
     if (currentPOStatusFilter !== 'all') {
       entries = entries.filter(item => {
         const s = item.moderation_status || 'approved';
@@ -5781,7 +6163,7 @@ async function exportInventoryToExcel() {
     }
 
     const headers = [
-      'SI NO', 'MONTH', 'DATE', 'PO NO', 'PO DATE', 'SUPPLIER ', 'MAKE', 'PAYMENT TERMS', 'INV NO', 'IGR NO',
+      'SI NO', 'MONTH', 'DATE', 'PO NO', 'PO DATE', 'SUPPLIER ', 'MAKE', 'PAYMENT TERMS',
       'RAW MATERIAL', 'UNIT', 'QTY', 'Rate', 'BASIC', 'CGST ', 'SGST', 'IGST',
       'TRANS. AS INVOICE', 'TRANS./UNIT', 'TOTAL'
     ];
@@ -5813,8 +6195,6 @@ async function exportInventoryToExcel() {
         item.supplier || '—',
         item.make || '—',
         item.payment_terms || '—',
-        item.inv_no || '—',
-        item.igr_no || '—',
         item.raw_material || '—',
         item.unit || getUnitForRawMaterial(item.raw_material),
         item.qty || 0,
@@ -5830,23 +6210,24 @@ async function exportInventoryToExcel() {
     });
 
     rows.push([
-      'TOTAL', '', '', '', '', '', '', '', '', '', '', '', '', '',
+      'TOTAL', '', '', '', '', '', '', '', '', '', '', '',
       totBasic, totCgst, totSgst, totIgst, totTrans, '', totGrand
     ]);
 
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws['!cols'] = [
       { wch: 8 },  { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 12 },
-      { wch: 24 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 },
+      { wch: 24 }, { wch: 16 }, { wch: 16 },
       { wch: 28 }, { wch: 10 }, { wch: 12 }, { wch: 12 }, { wch: 16 },
       { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 20 }, { wch: 16 },
       { wch: 20 }
     ];
 
-    XLSX.utils.book_append_sheet(wb, ws, 'PO Production Sheet');
-    const filename = `PO_Production_Sheet_${capitalize(currentBranch)}_${filterTag}.xlsx`;
+    const catTitle = getCategoryDisplayName(activePOSubTab);
+    XLSX.utils.book_append_sheet(wb, ws, `PO ${catTitle}`);
+    const filename = `PO_${catTitle.replace(/\s+/g, '_')}_${capitalize(currentBranch)}_${filterTag}.xlsx`;
     XLSX.writeFile(wb, filename);
-    showToast(`Downloaded PO Production Sheet Excel (${entries.length} entries)`, 'success');
+    showToast(`Downloaded PO ${catTitle} Excel (${entries.length} entries)`, 'success');
     return;
   }
 
@@ -6695,7 +7076,7 @@ function setupLowStockTabEvents() {
         };
       });
 
-      openAddPOModal(items);
+      openAddPOModal(items, 'raw_materials');
       showToast(`Preparing Purchase Order for ${items.length} selected materials together...`, 'info');
     });
   }
@@ -6727,7 +7108,7 @@ function setupLowStockTabEvents() {
         };
       });
 
-      openAddPOModal(items);
+      openAddPOModal(items, 'consumable_items');
       showToast(`Preparing Purchase Order for ${items.length} selected consumable items together...`, 'info');
     });
   }
@@ -6772,7 +7153,7 @@ function setupLowStockTabEvents() {
         };
       });
 
-      openAddPOModal(items);
+      openAddPOModal(items, 'electric_materials');
       showToast(`Preparing Purchase Order for ${items.length} selected electric items together...`, 'info');
     });
   }
@@ -6817,7 +7198,7 @@ function setupLowStockTabEvents() {
         };
       });
 
-      openAddPOModal(items);
+      openAddPOModal(items, 'tools');
       showToast(`Preparing Purchase Order for ${items.length} selected tools together...`, 'info');
     });
   }
@@ -7082,7 +7463,7 @@ function renderLowStockTable() {
         unit: unit,
         rate: '',
         basic: 0
-      }]);
+      }], 'raw_materials');
       showToast(`Preparing Purchase Order for ${matName}...`, 'info');
     });
   });
@@ -7248,7 +7629,7 @@ function renderConsumableItemsTable() {
         unit: uom,
         rate: '',
         basic: 0
-      }]);
+      }], 'consumable_items');
       showToast(`Preparing Purchase Order for ${matName}...`, 'info');
     });
   });
@@ -7348,7 +7729,7 @@ function renderElectricMaterialsTable() {
         unit: uom,
         rate: '',
         basic: 0
-      }]);
+      }], 'electric_materials');
       showToast(`Preparing Purchase Order for ${matName}...`, 'info');
     });
   });
@@ -7448,7 +7829,7 @@ function renderToolsTable() {
         unit: uom,
         rate: '',
         basic: 0
-      }]);
+      }], 'tools');
       showToast(`Preparing Purchase Order for ${matName}...`, 'info');
     });
   });
@@ -8828,8 +9209,9 @@ window.openUpdateMaterialModal = openUpdateMaterialModal;
 window.openEnquiriesModal = openEnquiriesModal;
 window.exportMaterialSubTabToExcel = exportMaterialSubTabToExcel;
 
-window.placeOrderForMaterial = function(rawMaterialName, unit) {
-  const u = unit || getUnitForRawMaterial(rawMaterialName);
+window.placeOrderForMaterial = function(rawMaterialName, unit, category) {
+  const cat = category || 'raw_materials';
+  const u = unit || (typeof getUnitForCategoryItem === 'function' ? getUnitForCategoryItem(rawMaterialName, cat) : (typeof getUnitForRawMaterial === 'function' ? getUnitForRawMaterial(rawMaterialName) : 'Kgs'));
   openAddPOModal([{
     make: '',
     raw_material: rawMaterialName,
@@ -8839,7 +9221,7 @@ window.placeOrderForMaterial = function(rawMaterialName, unit) {
     unit: u,
     rate: '',
     basic: 0
-  }]);
+  }], cat);
 };
 
 // Initialize on DOM load
