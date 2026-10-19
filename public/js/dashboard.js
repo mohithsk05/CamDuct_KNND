@@ -10,12 +10,15 @@ const DEPT_LABELS = {
   dispatch: { label: 'Dispatch', icon: '🚚', desc: 'Shipment & delivery' },
   balance: { label: 'Balance', icon: '⚖️', desc: 'Financial overview' },
   scrap: { label: 'Scrap', icon: '♻️', desc: 'Scrap management' },
+  maintainance: { label: 'Maintainance', icon: '🛠️', desc: 'Equipment & facilities' },
+  maintenance: { label: 'Maintainance', icon: '🛠️', desc: 'Equipment & facilities' },
+  security: { label: 'Security', icon: '🛡️', desc: 'Gate & security logs' },
   users: { label: 'Users', icon: '👥', desc: 'User management' },
   overview: { label: 'Overview', icon: '📊', desc: 'Reports & summary' },
 };
 
 // Departments that can be power-granted
-const GRANTABLE_DEPTS = ['planning', 'purchase', 'consumption', 'accounts', 'dispatch', 'balance', 'scrap'];
+const GRANTABLE_DEPTS = ['planning', 'purchase', 'consumption', 'accounts', 'dispatch', 'balance', 'scrap', 'maintainance', 'security'];
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -81,7 +84,7 @@ async function initDashboard(role) {
     }
   } else {
     // dept-dashboard.html
-    const deptRoles = ['planning', 'purchase', 'consumption', 'accounts', 'dispatch', 'security'];
+    const deptRoles = ['planning', 'purchase', 'consumption', 'accounts', 'dispatch', 'scrap', 'maintainance', 'maintenance', 'security'];
     if (!deptRoles.includes(user.role)) {
       window.location.href = '/portal.html';
       return;
@@ -277,7 +280,7 @@ async function initDashboard(role) {
 
   // Restore dept panel if present in URL on load
   const initialDept = new URLSearchParams(window.location.search).get('dept');
-  if (initialDept && ['overview', 'users', 'dispatch', 'balance'].includes(initialDept)) {
+  if (initialDept && ['overview', 'users', 'dispatch', 'balance', 'scrap', 'maintainance', 'maintenance', 'security'].includes(initialDept)) {
     openDeptPanel(initialDept, role, user, { pushHistory: false });
   }
 
@@ -298,7 +301,7 @@ async function initDashboard(role) {
       }
     }
 
-    if (deptParam && ['overview', 'users', 'dispatch', 'balance'].includes(deptParam)) {
+    if (deptParam && ['overview', 'users', 'dispatch', 'balance', 'scrap', 'maintainance', 'maintenance', 'security'].includes(deptParam)) {
       if (deptParam !== activePanelDept) {
         openDeptPanel(deptParam, role, user, { pushHistory: false });
       }
@@ -419,7 +422,7 @@ function openDeptPanel(dept, role, user, options = {}) {
 
   if (!panel || !contentEl) return;
 
-  const inPageDepts = ['overview', 'users', 'dispatch', 'balance'];
+  const inPageDepts = ['overview', 'users', 'dispatch', 'balance', 'scrap', 'maintainance', 'maintenance', 'security'];
   if (inPageDepts.includes(dept)) {
     try {
       const url = new URL(window.location.href);
@@ -515,6 +518,13 @@ function openDeptPanel(dept, role, user, options = {}) {
     case 'dispatch':
       renderDispatchPanel(contentEl, role, user);
       break;
+    case 'maintainance':
+    case 'maintenance':
+      renderMaintainancePanel(contentEl, role, user);
+      break;
+    case 'security':
+      renderSecurityPanel(contentEl, role, user);
+      break;
     default:
       renderComingSoon(contentEl, info);
   }
@@ -598,12 +608,16 @@ async function renderUsersPanel(container, role, user) {
       'consume_maalur': 'consume@24',
       'dispatch_maalur': 'dispatch@24',
       'accounts_maalur': 'accounts@24',
+      'maintainance_maalur': 'maintainance@24',
+      'maintenance_maalur': 'maintainance@24',
       'security_maalur': 'security@24',
       'plan_haryana': 'plan@24h',
       'purchase_haryana': 'purchase@24h',
       'consume_haryana': 'consume@24h',
       'dispatch_haryana': 'dispatch@24h',
       'accounts_haryana': 'accounts@24h',
+      'maintainance_haryana': 'maintainance@24h',
+      'maintenance_haryana': 'maintainance@24h',
       'security_haryana': 'security@24h'
     };
 
@@ -664,7 +678,7 @@ async function renderUsersPanel(container, role, user) {
       // Manager: only their branch
       const branchKey = (user.branch || '').toLowerCase();
       const rawBranchUsers = data[branchKey] || data[user.branch] || [];
-      const ROLE_ORDER = ['manager', 'planning', 'purchase', 'consumption', 'dispatch', 'accounts', 'security'];
+      const ROLE_ORDER = ['manager', 'planning', 'purchase', 'consumption', 'dispatch', 'accounts', 'maintainance', 'maintenance', 'security'];
       const branchUsers = [...rawBranchUsers].sort((a, b) => {
         const idxA = ROLE_ORDER.indexOf((a.role || '').toLowerCase());
         const idxB = ROLE_ORDER.indexOf((b.role || '').toLowerCase());
@@ -768,6 +782,7 @@ function showAddUserModal() {
               <option value="consumption">Consumption</option>
               <option value="accounts">Accounts</option>
               <option value="dispatch">Dispatch</option>
+              <option value="maintainance">Maintainance</option>
               <option value="security">Security</option>
               <option value="manager">Manager</option>
             </select>
@@ -896,6 +911,8 @@ async function renderOverviewPanel(container, role, user) {
       <button class="btn btn-sm overview-tab-btn" data-overview-dept="dispatch" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">🚚 Dispatch</button>
       <button class="btn btn-sm overview-tab-btn" data-overview-dept="balance" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">⚖️ Balance</button>
       <button class="btn btn-sm overview-tab-btn" data-overview-dept="scrap" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">♻️ Scrap</button>
+      <button class="btn btn-sm overview-tab-btn" data-overview-dept="maintainance" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">🛠️ Maintainance</button>
+      <button class="btn btn-sm overview-tab-btn" data-overview-dept="security" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">🛡️ Security</button>
     </div>
 
     <!-- Department Overview View Container -->
@@ -4853,6 +4870,98 @@ async function renderDispatchPanel(container, role, user) {
   }
 
   updateDispatchContent();
+}
+
+// ─── Maintainance Panel ──────────────────────────────────────────────────────
+function renderMaintainancePanel(container, role, user) {
+  const scopedBranch = (currentBranch || (user && user.branch) || 'maalur').toLowerCase();
+  container.innerHTML = `
+    <div class="card" style="margin-bottom:24px; padding:24px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:16px;">
+        <div>
+          <h3 style="margin:0 0 4px 0; color:var(--text-primary);">🛠️ Maintainance Department</h3>
+          <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
+            Branch: <strong>${capitalize(scopedBranch)}</strong> • Machinery, tools &amp; plant facilities upkeep
+          </p>
+        </div>
+      </div>
+
+      <div class="overview-stats" style="margin-top:16px; display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:16px;">
+        <div class="stat-card">
+          <div class="stat-card-label">MODULE STATUS</div>
+          <div class="stat-card-value" style="font-size:1.2rem; color:var(--success);">Active</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">SCHEDULED SERVICES</div>
+          <div class="stat-card-value" style="font-size:1.4rem; color:var(--primary);">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">PENDING WORK ORDERS</div>
+          <div class="stat-card-value" style="font-size:1.4rem; color:var(--warning);">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">ACTIVE BRANCH</div>
+          <div class="stat-card-value" style="font-size:1.1rem;">${capitalize(scopedBranch)}</div>
+        </div>
+      </div>
+
+      <div style="margin-top:24px; border-top:1px solid var(--border-light, #e2e8f0); padding-top:20px;">
+        <div class="empty-state" style="padding:48px 16px; text-align:center;">
+          <div class="empty-state-icon" style="font-size:2.4rem; margin-bottom:12px;">🛠️</div>
+          <h4 style="margin:0 0 6px 0; color:var(--text-primary);">Maintainance Department Workspace</h4>
+          <p style="font-size:0.85rem; color:var(--text-muted); margin:0; max-width:540px; margin:0 auto;">
+            Administrative and managerial authority active. Department-oriented operational features and workflows will be configured in the next phase.
+          </p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ─── Security Panel ──────────────────────────────────────────────────────────
+function renderSecurityPanel(container, role, user) {
+  const scopedBranch = (currentBranch || (user && user.branch) || 'maalur').toLowerCase();
+  container.innerHTML = `
+    <div class="card" style="margin-bottom:24px; padding:24px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:16px;">
+        <div>
+          <h3 style="margin:0 0 4px 0; color:var(--text-primary);">🛡️ Security Department</h3>
+          <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
+            Branch: <strong>${capitalize(scopedBranch)}</strong> • Premise security, gate entry &amp; visitor tracking
+          </p>
+        </div>
+      </div>
+
+      <div class="overview-stats" style="margin-top:16px; display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:16px;">
+        <div class="stat-card">
+          <div class="stat-card-label">MODULE STATUS</div>
+          <div class="stat-card-value" style="font-size:1.2rem; color:var(--success);">Active</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">GATE LOGS TODAY</div>
+          <div class="stat-card-value" style="font-size:1.4rem; color:var(--primary);">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">VISITOR PASSES ACTIVE</div>
+          <div class="stat-card-value" style="font-size:1.4rem; color:var(--success);">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">ACTIVE BRANCH</div>
+          <div class="stat-card-value" style="font-size:1.1rem;">${capitalize(scopedBranch)}</div>
+        </div>
+      </div>
+
+      <div style="margin-top:24px; border-top:1px solid var(--border-light, #e2e8f0); padding-top:20px;">
+        <div class="empty-state" style="padding:48px 16px; text-align:center;">
+          <div class="empty-state-icon" style="font-size:2.4rem; margin-bottom:12px;">🛡️</div>
+          <h4 style="margin:0 0 6px 0; color:var(--text-primary);">Security Department Workspace</h4>
+          <p style="font-size:0.85rem; color:var(--text-muted); margin:0; max-width:540px; margin:0 auto;">
+            Administrative and managerial authority active. Department-oriented operational features and workflows will be configured in the next phase.
+          </p>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 // ─── Coming Soon Panel ──────────────────────────────────────────────────────

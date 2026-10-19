@@ -159,6 +159,26 @@
       "full_name": "Security - Haryana",
       "created_at": "2026-08-10T06:28:17.158Z",
       "plain_password": "security@24h"
+    },
+    {
+      "id": 17,
+      "username": "maintainance_maalur",
+      "password": "$2a$10$GHHCVoy7RumQaW9zjHWy1eV6d84wRsPN1Hi8fdN3J5TzM6TTBjhYK",
+      "role": "maintainance",
+      "branch": "maalur",
+      "full_name": "Maintainance - Maalur",
+      "plain_password": "maintainance@24",
+      "created_at": "2026-10-19T05:04:35.627Z"
+    },
+    {
+      "id": 18,
+      "username": "maintainance_haryana",
+      "password": "$2a$10$Otx7o0bKyQpJ9WcnN5gRi.dtt3or5fJc1IMAUe3vz.Hk9ZoOf1kcq",
+      "role": "maintainance",
+      "branch": "haryana",
+      "full_name": "Maintainance - Haryana",
+      "plain_password": "maintainance@24h",
+      "created_at": "2026-10-19T05:04:35.790Z"
     }
   ],
   "projects": [
@@ -11250,10 +11270,10 @@
     }
   },
   "autoInc": {
-    "users": 17,
+    "users": 19,
     "projects": 4,
     "notifications": 70,
-    "power_grants": 4,
+    "power_grants": 7,
     "purchase_po": 12,
     "purchase_igr": 9,
     "purchase_bpr": 1,

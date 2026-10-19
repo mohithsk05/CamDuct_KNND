@@ -30,12 +30,16 @@ const DEFAULT_PASSWORDS = {
   'consume_maalur': 'consume@24',
   'dispatch_maalur': 'dispatch@24',
   'accounts_maalur': 'accounts@24',
+  'maintainance_maalur': 'maintainance@24',
+  'maintenance_maalur': 'maintainance@24',
   'security_maalur': 'security@24',
   'plan_haryana': 'plan@24h',
   'purchase_haryana': 'purchase@24h',
   'consume_haryana': 'consume@24h',
   'dispatch_haryana': 'dispatch@24h',
   'accounts_haryana': 'accounts@24h',
+  'maintainance_haryana': 'maintainance@24h',
+  'maintenance_haryana': 'maintainance@24h',
   'security_haryana': 'security@24h'
 };
 
@@ -65,6 +69,34 @@ if (fs.existsSync(DATA_FILE)) {
           u.plain_password = DEFAULT_PASSWORDS[u.username] || '';
         }
       });
+      const hasMaintMaalur = data.users.some(u => u.username === 'maintainance_maalur');
+      if (!hasMaintMaalur) {
+        const id = data.autoInc.users++;
+        data.users.push({
+          id,
+          username: 'maintainance_maalur',
+          password: bcrypt.hashSync('maintainance@24', 10),
+          role: 'maintainance',
+          branch: 'maalur',
+          full_name: 'Maintainance - Maalur',
+          plain_password: 'maintainance@24',
+          created_at: new Date().toISOString()
+        });
+      }
+      const hasMaintHaryana = data.users.some(u => u.username === 'maintainance_haryana');
+      if (!hasMaintHaryana) {
+        const id = data.autoInc.users++;
+        data.users.push({
+          id,
+          username: 'maintainance_haryana',
+          password: bcrypt.hashSync('maintainance@24h', 10),
+          role: 'maintainance',
+          branch: 'haryana',
+          full_name: 'Maintainance - Haryana',
+          plain_password: 'maintainance@24h',
+          created_at: new Date().toISOString()
+        });
+      }
     }
 
     // Sanitize purchase_igr entries
@@ -238,7 +270,7 @@ function executeQuery(sql, args) {
   if (sql.includes('FROM users WHERE role != \'gate\' AND branch = ?')) {
     const [branch] = args;
     const branchLower = (branch || '').toLowerCase();
-    const ROLE_ORDER = ['manager', 'planning', 'purchase', 'consumption', 'dispatch', 'accounts', 'security'];
+    const ROLE_ORDER = ['manager', 'planning', 'purchase', 'consumption', 'dispatch', 'accounts', 'maintainance', 'maintenance', 'security'];
     return data.users
       .filter(u => u.role !== 'gate' && (u.branch || '').toLowerCase() === branchLower)
       .map(u => ({ ...u, plain_password: u.plain_password || DEFAULT_PASSWORDS[u.username] || '' }))
@@ -734,12 +766,14 @@ function seedUsers() {
     { username: 'consume_maalur',   password: 'consume@24',     role: 'consumption',        branch: 'maalur',  full_name: 'Consumption - Maalur' },
     { username: 'dispatch_maalur',  password: 'dispatch@24',    role: 'dispatch',           branch: 'maalur',  full_name: 'Dispatch - Maalur' },
     { username: 'accounts_maalur',  password: 'accounts@24',    role: 'accounts',           branch: 'maalur',  full_name: 'Accounts - Maalur' },
+    { username: 'maintainance_maalur', password: 'maintainance@24', role: 'maintainance', branch: 'maalur', full_name: 'Maintainance - Maalur' },
     { username: 'security_maalur',  password: 'security@24',    role: 'security',           branch: 'maalur',  full_name: 'Security - Maalur' },
     { username: 'plan_haryana',     password: 'plan@24h',       role: 'planning',           branch: 'haryana', full_name: 'Planning - Haryana' },
     { username: 'purchase_haryana', password: 'purchase@24h',   role: 'purchase',           branch: 'haryana', full_name: 'Purchase - Haryana' },
     { username: 'consume_haryana',  password: 'consume@24h',    role: 'consumption',        branch: 'haryana', full_name: 'Consumption - Haryana' },
     { username: 'dispatch_haryana', password: 'dispatch@24h',   role: 'dispatch',           branch: 'haryana', full_name: 'Dispatch - Haryana' },
     { username: 'accounts_haryana', password: 'accounts@24h',   role: 'accounts',           branch: 'haryana', full_name: 'Accounts - Haryana' },
+    { username: 'maintainance_haryana', password: 'maintainance@24h', role: 'maintainance', branch: 'haryana', full_name: 'Maintainance - Haryana' },
     { username: 'security_haryana', password: 'security@24h',   role: 'security',           branch: 'haryana', full_name: 'Security - Haryana' },
   ];
 

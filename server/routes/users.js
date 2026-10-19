@@ -243,6 +243,11 @@ function matchesDept(n, targetDept) {
     return false;
   }
 
+  // Maintainance / Maintenance Department
+  if (deptLower === 'maintainance' || deptLower === 'maintenance') {
+    if (n.role === 'maintainance' || n.role === 'maintenance' || n.type === 'maintainance' || n.type === 'maintenance' || n.entry_type === 'maintainance' || n.entry_type === 'maintenance') return true;
+  }
+
   // Other Departments (Consumption, Accounts, Dispatch, Security)
   if (n.role === deptLower || n.type === deptLower || n.entry_type === deptLower) return true;
 
