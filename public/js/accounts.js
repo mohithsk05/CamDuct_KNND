@@ -527,7 +527,64 @@ function setupAllSubtabHandlers() {
   }
 }
 
+const subtabDataCounts = { ap: 0, ar: 0, billing: 0, paid: 0, received: 0, balance: 0 };
+
+function hasSubtabData(downloadType) {
+  const map = {
+    'payable': 'ap',
+    'ap': 'ap',
+    'receivable': 'ar',
+    'ar': 'ar',
+    'billing': 'billing',
+    'paid': 'paid',
+    'received': 'received',
+    'balance': 'balance'
+  };
+  const key = map[downloadType] || downloadType;
+
+  // 1. Direct count check if already loaded
+  if (subtabDataCounts[key] !== undefined && subtabDataCounts[key] === 0) {
+    return false;
+  }
+
+  // 2. DOM table body check
+  const tbodyMap = {
+    'ap': 'ap-data-tbody',
+    'ar': 'ar-data-tbody',
+    'billing': 'billing-data-tbody',
+    'paid': 'paid-data-tbody',
+    'received': 'received-data-tbody',
+    'balance': 'balance-data-tbody'
+  };
+  const tbodyId = tbodyMap[key];
+  if (tbodyId) {
+    const tbody = document.getElementById(tbodyId);
+    if (tbody) {
+      const text = tbody.innerText || tbody.textContent || '';
+      if (text.includes('No Accounts Payable') || text.includes('No Accounts Receivable') ||
+          text.includes('No Billing Data') || text.includes('No Payment Entries') ||
+          text.includes('No Receipt Entries') || text.includes('No balance entries') ||
+          text.includes('No entries') || text.includes('No data')) {
+        return false;
+      }
+      const trs = tbody.querySelectorAll('tr');
+      if (trs.length === 1 && trs[0].querySelector('td[colspan]')) {
+        return false;
+      }
+      if (trs.length === 0) return false;
+    }
+  }
+
+  return true;
+}
+
 async function downloadReportFile(downloadType, balanceType = null, btnElement = null) {
+  // Check if there is data present for the selected month/year
+  if (!hasSubtabData(downloadType)) {
+    showToast('no entry download not possible', 'error');
+    return;
+  }
+
   const m = getActiveMonth();
   const y = getActiveYear();
   const token = getToken();
@@ -540,8 +597,6 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
     btnElement.innerHTML = '<span>⏳ Preparing Download...</span>';
   }
 
-  showToast('Preparing Excel report download...', 'info');
-
   try {
     let url = `/accounts/download-report?type=${encodeURIComponent(downloadType)}&month=${encodeURIComponent(m)}&year=${encodeURIComponent(y)}&branch=${encodeURIComponent(currentBranch)}`;
     if (downloadType === 'balance' && balanceType) {
@@ -553,12 +608,13 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
 
     const res = await apiFetch(url);
     if (!res || !res.ok) {
-      let errMsg = 'Failed to download report';
+      let errMsg = 'no entry download not possible';
       try {
         const errJson = await res.json();
-        if (errJson.error) errMsg = errJson.error;
+        if (errJson && errJson.error) errMsg = errJson.error;
       } catch (e) {}
-      throw new Error(errMsg);
+      showToast(errMsg, 'error');
+      return;
     }
 
     const blob = await res.blob();
@@ -580,7 +636,7 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
     showToast(`✅ ${fileName} downloaded successfully!`, 'success');
   } catch (err) {
     console.error('Download error:', err);
-    showToast(`❌ ${err.message}`, 'error');
+    showToast(err.message || 'no entry download not possible', 'error');
   } finally {
     if (btnElement) {
       btnElement.style.pointerEvents = 'auto';
@@ -615,6 +671,7 @@ async function loadPayableData() {
 
     const payload = await res.json();
     const list = payload.data || [];
+    subtabDataCounts.ap = list.length;
 
     if (statAmount) statAmount.innerHTML = formatCurrency(payload.total_payable);
     if (statBills) statBills.textContent = String(payload.total_bills || 0);
@@ -783,6 +840,7 @@ async function loadReceivableData() {
 
     const payload = await res.json();
     const list = payload.data || [];
+    subtabDataCounts.ar = list.length;
 
     if (statAmount) statAmount.innerHTML = formatCurrency(payload.total_receivable);
     if (statBills) statBills.textContent = String(payload.total_bills || 0);
@@ -851,6 +909,7 @@ async function loadBillingData() {
 
     const payload = await res.json();
     const list = payload.data || [];
+    subtabDataCounts.billing = list.length;
 
     if (statRev) statRev.innerHTML = formatCurrency(payload.total_revenue);
     if (statItems) statItems.textContent = String(payload.count || 0);
@@ -919,6 +978,7 @@ async function loadPaidData() {
 
     const payload = await res.json();
     const list = payload.data || [];
+    subtabDataCounts.paid = list.length;
 
     if (statAmount) statAmount.innerHTML = formatCurrency(payload.total_paid);
     if (statCount) statCount.textContent = String(payload.total_transactions || 0);
@@ -981,6 +1041,7 @@ async function loadReceivedData() {
 
     const payload = await res.json();
     const list = payload.data || [];
+    subtabDataCounts.received = list.length;
 
     if (statAmount) statAmount.innerHTML = formatCurrency(payload.total_received);
     if (statCount) statCount.textContent = String(payload.total_transactions || 0);
@@ -1070,6 +1131,7 @@ async function loadBalanceData() {
 
     const payload = await res.json();
     const list = payload.data || [];
+    subtabDataCounts.balance = list.length;
 
     if (statInvoiced) statInvoiced.innerHTML = formatCurrency(payload.total_invoiced);
     if (statSettled) statSettled.innerHTML = formatCurrency(payload.total_settled);

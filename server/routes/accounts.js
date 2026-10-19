@@ -1257,17 +1257,12 @@ router.get('/download-report', auth, (req, res) => {
       });
     }
 
-    const wb = XLSX.utils.book_new();
-    let ws;
-    if (exportRows.length > 0) {
-      ws = XLSX.utils.json_to_sheet(exportRows);
-    } else {
-      // Empty sheet safeguard to prevent file corruption
-      ws = XLSX.utils.aoa_to_sheet([
-        ['No records found for the selected period'],
-        [`Filters - Month: ${month || 'All'}, Year: ${year || 'All'}, Branch: ${branch || 'All'}`]
-      ]);
+    if (!exportRows || exportRows.length === 0) {
+      return res.status(400).json({ error: 'no entry download not possible', no_data: true });
     }
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.json_to_sheet(exportRows);
     XLSX.utils.book_append_sheet(wb, ws, sheetTitle.substring(0, 31));
 
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
