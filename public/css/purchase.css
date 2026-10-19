@@ -340,6 +340,101 @@
   background-color: #f8fafc !important;
 }
 
+/* ─── Collapsible Asset & Moderation Columns (Combined Toggle) ───────────── */
+.inventory-table.asset-mod-collapsed th.col-asset,
+.inventory-table.asset-mod-collapsed td.col-asset {
+  display: none !important;
+}
+
+.inventory-table.asset-mod-collapsed th.col-moderation,
+.inventory-table.asset-mod-collapsed td.col-moderation {
+  width: 44px !important;
+  min-width: 44px !important;
+  max-width: 44px !important;
+  right: 0 !important;
+  box-sizing: border-box !important;
+  text-align: center !important;
+  padding: 4px 2px !important;
+}
+
+.inventory-table.asset-mod-collapsed td.col-moderation {
+  background-color: #f8fafc !important;
+  cursor: pointer;
+}
+
+.inventory-table.asset-mod-collapsed tbody tr:hover td.col-moderation {
+  background-color: #f1f5f9 !important;
+}
+
+.inventory-table.asset-mod-collapsed td.col-moderation > * {
+  display: none !important;
+}
+
+.inventory-table.asset-mod-collapsed th.col-moderation {
+  cursor: pointer;
+  background-color: #f1f5f9 !important;
+  user-select: none;
+  transition: background-color 0.15s ease;
+}
+
+.inventory-table.asset-mod-collapsed th.col-moderation:hover {
+  background-color: #e2e8f0 !important;
+}
+
+/* Header inner layout */
+.inventory-table th.col-moderation .col-mod-expanded-content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.inventory-table th.col-moderation .col-mod-collapsed-content {
+  display: none;
+}
+
+.inventory-table.asset-mod-collapsed th.col-moderation .col-mod-expanded-content {
+  display: none !important;
+}
+
+.inventory-table.asset-mod-collapsed th.col-moderation .col-mod-collapsed-content {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+/* Header arrow toggle button */
+.btn-col-toggle-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  flex-shrink: 0;
+}
+
+.btn-col-toggle-arrow:hover {
+  background: #f8fafc;
+  color: #0284c7;
+  border-color: #38bdf8;
+  transform: scale(1.08);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.btn-col-toggle-arrow:active {
+  transform: scale(0.95);
+}
+
 
 /* ─── Abstract View Grid ─────────────────────────────────────────────────── */
 .abstract-grid {

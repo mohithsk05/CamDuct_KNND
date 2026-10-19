@@ -3610,8 +3610,8 @@ async function loadPOEntries(silent = false) {
         <td style="text-align:right; white-space:nowrap;">₹${(item.trans_as_invoice || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         <td style="text-align:right; font-weight:600; white-space:nowrap;">₹${(item.trans_per_unit || 0).toLocaleString('en-IN', { minimumFractionDigits: 4 })}</td>
         <td style="text-align:right; font-weight:700; color:var(--text-primary); white-space:nowrap;">₹${(item.total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td class="sticky-col-right sticky-col-right-2" style="text-align:center;">${renderAssetHtml(item)}</td>
-        <td class="sticky-col-right sticky-col-right-1" style="text-align:center;">${renderModerationHtml(item)}</td>
+        <td class="sticky-col-right sticky-col-right-2 col-asset" style="text-align:center;">${renderAssetHtml(item)}</td>
+        <td class="sticky-col-right sticky-col-right-1 col-moderation" style="text-align:center;">${renderModerationHtml(item)}</td>
       </tr>
     `).join('');
 
@@ -3623,6 +3623,67 @@ async function loadPOEntries(silent = false) {
   }
 }
 
+// ─── Collapsible Asset & Moderation Columns (PO & WO) ─────────────────────────
+let isPOAssetModOpen = false; // Closed by default
+let isWOAssetModOpen = false; // Closed by default
+
+function updatePOAssetModUI(open) {
+  isPOAssetModOpen = open;
+  const table = document.getElementById('po-table');
+  const modTh = document.getElementById('po-th-moderation');
+
+  if (table) {
+    if (open) {
+      table.classList.remove('asset-mod-collapsed');
+    } else {
+      table.classList.add('asset-mod-collapsed');
+    }
+  }
+
+  if (modTh) {
+    modTh.title = open ? 'Moderation status' : 'Click to show Asset & Moderation columns';
+  }
+
+  if (table) {
+    requestAnimationFrame(() => fixStickyRightOffsets(table));
+  }
+}
+
+function togglePOAssetMod(forceOpen) {
+  const nextState = (typeof forceOpen === 'boolean') ? forceOpen : !isPOAssetModOpen;
+  updatePOAssetModUI(nextState);
+}
+
+function updateWOAssetModUI(open) {
+  isWOAssetModOpen = open;
+  const table = document.getElementById('wo-table');
+  const modTh = document.getElementById('wo-th-moderation');
+
+  if (table) {
+    if (open) {
+      table.classList.remove('asset-mod-collapsed');
+    } else {
+      table.classList.add('asset-mod-collapsed');
+    }
+  }
+
+  if (modTh) {
+    modTh.title = open ? 'Moderation status' : 'Click to show Asset & Moderation columns';
+  }
+
+  if (table) {
+    requestAnimationFrame(() => fixStickyRightOffsets(table));
+  }
+}
+
+function toggleWOAssetMod(forceOpen) {
+  const nextState = (typeof forceOpen === 'boolean') ? forceOpen : !isWOAssetModOpen;
+  updateWOAssetModUI(nextState);
+}
+
+window.togglePOAssetMod = togglePOAssetMod;
+window.toggleWOAssetMod = toggleWOAssetMod;
+
 // ─── Fix sticky right column offsets after render ─────────────────────────────
 // Measures the real rendered width of the MODERATION column (sticky-col-right-1)
 // and sets the matching right-offset on every ASSET (sticky-col-right-2) cell.
@@ -3633,12 +3694,20 @@ function fixStickyRightOffsets(tbodyOrTable) {
       ? (tbodyOrTable.tagName === 'TABLE' ? tbodyOrTable : tbodyOrTable.closest('table'))
       : null;
 
-    // Collect tables to fix: the specific one, or all PO inventory tables on page
-    const poTbodies = document.querySelectorAll('#po-tbody');
-    const tables = root ? [root] : Array.from(poTbodies).map(tb => tb.closest('table')).filter(Boolean);
+    // Collect tables to fix: the specific one, or all PO & WO inventory tables on page
+    const targetTbodies = document.querySelectorAll('#po-tbody, #wo-tbody');
+    const tables = root ? [root] : Array.from(targetTbodies).map(tb => tb.closest('table')).filter(Boolean);
     if (!tables.length) return;
 
     tables.forEach(table => {
+      // If collapsed, ASSET is hidden, so reset inline offset and exit
+      if (table.classList.contains('asset-mod-collapsed')) {
+        table.querySelectorAll('th.sticky-col-right-2, td.sticky-col-right-2').forEach(cell => {
+          cell.style.right = '';
+        });
+        return;
+      }
+
       const modTh = table.querySelector('thead th.sticky-col-right-1');
       if (!modTh) return;
 
@@ -4331,8 +4400,8 @@ async function loadWOEntries(silent = false) {
         <td style="text-align:right; white-space:nowrap;">₹${(item.igst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         <td style="text-align:right; white-space:nowrap;">₹${(item.round_off || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         <td style="text-align:right; font-weight:700; color:var(--text-primary); white-space:nowrap;">₹${(item.total || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td class="sticky-col-right sticky-col-right-2" style="text-align:center;">${renderWOAssetHtml(item)}</td>
-        <td class="sticky-col-right sticky-col-right-1" style="text-align:center;">${renderWOModerationHtml(item)}</td>
+        <td class="sticky-col-right sticky-col-right-2 col-asset" style="text-align:center;">${renderWOAssetHtml(item)}</td>
+        <td class="sticky-col-right sticky-col-right-1 col-moderation" style="text-align:center;">${renderWOModerationHtml(item)}</td>
       </tr>
     `).join('');
 
@@ -9227,6 +9296,20 @@ window.placeOrderForMaterial = function(rawMaterialName, unit, category) {
 // Initialize on DOM load
 document.addEventListener('DOMContentLoaded', () => {
   initPurchase();
+
+  // Setup click listeners for collapsed table strips
+  ['po-table', 'wo-table'].forEach(tableId => {
+    const tbl = document.getElementById(tableId);
+    if (!tbl) return;
+    tbl.addEventListener('click', (e) => {
+      if (!tbl.classList.contains('asset-mod-collapsed')) return;
+      const cell = e.target.closest('th.col-moderation, td.col-moderation');
+      if (cell) {
+        if (tableId === 'po-table') togglePOAssetMod(true);
+        else toggleWOAssetMod(true);
+      }
+    });
+  });
 
   // Fallback trigger for action=newPO
   setTimeout(() => {

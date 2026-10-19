@@ -398,7 +398,7 @@
 
         <!-- PO Table -->
         <div class="table-responsive">
-          <table class="inventory-table">
+          <table class="inventory-table asset-mod-collapsed" id="po-table">
             <thead>
               <tr>
                 <th>SI NO</th>
@@ -420,10 +420,33 @@
                 <th>TRANS. AS INVOICE</th>
                 <th>TRANS./UNIT</th>
                 <th>TOTAL</th>
-                <th class="sticky-col-right sticky-col-right-2"
+                <th class="sticky-col-right sticky-col-right-2 col-asset"
                   style="width:165px; min-width:165px; text-align:center;">ASSET</th>
-                <th class="sticky-col-right sticky-col-right-1"
-                  style="width:140px; min-width:140px; text-align:center;">MODERATION</th>
+                <th class="sticky-col-right sticky-col-right-1 col-moderation"
+                  id="po-th-moderation"
+                  style="width:140px; min-width:140px; text-align:center;"
+                  onclick="if (this.closest('table')?.classList.contains('asset-mod-collapsed')) togglePOAssetMod(true);"
+                  title="Click to show Asset &amp; Moderation columns">
+                  <div class="col-mod-expanded-content">
+                    <span>MODERATION</span>
+                    <button type="button" class="btn-col-toggle-arrow" id="po-col-collapse-btn"
+                      onclick="event.stopPropagation(); togglePOAssetMod(false);"
+                      title="Hide Asset &amp; Moderation columns" aria-label="Hide Asset &amp; Moderation columns">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                      </svg>
+                    </button>
+                  </div>
+                  <div class="col-mod-collapsed-content">
+                    <button type="button" class="btn-col-toggle-arrow" id="po-col-expand-btn"
+                      onclick="event.stopPropagation(); togglePOAssetMod(true);"
+                      title="Show Asset &amp; Moderation columns" aria-label="Show Asset &amp; Moderation columns">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                      </svg>
+                    </button>
+                  </div>
+                </th>
               </tr>
             </thead>
             <tbody id="po-tbody">
@@ -556,7 +579,7 @@
 
         <!-- WO Table -->
         <div class="table-responsive">
-          <table class="inventory-table">
+          <table class="inventory-table asset-mod-collapsed" id="wo-table">
             <thead>
               <tr>
                 <th>SI NO</th>
@@ -579,10 +602,33 @@
                 <th>IGST</th>
                 <th>ROUND OFF</th>
                 <th>TOTAL</th>
-                <th class="sticky-col-right sticky-col-right-2"
+                <th class="sticky-col-right sticky-col-right-2 col-asset"
                   style="width:165px; min-width:165px; text-align:center;">ASSET</th>
-                <th class="sticky-col-right sticky-col-right-1"
-                  style="width:140px; min-width:140px; text-align:center;">MODERATION</th>
+                <th class="sticky-col-right sticky-col-right-1 col-moderation"
+                  id="wo-th-moderation"
+                  style="width:140px; min-width:140px; text-align:center;"
+                  onclick="if (this.closest('table')?.classList.contains('asset-mod-collapsed')) toggleWOAssetMod(true);"
+                  title="Click to show Asset &amp; Moderation columns">
+                  <div class="col-mod-expanded-content">
+                    <span>MODERATION</span>
+                    <button type="button" class="btn-col-toggle-arrow" id="wo-col-collapse-btn"
+                      onclick="event.stopPropagation(); toggleWOAssetMod(false);"
+                      title="Hide Asset &amp; Moderation columns" aria-label="Hide Asset &amp; Moderation columns">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                      </svg>
+                    </button>
+                  </div>
+                  <div class="col-mod-collapsed-content">
+                    <button type="button" class="btn-col-toggle-arrow" id="wo-col-expand-btn"
+                      onclick="event.stopPropagation(); toggleWOAssetMod(true);"
+                      title="Show Asset &amp; Moderation columns" aria-label="Show Asset &amp; Moderation columns">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                      </svg>
+                    </button>
+                  </div>
+                </th>
               </tr>
             </thead>
             <tbody id="wo-tbody">
