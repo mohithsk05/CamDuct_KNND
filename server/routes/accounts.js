@@ -163,15 +163,104 @@ function getPayableData() {
 
   result.forEach((item, idx) => {
     item.si_no = idx + 1;
-    let creditDays = 30;
 
-    if (item.payment_terms) {
-      if (/advance/i.test(item.payment_terms)) {
-        creditDays = 0;
-      } else {
-        const match = String(item.payment_terms).match(/\d+/);
-        if (match) creditDays = parseInt(match[0], 10);
+    // Link PO & IGR to calculate item quantities & pending item balance
+    const matchedIgr = item.igr_id ? igrList.find(g => String(g.id) === String(item.igr_id)) : null;
+    let targetPoNo = cleanAlphaNum(item.po_no || (matchedIgr && matchedIgr.po_no));
+    let matchedPO = null;
+    if (targetPoNo) {
+      matchedPO = poList.find(p => cleanAlphaNum(p.po_no) === targetPoNo);
+    }
+    if (!matchedPO && item.supplier_name) {
+      const apSup = cleanStr(item.supplier_name);
+      matchedPO = poList.find(p => {
+        const pSup = cleanStr(p.supplier);
+        return pSup && apSup && (pSup === apSup || pSup.includes(apSup) || apSup.includes(pSup));
+      });
+      if (matchedPO && matchedPO.po_no && !item.po_no) {
+        item.po_no = matchedPO.po_no;
+        targetPoNo = cleanAlphaNum(matchedPO.po_no);
       }
+    }
+
+    let poOrderedQty = 0;
+    let poUnit = '';
+    let poDesc = '';
+    if (matchedPO) {
+      if (Array.isArray(matchedPO.items) && matchedPO.items.length > 0) {
+        poOrderedQty = matchedPO.items.reduce((s, it) => s + (parseFloat(it.qty) || 0), 0);
+        poUnit = (matchedPO.items[0] && matchedPO.items[0].unit) || matchedPO.unit || '';
+        poDesc = matchedPO.items.map(it => it.item_description || it.raw_material).filter(Boolean).join(', ');
+      } else {
+        poOrderedQty = parseFloat(matchedPO.qty) || 0;
+        poUnit = matchedPO.unit || '';
+        poDesc = matchedPO.raw_material || matchedPO.item_description || '';
+      }
+    }
+
+    let igrReceivedQty = 0;
+    let igrUnit = poUnit;
+    let igrDesc = '';
+    if (matchedIgr) {
+      if (Array.isArray(matchedIgr.items) && matchedIgr.items.length > 0) {
+        igrReceivedQty = matchedIgr.items.reduce((s, it) => s + (parseFloat(it.qty) || 0), 0);
+        igrUnit = (matchedIgr.items[0] && matchedIgr.items[0].unit) || poUnit || '';
+        igrDesc = matchedIgr.items.map(it => it.description || it.raw_material).filter(Boolean).join(', ');
+      } else {
+        igrReceivedQty = parseFloat(matchedIgr.qty) || 0;
+        igrUnit = matchedIgr.unit || poUnit || '';
+        igrDesc = matchedIgr.description || '';
+      }
+    }
+
+    let totalReceivedForPO = igrReceivedQty;
+    if (matchedPO && targetPoNo) {
+      const allIgrsForPO = igrList.filter(g => cleanAlphaNum(g.po_no) && cleanAlphaNum(g.po_no) === targetPoNo);
+      if (allIgrsForPO.length > 0) {
+        const sumAll = allIgrsForPO.reduce((sum, g) => {
+          const q = (Array.isArray(g.items) && g.items.length > 0)
+            ? g.items.reduce((s, it) => s + (parseFloat(it.qty) || 0), 0)
+            : (parseFloat(g.qty) || 0);
+          return sum + q;
+        }, 0);
+        if (sumAll > 0) totalReceivedForPO = sumAll;
+      }
+    }
+
+    const pendingItemBalance = poOrderedQty > 0 ? Math.max(0, poOrderedQty - totalReceivedForPO) : 0;
+    item.ordered_qty = poOrderedQty;
+    item.received_qty = igrReceivedQty;
+    item.total_received_qty = totalReceivedForPO;
+    item.pending_item_balance = pendingItemBalance;
+    item.item_unit = igrUnit || poUnit || '';
+    item.item_name = igrDesc || poDesc || '';
+
+    // Advanced payment detection
+    const poTerms = matchedPO ? matchedPO.payment_terms : '';
+    const igrTerms = matchedIgr ? matchedIgr.payment_terms : '';
+    const isAdvance = /advance/i.test(item.payment_terms || '') || /advance/i.test(poTerms || '') || /advance/i.test(igrTerms || '');
+
+    function parseAdvAmt(terms) {
+      if (!terms) return '';
+      const str = String(terms);
+      const m = str.match(/Paid:\s*([^)]+)/i) || str.match(/Advanced\s*[:\-\(]?\s*(?:Paid:\s*)?([0-9.,]+)/i);
+      return (m && m[1]) ? m[1].trim() : '';
+    }
+
+    let advanceAmount = item.advance_amount || (matchedPO && matchedPO.advance_amount) || (matchedIgr && matchedIgr.advance_amount) || '';
+    if (!advanceAmount) {
+      advanceAmount = parseAdvAmt(item.payment_terms) || parseAdvAmt(poTerms) || parseAdvAmt(igrTerms) || '';
+    }
+
+    item.is_advance = isAdvance;
+    item.advance_amount = advanceAmount;
+
+    let creditDays = 30;
+    if (isAdvance) {
+      creditDays = 0;
+    } else if (item.payment_terms) {
+      const match = String(item.payment_terms).match(/\d+/);
+      if (match) creditDays = parseInt(match[0], 10);
     } else if (item.original_due_days && item.original_due_days > 0) {
       creditDays = item.original_due_days;
     } else if (typeof item.due_days === 'number' && item.due_days > 0 && !item.is_overdue) {
@@ -196,10 +285,26 @@ function getPayableData() {
     item.is_overdue = (diffDays < 0 && (Number(item.pending_amount) > 0));
     item.overdue_days = diffDays < 0 ? Math.abs(diffDays) : 0;
 
-    if (Number(item.pending_amount) <= 0) {
-      item.status = 'Settled';
+    // Status logic: Advanced Payment, Complete Payment, Partial Payment, or Pending
+    if (isAdvance) {
+      item.status = 'Advanced Payment';
+      item.status_type = 'advance';
+      item.status_display = advanceAmount ? `Advanced Payment: ${advanceAmount}` : 'Advanced Payment';
+    } else if (Number(item.pending_amount) <= 0) {
+      item.status = 'Complete Payment';
+      item.status_type = 'complete';
+      item.status_display = 'Complete Payment';
+    } else if (
+      (poOrderedQty > 0 && pendingItemBalance > 0) ||
+      (Number(item.pending_amount) < Number(item.opening_amount) && Number(item.pending_amount) > 0)
+    ) {
+      item.status = 'Partial Payment';
+      item.status_type = 'partial';
+      item.status_display = 'Partial Payment';
     } else {
-      item.status = 'Pending';
+      item.status = item.is_overdue ? 'Pending Payment (Overdue)' : 'Pending Payment';
+      item.status_type = 'pending';
+      item.status_display = item.status;
     }
   });
 
@@ -1172,10 +1277,11 @@ router.get('/download-report', auth, (req, res) => {
         'Ref. No.': r.ref_no || '',
         'PO. No.': r.po_no || '—',
         'Supplier / Vendor Name': r.supplier_name || '',
+        'Pending Item Bal.': r.ordered_qty ? (r.pending_item_balance > 0 ? `${r.pending_item_balance} ${r.item_unit || ''} Pending (Ord: ${r.ordered_qty}, Rec: ${r.received_qty})` : `All Received (${r.received_qty} ${r.item_unit || ''})`) : '—',
         'Opening Amount': r.opening_amount || 0,
         'Pending Amount (₹)': r.pending_amount || 0,
         'Due Days': r.is_overdue ? `${r.overdue_days}d overdue` : `${r.due_days}d`,
-        'Status': r.status || 'Pending'
+        'Status': r.status_display || r.status || 'Pending'
       }));
     } else if (type === 'receivable' || type === 'ar') {
       let list = getReceivableData();

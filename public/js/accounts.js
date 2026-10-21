@@ -657,7 +657,7 @@ async function loadPayableData() {
   const statSuppliers = document.getElementById('stat-ap-suppliers');
   const statOverdue = document.getElementById('stat-ap-overdue');
 
-  if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:36px; color:#64748b;">Loading Accounts Payable...</td></tr>`;
+  if (tbody) tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:36px; color:#64748b;">Loading Accounts Payable...</td></tr>`;
 
   try {
     const month = getActiveMonth();
@@ -665,13 +665,71 @@ async function loadPayableData() {
 
     const res = await apiFetch(`/accounts/payable-data?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}&branch=${encodeURIComponent(currentBranch)}`);
     if (!res || !res.ok) {
-      if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Accounts Payable data</td></tr>`;
+      if (tbody) tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Accounts Payable data</td></tr>`;
       return;
     }
 
     const payload = await res.json();
     const list = payload.data || [];
     subtabDataCounts.ap = list.length;
+
+    // Client-side fallback enrichment if backend data was cached or not yet enriched
+    const hasUnenriched = list.some(r => r.ordered_qty === undefined);
+    if (hasUnenriched) {
+      try {
+        const [poRes, igrRes] = await Promise.all([
+          apiFetch(`/purchase/po?branch=${encodeURIComponent(currentBranch)}&month=all&year=all&_t=${Date.now()}`),
+          apiFetch(`/purchase/igr?branch=${encodeURIComponent(currentBranch)}&month=all&year=all&_t=${Date.now()}`)
+        ]);
+        const poList = (poRes && poRes.ok) ? await poRes.json() : [];
+        const igrList = (igrRes && igrRes.ok) ? await igrRes.json() : [];
+
+        list.forEach(r => {
+          if (r.ordered_qty !== undefined && r.pending_item_balance !== undefined) return;
+          const targetPo = (r.po_no || '').trim().toLowerCase();
+          const matchedPO = poList.find(p => (p.po_no || '').trim().toLowerCase() === targetPo);
+          const matchedIgr = r.igr_id ? igrList.find(g => String(g.id) === String(r.igr_id)) : null;
+
+          if (matchedPO) {
+            const poOrdered = (Array.isArray(matchedPO.items) && matchedPO.items.length > 0)
+              ? matchedPO.items.reduce((sum, it) => sum + (parseFloat(it.qty) || 0), 0)
+              : (parseFloat(matchedPO.qty) || 0);
+            const poUnit = (matchedPO.items && matchedPO.items[0] && matchedPO.items[0].unit) || matchedPO.unit || '';
+
+            let igrRec = 0;
+            if (matchedIgr) {
+              igrRec = (Array.isArray(matchedIgr.items) && matchedIgr.items.length > 0)
+                ? matchedIgr.items.reduce((sum, it) => sum + (parseFloat(it.qty) || 0), 0)
+                : (parseFloat(matchedIgr.qty) || 0);
+            }
+
+            const allIgrs = igrList.filter(g => (g.po_no || '').trim().toLowerCase() === targetPo);
+            const totalRec = allIgrs.length > 0
+              ? allIgrs.reduce((sum, g) => sum + ((Array.isArray(g.items) && g.items.length > 0) ? g.items.reduce((s, it) => s + (parseFloat(it.qty) || 0), 0) : (parseFloat(g.qty) || 0)), 0)
+              : igrRec;
+
+            r.ordered_qty = poOrdered;
+            r.received_qty = igrRec || totalRec;
+            r.total_received_qty = totalRec;
+            r.pending_item_balance = Math.max(0, poOrdered - totalRec);
+            r.item_unit = r.item_unit || poUnit;
+
+            if (matchedPO.advance_amount || (matchedPO.payment_terms && /advance/i.test(matchedPO.payment_terms))) {
+              r.is_advance = true;
+              if (!r.advance_amount) {
+                r.advance_amount = matchedPO.advance_amount || '';
+                if (!r.advance_amount && matchedPO.payment_terms) {
+                  const m = matchedPO.payment_terms.match(/Paid:\s*([^)]+)/i) || matchedPO.payment_terms.match(/Advanced\s*[:\-\(]?\s*(?:Paid:\s*)?([0-9.,]+)/i);
+                  if (m && m[1]) r.advance_amount = m[1].trim();
+                }
+              }
+            }
+          }
+        });
+      } catch (err) {
+        console.warn('Fallback enrichment error:', err);
+      }
+    }
 
     if (statAmount) statAmount.innerHTML = formatCurrency(payload.total_payable);
     if (statBills) statBills.textContent = String(payload.total_bills || 0);
@@ -681,7 +739,7 @@ async function loadPayableData() {
     if (list.length === 0) {
       if (tbody) tbody.innerHTML = `
         <tr>
-          <td colspan="10" style="text-align:center; padding:48px 24px; color:#64748b;">
+          <td colspan="11" style="text-align:center; padding:48px 24px; color:#64748b;">
             <div style="font-size:2.4rem; margin-bottom:8px;">📤</div>
             <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Accounts Payable for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
             <p style="margin:4px 0 0; font-size:0.85rem;">Upload a Payable Tally sheet using the "Upload Tally Sheet" button.</p>
@@ -766,27 +824,87 @@ async function loadPayableData() {
           `;
         }
 
-        // Status badge: if passed deadline and pending, appears in RED telling "Pending"
+        // Item balance pending calculation & display
+        let itemBalHtml = '<span style="color:#94a3b8; font-weight:600;">—</span>';
+        if (r.ordered_qty && r.ordered_qty > 0) {
+          const unitStr = r.item_unit ? ` ${escapeHtml(r.item_unit)}` : '';
+          if (r.pending_item_balance > 0) {
+            itemBalHtml = `
+              <div style="font-weight:800; color:#b45309; font-size:0.83rem; display:inline-flex; align-items:center; gap:4px;">
+                <span>📦</span>
+                <span>${r.pending_item_balance}${unitStr} Pending</span>
+              </div>
+              <div style="font-size:0.71rem; color:#64748b; margin-top:2px; font-weight:600;">
+                Rec: ${r.received_qty || 0} / Ord: ${r.ordered_qty}
+              </div>
+            `;
+          } else {
+            itemBalHtml = `
+              <div style="font-weight:700; color:#15803d; font-size:0.81rem; display:inline-flex; align-items:center; gap:4px;">
+                <span>✓</span>
+                <span>All Received</span>
+              </div>
+              <div style="font-size:0.71rem; color:#64748b; margin-top:2px;">
+                ${r.received_qty || r.ordered_qty}${unitStr}
+              </div>
+            `;
+          }
+        }
+
+        // Status badge: Advanced Payment (with amount), Complete Payment, or Partial Payment
         let statusBadgeHtml = '';
-        if (Number(r.pending_amount) <= 0) {
+
+        if (r.is_advance || (r.payment_terms && /advance/i.test(r.payment_terms))) {
+          let advDisplay = '';
+          if (r.advance_amount) {
+            const clean = String(r.advance_amount).trim();
+            if (/^₹|^Rs|^INR/i.test(clean)) {
+              advDisplay = clean;
+            } else if (!isNaN(parseFloat(clean))) {
+              advDisplay = `₹ ${parseFloat(clean).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+            } else {
+              advDisplay = `₹ ${clean}`;
+            }
+          }
+
           statusBadgeHtml = `
-            <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; display:inline-flex; align-items:center; gap:5px;">
+            <div style="display:inline-flex; flex-direction:column; align-items:center; gap:3px;">
+              <span style="font-size:0.74rem; font-weight:800; padding:4px 11px; border-radius:12px; background:#f5f3ff; color:#7c3aed; border:1px solid #ddd6fe; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 2px rgba(124,58,237,0.08); white-space:nowrap;">
+                <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#7c3aed;"></span>
+                Advanced Payment
+              </span>
+              ${advDisplay ? `<span style="font-size:0.79rem; font-weight:800; color:#6d28d9; letter-spacing:0.2px;">${escapeHtml(advDisplay)}</span>` : ''}
+            </div>
+          `;
+        } else if (Number(r.pending_amount) <= 0) {
+          statusBadgeHtml = `
+            <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
               <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#16a34a;"></span>
-              Settled
+              Complete Payment
+            </span>
+          `;
+        } else if (
+          (r.ordered_qty > 0 && r.pending_item_balance > 0) ||
+          (Number(r.pending_amount) < Number(r.opening_amount) && Number(r.pending_amount) > 0)
+        ) {
+          statusBadgeHtml = `
+            <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#fffbeb; color:#b45309; border:1px solid #fde68a; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 2px rgba(245,158,11,0.08); white-space:nowrap;">
+              <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#f59e0b;"></span>
+              Partial Payment
             </span>
           `;
         } else if (isOverdue) {
           statusBadgeHtml = `
-            <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 3px rgba(220,38,38,0.12);">
+            <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 3px rgba(220,38,38,0.12); white-space:nowrap;">
               <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#dc2626;"></span>
-              Pending
+              Pending Payment
             </span>
           `;
         } else {
           statusBadgeHtml = `
-            <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; display:inline-flex; align-items:center; gap:5px;">
+            <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
               <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#2563eb;"></span>
-              Pending
+              Pending Payment
             </span>
           `;
         }
@@ -802,6 +920,7 @@ async function loadPayableData() {
               ${r.is_igr_linked ? '<span style="margin-left:6px; font-size:0.68rem; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; border-radius:4px; padding:1px 5px; font-weight:700;" title="Linked with IGR Invoice">IGR Linked</span>' : ''}
             </td>
             <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.75rem;">${escapeHtml(r.category || 'Suppliers')}</span></td>
+            <td style="padding:11px 14px; text-align:center; white-space:nowrap;">${itemBalHtml}</td>
             <td style="padding:11px 14px; text-align:right; color:#64748b; white-space:nowrap;">${formatCurrency(r.opening_amount)}</td>
             <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8; white-space:nowrap;">${formatCurrency(r.pending_amount)}</td>
             <td style="padding:11px 14px; text-align:center;">${dueDaysHtml}</td>
@@ -812,7 +931,7 @@ async function loadPayableData() {
     }
   } catch (e) {
     console.error('Error loading payable data:', e);
-    if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:36px; color:#ef4444;">Error loading Accounts Payable</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:36px; color:#ef4444;">Error loading Accounts Payable</td></tr>`;
   }
 }
 
