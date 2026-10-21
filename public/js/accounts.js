@@ -716,12 +716,19 @@ async function loadPayableData() {
 
             if (matchedPO.advance_amount || (matchedPO.payment_terms && /advance/i.test(matchedPO.payment_terms))) {
               r.is_advance = true;
-              if (!r.advance_amount) {
-                r.advance_amount = matchedPO.advance_amount || '';
-                if (!r.advance_amount && matchedPO.payment_terms) {
-                  const m = matchedPO.payment_terms.match(/Paid:\s*([^)]+)/i) || matchedPO.payment_terms.match(/Advanced\s*[:\-\(]?\s*(?:Paid:\s*)?([0-9.,]+)/i);
-                  if (m && m[1]) r.advance_amount = m[1].trim();
-                }
+              let advStr = matchedPO.advance_amount || '';
+              if (!advStr && matchedPO.payment_terms) {
+                const m = matchedPO.payment_terms.match(/Paid:\s*([^)]+)/i) || matchedPO.payment_terms.match(/Advanced\s*[:\-\(]?\s*(?:Paid:\s*)?([0-9.,]+)/i);
+                if (m && m[1]) advStr = m[1].trim();
+              }
+              r.advance_amount = advStr;
+              const advNum = parseFloat(String(advStr).replace(/[^0-9.]/g, '')) || 0;
+              r.advance_paid = advNum;
+              const totalToPay = Number(r.opening_amount) || 0;
+              r.total_amount = totalToPay;
+              if (advNum > 0) {
+                r.balance_amount = Math.max(0, totalToPay - advNum);
+                r.pending_amount = r.balance_amount;
               }
             }
           }
@@ -855,27 +862,35 @@ async function loadPayableData() {
         let statusBadgeHtml = '';
 
         if (r.is_advance || (r.payment_terms && /advance/i.test(r.payment_terms))) {
-          let advDisplay = '';
-          if (r.advance_amount) {
-            const clean = String(r.advance_amount).trim();
-            if (/^₹|^Rs|^INR/i.test(clean)) {
-              advDisplay = clean;
-            } else if (!isNaN(parseFloat(clean))) {
-              advDisplay = `₹ ${parseFloat(clean).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-            } else {
-              advDisplay = `₹ ${clean}`;
-            }
-          }
+          const advPaidVal = r.advance_paid || (parseFloat(String(r.advance_amount || '').replace(/[^0-9.]/g, '')) || 0);
+          const advDisplay = advPaidVal > 0 ? formatCurrency(advPaidVal) : (r.advance_amount || '');
+          const isZero = Number(r.pending_amount) <= 0;
 
-          statusBadgeHtml = `
-            <div style="display:inline-flex; flex-direction:column; align-items:center; gap:3px;">
-              <span style="font-size:0.74rem; font-weight:800; padding:4px 11px; border-radius:12px; background:#f5f3ff; color:#7c3aed; border:1px solid #ddd6fe; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 2px rgba(124,58,237,0.08); white-space:nowrap;">
-                <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#7c3aed;"></span>
-                Advanced Payment
-              </span>
-              ${advDisplay ? `<span style="font-size:0.79rem; font-weight:800; color:#6d28d9; letter-spacing:0.2px;">${escapeHtml(advDisplay)}</span>` : ''}
-            </div>
-          `;
+          if (isZero && (Number(r.opening_amount) > 0 || advPaidVal > 0)) {
+            statusBadgeHtml = `
+              <div style="display:inline-flex; flex-direction:column; align-items:center; gap:3px;">
+                <span style="font-size:0.74rem; font-weight:800; padding:4px 11px; border-radius:12px; background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
+                  <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#16a34a;"></span>
+                  Complete Payment
+                </span>
+                <span style="font-size:0.71rem; font-weight:700; color:#15803d;">Paid in PO: ${advDisplay} (100%)</span>
+              </div>
+            `;
+          } else {
+            statusBadgeHtml = `
+              <div style="display:inline-flex; flex-direction:column; align-items:center; gap:3px;">
+                <span style="font-size:0.74rem; font-weight:800; padding:4px 11px; border-radius:12px; background:#f5f3ff; color:#7c3aed; border:1px solid #ddd6fe; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 2px rgba(124,58,237,0.08); white-space:nowrap;">
+                  <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#7c3aed;"></span>
+                  Advanced Payment
+                </span>
+                <div style="font-size:0.72rem; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:1px; line-height:1.3; margin-top:1px;">
+                  <span style="color:#475569; font-size:0.70rem;">Total: ${formatCurrency(r.opening_amount)}</span>
+                  <span style="color:#6d28d9; white-space:nowrap;">Paid in PO: ${advDisplay}</span>
+                  <span style="color:#b45309; font-weight:800; white-space:nowrap;">Bal to Pay: ${formatCurrency(r.pending_amount)}</span>
+                </div>
+              </div>
+            `;
+          }
         } else if (Number(r.pending_amount) <= 0) {
           statusBadgeHtml = `
             <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
@@ -909,6 +924,36 @@ async function loadPayableData() {
           `;
         }
 
+        // Amount cells reflecting total, advance paid in PO, and balance to pay
+        let openingAmtHtml = `<span style="font-weight:700; color:#0f172a;">${formatCurrency(r.opening_amount)}</span>`;
+        if (r.is_advance && r.advance_paid > 0) {
+          openingAmtHtml = `
+            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;">
+              <span style="font-weight:800; color:#0f172a; font-size:0.92rem;">${formatCurrency(r.opening_amount)}</span>
+              <span style="font-size:0.70rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.3px;">Total to be Paid</span>
+              <div style="font-size:0.71rem; color:#6d28d9; font-weight:800; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:5px; padding:2px 7px; margin-top:2px; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 2px rgba(109,40,217,0.06);" title="Amount paid before during PO">
+                <span>💳</span>
+                <span>Paid in PO: ${formatCurrency(r.advance_paid)}</span>
+              </div>
+            </div>
+          `;
+        }
+
+        let pendingPayableHtml = `<span style="font-weight:800; color:#1d4ed8;">${formatCurrency(r.pending_amount)}</span>`;
+        if (r.is_advance && r.advance_paid > 0) {
+          const isZero = Number(r.pending_amount) <= 0;
+          pendingPayableHtml = `
+            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;">
+              <span style="font-weight:800; color:${isZero ? '#16a34a' : '#1d4ed8'}; font-size:0.95rem;">
+                ${formatCurrency(r.pending_amount)}
+              </span>
+              <span style="font-size:0.71rem; color:${isZero ? '#16a34a' : '#2563eb'}; font-weight:700; margin-top:1px;">
+                ${isZero ? '✓ Fully Settled by Advance' : 'Balance to be Paid'}
+              </span>
+            </div>
+          `;
+        }
+
         return `
           <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
             <td style="padding:11px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
@@ -921,8 +966,8 @@ async function loadPayableData() {
             </td>
             <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.75rem;">${escapeHtml(r.category || 'Suppliers')}</span></td>
             <td style="padding:11px 14px; text-align:center; white-space:nowrap;">${itemBalHtml}</td>
-            <td style="padding:11px 14px; text-align:right; color:#64748b; white-space:nowrap;">${formatCurrency(r.opening_amount)}</td>
-            <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8; white-space:nowrap;">${formatCurrency(r.pending_amount)}</td>
+            <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${openingAmtHtml}</td>
+            <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${pendingPayableHtml}</td>
             <td style="padding:11px 14px; text-align:center;">${dueDaysHtml}</td>
             <td style="padding:11px 14px; text-align:center;">${statusBadgeHtml}</td>
           </tr>

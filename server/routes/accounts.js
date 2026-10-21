@@ -255,6 +255,27 @@ function getPayableData() {
     item.is_advance = isAdvance;
     item.advance_amount = advanceAmount;
 
+    // Numeric advance paid during PO
+    let advancePaidNum = 0;
+    if (advanceAmount) {
+      advancePaidNum = parseFloat(String(advanceAmount).replace(/[^0-9.]/g, '')) || 0;
+    }
+    item.advance_paid = advancePaidNum;
+
+    // Total amount to be paid (from IGR invoice value / opening amount)
+    const totalToPay = Number(item.opening_amount) || (matchedIgr ? Number(matchedIgr.invoice_value) : 0) || 0;
+    item.total_amount = totalToPay;
+    item.opening_amount = totalToPay;
+
+    // Calculate remaining balance to be paid after accounting for advance paid in PO
+    if (isAdvance && advancePaidNum > 0) {
+      const balanceToPay = Math.max(0, totalToPay - advancePaidNum);
+      item.balance_amount = balanceToPay;
+      item.pending_amount = balanceToPay;
+    } else {
+      item.balance_amount = Number(item.pending_amount) || totalToPay;
+    }
+
     let creditDays = 30;
     if (isAdvance) {
       creditDays = 0;
@@ -287,9 +308,14 @@ function getPayableData() {
 
     // Status logic: Advanced Payment, Complete Payment, Partial Payment, or Pending
     if (isAdvance) {
-      item.status = 'Advanced Payment';
       item.status_type = 'advance';
-      item.status_display = advanceAmount ? `Advanced Payment: ${advanceAmount}` : 'Advanced Payment';
+      if (item.pending_amount <= 0 && totalToPay > 0) {
+        item.status = 'Complete Payment';
+        item.status_display = `Complete Payment (Adv: ₹${advancePaidNum})`;
+      } else {
+        item.status = 'Advanced Payment';
+        item.status_display = `Advanced Payment: Paid ₹${advancePaidNum} | Bal ₹${item.pending_amount}`;
+      }
     } else if (Number(item.pending_amount) <= 0) {
       item.status = 'Complete Payment';
       item.status_type = 'complete';
@@ -484,7 +510,12 @@ router.get('/payable-data', auth, (req, res) => {
       list = list.filter(item => String(item.date || item.year || '').includes(year));
     }
 
-    const totalPayable = list.reduce((sum, item) => sum + (parseFloat(item.pending_amount) || parseFloat(item.opening_amount) || 0), 0);
+    const totalPayable = list.reduce((sum, item) => {
+      const p = (item.pending_amount !== undefined && item.pending_amount !== null && !isNaN(item.pending_amount))
+        ? parseFloat(item.pending_amount)
+        : (parseFloat(item.opening_amount) || 0);
+      return sum + p;
+    }, 0);
     const totalBills = list.length;
     const uniqueSuppliers = new Set(list.map(i => i.supplier_name).filter(Boolean)).size;
     const overdueCount = list.filter(i => i.is_overdue).length;
@@ -1278,8 +1309,9 @@ router.get('/download-report', auth, (req, res) => {
         'PO. No.': r.po_no || '—',
         'Supplier / Vendor Name': r.supplier_name || '',
         'Pending Item Bal.': r.ordered_qty ? (r.pending_item_balance > 0 ? `${r.pending_item_balance} ${r.item_unit || ''} Pending (Ord: ${r.ordered_qty}, Rec: ${r.received_qty})` : `All Received (${r.received_qty} ${r.item_unit || ''})`) : '—',
-        'Opening Amount': r.opening_amount || 0,
-        'Pending Amount (₹)': r.pending_amount || 0,
+        'Total to Pay (₹)': r.total_amount || r.opening_amount || 0,
+        'Paid Before in PO (Advance) (₹)': r.advance_paid || 0,
+        'Balance to Pay (₹)': (r.pending_amount !== undefined && r.pending_amount !== null) ? r.pending_amount : (r.opening_amount || 0),
         'Due Days': r.is_overdue ? `${r.overdue_days}d overdue` : `${r.due_days}d`,
         'Status': r.status_display || r.status || 'Pending'
       }));

@@ -3251,11 +3251,16 @@ async function handleIGRPOSelection(poNo) {
     if (matchedTerms) {
       const termsSelect = document.getElementById('igr-payment-terms');
       if (termsSelect) {
-        const daysOnly = getPaymentTermsDays(matchedTerms);
-        if (Array.from(termsSelect.options).some(o => o.value === daysOnly)) {
-          termsSelect.value = daysOnly;
-        } else if (Array.from(termsSelect.options).some(o => o.value === matchedTerms)) {
-          termsSelect.value = matchedTerms;
+        const isAdv = /advance/i.test(matchedTerms);
+        if (isAdv && Array.from(termsSelect.options).some(o => o.value === 'Advanced')) {
+          termsSelect.value = 'Advanced';
+        } else {
+          const daysOnly = getPaymentTermsDays(matchedTerms);
+          if (Array.from(termsSelect.options).some(o => o.value === daysOnly)) {
+            termsSelect.value = daysOnly;
+          } else if (Array.from(termsSelect.options).some(o => o.value === matchedTerms)) {
+            termsSelect.value = matchedTerms;
+          }
         }
       }
     }
