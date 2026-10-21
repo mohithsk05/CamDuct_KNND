@@ -1727,6 +1727,7 @@ router.post('/po', auth, (req, res) => {
       supplier,
       supplier_address,
       payment_terms,
+      advance_amount,
       warehouse,
       kind_attn,
       billing_address,
@@ -1788,6 +1789,7 @@ router.post('/po', auth, (req, res) => {
       supplier: supplier || '—',
       supplier_address: supplier_address || '',
       payment_terms: payment_terms || '90 to 105 days from the date of invoice submission',
+      advance_amount: advance_amount || '',
       warehouse: warehouse || 'Camduct Warehouse',
       kind_attn: kind_attn || '',
       billing_address: billing_address || defaultMalurAddr,
@@ -1856,6 +1858,7 @@ router.put('/po/:id', auth, (req, res) => {
       supplier,
       supplier_address,
       payment_terms,
+      advance_amount,
       warehouse,
       kind_attn,
       billing_address,
@@ -1894,6 +1897,7 @@ router.put('/po/:id', auth, (req, res) => {
     if (supplier !== undefined) entry.supplier = supplier;
     if (supplier_address !== undefined) entry.supplier_address = supplier_address;
     if (payment_terms !== undefined) entry.payment_terms = payment_terms;
+    if (advance_amount !== undefined) entry.advance_amount = advance_amount;
     if (warehouse !== undefined) entry.warehouse = warehouse;
     if (kind_attn !== undefined) entry.kind_attn = kind_attn;
     if (billing_address !== undefined) entry.billing_address = billing_address;

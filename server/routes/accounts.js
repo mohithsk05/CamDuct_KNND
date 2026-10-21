@@ -166,8 +166,12 @@ function getPayableData() {
     let creditDays = 30;
 
     if (item.payment_terms) {
-      const match = String(item.payment_terms).match(/\d+/);
-      if (match) creditDays = parseInt(match[0], 10);
+      if (/advance/i.test(item.payment_terms)) {
+        creditDays = 0;
+      } else {
+        const match = String(item.payment_terms).match(/\d+/);
+        if (match) creditDays = parseInt(match[0], 10);
+      }
     } else if (item.original_due_days && item.original_due_days > 0) {
       creditDays = item.original_due_days;
     } else if (typeof item.due_days === 'number' && item.due_days > 0 && !item.is_overdue) {

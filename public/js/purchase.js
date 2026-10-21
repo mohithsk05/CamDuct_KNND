@@ -2701,6 +2701,11 @@ function setupModalsAndCalculations() {
     el.addEventListener('change', recalculatePOModalFields);
   });
 
+  const poPaymentTermsSelect = document.getElementById('po-payment-terms-days');
+  if (poPaymentTermsSelect) {
+    poPaymentTermsSelect.addEventListener('change', handlePOPaymentTermsDaysChange);
+  }
+
   // Modal toggles for WO (Work Order)
   const modalAddWO = document.getElementById('modal-add-wo');
   const openAddWOBtn = document.getElementById('open-add-wo-btn');
@@ -3530,9 +3535,10 @@ async function loadPOEntries(silent = false) {
 
       filteredEntries = filteredEntries.filter(item => {
         const terms = (item.payment_terms || '').toLowerCase();
-        // Match either the full string e.g. "90 days", or if it has legacy e.g. "90 to 105 days", match "90"
         if (terms.includes(tLower)) return true;
-        if (daysNum && terms.includes(daysNum)) return true;
+        if (tLower.includes('advance')) return terms.includes('advance');
+        if (terms.includes('advance')) return false;
+        if (daysNum && (new RegExp(`\\b${daysNum}\\b`).test(terms) || terms.includes(daysNum))) return true;
         return false;
       });
     }
@@ -3869,12 +3875,34 @@ function openAddPOModal(initialItems, category) {
   modal && modal.classList.remove('hidden');
 }
 
+function handlePOPaymentTermsDaysChange() {
+  const daysSelect = document.getElementById('po-payment-terms-days');
+  const textInput = document.getElementById('po-payment-terms-text');
+  const advanceContainer = document.getElementById('po-advance-amount-container');
+  const advanceInput = document.getElementById('po-advance-amount');
+
+  if (!daysSelect) return;
+
+  if (daysSelect.value === 'Advanced') {
+    if (textInput) textInput.style.display = 'none';
+    if (advanceContainer) {
+      advanceContainer.style.display = 'flex';
+      if (advanceInput) advanceInput.focus();
+    }
+  } else {
+    if (textInput) textInput.style.display = '';
+    if (advanceContainer) advanceContainer.style.display = 'none';
+  }
+}
+window.handlePOPaymentTermsDaysChange = handlePOPaymentTermsDaysChange;
+
 function resetPOForm(initialItems) {
   editingPOId = null;
-  ['po-no', 'po-igr-no', 'po-taxable-preview', 'po-cgst', 'po-sgst', 'po-igst', 'po-trans-as-invoice', 'po-trans-unit-preview', 'po-total-preview', 'po-payment-terms-days', 'po-payment-terms-text', 'po-supplier-address', 'po-kind-attn', 'po-round-off', 'po-remarks', 'po-delivery-date'].forEach(id => {
+  ['po-no', 'po-igr-no', 'po-taxable-preview', 'po-cgst', 'po-sgst', 'po-igst', 'po-trans-as-invoice', 'po-trans-unit-preview', 'po-total-preview', 'po-payment-terms-days', 'po-payment-terms-text', 'po-advance-amount', 'po-supplier-address', 'po-kind-attn', 'po-round-off', 'po-remarks', 'po-delivery-date'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
+  handlePOPaymentTermsDaysChange();
   const suppEl = document.getElementById('po-supplier-select');
   if (suppEl) suppEl.value = '';
 
@@ -4078,13 +4106,27 @@ async function submitPOEntry() {
 
   const paymentTermsDays = document.getElementById('po-payment-terms-days').value;
   const paymentTermsText = document.getElementById('po-payment-terms-text').value.trim();
+  const advanceAmountInput = document.getElementById('po-advance-amount');
+  const advanceAmount = advanceAmountInput ? advanceAmountInput.value.trim() : '';
 
   if (!paymentTermsDays) {
-    showToast('Please select Payment Terms days', 'error');
+    showToast('Please select Payment Terms', 'error');
     return;
   }
 
-  const payment_terms = paymentTermsText ? `${paymentTermsDays} ${paymentTermsText}` : paymentTermsDays;
+  let payment_terms = '';
+  if (paymentTermsDays === 'Advanced') {
+    if (!advanceAmount) {
+      showToast('Please enter the amount paid', 'error');
+      advanceAmountInput && advanceAmountInput.focus();
+      return;
+    }
+    const cleanAmt = advanceAmount.replace(/^₹\s*/, '').trim();
+    const formattedAmt = /^Rs\.?|^INR|^₹/i.test(cleanAmt) ? cleanAmt : (/^\d/.test(cleanAmt) ? `₹${cleanAmt}` : cleanAmt);
+    payment_terms = `Advanced (Paid: ${formattedAmt})`;
+  } else {
+    payment_terms = paymentTermsText ? `${paymentTermsDays} ${paymentTermsText}` : paymentTermsDays;
+  }
   const primaryItem = items[0];
 
   const payload = {
@@ -4094,6 +4136,7 @@ async function submitPOEntry() {
     supplier: supplier || '—',
     supplier_address: document.getElementById('po-supplier-address').value.trim(),
     payment_terms,
+    advance_amount: paymentTermsDays === 'Advanced' ? advanceAmount : '',
     warehouse: document.getElementById('po-warehouse').value.trim(),
     kind_attn: document.getElementById('po-kind-attn').value.trim(),
     billing_address: document.getElementById('po-billing-address').value.trim(),
@@ -4216,28 +4259,41 @@ function openEditPOModal(id) {
   document.getElementById('po-remarks').value = item.remarks || '';
 
   const terms = item.payment_terms || '';
-  const match = terms.match(/^(\d+(?:-\d+)?\s*days)\b(.*)/i);
-  if (match) {
-    document.getElementById('po-payment-terms-days').value = match[1].trim();
-    document.getElementById('po-payment-terms-text').value = match[2].trim();
+  if (/^advanced/i.test(terms.trim())) {
+    document.getElementById('po-payment-terms-days').value = 'Advanced';
+    let advAmt = item.advance_amount || '';
+    if (!advAmt) {
+      const m = terms.match(/Paid:\s*([^)]+)/i) || terms.match(/Advanced\s*[:\-\(]?\s*([^)]*)\)?/i);
+      if (m && m[1]) advAmt = m[1].trim();
+    }
+    const advInput = document.getElementById('po-advance-amount');
+    if (advInput) advInput.value = advAmt;
+    handlePOPaymentTermsDaysChange();
   } else {
-    const daysSelect = document.getElementById('po-payment-terms-days');
-    let matchedOption = '';
-    if (daysSelect) {
-      for (const opt of daysSelect.options) {
-        if (opt.value && terms.toLowerCase().startsWith(opt.value.toLowerCase())) {
-          matchedOption = opt.value;
-          break;
+    const match = terms.match(/^(\d+(?:-\d+)?\s*days)\b(.*)/i);
+    if (match) {
+      document.getElementById('po-payment-terms-days').value = match[1].trim();
+      document.getElementById('po-payment-terms-text').value = match[2].trim();
+    } else {
+      const daysSelect = document.getElementById('po-payment-terms-days');
+      let matchedOption = '';
+      if (daysSelect) {
+        for (const opt of daysSelect.options) {
+          if (opt.value && terms.toLowerCase().startsWith(opt.value.toLowerCase())) {
+            matchedOption = opt.value;
+            break;
+          }
         }
       }
+      if (matchedOption) {
+        document.getElementById('po-payment-terms-days').value = matchedOption;
+        document.getElementById('po-payment-terms-text').value = terms.slice(matchedOption.length).trim();
+      } else {
+        document.getElementById('po-payment-terms-days').value = '';
+        document.getElementById('po-payment-terms-text').value = terms;
+      }
     }
-    if (matchedOption) {
-      document.getElementById('po-payment-terms-days').value = matchedOption;
-      document.getElementById('po-payment-terms-text').value = terms.slice(matchedOption.length).trim();
-    } else {
-      document.getElementById('po-payment-terms-days').value = '';
-      document.getElementById('po-payment-terms-text').value = terms;
-    }
+    handlePOPaymentTermsDaysChange();
   }
 
   // Load items
@@ -6218,7 +6274,9 @@ async function exportInventoryToExcel() {
       entries = entries.filter(item => {
         const terms = (item.payment_terms || '').toLowerCase();
         if (terms.includes(tLower)) return true;
-        if (daysNum && terms.includes(daysNum)) return true;
+        if (tLower.includes('advance')) return terms.includes('advance');
+        if (terms.includes('advance')) return false;
+        if (daysNum && (new RegExp(`\\b${daysNum}\\b`).test(terms) || terms.includes(daysNum))) return true;
         return false;
       });
     }
