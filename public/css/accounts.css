@@ -364,3 +364,11 @@ table td[style*="text-align: right"] {
   white-space: nowrap !important;
 }
 
+/* ─── Pagination Pill Widget ─────────────────────────────────────────────── */
+.pagination-pill-widget .btn-page-prev:not(:disabled):hover,
+.pagination-pill-widget .btn-page-next:not(:disabled):hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+

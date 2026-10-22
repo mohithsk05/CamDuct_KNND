@@ -700,4 +700,43 @@
   padding-left: 12px !important;
 }
 
+/* Work Order Description 2-line clamp */
+.wo-desc-wrapper {
+  min-width: 220px;
+  max-width: 320px;
+}
+.wo-desc-text.wo-desc-clamped {
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  line-height: 1.4 !important;
+  font-size: 0.83rem !important;
+  word-break: break-word !important;
+}
+.wo-desc-text.wo-desc-expanded {
+  display: block !important;
+  overflow: visible !important;
+  line-height: 1.4 !important;
+  font-size: 0.83rem !important;
+  word-break: break-word !important;
+}
+.btn-wo-desc-toggle {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #2563eb;
+  font-weight: 700;
+  font-size: 0.78rem;
+  cursor: pointer;
+  text-decoration: underline;
+  margin-top: 3px;
+  display: inline-block;
+  line-height: 1.2;
+}
+.btn-wo-desc-toggle:hover {
+  color: #1d4ed8;
+}
+
 

@@ -4380,20 +4380,38 @@ window.deletePOEntry = deletePOEntry;
 
 // ─── WO (WORK ORDER) DATA MODULE ─────────────────────────────────────────────
 
+function toggleWODesc(btn) {
+  const wrapper = btn.closest('.wo-desc-wrapper');
+  if (!wrapper) return;
+  const textEl = wrapper.querySelector('.wo-desc-text');
+  if (!textEl) return;
+
+  if (textEl.classList.contains('wo-desc-clamped')) {
+    textEl.classList.remove('wo-desc-clamped');
+    textEl.classList.add('wo-desc-expanded');
+    btn.textContent = 'Read less';
+  } else {
+    textEl.classList.remove('wo-desc-expanded');
+    textEl.classList.add('wo-desc-clamped');
+    btn.textContent = 'Read more';
+  }
+}
+window.toggleWODesc = toggleWODesc;
+
 function renderWODescriptionHtml(rawDesc) {
   const fullDesc = (rawDesc || '').trim();
   if (!fullDesc || fullDesc === '—' || fullDesc === '-') {
     return '—';
   }
-  const MAX_PREVIEW_LEN = 70;
-  if (fullDesc.length <= MAX_PREVIEW_LEN) {
-    return escapeHtml(fullDesc);
+  if (fullDesc.length <= 35 && !fullDesc.includes('\n')) {
+    return `<div class="wo-desc-wrapper"><div style="line-height:1.4; font-size:0.83rem; word-break:break-word;">${escapeHtml(fullDesc)}</div></div>`;
   }
-  const shortText = fullDesc.substring(0, MAX_PREVIEW_LEN).trim();
   return `
-    <div class="wo-desc-container" style="max-width:280px; line-height:1.4; font-size:0.83rem;">
-      <span class="wo-desc-short" style="display:inline;">${escapeHtml(shortText)}... <button type="button" class="btn-read-more" onclick="this.closest('.wo-desc-container').querySelector('.wo-desc-short').style.display='none'; this.closest('.wo-desc-container').querySelector('.wo-desc-full').style.display='inline';" style="background:none; border:none; padding:0; color:#2563eb; font-weight:700; font-size:0.8rem; cursor:pointer; text-decoration:underline; margin-left:3px;">Read more</button></span>
-      <span class="wo-desc-full" style="display:none;">${escapeHtml(fullDesc)} <button type="button" class="btn-read-less" onclick="this.closest('.wo-desc-container').querySelector('.wo-desc-full').style.display='none'; this.closest('.wo-desc-container').querySelector('.wo-desc-short').style.display='inline';" style="background:none; border:none; padding:0; color:#2563eb; font-weight:700; font-size:0.8rem; cursor:pointer; text-decoration:underline; margin-left:5px;">Read less</button></span>
+    <div class="wo-desc-wrapper">
+      <div class="wo-desc-text wo-desc-clamped">
+        ${escapeHtml(fullDesc)}
+      </div>
+      <button type="button" class="btn-wo-desc-toggle" onclick="toggleWODesc(this)">Read more</button>
     </div>
   `;
 }
@@ -4506,7 +4524,7 @@ async function loadWOEntries(silent = false) {
         <td><strong>${escapeHtml(item.vendor_name || item.supplier || '—')}</strong></td>
         <td>${escapeHtml(item.kind_attn || '—')}</td>
         <td>${escapeHtml(item.project_name || '—')}</td>
-        <td style="max-width:280px; white-space:normal; line-height:1.35; font-size:0.83rem;">${renderWODescriptionHtml(item.item_description || item.description)}</td>
+        <td style="min-width:220px; max-width:320px; vertical-align:top; white-space:normal;">${renderWODescriptionHtml(item.item_description || item.description)}</td>
         <td style="text-align:center;">${escapeHtml(item.hsn_code || '-')}</td>
         <td style="font-weight:600; text-align:center; white-space:nowrap;">${escapeHtml(item.unit || 'Sqmt')}</td>
         <td style="text-align:right; white-space:nowrap;">${(item.qty || 0).toLocaleString('en-IN')}</td>

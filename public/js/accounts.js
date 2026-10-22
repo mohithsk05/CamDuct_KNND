@@ -34,6 +34,74 @@ function formatCurrency(val, decimals = 2) {
   return `₹&nbsp;${formatINR(val, decimals)}`;
 }
 
+// ═════════════════════════════════════════════════════════════════════════════
+// Accounts Department Pagination Config & Widget
+// ═════════════════════════════════════════════════════════════════════════════
+const ACCOUNTS_PAGE_SIZE = 50;
+
+let apCurrentPage = 1;
+let arCurrentPage = 1;
+let billingCurrentPage = 1;
+let paidCurrentPage = 1;
+let receivedCurrentPage = 1;
+let balanceCurrentPage = 1;
+
+/**
+ * Renders the standard pill pagination widget (matching Purchase, Consumption & Planning)
+ * displays "start–end of totalItems < >" and updates given container IDs.
+ */
+function renderGenericPagination({
+  containerIds = [],
+  currentPage = 1,
+  totalItems = 0,
+  pageSize = ACCOUNTS_PAGE_SIZE,
+  onPageChange = (newPage) => {}
+}) {
+  const totalPages = Math.ceil(totalItems / pageSize) || 1;
+  let validPage = currentPage;
+  if (validPage > totalPages) validPage = totalPages;
+  if (validPage < 1) validPage = 1;
+
+  const start = totalItems === 0 ? 0 : (validPage - 1) * pageSize + 1;
+  const end = Math.min(validPage * pageSize, totalItems);
+  const prevDisabled = (validPage <= 1);
+  const nextDisabled = (validPage >= totalPages || totalItems === 0);
+
+  const html = `
+    <div class="pagination-pill-widget" style="display:inline-flex; align-items:center; gap:10px; font-size:0.83rem; color:#475569; font-weight:600; background:#f8fafc; padding:3px 8px 3px 12px; border-radius:8px; border:1px solid #cbd5e1; user-select:none; white-space:nowrap; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
+      <span style="font-variant-numeric:tabular-nums; color:#334155; letter-spacing:0.01em;">${start}–${end} of ${totalItems}</span>
+      <div style="display:inline-flex; align-items:center; gap:4px;">
+        <button type="button" class="btn-page-prev" ${prevDisabled ? 'disabled' : ''} style="width:26px; height:26px; display:inline-flex; align-items:center; justify-content:center; border:1px solid ${prevDisabled ? '#e2e8f0' : '#cbd5e1'}; background:${prevDisabled ? '#f1f5f9' : '#ffffff'}; color:${prevDisabled ? '#94a3b8' : '#1e293b'}; border-radius:5px; cursor:${prevDisabled ? 'not-allowed' : 'pointer'}; font-weight:bold; font-size:0.95rem; transition:all 0.15s ease;" title="Previous 50 items">‹</button>
+        <button type="button" class="btn-page-next" ${nextDisabled ? 'disabled' : ''} style="width:26px; height:26px; display:inline-flex; align-items:center; justify-content:center; border:1px solid ${nextDisabled ? '#e2e8f0' : '#cbd5e1'}; background:${nextDisabled ? '#f1f5f9' : '#ffffff'}; color:${nextDisabled ? '#94a3b8' : '#1e293b'}; border-radius:5px; cursor:${nextDisabled ? 'not-allowed' : 'pointer'}; font-weight:bold; font-size:0.95rem; transition:all 0.15s ease;" title="Next 50 items">›</button>
+      </div>
+    </div>
+  `;
+
+  containerIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = html;
+
+    const prevBtn = el.querySelector('.btn-page-prev');
+    if (prevBtn && !prevDisabled) {
+      prevBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        onPageChange(validPage - 1);
+      });
+    }
+
+    const nextBtn = el.querySelector('.btn-page-next');
+    if (nextBtn && !nextDisabled) {
+      nextBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        onPageChange(validPage + 1);
+      });
+    }
+  });
+
+  return validPage;
+}
+
 // Filters state
 const tabMonthFilters = {
   ledger_ap: CURRENT_REALTIME_MONTH,
@@ -217,6 +285,12 @@ function setupUI() {
     monthFilterSelect.addEventListener('change', (e) => {
       const selectedMonth = e.target.value;
       tabMonthFilters[getActiveFilterKey()] = selectedMonth;
+      apCurrentPage = 1;
+      arCurrentPage = 1;
+      billingCurrentPage = 1;
+      paidCurrentPage = 1;
+      receivedCurrentPage = 1;
+      balanceCurrentPage = 1;
       showToast(`Filtered by ${selectedMonth === 'all' ? 'All Months' : selectedMonth}`, 'info');
       refreshActiveSubtabData();
 
@@ -234,6 +308,12 @@ function setupUI() {
     yearFilterSelect.addEventListener('change', (e) => {
       const selectedYear = e.target.value;
       tabYearFilters[getActiveFilterKey()] = selectedYear;
+      apCurrentPage = 1;
+      arCurrentPage = 1;
+      billingCurrentPage = 1;
+      paidCurrentPage = 1;
+      receivedCurrentPage = 1;
+      balanceCurrentPage = 1;
       showToast(`Filtered by year ${selectedYear === 'all' ? 'All Years' : selectedYear}`, 'info');
       refreshActiveSubtabData();
 
@@ -289,6 +369,12 @@ function switchSubTab(subtab, options = {}) {
   const pushHistory = options.pushHistory === true;
   const changed = activeSubTab !== subtab;
   activeSubTab = subtab;
+  apCurrentPage = 1;
+  arCurrentPage = 1;
+  billingCurrentPage = 1;
+  paidCurrentPage = 1;
+  receivedCurrentPage = 1;
+  balanceCurrentPage = 1;
   document.querySelectorAll('.accounts-subtab-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.subtab === subtab);
   });
@@ -454,6 +540,12 @@ function setupAllSubtabHandlers() {
           if (res.ok && data.success) {
             showToast(`✅ ${data.message}`, 'success');
 
+            if (cfg.subtab === 'ap') apCurrentPage = 1;
+            if (cfg.subtab === 'ar') arCurrentPage = 1;
+            if (cfg.subtab === 'billing') billingCurrentPage = 1;
+            if (cfg.subtab === 'paid') paidCurrentPage = 1;
+            if (cfg.subtab === 'received') receivedCurrentPage = 1;
+
             if (data.month) {
               const monthFilterSelect = document.getElementById('month-filter-select');
               if (monthFilterSelect) monthFilterSelect.value = data.month;
@@ -508,6 +600,7 @@ function setupAllSubtabHandlers() {
   if (togglePaid) {
     togglePaid.addEventListener('click', () => {
       balanceActiveType = 'paid';
+      balanceCurrentPage = 1;
       togglePaid.style.background = '#2563eb';
       togglePaid.style.color = '#ffffff';
       togglePaid.style.boxShadow = '0 1px 3px rgba(37,99,235,0.25)';
@@ -523,6 +616,7 @@ function setupAllSubtabHandlers() {
   if (toggleReceived) {
     toggleReceived.addEventListener('click', () => {
       balanceActiveType = 'received';
+      balanceCurrentPage = 1;
       toggleReceived.style.background = '#2563eb';
       toggleReceived.style.color = '#ffffff';
       toggleReceived.style.boxShadow = '0 1px 3px rgba(37,99,235,0.25)';
@@ -826,6 +920,7 @@ function setAPSubtab(subtab, e) {
     e.preventDefault();
   }
   currentAPSubtab = ['advanced', 'pending', 'overdue'].includes(subtab) ? subtab : 'advanced';
+  apCurrentPage = 1;
   renderAPTable();
 }
 window.setAPSubtab = setAPSubtab;
@@ -921,6 +1016,17 @@ function renderAPTable() {
   if (statSuppliers) statSuppliers.textContent = String(uniqueSuppliers);
   if (statOverdue) statOverdue.textContent = String(overdueCount);
 
+  apCurrentPage = renderGenericPagination({
+    containerIds: ['ap-pagination-top', 'ap-pagination-bottom'],
+    currentPage: apCurrentPage,
+    totalItems: activeList.length,
+    pageSize: ACCOUNTS_PAGE_SIZE,
+    onPageChange: (newPage) => {
+      apCurrentPage = newPage;
+      renderAPTable();
+    }
+  });
+
   if (activeList.length === 0) {
     let emptySubtabTitle = 'No Payments';
     let emptySubtabDesc = '';
@@ -955,8 +1061,11 @@ function renderAPTable() {
     return;
   }
 
+  const startIdx = (apCurrentPage - 1) * ACCOUNTS_PAGE_SIZE;
+  const pagedList = activeList.slice(startIdx, startIdx + ACCOUNTS_PAGE_SIZE);
+
   if (tbody) {
-    tbody.innerHTML = activeList.map((r, idx) => {
+    tbody.innerHTML = pagedList.map((r, idx) => {
       // Linked PO Number cell
       const poNo = (r.po_no || '').trim();
       let poCellHtml = '<span style="color:#94a3b8; font-weight:600;">—</span>';
@@ -1169,7 +1278,7 @@ function renderAPTable() {
 
       return `
         <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-          <td style="padding:11px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
+          <td style="padding:11px 14px; font-weight:700; color:#475569;">${startIdx + idx + 1}</td>
           <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
           <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.ref_no || '—')}</td>
           <td style="padding:11px 14px; white-space:nowrap;">${poCellHtml}</td>
@@ -1407,6 +1516,17 @@ function renderARTable() {
   if (statBills) statBills.textContent = String(totalBills);
   if (statClients) statClients.textContent = String(totalClients);
 
+  arCurrentPage = renderGenericPagination({
+    containerIds: ['ar-pagination-top', 'ar-pagination-bottom'],
+    currentPage: arCurrentPage,
+    totalItems: list.length,
+    pageSize: ACCOUNTS_PAGE_SIZE,
+    onPageChange: (newPage) => {
+      arCurrentPage = newPage;
+      renderARTable();
+    }
+  });
+
   if (list.length === 0) {
     const periodText = (fromDate && toDate) ? `${fromDate} to ${toDate}` : (fromDate ? `From ${fromDate}` : `Up to ${toDate}`);
     const timeLabel = (fromDate || toDate) ? periodText : `${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}`;
@@ -1423,10 +1543,13 @@ function renderARTable() {
     return;
   }
 
+  const startIdx = (arCurrentPage - 1) * ACCOUNTS_PAGE_SIZE;
+  const pagedList = list.slice(startIdx, startIdx + ACCOUNTS_PAGE_SIZE);
+
   if (tbody) {
-    tbody.innerHTML = list.map((r, idx) => `
+    tbody.innerHTML = pagedList.map((r, idx) => `
       <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-        <td style="padding:11px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
+        <td style="padding:11px 14px; font-weight:700; color:#475569;">${startIdx + idx + 1}</td>
         <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
         <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.ref_no || '—')}</td>
         <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.customer_name || '—')}</td>
@@ -1520,6 +1643,17 @@ function renderBillingTable() {
   if (statQty) statQty.textContent = totalQty.toLocaleString('en-IN', { maximumFractionDigits: 2 });
   if (statInvoices) statInvoices.textContent = String(totalInvoices);
 
+  billingCurrentPage = renderGenericPagination({
+    containerIds: ['billing-pagination-top', 'billing-pagination-bottom'],
+    currentPage: billingCurrentPage,
+    totalItems: list.length,
+    pageSize: ACCOUNTS_PAGE_SIZE,
+    onPageChange: (newPage) => {
+      billingCurrentPage = newPage;
+      renderBillingTable();
+    }
+  });
+
   if (list.length === 0) {
     const periodText = (fromDate && toDate) ? `${fromDate} to ${toDate}` : (fromDate ? `From ${fromDate}` : `Up to ${toDate}`);
     const timeLabel = (fromDate || toDate) ? periodText : `${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}`;
@@ -1536,10 +1670,13 @@ function renderBillingTable() {
     return;
   }
 
+  const startIdx = (billingCurrentPage - 1) * ACCOUNTS_PAGE_SIZE;
+  const pagedList = list.slice(startIdx, startIdx + ACCOUNTS_PAGE_SIZE);
+
   if (tbody) {
-    tbody.innerHTML = list.map((r, idx) => `
+    tbody.innerHTML = pagedList.map((r, idx) => `
       <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-        <td style="padding:10px 12px; font-weight:700; color:#475569;">${idx + 1}</td>
+        <td style="padding:10px 12px; font-weight:700; color:#475569;">${startIdx + idx + 1}</td>
         <td style="padding:10px 12px; color:#334155;">${escapeHtml(r.month || '')}</td>
         <td style="padding:10px 12px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '')}</td>
         <td style="padding:10px 12px; font-weight:600; color:#2563eb;">${escapeHtml(r.otf || '')}</td>
@@ -1630,6 +1767,17 @@ function renderPaidTable() {
   if (statCount) statCount.textContent = String(list.length);
   if (statSuppliers) statSuppliers.textContent = String(totalSuppliers);
 
+  paidCurrentPage = renderGenericPagination({
+    containerIds: ['paid-pagination-top', 'paid-pagination-bottom'],
+    currentPage: paidCurrentPage,
+    totalItems: list.length,
+    pageSize: ACCOUNTS_PAGE_SIZE,
+    onPageChange: (newPage) => {
+      paidCurrentPage = newPage;
+      renderPaidTable();
+    }
+  });
+
   if (list.length === 0) {
     const periodText = (fromDate && toDate) ? `${fromDate} to ${toDate}` : (fromDate ? `From ${fromDate}` : `Up to ${toDate}`);
     const timeLabel = (fromDate || toDate) ? periodText : `${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}`;
@@ -1646,10 +1794,13 @@ function renderPaidTable() {
     return;
   }
 
+  const startIdx = (paidCurrentPage - 1) * ACCOUNTS_PAGE_SIZE;
+  const pagedList = list.slice(startIdx, startIdx + ACCOUNTS_PAGE_SIZE);
+
   if (tbody) {
-    tbody.innerHTML = list.map((r, idx) => `
+    tbody.innerHTML = pagedList.map((r, idx) => `
       <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-        <td style="padding:11px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
+        <td style="padding:11px 14px; font-weight:700; color:#475569;">${startIdx + idx + 1}</td>
         <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
         <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.voucher_no || '—')}</td>
         <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.supplier_name || '—')}</td>
@@ -1735,6 +1886,17 @@ function renderReceivedTable() {
   if (statCount) statCount.textContent = String(list.length);
   if (statClients) statClients.textContent = String(totalClients);
 
+  receivedCurrentPage = renderGenericPagination({
+    containerIds: ['received-pagination-top', 'received-pagination-bottom'],
+    currentPage: receivedCurrentPage,
+    totalItems: list.length,
+    pageSize: ACCOUNTS_PAGE_SIZE,
+    onPageChange: (newPage) => {
+      receivedCurrentPage = newPage;
+      renderReceivedTable();
+    }
+  });
+
   if (list.length === 0) {
     const periodText = (fromDate && toDate) ? `${fromDate} to ${toDate}` : (fromDate ? `From ${fromDate}` : `Up to ${toDate}`);
     const timeLabel = (fromDate || toDate) ? periodText : `${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}`;
@@ -1751,10 +1913,13 @@ function renderReceivedTable() {
     return;
   }
 
+  const startIdx = (receivedCurrentPage - 1) * ACCOUNTS_PAGE_SIZE;
+  const pagedList = list.slice(startIdx, startIdx + ACCOUNTS_PAGE_SIZE);
+
   if (tbody) {
-    tbody.innerHTML = list.map((r, idx) => `
+    tbody.innerHTML = pagedList.map((r, idx) => `
       <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-        <td style="padding:11px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
+        <td style="padding:11px 14px; font-weight:700; color:#475569;">${startIdx + idx + 1}</td>
         <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
         <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.voucher_no || '—')}</td>
         <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.customer_name || '—')}</td>
@@ -1869,6 +2034,17 @@ function renderBalanceTable() {
   if (statRemaining) statRemaining.innerHTML = formatCurrency(totalBalance);
   if (statCount) statCount.textContent = String(list.length);
 
+  balanceCurrentPage = renderGenericPagination({
+    containerIds: ['balance-pagination-top', 'balance-pagination-bottom'],
+    currentPage: balanceCurrentPage,
+    totalItems: list.length,
+    pageSize: ACCOUNTS_PAGE_SIZE,
+    onPageChange: (newPage) => {
+      balanceCurrentPage = newPage;
+      renderBalanceTable();
+    }
+  });
+
   if (list.length === 0) {
     const fromEl = document.getElementById('balance-export-from-date');
     const toEl = document.getElementById('balance-export-to-date');
@@ -1889,8 +2065,11 @@ function renderBalanceTable() {
     return;
   }
 
+  const startIdx = (balanceCurrentPage - 1) * ACCOUNTS_PAGE_SIZE;
+  const pagedList = list.slice(startIdx, startIdx + ACCOUNTS_PAGE_SIZE);
+
   if (tbody) {
-    tbody.innerHTML = list.map((r, idx) => {
+    tbody.innerHTML = pagedList.map((r, idx) => {
       const isSettled = r.balance <= 0;
       const isPartial = !isSettled && r.total_settled > 0;
       const statusColor = isSettled ? '#15803d' : (isPartial ? '#d97706' : '#dc2626');
@@ -1899,7 +2078,7 @@ function renderBalanceTable() {
 
       return `
         <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-          <td style="padding:12px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
+          <td style="padding:12px 14px; font-weight:700; color:#475569;">${startIdx + idx + 1}</td>
           <td style="padding:12px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.party_name)}</td>
           <td style="padding:12px 14px; text-align:right; font-weight:600; color:#334155; white-space:nowrap;">${formatCurrency(r.total_invoiced)}</td>
           <td style="padding:12px 14px; text-align:right; font-weight:600; color:#16a34a; white-space:nowrap;">${formatCurrency(r.total_settled)}</td>
@@ -1917,12 +2096,12 @@ function renderBalanceTable() {
 
 function setupExportFilters() {
   const filterConfigs = [
-    { prefix: 'ap', reload: () => loadPayableData(), render: () => renderAPTable() },
-    { prefix: 'ar', reload: () => loadReceivableData(), render: () => renderARTable() },
-    { prefix: 'billing', reload: () => loadBillingData(), render: () => renderBillingTable() },
-    { prefix: 'paid', reload: () => loadPaidData(), render: () => renderPaidTable() },
-    { prefix: 'received', reload: () => loadReceivedData(), render: () => renderReceivedTable() },
-    { prefix: 'balance', reload: () => loadBalanceData(), render: () => renderBalanceTable() }
+    { prefix: 'ap', reload: () => { apCurrentPage = 1; loadPayableData(); }, render: () => { apCurrentPage = 1; renderAPTable(); } },
+    { prefix: 'ar', reload: () => { arCurrentPage = 1; loadReceivableData(); }, render: () => { arCurrentPage = 1; renderARTable(); } },
+    { prefix: 'billing', reload: () => { billingCurrentPage = 1; loadBillingData(); }, render: () => { billingCurrentPage = 1; renderBillingTable(); } },
+    { prefix: 'paid', reload: () => { paidCurrentPage = 1; loadPaidData(); }, render: () => { paidCurrentPage = 1; renderPaidTable(); } },
+    { prefix: 'received', reload: () => { receivedCurrentPage = 1; loadReceivedData(); }, render: () => { receivedCurrentPage = 1; renderReceivedTable(); } },
+    { prefix: 'balance', reload: () => { balanceCurrentPage = 1; loadBalanceData(); }, render: () => { balanceCurrentPage = 1; renderBalanceTable(); } }
   ];
 
   filterConfigs.forEach(cfg => {
