@@ -317,6 +317,55 @@ select option, datalist option {
   background: #f8fafc !important;
 }
 
+/* Actions & Lock Collapsible Column Toggle */
+.consumption-table.actions-col-closed th:last-child,
+.consumption-table.actions-col-closed td:last-child,
+.consumption-table.actions-col-closed .cell-actions-sticky {
+  width: 44px !important;
+  min-width: 44px !important;
+  max-width: 44px !important;
+  padding: 6px 2px !important;
+  text-align: center;
+}
+.consumption-table.actions-col-closed th.cell-actions-sticky .actions-col-full {
+  display: none !important;
+}
+.consumption-table.actions-col-closed th.cell-actions-sticky .actions-col-collapsed {
+  display: flex !important;
+}
+.consumption-table.actions-col-closed td.cell-actions-sticky .actions-cell-full {
+  display: none !important;
+}
+.consumption-table.actions-col-closed td.cell-actions-sticky .actions-cell-collapsed {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+.consumption-table:not(.actions-col-closed) .cell-actions-sticky {
+  min-width: 150px;
+}
+.consumption-table:not(.actions-col-closed) th.cell-actions-sticky .actions-col-full {
+  display: flex !important;
+}
+.consumption-table:not(.actions-col-closed) th.cell-actions-sticky .actions-col-collapsed {
+  display: none !important;
+}
+.consumption-table:not(.actions-col-closed) td.cell-actions-sticky .actions-cell-full {
+  display: block !important;
+}
+.consumption-table:not(.actions-col-closed) td.cell-actions-sticky .actions-cell-collapsed {
+  display: none !important;
+}
+
+.btn-toggle-actions-col {
+  transition: all 0.15s ease;
+}
+.btn-toggle-actions-col:hover {
+  background: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+
 /* Cell type highlights */
 .consumption-table .cell-material {
   font-weight: 600;
@@ -689,15 +738,14 @@ select option, datalist option {
   text-align: center;
 }
 
-/* ─── Production Sheet Auto-Calculated (Orange) & Badge Styling ───────────── */
+/* ─── Production Sheet Auto-Calculated & Badge Styling ───────────── */
 .cell-calc-orange {
-  font-weight: 600;
-  color: #b45309;
-  background-color: rgba(254, 243, 199, 0.45);
+  font-weight: 500;
+  color: inherit;
 }
 
 .consumption-table tbody tr:hover .cell-calc-orange {
-  background-color: rgba(254, 243, 199, 0.75) !important;
+  /* Yellow background removed — standard background matches table */
 }
 
 .form-input-calc-orange {

@@ -945,7 +945,7 @@ function renderAPTable() {
 
     if (tbody) tbody.innerHTML = `
       <tr>
-        <td colspan="11" style="text-align:center; padding:48px 24px; color:#64748b;">
+        <td colspan="13" style="text-align:center; padding:48px 24px; color:#64748b;">
           <div style="font-size:2.4rem; margin-bottom:8px;">${emptyIcon}</div>
           <div style="font-weight:700; color:#0f172a; font-size:1rem;">${emptySubtabTitle} for ${timeLabel}</div>
           <p style="margin:4px 0 0; font-size:0.85rem;">${emptySubtabDesc}</p>
@@ -1030,28 +1030,30 @@ function renderAPTable() {
         `;
       }
 
-      // Item balance pending calculation & display
-      let itemBalHtml = '<span style="color:#94a3b8; font-weight:600;">—</span>';
+      // Item quantities: Ordered, Received, Pending
+      let orderedHtml = '<span style="color:#94a3b8; font-weight:600;">—</span>';
+      let receivedHtml = '<span style="color:#94a3b8; font-weight:600;">—</span>';
+      let pendingHtml = '<span style="color:#94a3b8; font-weight:600;">—</span>';
+
       if (r.ordered_qty && r.ordered_qty > 0) {
-        const unitStr = r.item_unit ? ` ${escapeHtml(r.item_unit)}` : '';
+        const unitLabel = r.item_unit ? ` <span style="font-size:0.72rem; font-weight:500; color:#64748b;">${escapeHtml(r.item_unit)}</span>` : '';
+        const rawUnitStr = r.item_unit ? ` ${escapeHtml(r.item_unit)}` : '';
+
+        orderedHtml = `<span style="font-weight:700; color:#0f172a; font-size:0.84rem;">${Number(r.ordered_qty).toLocaleString('en-IN')}${unitLabel}</span>`;
+        receivedHtml = `<span style="font-weight:700; color:#15803d; font-size:0.84rem;">${Number(r.received_qty || 0).toLocaleString('en-IN')}${unitLabel}</span>`;
+
         if (r.pending_item_balance > 0) {
-          itemBalHtml = `
-            <div style="font-weight:800; color:#b45309; font-size:0.83rem; display:inline-flex; align-items:center; gap:4px;">
+          pendingHtml = `
+            <div style="font-weight:800; color:#b45309; font-size:0.83rem; display:inline-flex; align-items:center; justify-content:center; gap:4px;">
               <span>📦</span>
-              <span>${r.pending_item_balance}${unitStr} Pending</span>
-            </div>
-            <div style="font-size:0.71rem; color:#64748b; margin-top:2px; font-weight:600;">
-              Rec: ${r.received_qty || 0} / Ord: ${r.ordered_qty}
+              <span>${Number(r.pending_item_balance).toLocaleString('en-IN')}${rawUnitStr}</span>
             </div>
           `;
         } else {
-          itemBalHtml = `
-            <div style="font-weight:700; color:#15803d; font-size:0.81rem; display:inline-flex; align-items:center; gap:4px;">
+          pendingHtml = `
+            <div style="font-weight:700; color:#15803d; font-size:0.81rem; display:inline-flex; align-items:center; justify-content:center; gap:4px;">
               <span>✓</span>
               <span>All Received</span>
-            </div>
-            <div style="font-size:0.71rem; color:#64748b; margin-top:2px;">
-              ${r.received_qty || r.ordered_qty}${unitStr}
             </div>
           `;
         }
@@ -1176,7 +1178,9 @@ function renderAPTable() {
             ${poBadgeExtra}
           </td>
           <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.75rem;">${escapeHtml(r.category || 'Suppliers')}</span></td>
-          <td style="padding:11px 14px; text-align:center; white-space:nowrap;">${itemBalHtml}</td>
+          <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${orderedHtml}</td>
+          <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${receivedHtml}</td>
+          <td style="padding:11px 14px; text-align:center; white-space:nowrap;">${pendingHtml}</td>
           <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${openingAmtHtml}</td>
           <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${pendingPayableHtml}</td>
           <td style="padding:11px 14px; text-align:center;">${dueDaysHtml}</td>
@@ -1189,7 +1193,7 @@ function renderAPTable() {
 
 async function loadPayableData() {
   const tbody = document.getElementById('ap-data-tbody');
-  if (tbody) tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:36px; color:#64748b;">Loading Accounts Payable...</td></tr>`;
+  if (tbody) tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:36px; color:#64748b;">Loading Accounts Payable...</td></tr>`;
 
   try {
     const month = getActiveMonth();

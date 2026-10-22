@@ -531,6 +531,21 @@ function computeConsumptionValues(data) {
 let cachedRawMaterials = [];
 let cachedPlanningProjects = [];
 let allConsumptionEntries = [];
+let isConsumptionActionsOpen = false;
+
+function toggleConsumptionActionsCol(e) {
+  if (e) e.stopPropagation();
+  isConsumptionActionsOpen = !isConsumptionActionsOpen;
+  const table = document.querySelector('.consumption-table');
+  if (table) {
+    if (isConsumptionActionsOpen) {
+      table.classList.remove('actions-col-closed');
+    } else {
+      table.classList.add('actions-col-closed');
+    }
+  }
+}
+window.toggleConsumptionActionsCol = toggleConsumptionActionsCol;
 
 async function loadConsumptionEntries() {
   const listContainer = document.getElementById('consumption-list-container');
@@ -739,7 +754,7 @@ function renderConsumptionTable(resetPage = false) {
     </div>
 
     <div class="consumption-table-responsive">
-      <table class="consumption-table">
+      <table class="consumption-table ${isConsumptionActionsOpen ? '' : 'actions-col-closed'}">
         <thead>
           <tr>
             <th>SI No</th>
@@ -773,7 +788,19 @@ function renderConsumptionTable(resetPage = false) {
             <th>Act Scrap (Kg)</th>
             <th>Remarks</th>
             <th>Coil No</th>
-            <th class="cell-actions-sticky" style="min-width:145px;">Actions &amp; Lock</th>
+            <th class="cell-actions-sticky" style="text-align:center;">
+              <div class="actions-col-collapsed" style="display:none; align-items:center; justify-content:center;">
+                <button type="button" class="btn-toggle-actions-col" onclick="toggleConsumptionActionsCol(event)" title="Click to show Actions &amp; Lock column" style="background:#e2e8f0; border:1px solid #cbd5e1; border-radius:4px; padding:3px 6px; cursor:pointer; font-size:0.8rem; font-weight:700; color:#334155; display:inline-flex; align-items:center; gap:2px;">
+                  <span>◀</span>
+                </button>
+              </div>
+              <div class="actions-col-full" style="display:flex; align-items:center; justify-content:space-between; gap:6px; width:100%;">
+                <span>Actions &amp; Lock</span>
+                <button type="button" class="btn-toggle-actions-col" onclick="toggleConsumptionActionsCol(event)" title="Click to hide Actions &amp; Lock column" style="background:#e2e8f0; border:1px solid #cbd5e1; border-radius:4px; padding:2px 5px; cursor:pointer; font-size:0.75rem; font-weight:700; color:#334155;">
+                  <span>▶</span>
+                </button>
+              </div>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -856,7 +883,14 @@ function renderConsumptionTable(resetPage = false) {
         <td class="cell-calc-orange"><strong>${c.act_scrap_kg !== null && c.act_scrap_kg !== undefined ? c.act_scrap_kg.toFixed(2) : '-'}</strong></td>
         <td>${escapeHtml(c.remarks || '-')}</td>
         <td>${escapeHtml(c.coil_number || '-')}</td>
-        <td class="cell-actions-sticky">${actionsHtml}</td>
+        <td class="cell-actions-sticky">
+          <div class="actions-cell-collapsed" style="display:none; text-align:center;" title="Actions column closed. Click ◀ in header to view">
+            <span style="opacity:0.4; font-size:0.8rem;">🔒</span>
+          </div>
+          <div class="actions-cell-full">
+            ${actionsHtml}
+          </div>
+        </td>
       </tr>
     `;
   });

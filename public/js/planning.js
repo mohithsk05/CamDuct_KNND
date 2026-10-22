@@ -2058,36 +2058,39 @@ function renderProjectCardGroup(group, serialNo) {
       : '';
 
     return `
-      <div style="padding: 16px; border: 1.5px solid var(--border); border-radius: 8px; background: #ffffff; margin-bottom: 12px; box-shadow: var(--shadow-sm);">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+      <div class="floor-card" style="padding: 14px 16px; border: 1.5px solid var(--border); border-radius: 8px; background: #ffffff; margin-bottom: 12px; box-shadow: var(--shadow-sm);">
+        <div class="floor-card-header floor-toggle-trigger" data-floor-id="${p.id}" style="display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; flex-wrap: wrap; gap: 8px;">
           <h4 style="margin: 0; color: var(--accent); font-weight: 700; font-size: 0.92rem; display: flex; align-items: center; gap: 6px;">
             📍 ${getRomanNumeral(uIdx + 1)}. ${escapeHtml(p.location || 'Location')}
           </h4>
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             ${lockBadge}
             ${lockActionBtn}
+            <span class="floor-toggle-indicator" style="font-size: 0.8rem; color: var(--text-second); transition: transform 0.2s; padding: 2px 4px; display: inline-block;" title="Toggle Floor Details">▼</span>
           </div>
         </div>
-        <div class="project-detail-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px;">
-          <div class="project-detail-item">
-            <div class="project-detail-label" style="display:flex; justify-content:flex-start; align-items:center; gap:8px;">
-              <span>PO Quantity</span>
-              ${poUpdateBtn}
+        <div class="floor-card-body hidden" id="floor-body-${p.id}" style="margin-top: 14px; border-top: 1px dashed var(--border); padding-top: 14px;">
+          <div class="project-detail-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px;">
+            <div class="project-detail-item">
+              <div class="project-detail-label" style="display:flex; justify-content:flex-start; align-items:center; gap:8px;">
+                <span>PO Quantity</span>
+                ${poUpdateBtn}
+              </div>
+              <div class="project-detail-value">${poDisplay}</div>
             </div>
-            <div class="project-detail-value">${poDisplay}</div>
+            <div class="project-detail-item">
+              <div class="project-detail-label">Drawing File</div>
+              <div class="project-detail-value">${drawingPill}</div>
+            </div>
+            <div class="project-detail-item">
+              <div class="project-detail-label">Submitted By</div>
+              <div class="project-detail-value" style="font-size:0.78rem;">${escapeHtml(p.submitted_by_name || '—')}</div>
+            </div>
           </div>
-          <div class="project-detail-item">
-            <div class="project-detail-label">Drawing File</div>
-            <div class="project-detail-value">${drawingPill}</div>
-          </div>
-          <div class="project-detail-item">
-            <div class="project-detail-label">Submitted By</div>
-            <div class="project-detail-value" style="font-size:0.78rem;">${escapeHtml(p.submitted_by_name || '—')}</div>
-          </div>
+          ${reviseBanner}
+          ${qtyBar}
+          ${adminDecisionBar}
         </div>
-        ${reviseBanner}
-        ${qtyBar}
-        ${adminDecisionBar}
       </div>
     `;
   }).join('');
@@ -2513,7 +2516,7 @@ document.addEventListener('click', (e) => {
 
 // ─── Attach Project Card Events ─────────────────────────────────────────────
 function attachProjectCardEvents() {
-  // Toggle collapse logic
+  // Toggle collapse logic for projects
   document.querySelectorAll('.card-toggle-trigger').forEach(trigger => {
     trigger.addEventListener('click', (e) => {
       // Prevent toggle if Excel button clicked
@@ -2522,6 +2525,28 @@ function attachProjectCardEvents() {
       const jobNo = trigger.dataset.job;
       const body = document.getElementById(`body-job-${jobNo}`);
       const indicator = trigger.querySelector('.toggle-icon-indicator');
+      if (body) {
+        const isHidden = body.classList.contains('hidden');
+        if (isHidden) {
+          body.classList.remove('hidden');
+          if (indicator) indicator.style.transform = 'rotate(180deg)';
+        } else {
+          body.classList.add('hidden');
+          if (indicator) indicator.style.transform = 'rotate(0deg)';
+        }
+      }
+    });
+  });
+
+  // Toggle collapse logic for floors within projects
+  document.querySelectorAll('.floor-toggle-trigger').forEach(trigger => {
+    trigger.addEventListener('click', (e) => {
+      // Prevent toggle if clicking on buttons, badges, or pills
+      if (e.target.closest('button, .btn, .drawing-pill')) return;
+
+      const floorId = trigger.dataset.floorId;
+      const body = document.getElementById(`floor-body-${floorId}`);
+      const indicator = trigger.querySelector('.floor-toggle-indicator');
       if (body) {
         const isHidden = body.classList.contains('hidden');
         if (isHidden) {

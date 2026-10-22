@@ -4380,6 +4380,24 @@ window.deletePOEntry = deletePOEntry;
 
 // ─── WO (WORK ORDER) DATA MODULE ─────────────────────────────────────────────
 
+function renderWODescriptionHtml(rawDesc) {
+  const fullDesc = (rawDesc || '').trim();
+  if (!fullDesc || fullDesc === '—' || fullDesc === '-') {
+    return '—';
+  }
+  const MAX_PREVIEW_LEN = 70;
+  if (fullDesc.length <= MAX_PREVIEW_LEN) {
+    return escapeHtml(fullDesc);
+  }
+  const shortText = fullDesc.substring(0, MAX_PREVIEW_LEN).trim();
+  return `
+    <div class="wo-desc-container" style="max-width:280px; line-height:1.4; font-size:0.83rem;">
+      <span class="wo-desc-short" style="display:inline;">${escapeHtml(shortText)}... <button type="button" class="btn-read-more" onclick="this.closest('.wo-desc-container').querySelector('.wo-desc-short').style.display='none'; this.closest('.wo-desc-container').querySelector('.wo-desc-full').style.display='inline';" style="background:none; border:none; padding:0; color:#2563eb; font-weight:700; font-size:0.8rem; cursor:pointer; text-decoration:underline; margin-left:3px;">Read more</button></span>
+      <span class="wo-desc-full" style="display:none;">${escapeHtml(fullDesc)} <button type="button" class="btn-read-less" onclick="this.closest('.wo-desc-container').querySelector('.wo-desc-full').style.display='none'; this.closest('.wo-desc-container').querySelector('.wo-desc-short').style.display='inline';" style="background:none; border:none; padding:0; color:#2563eb; font-weight:700; font-size:0.8rem; cursor:pointer; text-decoration:underline; margin-left:5px;">Read less</button></span>
+    </div>
+  `;
+}
+
 async function loadWOEntries(silent = false) {
   const tbody = document.getElementById('wo-tbody');
   if (!tbody) return;
@@ -4488,7 +4506,7 @@ async function loadWOEntries(silent = false) {
         <td><strong>${escapeHtml(item.vendor_name || item.supplier || '—')}</strong></td>
         <td>${escapeHtml(item.kind_attn || '—')}</td>
         <td>${escapeHtml(item.project_name || '—')}</td>
-        <td style="max-width:260px; white-space:normal; line-height:1.35; font-size:0.83rem;">${escapeHtml(item.item_description || item.description || '—')}</td>
+        <td style="max-width:280px; white-space:normal; line-height:1.35; font-size:0.83rem;">${renderWODescriptionHtml(item.item_description || item.description)}</td>
         <td style="text-align:center;">${escapeHtml(item.hsn_code || '-')}</td>
         <td style="font-weight:600; text-align:center; white-space:nowrap;">${escapeHtml(item.unit || 'Sqmt')}</td>
         <td style="text-align:right; white-space:nowrap;">${(item.qty || 0).toLocaleString('en-IN')}</td>
