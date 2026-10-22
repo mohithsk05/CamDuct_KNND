@@ -211,6 +211,26 @@
             </div>
           </div>
 
+          <!-- Accounts Payable Subtabs: 1. Advanced Payment | 2. Pending -->
+          <div class="ap-subtabs-bar" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin:20px 0 16px 0; padding:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">
+                PAYABLE SUBTABS:
+              </span>
+              <button type="button" class="ap-subtab-btn active" id="ap-subtab-advanced-btn" onclick="setAPSubtab('advanced', event)">
+                <span>💳 1. Advanced Payment</span>
+                <span class="badge" id="badge-ap-advanced" style="background:#ede9fe; color:#6d28d9; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-left:4px;">0</span>
+              </button>
+              <button type="button" class="ap-subtab-btn" id="ap-subtab-pending-btn" onclick="setAPSubtab('pending', event)">
+                <span>⏳ 2. Pending</span>
+                <span class="badge" id="badge-ap-pending" style="background:#e0f2fe; color:#0369a1; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-left:4px;">0</span>
+              </button>
+            </div>
+            <div style="font-size:0.78rem; color:#64748b; font-weight:600;" id="ap-subtab-desc">
+              Showing payments with advance paid during PO or IGR
+            </div>
+          </div>
+
           <!-- KPI Cards -->
           <div
             style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin:20px 0; padding:0 4px;">

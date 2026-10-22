@@ -476,6 +476,7 @@ router.post('/igr', auth, (req, res) => {
       invoice_no_date,
       supplier_name,
       payment_terms,
+      advance_amount,
       po_no,
       description,
       items,
@@ -527,6 +528,7 @@ router.post('/igr', auth, (req, res) => {
       invoice_no_date: invoice_no_date ? String(invoice_no_date).trim() : '',
       supplier_name: supplier_name ? String(supplier_name).trim() : '',
       payment_terms: payment_terms ? String(payment_terms).trim() : '',
+      advance_amount: advance_amount ? String(advance_amount).trim() : '',
       description: computedDesc,
       items: parsedItems,
       tax_mode: tax_mode ? String(tax_mode).trim() : '',
@@ -624,6 +626,7 @@ router.put('/igr/:id', auth, (req, res) => {
       invoice_no_date,
       supplier_name,
       payment_terms,
+      advance_amount,
       po_no,
       description,
       items,
@@ -649,6 +652,7 @@ router.put('/igr/:id', auth, (req, res) => {
     if (invoice_no_date !== undefined) entry.invoice_no_date = String(invoice_no_date).trim();
     if (supplier_name !== undefined) entry.supplier_name = String(supplier_name).trim();
     if (payment_terms !== undefined) entry.payment_terms = String(payment_terms).trim();
+    if (advance_amount !== undefined) entry.advance_amount = String(advance_amount).trim();
     
     if (items !== undefined && Array.isArray(items)) {
       entry.items = items.map(it => ({

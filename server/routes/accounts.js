@@ -67,6 +67,13 @@ function getPayableData() {
   const cleanStr = s => String(s || '').trim().toLowerCase();
   const cleanAlphaNum = s => cleanStr(s).replace(/[^a-z0-9]/g, '');
 
+  function parseAdvAmt(terms) {
+    if (!terms) return '';
+    const str = String(terms);
+    const m = str.match(/Paid:\s*([^)]+)/i) || str.match(/Advanced\s*[:\-\(]?\s*(?:Paid:\s*)?([0-9.,]+)/i);
+    return (m && m[1]) ? m[1].trim() : '';
+  }
+
   const matchedIgrIds = new Set();
 
   const result = rawPayables.map((item) => {
@@ -105,6 +112,7 @@ function getPayableData() {
       copy.pending_amount = Number(matchedIgr.invoice_value) || copy.pending_amount;
       copy.po_no = matchedIgr.po_no || copy.po_no || '';
       copy.payment_terms = matchedIgr.payment_terms || copy.payment_terms || '';
+      copy.advance_amount = matchedIgr.advance_amount || copy.advance_amount || '';
       if (matchedIgr.date) copy.date = matchedIgr.date;
     }
 
@@ -146,6 +154,7 @@ function getPayableData() {
         ref_no: igr.invoice_no_date ? (igr.invoice_no_date.split('/')[0].trim()) : (igr.igr_no || `IGR-${igr.id}`),
         opening_amount: Number(igr.invoice_value) || 0,
         pending_amount: Number(igr.invoice_value) || 0,
+        advance_amount: igr.advance_amount || parseAdvAmt(igr.payment_terms) || '',
         po_no: linkedPo,
         payment_terms: igr.payment_terms || '30 days',
         branch: igr.branch || 'maalur',
@@ -153,6 +162,52 @@ function getPayableData() {
         igr_id: igr.id,
         is_igr_linked: true,
         source: 'igr'
+      });
+    }
+  });
+
+  // Add unmatched POs with Advance payment to payables so advance paid during PO is reflected immediately
+  const matchedPoCleanSet = new Set();
+  result.forEach(r => {
+    if (r.po_no) matchedPoCleanSet.add(cleanAlphaNum(r.po_no));
+  });
+  igrList.forEach(g => {
+    if (g.po_no) matchedPoCleanSet.add(cleanAlphaNum(g.po_no));
+  });
+
+  poList.forEach(po => {
+    const poNumClean = cleanAlphaNum(po.po_no);
+    if (!poNumClean) return;
+    const isAdv = /advance/i.test(po.payment_terms || '') || (po.advance_amount && parseFloat(String(po.advance_amount).replace(/[^0-9.]/g, '')) > 0);
+    if (isAdv && !matchedPoCleanSet.has(poNumClean)) {
+      matchedPoCleanSet.add(poNumClean);
+      const advAmt = po.advance_amount || parseAdvAmt(po.payment_terms) || '';
+      const advNum = parseFloat(String(advAmt).replace(/[^0-9.]/g, '')) || 0;
+      const poTot = Number(po.total) || 0;
+      const bal = Math.max(0, poTot - advNum);
+      const pDate = po.date || po.po_date || new Date().toISOString().split('T')[0];
+
+      result.unshift({
+        si_no: 0,
+        date: pDate,
+        month: po.month || getMonthNameFromDate(pDate),
+        year: pDate ? pDate.split('-')[0] : String(new Date().getFullYear()),
+        category: 'Suppliers',
+        supplier_name: po.supplier || 'Unknown Supplier',
+        ref_no: po.po_no,
+        po_no: po.po_no,
+        opening_amount: poTot,
+        total_amount: poTot,
+        advance_amount: advAmt,
+        advance_paid: advNum,
+        balance_amount: bal,
+        pending_amount: bal,
+        payment_terms: po.payment_terms || 'Advanced',
+        branch: po.branch || 'maalur',
+        status: bal <= 0 && poTot > 0 ? 'Complete Payment' : 'Partial Payment',
+        is_advance: true,
+        is_po_only: true,
+        source: 'po'
       });
     }
   });
@@ -240,13 +295,6 @@ function getPayableData() {
     const igrTerms = matchedIgr ? matchedIgr.payment_terms : '';
     const isAdvance = /advance/i.test(item.payment_terms || '') || /advance/i.test(poTerms || '') || /advance/i.test(igrTerms || '');
 
-    function parseAdvAmt(terms) {
-      if (!terms) return '';
-      const str = String(terms);
-      const m = str.match(/Paid:\s*([^)]+)/i) || str.match(/Advanced\s*[:\-\(]?\s*(?:Paid:\s*)?([0-9.,]+)/i);
-      return (m && m[1]) ? m[1].trim() : '';
-    }
-
     let advanceAmount = item.advance_amount || (matchedPO && matchedPO.advance_amount) || (matchedIgr && matchedIgr.advance_amount) || '';
     if (!advanceAmount) {
       advanceAmount = parseAdvAmt(item.payment_terms) || parseAdvAmt(poTerms) || parseAdvAmt(igrTerms) || '';
@@ -255,19 +303,19 @@ function getPayableData() {
     item.is_advance = isAdvance;
     item.advance_amount = advanceAmount;
 
-    // Numeric advance paid during PO
+    // Numeric advance paid during PO or IGR
     let advancePaidNum = 0;
     if (advanceAmount) {
       advancePaidNum = parseFloat(String(advanceAmount).replace(/[^0-9.]/g, '')) || 0;
     }
     item.advance_paid = advancePaidNum;
 
-    // Total amount to be paid (from IGR invoice value / opening amount)
-    const totalToPay = Number(item.opening_amount) || (matchedIgr ? Number(matchedIgr.invoice_value) : 0) || 0;
+    // Total amount to be paid (from IGR invoice value / opening amount / PO total)
+    const totalToPay = Number(item.opening_amount) || (matchedIgr ? Number(matchedIgr.invoice_value) : 0) || (matchedPO ? Number(matchedPO.total) : 0) || 0;
     item.total_amount = totalToPay;
     item.opening_amount = totalToPay;
 
-    // Calculate remaining balance to be paid after accounting for advance paid in PO
+    // Calculate remaining balance to be paid after accounting for advance paid in PO or IGR
     if (isAdvance && advancePaidNum > 0) {
       const balanceToPay = Math.max(0, totalToPay - advancePaidNum);
       item.balance_amount = balanceToPay;
@@ -306,24 +354,21 @@ function getPayableData() {
     item.is_overdue = (diffDays < 0 && (Number(item.pending_amount) > 0));
     item.overdue_days = diffDays < 0 ? Math.abs(diffDays) : 0;
 
-    // Status logic: Advanced Payment, Complete Payment, Partial Payment, or Pending
+    // Status logic: Complete Payment, Partial Payment, or Pending
     if (isAdvance) {
       item.status_type = 'advance';
       if (item.pending_amount <= 0 && totalToPay > 0) {
         item.status = 'Complete Payment';
         item.status_display = `Complete Payment (Adv: ₹${advancePaidNum})`;
       } else {
-        item.status = 'Advanced Payment';
-        item.status_display = `Advanced Payment: Paid ₹${advancePaidNum} | Bal ₹${item.pending_amount}`;
+        item.status = 'Partial Payment';
+        item.status_display = `Partial Payment: Paid ₹${advancePaidNum} | Bal ₹${item.pending_amount}`;
       }
     } else if (Number(item.pending_amount) <= 0) {
       item.status = 'Complete Payment';
       item.status_type = 'complete';
       item.status_display = 'Complete Payment';
-    } else if (
-      (poOrderedQty > 0 && pendingItemBalance > 0) ||
-      (Number(item.pending_amount) < Number(item.opening_amount) && Number(item.pending_amount) > 0)
-    ) {
+    } else if (Number(item.pending_amount) < Number(item.opening_amount) && Number(item.pending_amount) > 0) {
       item.status = 'Partial Payment';
       item.status_type = 'partial';
       item.status_display = 'Partial Payment';
@@ -1300,17 +1345,30 @@ router.get('/download-report', auth, (req, res) => {
       if (year && year !== 'all') list = list.filter(i => String(i.date || i.year || '').includes(year));
       if (branch && branch !== 'all') list = list.filter(i => !i.branch || i.branch.toLowerCase() === branch.toLowerCase());
 
-      sheetTitle = 'Accounts Payable';
-      fileName = `${month || 'All'}_Payable_Statement.xlsx`;
+      const { subtab } = req.query;
+      if (subtab === 'advanced') {
+        list = list.filter(r => r.is_advance || (r.payment_terms && /advance/i.test(r.payment_terms)) || (r.advance_paid > 0));
+        sheetTitle = 'Advanced Payment Payables';
+        fileName = `${month || 'All'}_Advanced_Payment_Report.xlsx`;
+      } else if (subtab === 'pending') {
+        list = list.filter(r => !r.is_advance && (!r.payment_terms || !/advance/i.test(r.payment_terms)) && !(r.advance_paid > 0));
+        sheetTitle = 'Pending Payables';
+        fileName = `${month || 'All'}_Pending_Payables_Report.xlsx`;
+      } else {
+        sheetTitle = 'Accounts Payable';
+        fileName = `${month || 'All'}_Payable_Statement.xlsx`;
+      }
+
       exportRows = list.map((r, idx) => ({
         'SI NO': idx + 1,
         'Date': r.date || '',
         'Ref. No.': r.ref_no || '',
         'PO. No.': r.po_no || '—',
         'Supplier / Vendor Name': r.supplier_name || '',
+        'Payment Subtab': (r.is_advance || (r.payment_terms && /advance/i.test(r.payment_terms)) || (r.advance_paid > 0)) ? 'Advanced Payment' : 'Pending',
         'Pending Item Bal.': r.ordered_qty ? (r.pending_item_balance > 0 ? `${r.pending_item_balance} ${r.item_unit || ''} Pending (Ord: ${r.ordered_qty}, Rec: ${r.received_qty})` : `All Received (${r.received_qty} ${r.item_unit || ''})`) : '—',
         'Total to Pay (₹)': r.total_amount || r.opening_amount || 0,
-        'Paid Before in PO (Advance) (₹)': r.advance_paid || 0,
+        'Advance Paid (PO / IGR) (₹)': r.advance_paid || 0,
         'Balance to Pay (₹)': (r.pending_amount !== undefined && r.pending_amount !== null) ? r.pending_amount : (r.opening_amount || 0),
         'Due Days': r.is_overdue ? `${r.overdue_days}d overdue` : `${r.due_days}d`,
         'Status': r.status_display || r.status || 'Pending'

@@ -3188,10 +3188,12 @@ async function handleIGRPOSelection(poNo) {
   const itemsToPopulate = [];
   let matchedSupplier = '';
   let matchedTerms = '';
+  let matchedAdvanceAmount = '';
 
   matchingPOs.forEach(po => {
     if (!matchedSupplier && po.supplier && po.supplier !== '—') matchedSupplier = po.supplier;
     if (!matchedTerms && po.payment_terms) matchedTerms = po.payment_terms;
+    if (!matchedAdvanceAmount && po.advance_amount) matchedAdvanceAmount = po.advance_amount;
 
     if (Array.isArray(po.items) && po.items.length > 0) {
       po.items.forEach(it => {
@@ -3254,6 +3256,14 @@ async function handleIGRPOSelection(poNo) {
         const isAdv = /advance/i.test(matchedTerms);
         if (isAdv && Array.from(termsSelect.options).some(o => o.value === 'Advanced')) {
           termsSelect.value = 'Advanced';
+          let advAmt = matchedAdvanceAmount || '';
+          if (!advAmt) {
+            const m = matchedTerms.match(/Paid:\s*([^)]+)/i) || matchedTerms.match(/Advanced\s*[:\-\(]?\s*(?:Paid:\s*)?([0-9.,]+)/i);
+            if (m && m[1]) advAmt = m[1].trim();
+          }
+          const advInput = document.getElementById('igr-advance-amount');
+          if (advInput) advInput.value = advAmt;
+          if (typeof handleIGRPaymentTermsChange === 'function') handleIGRPaymentTermsChange();
         } else {
           const daysOnly = getPaymentTermsDays(matchedTerms);
           if (Array.from(termsSelect.options).some(o => o.value === daysOnly)) {
@@ -3261,6 +3271,9 @@ async function handleIGRPOSelection(poNo) {
           } else if (Array.from(termsSelect.options).some(o => o.value === matchedTerms)) {
             termsSelect.value = matchedTerms;
           }
+          const advInput = document.getElementById('igr-advance-amount');
+          if (advInput) advInput.value = '';
+          if (typeof handleIGRPaymentTermsChange === 'function') handleIGRPaymentTermsChange();
         }
       }
     }
@@ -3294,6 +3307,9 @@ function resetIGRForm() {
   if (igrPoSelect) igrPoSelect.value = '';
   const igrTerms = document.getElementById('igr-payment-terms');
   if (igrTerms) igrTerms.value = '';
+  const igrAdv = document.getElementById('igr-advance-amount');
+  if (igrAdv) igrAdv.value = '';
+  if (typeof handleIGRPaymentTermsChange === 'function') handleIGRPaymentTermsChange();
 
   const container = document.getElementById('igr-descriptions-container');
   if (container) {
@@ -3900,6 +3916,28 @@ function handlePOPaymentTermsDaysChange() {
   }
 }
 window.handlePOPaymentTermsDaysChange = handlePOPaymentTermsDaysChange;
+
+function handleIGRPaymentTermsChange() {
+  const termsSelect = document.getElementById('igr-payment-terms');
+  const advanceContainer = document.getElementById('igr-advance-amount-container');
+  const advanceInput = document.getElementById('igr-advance-amount');
+
+  if (!termsSelect) return;
+
+  if (termsSelect.value === 'Advanced') {
+    termsSelect.style.flex = '0 0 135px';
+    termsSelect.style.minWidth = '125px';
+    if (advanceContainer) {
+      advanceContainer.style.display = 'flex';
+      if (advanceInput) advanceInput.focus();
+    }
+  } else {
+    termsSelect.style.flex = '1';
+    termsSelect.style.minWidth = '';
+    if (advanceContainer) advanceContainer.style.display = 'none';
+  }
+}
+window.handleIGRPaymentTermsChange = handleIGRPaymentTermsChange;
 
 function resetPOForm(initialItems) {
   editingPOId = null;
@@ -5392,7 +5430,45 @@ function openEditIGRModal(id) {
   if (!item) return;
 
   editingIGRId = id;
-   // Populate dynamic items
+  const modal = document.getElementById('igr-modal');
+  const title = document.getElementById('igr-modal-title');
+  const saveBtn = document.getElementById('save-igr-btn');
+  if (title) title.textContent = 'Edit IGR Entry (Inward Goods Receipt)';
+  if (saveBtn) saveBtn.textContent = 'Update IGR Entry';
+
+  const entryDate = item.date ? item.date.split('T')[0] : '';
+  const dateEl = document.getElementById('igr-date');
+  if (dateEl) dateEl.value = entryDate;
+  const monthEl = document.getElementById('igr-month-preview');
+  if (monthEl) monthEl.value = item.month || getRealTimeMonth(entryDate);
+  const igrNoEl = document.getElementById('igr-no');
+  if (igrNoEl) igrNoEl.value = item.igr_no || '';
+  const invEl = document.getElementById('igr-invoice-no-date');
+  if (invEl) invEl.value = item.invoice_no_date || '';
+  const supEl = document.getElementById('igr-supplier-name');
+  if (supEl) supEl.value = item.supplier_name || '';
+
+  const terms = item.payment_terms || '';
+  const termsSelect = document.getElementById('igr-payment-terms');
+  if (termsSelect) {
+    if (/^advanced/i.test(terms.trim()) || /advance/i.test(terms.trim())) {
+      termsSelect.value = 'Advanced';
+      let advAmt = item.advance_amount || '';
+      if (!advAmt) {
+        const m = terms.match(/Paid:\s*([^)]+)/i) || terms.match(/Advanced\s*[:\-\(]?\s*(?:Paid:\s*)?([0-9.,]+)/i);
+        if (m && m[1]) advAmt = m[1].trim();
+      }
+      const advInput = document.getElementById('igr-advance-amount');
+      if (advInput) advInput.value = advAmt;
+    } else {
+      termsSelect.value = terms;
+      const advInput = document.getElementById('igr-advance-amount');
+      if (advInput) advInput.value = '';
+    }
+    if (typeof handleIGRPaymentTermsChange === 'function') handleIGRPaymentTermsChange();
+  }
+
+  // Populate dynamic items
   const container = document.getElementById('igr-descriptions-container');
   if (container) {
     container.innerHTML = '';
@@ -5457,11 +5533,32 @@ async function submitIGREntry() {
   const igr_no = document.getElementById('igr-no').value.trim();
   const po_no = document.getElementById('igr-po-select')?.value.trim() || '';
   const supplier_name = document.getElementById('igr-supplier-name').value.trim();
-  const payment_terms = document.getElementById('igr-payment-terms')?.value.trim() || '';
+  const paymentTermsDays = document.getElementById('igr-payment-terms')?.value.trim() || '';
+  const advanceAmountInput = document.getElementById('igr-advance-amount');
+  const advanceAmount = advanceAmountInput ? advanceAmountInput.value.trim() : '';
 
   if (!date) {
     showToast('Please select a Date', 'error');
     return;
+  }
+
+  if (!paymentTermsDays) {
+    showToast('Please select Payment Terms', 'error');
+    return;
+  }
+
+  let payment_terms = '';
+  if (paymentTermsDays === 'Advanced') {
+    if (!advanceAmount) {
+      showToast('Please enter the amount paid', 'error');
+      advanceAmountInput && advanceAmountInput.focus();
+      return;
+    }
+    const cleanAmt = advanceAmount.replace(/^₹\s*/, '').trim();
+    const formattedAmt = /^Rs\.?|^INR|^₹/i.test(cleanAmt) ? cleanAmt : (/^\d/.test(cleanAmt) ? `₹${cleanAmt}` : cleanAmt);
+    payment_terms = `Advanced (Paid: ${formattedAmt})`;
+  } else {
+    payment_terms = paymentTermsDays;
   }
 
   const items = getIGRItemsData();
@@ -5485,6 +5582,7 @@ async function submitIGREntry() {
     invoice_no_date: document.getElementById('igr-invoice-no-date').value.trim(),
     supplier_name: supplier_name || '—',
     payment_terms,
+    advance_amount: paymentTermsDays === 'Advanced' ? advanceAmount : '',
     description: combinedDesc,
     items,
     tax_mode: dominantTaxMode,

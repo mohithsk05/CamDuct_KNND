@@ -1274,18 +1274,25 @@
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
           <div class="form-group">
             <label class="form-label">Payment Terms *</label>
-            <select class="form-select" id="igr-payment-terms" style="font-weight:600;">
-              <option value="">Select Days...</option>
-              <option value="Advanced">Advanced</option>
-              <option value="30 days">30 days</option>
-              <option value="30-45 days">30-45 days</option>
-              <option value="45 days">45 days</option>
-              <option value="60 days">60 days</option>
-              <option value="75-90 days">75-90 days</option>
-              <option value="90 days">90 days</option>
-              <option value="90-105 days">90-105 days</option>
-              <option value="120 days">120 days</option>
-            </select>
+            <div style="display:flex; gap:6px;">
+              <select class="form-select" id="igr-payment-terms" onchange="handleIGRPaymentTermsChange()"
+                style="flex:1; font-weight:600; font-size:0.82rem;">
+                <option value="">Select Days...</option>
+                <option value="Advanced">Advanced</option>
+                <option value="30 days">30 days</option>
+                <option value="30-45 days">30-45 days</option>
+                <option value="45 days">45 days</option>
+                <option value="60 days">60 days</option>
+                <option value="75-90 days">75-90 days</option>
+                <option value="90 days">90 days</option>
+                <option value="90-105 days">90-105 days</option>
+                <option value="120 days">120 days</option>
+              </select>
+              <div id="igr-advance-amount-container" style="display:none; flex:1; min-width:0;">
+                <input class="form-input" type="text" id="igr-advance-amount"
+                  placeholder="Enter amount paid (₹)" style="width:100%; font-size:0.82rem; font-weight:600;">
+              </div>
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label">PO Number (Attached PO)</label>

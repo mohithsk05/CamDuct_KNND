@@ -98,7 +98,8 @@
   flex-wrap: wrap;
 }
 
-.accounts-subtab-btn {
+.accounts-subtab-btn,
+.ap-subtab-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -114,12 +115,14 @@
   transition: var(--transition);
 }
 
-.accounts-subtab-btn:hover {
+.accounts-subtab-btn:hover,
+.ap-subtab-btn:hover {
   border-color: var(--accent);
   color: var(--accent);
 }
 
-.accounts-subtab-btn.active {
+.accounts-subtab-btn.active,
+.ap-subtab-btn.active {
   background: var(--accent-light);
   color: var(--accent);
   border-color: var(--accent);
