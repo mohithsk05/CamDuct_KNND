@@ -566,23 +566,175 @@ function saveTallySheetRecord({ file, category, month, year, branch, user, total
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
+// DATE PARSING & FILTERING HELPERS ACROSS ACCOUNTS DATA
+// ═════════════════════════════════════════════════════════════════════════════
+
+const MONTH_ORDER_MAP = {
+  'january': 1, 'jan': 1,
+  'february': 2, 'feb': 2,
+  'march': 3, 'mar': 3,
+  'april': 4, 'apr': 4,
+  'may': 5,
+  'june': 6, 'jun': 6,
+  'july': 7, 'jul': 7,
+  'august': 8, 'aug': 8,
+  'september': 9, 'sep': 9, 'sept': 9,
+  'october': 10, 'oct': 10,
+  'november': 11, 'nov': 11,
+  'december': 12, 'dec': 12
+};
+
+function getItemPeriodKey(item) {
+  let y = 0;
+  let m = 0;
+
+  if (item.year && !isNaN(parseInt(item.year, 10))) {
+    const py = parseInt(item.year, 10);
+    if (py >= 2000 && py <= 2100) y = py;
+  }
+  if (!y && item.date) {
+    const match = String(item.date).match(/\b(20\d\d)\b/);
+    if (match) y = parseInt(match[1], 10);
+  }
+  if (!y) y = new Date().getFullYear();
+
+  if (item.month) {
+    const cleanM = String(item.month).trim().toLowerCase();
+    if (MONTH_ORDER_MAP[cleanM]) {
+      m = MONTH_ORDER_MAP[cleanM];
+    }
+  }
+  if (!m && item.date) {
+    const dStr = String(item.date).trim();
+    for (const [k, v] of Object.entries(MONTH_ORDER_MAP)) {
+      const regex = new RegExp(`\\b${k}\\b`, 'i');
+      if (regex.test(dStr)) {
+        m = v;
+        break;
+      }
+    }
+    if (!m) {
+      const ymd = dStr.match(/^(\d{4})[\-\/\.](\d{1,2})/);
+      if (ymd) {
+        m = parseInt(ymd[2], 10);
+      } else {
+        const dmy = dStr.match(/^(\d{1,2})[\-\/\.](\d{1,2})[\-\/\.](\d{2,4})/);
+        if (dmy) {
+          m = parseInt(dmy[2], 10);
+        }
+      }
+    }
+  }
+  if (!m || m < 1 || m > 12) m = 1;
+
+  return y * 12 + m;
+}
+
+function isItemOnOrBeforePeriod(item, targetMonth, targetYear) {
+  if (!targetMonth || targetMonth === 'all') {
+    if (!targetYear || targetYear === 'all') {
+      return true;
+    }
+    const ty = parseInt(targetYear, 10);
+    if (isNaN(ty)) return true;
+    const targetPeriod = ty * 12 + 12;
+    return getItemPeriodKey(item) <= targetPeriod;
+  }
+
+  const tm = MONTH_ORDER_MAP[String(targetMonth).trim().toLowerCase()];
+  if (!tm) return true;
+
+  const ty = (targetYear && targetYear !== 'all' && !isNaN(parseInt(targetYear, 10)))
+    ? parseInt(targetYear, 10)
+    : new Date().getFullYear();
+
+  const targetPeriod = ty * 12 + tm;
+  return getItemPeriodKey(item) <= targetPeriod;
+}
+
+function parseDateValue(val) {
+  if (!val) return null;
+  const s = String(val).trim();
+  if (!s) return null;
+  const isoMatch = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (isoMatch) {
+    return new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10)).getTime();
+  }
+  const dmyMatch = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+  if (dmyMatch) {
+    return new Date(parseInt(dmyMatch[3], 10), parseInt(dmyMatch[2], 10) - 1, parseInt(dmyMatch[1], 10)).getTime();
+  }
+  const d = new Date(s).getTime();
+  return isNaN(d) ? null : d;
+}
+
+function getItemDateValue(item) {
+  if (!item) return null;
+  const dVal = parseDateValue(item.date);
+  if (dVal !== null) return dVal;
+
+  if (item.month) {
+    const mLower = String(item.month).trim().toLowerCase();
+    const monthNum = MONTH_ORDER_MAP[mLower];
+    if (monthNum) {
+      let y = parseInt(item.year, 10);
+      if (isNaN(y) || y < 2000 || y > 2100) {
+        y = new Date().getFullYear();
+      }
+      return new Date(y, monthNum - 1, 1).getTime();
+    }
+  }
+  return null;
+}
+
+function filterAccountsList(list, { month, year, branch, from_date, to_date, party }) {
+  let filtered = list || [];
+
+  if (branch && branch !== 'all') {
+    filtered = filtered.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
+  }
+
+  const hasDateRange = Boolean(from_date || to_date);
+  if (hasDateRange) {
+    const fTime = from_date ? parseDateValue(from_date) : null;
+    const tVal = to_date ? parseDateValue(to_date) : null;
+    const tTime = tVal ? (tVal + 24 * 60 * 60 * 1000 - 1) : null;
+
+    filtered = filtered.filter(item => {
+      const d = getItemDateValue(item);
+      if (d === null) return true;
+      if (fTime !== null && d < fTime) return false;
+      if (tTime !== null && d > tTime) return false;
+      return true;
+    });
+  } else {
+    if (month && month !== 'all') {
+      filtered = filtered.filter(item => (item.month || '').toLowerCase() === month.toLowerCase());
+    }
+    if (year && year !== 'all') {
+      filtered = filtered.filter(item => String(item.date || item.year || '').includes(year));
+    }
+  }
+
+  if (party && party !== 'all') {
+    const pLow = party.toLowerCase().trim();
+    filtered = filtered.filter(item => {
+      const pName = (item.supplier_name || item.customer_name || item.party_name || '').toLowerCase().trim();
+      return pName === pLow || pName.includes(pLow);
+    });
+  }
+
+  return filtered;
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
 // 1. BILLING DATA ROUTES
 // ═════════════════════════════════════════════════════════════════════════════
 
 router.get('/billing-data', auth, (req, res) => {
   try {
-    const { month, year, branch } = req.query;
-    let list = getBillingData();
-
-    if (month && month !== 'all') {
-      list = list.filter(item => (item.month || '').toLowerCase() === month.toLowerCase());
-    }
-    if (year && year !== 'all') {
-      list = list.filter(item => String(item.date || item.year || '').includes(year));
-    }
-    if (branch && branch !== 'all') {
-      list = list.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
-    }
+    const { month, year, branch, from_date, to_date } = req.query;
+    let list = filterAccountsList(getBillingData(), { month, year, branch, from_date, to_date });
 
     const totalRevenue = list.reduce((sum, item) => sum + (parseFloat(item.total) || 0), 0);
     const totalQty = list.reduce((sum, item) => sum + (parseFloat(item.qty) || 0), 0);
@@ -678,19 +830,8 @@ router.post('/upload-tally-sheet', auth, upload.single('tally_file'), (req, res)
 router.get('/payable-data', auth, (req, res) => {
   try {
     checkAndGeneratePayableDueNotifications();
-    const { month, year, branch } = req.query;
-    let list = getPayableData();
-
-    if (branch && branch !== 'all') {
-      list = list.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
-    }
-    // Only filter by month/year if explicitly requested and not 'all'
-    if (month && month !== 'all') {
-      list = list.filter(item => (item.month || '').toLowerCase() === month.toLowerCase());
-    }
-    if (year && year !== 'all') {
-      list = list.filter(item => String(item.date || item.year || '').includes(year));
-    }
+    const { month, year, branch, from_date, to_date } = req.query;
+    let list = filterAccountsList(getPayableData(), { month, year, branch, from_date, to_date });
 
     const totalPayable = list.reduce((sum, item) => {
       const p = (item.pending_amount !== undefined && item.pending_amount !== null && !isNaN(item.pending_amount))
@@ -860,18 +1001,8 @@ router.post('/upload-payable', auth, upload.single('tally_file'), (req, res) => 
 
 router.get('/receivable-data', auth, (req, res) => {
   try {
-    const { month, year, branch } = req.query;
-    let list = getReceivableData();
-
-    if (month && month !== 'all') {
-      list = list.filter(item => (item.month || '').toLowerCase() === month.toLowerCase());
-    }
-    if (year && year !== 'all') {
-      list = list.filter(item => String(item.date || item.year || '').includes(year));
-    }
-    if (branch && branch !== 'all') {
-      list = list.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
-    }
+    const { month, year, branch, from_date, to_date } = req.query;
+    let list = filterAccountsList(getReceivableData(), { month, year, branch, from_date, to_date });
 
     const totalReceivable = list.reduce((sum, item) => sum + (parseFloat(item.pending_amount) || parseFloat(item.opening_amount) || 0), 0);
     const totalBills = list.length;
@@ -958,18 +1089,8 @@ router.post('/upload-receivable', auth, upload.single('tally_file'), (req, res) 
 
 router.get('/paid-data', auth, (req, res) => {
   try {
-    const { month, year, branch } = req.query;
-    let list = getPaidData();
-
-    if (month && month !== 'all') {
-      list = list.filter(item => (item.month || '').toLowerCase() === month.toLowerCase());
-    }
-    if (year && year !== 'all') {
-      list = list.filter(item => String(item.date || item.year || '').includes(year));
-    }
-    if (branch && branch !== 'all') {
-      list = list.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
-    }
+    const { month, year, branch, from_date, to_date } = req.query;
+    let list = filterAccountsList(getPaidData(), { month, year, branch, from_date, to_date });
 
     const totalPaid = list.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
     const uniqueSuppliers = new Set(list.map(i => i.supplier_name).filter(Boolean)).size;
@@ -1055,18 +1176,8 @@ router.post('/upload-paid', auth, upload.single('tally_file'), (req, res) => {
 
 router.get('/received-data', auth, (req, res) => {
   try {
-    const { month, year, branch } = req.query;
-    let list = getReceivedData();
-
-    if (month && month !== 'all') {
-      list = list.filter(item => (item.month || '').toLowerCase() === month.toLowerCase());
-    }
-    if (year && year !== 'all') {
-      list = list.filter(item => String(item.date || item.year || '').includes(year));
-    }
-    if (branch && branch !== 'all') {
-      list = list.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
-    }
+    const { month, year, branch, from_date, to_date } = req.query;
+    let list = filterAccountsList(getReceivedData(), { month, year, branch, from_date, to_date });
 
     const totalReceived = list.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
     const uniqueClients = new Set(list.map(i => i.customer_name).filter(Boolean)).size;
@@ -1151,112 +1262,15 @@ router.post('/upload-received', auth, upload.single('tally_file'), (req, res) =>
 // Balance is carry-forwarded across months until cleared (cumulative as-of period)
 // ═════════════════════════════════════════════════════════════════════════════
 
-const MONTH_ORDER_MAP = {
-  'january': 1, 'jan': 1,
-  'february': 2, 'feb': 2,
-  'march': 3, 'mar': 3,
-  'april': 4, 'apr': 4,
-  'may': 5,
-  'june': 6, 'jun': 6,
-  'july': 7, 'jul': 7,
-  'august': 8, 'aug': 8,
-  'september': 9, 'sep': 9, 'sept': 9,
-  'october': 10, 'oct': 10,
-  'november': 11, 'nov': 11,
-  'december': 12, 'dec': 12
-};
-
-function getItemPeriodKey(item) {
-  let y = 0;
-  let m = 0;
-
-  if (item.year && !isNaN(parseInt(item.year, 10))) {
-    const py = parseInt(item.year, 10);
-    if (py >= 2000 && py <= 2100) y = py;
-  }
-  if (!y && item.date) {
-    const match = String(item.date).match(/\b(20\d\d)\b/);
-    if (match) y = parseInt(match[1], 10);
-  }
-  if (!y) y = new Date().getFullYear();
-
-  if (item.month) {
-    const cleanM = String(item.month).trim().toLowerCase();
-    if (MONTH_ORDER_MAP[cleanM]) {
-      m = MONTH_ORDER_MAP[cleanM];
-    }
-  }
-  if (!m && item.date) {
-    const dStr = String(item.date).trim();
-    for (const [k, v] of Object.entries(MONTH_ORDER_MAP)) {
-      const regex = new RegExp(`\\b${k}\\b`, 'i');
-      if (regex.test(dStr)) {
-        m = v;
-        break;
-      }
-    }
-    if (!m) {
-      const ymd = dStr.match(/^(\d{4})[\-\/\.](\d{1,2})/);
-      if (ymd) {
-        m = parseInt(ymd[2], 10);
-      } else {
-        const dmy = dStr.match(/^(\d{1,2})[\-\/\.](\d{1,2})[\-\/\.](\d{2,4})/);
-        if (dmy) {
-          m = parseInt(dmy[2], 10);
-        }
-      }
-    }
-  }
-  if (!m || m < 1 || m > 12) m = 1;
-
-  return y * 12 + m;
-}
-
-function isItemOnOrBeforePeriod(item, targetMonth, targetYear) {
-  if (!targetMonth || targetMonth === 'all') {
-    if (!targetYear || targetYear === 'all') {
-      return true;
-    }
-    const ty = parseInt(targetYear, 10);
-    if (isNaN(ty)) return true;
-    const targetPeriod = ty * 12 + 12;
-    return getItemPeriodKey(item) <= targetPeriod;
-  }
-
-  const tm = MONTH_ORDER_MAP[String(targetMonth).trim().toLowerCase()];
-  if (!tm) return true;
-
-  const ty = (targetYear && targetYear !== 'all' && !isNaN(parseInt(targetYear, 10)))
-    ? parseInt(targetYear, 10)
-    : new Date().getFullYear();
-
-  const targetPeriod = ty * 12 + tm;
-  return getItemPeriodKey(item) <= targetPeriod;
-}
-
-function parseDateValue(val) {
-  if (!val) return null;
-  const s = String(val).trim();
-  if (!s) return null;
-  const isoMatch = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
-  if (isoMatch) {
-    return new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10)).getTime();
-  }
-  const dmyMatch = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
-  if (dmyMatch) {
-    return new Date(parseInt(dmyMatch[3], 10), parseInt(dmyMatch[2], 10) - 1, parseInt(dmyMatch[1], 10)).getTime();
-  }
-  const d = new Date(s).getTime();
-  return isNaN(d) ? null : d;
-}
-
 function computeBalanceList(month, year, branch, type = 'paid', fromDate = null, toDate = null) {
+  const hasDateRange = Boolean(fromDate || toDate);
   const fTime = fromDate ? parseDateValue(fromDate) : null;
-  const tTime = toDate ? (parseDateValue(toDate) ? parseDateValue(toDate) + 86400000 - 1 : null) : null;
+  const tVal = toDate ? parseDateValue(toDate) : null;
+  const tTime = tVal ? (tVal + 86400000 - 1) : null;
 
   function matchesDate(item) {
     if (!fTime && !tTime) return true;
-    const itemT = parseDateValue(item.date);
+    const itemT = getItemDateValue(item);
     if (!itemT) return true;
     if (fTime && itemT < fTime) return false;
     if (tTime && itemT > tTime) return false;
@@ -1272,8 +1286,13 @@ function computeBalanceList(month, year, branch, type = 'paid', fromDate = null,
       paids = paids.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
     }
 
-    payables = payables.filter(item => isItemOnOrBeforePeriod(item, month, year) && matchesDate(item));
-    paids = paids.filter(item => isItemOnOrBeforePeriod(item, month, year) && matchesDate(item));
+    if (hasDateRange) {
+      payables = payables.filter(item => matchesDate(item));
+      paids = paids.filter(item => matchesDate(item));
+    } else {
+      payables = payables.filter(item => isItemOnOrBeforePeriod(item, month, year));
+      paids = paids.filter(item => isItemOnOrBeforePeriod(item, month, year));
+    }
 
     const supplierMap = {};
     payables.forEach(p => {
@@ -1316,8 +1335,13 @@ function computeBalanceList(month, year, branch, type = 'paid', fromDate = null,
       receiveds = receiveds.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
     }
 
-    receivables = receivables.filter(item => isItemOnOrBeforePeriod(item, month, year) && matchesDate(item));
-    receiveds = receiveds.filter(item => isItemOnOrBeforePeriod(item, month, year) && matchesDate(item));
+    if (hasDateRange) {
+      receivables = receivables.filter(item => matchesDate(item));
+      receiveds = receiveds.filter(item => matchesDate(item));
+    } else {
+      receivables = receivables.filter(item => isItemOnOrBeforePeriod(item, month, year));
+      receiveds = receiveds.filter(item => isItemOnOrBeforePeriod(item, month, year));
+    }
 
     const clientMap = {};
     receivables.forEach(r => {
@@ -1480,49 +1504,15 @@ router.get('/download-report', auth, (req, res) => {
     let exportRows = [];
     let sheetTitle = 'Accounts Report';
     let fileName = `Accounts_${type}_Report.xlsx`;
-
-    function filterByDateAndParty(arr) {
-      let filtered = arr;
-      if (from_date) {
-        const fTime = parseDateValue(from_date);
-        if (fTime) {
-          filtered = filtered.filter(item => {
-            if (!item.date) return false;
-            const d = parseDateValue(item.date);
-            return d !== null && d >= fTime;
-          });
-        }
-      }
-      if (to_date) {
-        const tVal = parseDateValue(to_date);
-        if (tVal) {
-          const tTime = tVal + (24 * 60 * 60 * 1000 - 1);
-          filtered = filtered.filter(item => {
-            if (!item.date) return false;
-            const d = parseDateValue(item.date);
-            return d !== null && d <= tTime;
-          });
-        }
-      }
-      if (party && party !== 'all') {
-        const pLow = party.toLowerCase().trim();
-        filtered = filtered.filter(item => {
-          const pName = (item.supplier_name || item.customer_name || item.party_name || '').toLowerCase().trim();
-          return pName === pLow || pName.includes(pLow);
-        });
-      }
-      return filtered;
-    }
+    const hasDateRange = Boolean(from_date || to_date);
+    const dateLabel = (from_date && to_date)
+      ? `${from_date}_to_${to_date}`
+      : (from_date ? `from_${from_date}` : `upto_${to_date}`);
 
     if (type === 'billing') {
-      let list = getBillingData();
-      if (month && month !== 'all') list = list.filter(i => (i.month || '').toLowerCase() === month.toLowerCase());
-      if (year && year !== 'all') list = list.filter(i => String(i.date || i.year || '').includes(year));
-      if (branch && branch !== 'all') list = list.filter(i => !i.branch || i.branch.toLowerCase() === branch.toLowerCase());
-      list = filterByDateAndParty(list);
-
+      let list = filterAccountsList(getBillingData(), { month, year, branch, from_date, to_date, party });
       sheetTitle = 'Billing Data';
-      fileName = `${month || 'All'}_Billing_Data.xlsx`;
+      fileName = hasDateRange ? `${dateLabel}_Billing_Data.xlsx` : `${month || 'All'}_Billing_Data.xlsx`;
       exportRows = list.map((r, idx) => ({
         'SI NO': idx + 1,
         'MONTH': r.month || '',
@@ -1539,11 +1529,7 @@ router.get('/download-report', auth, (req, res) => {
         'Total': r.total || 0
       }));
     } else if (type === 'payable' || type === 'ap') {
-      let list = getPayableData();
-      if (month && month !== 'all') list = list.filter(i => (i.month || '').toLowerCase() === month.toLowerCase());
-      if (year && year !== 'all') list = list.filter(i => String(i.date || i.year || '').includes(year));
-      if (branch && branch !== 'all') list = list.filter(i => !i.branch || i.branch.toLowerCase() === branch.toLowerCase());
-      list = filterByDateAndParty(list);
+      let list = filterAccountsList(getPayableData(), { month, year, branch, from_date, to_date, party });
 
       const { subtab } = req.query;
       const isOverdueItem = r => Boolean((r.is_overdue || (typeof r.due_days === 'number' && r.due_days < 0)) && Number(r.pending_amount) > 0);
@@ -1555,21 +1541,22 @@ router.get('/download-report', auth, (req, res) => {
       );
       const isPendingItem = r => !isOverdueItem(r) && !isAdvItem(r);
 
+      const prefix = hasDateRange ? dateLabel : (month || 'All');
       if (subtab === 'overdue') {
         list = list.filter(isOverdueItem);
         sheetTitle = 'Overdue Payables';
-        fileName = `${month || 'All'}_Overdue_Payables_Report.xlsx`;
+        fileName = `${prefix}_Overdue_Payables_Report.xlsx`;
       } else if (subtab === 'advanced') {
         list = list.filter(isAdvItem);
         sheetTitle = 'Advanced Payment Payables';
-        fileName = `${month || 'All'}_Advanced_Payment_Report.xlsx`;
+        fileName = `${prefix}_Advanced_Payment_Report.xlsx`;
       } else if (subtab === 'pending') {
         list = list.filter(isPendingItem);
         sheetTitle = 'Pending Payables';
-        fileName = `${month || 'All'}_Pending_Payables_Report.xlsx`;
+        fileName = `${prefix}_Pending_Payables_Report.xlsx`;
       } else {
         sheetTitle = 'Accounts Payable';
-        fileName = `${month || 'All'}_Payable_Statement.xlsx`;
+        fileName = `${prefix}_Payable_Statement.xlsx`;
       }
 
       exportRows = list.map((r, idx) => ({
@@ -1587,14 +1574,11 @@ router.get('/download-report', auth, (req, res) => {
         'Status': r.status_display || r.status || 'Pending'
       }));
     } else if (type === 'receivable' || type === 'ar') {
-      let list = getReceivableData();
-      if (month && month !== 'all') list = list.filter(i => (i.month || '').toLowerCase() === month.toLowerCase());
-      if (year && year !== 'all') list = list.filter(i => String(i.date || i.year || '').includes(year));
-      if (branch && branch !== 'all') list = list.filter(i => !i.branch || i.branch.toLowerCase() === branch.toLowerCase());
-      list = filterByDateAndParty(list);
+      let list = filterAccountsList(getReceivableData(), { month, year, branch, from_date, to_date, party });
 
       sheetTitle = 'Accounts Receivable';
-      fileName = `${month || 'All'}_Receivable_Statement.xlsx`;
+      const prefix = hasDateRange ? dateLabel : (month || 'All');
+      fileName = `${prefix}_Receivable_Statement.xlsx`;
       exportRows = list.map((r, idx) => ({
         'SI NO': idx + 1,
         'Date': r.date || '',
@@ -1606,14 +1590,11 @@ router.get('/download-report', auth, (req, res) => {
         'Status': r.status || 'Pending'
       }));
     } else if (type === 'paid') {
-      let list = getPaidData();
-      if (month && month !== 'all') list = list.filter(i => (i.month || '').toLowerCase() === month.toLowerCase());
-      if (year && year !== 'all') list = list.filter(i => String(i.date || i.year || '').includes(year));
-      if (branch && branch !== 'all') list = list.filter(i => !i.branch || i.branch.toLowerCase() === branch.toLowerCase());
-      list = filterByDateAndParty(list);
+      let list = filterAccountsList(getPaidData(), { month, year, branch, from_date, to_date, party });
 
       sheetTitle = 'Amount Paid';
-      fileName = `${month || 'All'}_Amount_Paid_Register.xlsx`;
+      const prefix = hasDateRange ? dateLabel : (month || 'All');
+      fileName = `${prefix}_Amount_Paid_Register.xlsx`;
       exportRows = list.map((r, idx) => ({
         'SI NO': idx + 1,
         'Date': r.date || '',
@@ -1624,14 +1605,11 @@ router.get('/download-report', auth, (req, res) => {
         'Payment Mode': r.payment_mode || 'Bank/Cash'
       }));
     } else if (type === 'received') {
-      let list = getReceivedData();
-      if (month && month !== 'all') list = list.filter(i => (i.month || '').toLowerCase() === month.toLowerCase());
-      if (year && year !== 'all') list = list.filter(i => String(i.date || i.year || '').includes(year));
-      if (branch && branch !== 'all') list = list.filter(i => !i.branch || i.branch.toLowerCase() === branch.toLowerCase());
-      list = filterByDateAndParty(list);
+      let list = filterAccountsList(getReceivedData(), { month, year, branch, from_date, to_date, party });
 
       sheetTitle = 'Amount Received';
-      fileName = `${month || 'All'}_Amount_Received_Register.xlsx`;
+      const prefix = hasDateRange ? dateLabel : (month || 'All');
+      fileName = `${prefix}_Amount_Received_Register.xlsx`;
       exportRows = list.map((r, idx) => ({
         'SI NO': idx + 1,
         'Date': r.date || '',
@@ -1650,9 +1628,10 @@ router.get('/download-report', auth, (req, res) => {
       }
       const isPaid = bType === 'paid';
       sheetTitle = isPaid ? 'Balance To be Paid' : 'Balance To be Collected';
+      const prefix = hasDateRange ? dateLabel : (month || 'All');
       fileName = isPaid
-        ? `${month || 'All'}_Balance_Payable_Statement.xlsx`
-        : `${month || 'All'}_Balance_Receivable_Statement.xlsx`;
+        ? `${prefix}_Balance_Payable_Statement.xlsx`
+        : `${prefix}_Balance_Receivable_Statement.xlsx`;
 
       exportRows = list.map((r, idx) => {
         if (isPaid) {

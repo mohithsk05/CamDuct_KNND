@@ -607,14 +607,6 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
   }
 
   try {
-    let url = `/accounts/download-report?type=${encodeURIComponent(downloadType)}&month=${encodeURIComponent(m)}&year=${encodeURIComponent(y)}&branch=${encodeURIComponent(currentBranch)}`;
-    if (downloadType === 'payable') {
-      url += `&subtab=${encodeURIComponent(currentAPSubtab || 'advanced')}`;
-    }
-    if (downloadType === 'balance' && balanceType) {
-      url += `&balance_type=${encodeURIComponent(balanceType)}`;
-    }
-
     const subtabPrefixMap = {
       'payable': 'ap',
       'ap': 'ap',
@@ -634,8 +626,21 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
     const toDate = toEl ? toEl.value : '';
     const partyVal = partyEl ? partyEl.value : '';
 
-    if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
-    if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    let url = `/accounts/download-report?type=${encodeURIComponent(downloadType)}&branch=${encodeURIComponent(currentBranch)}`;
+    if (fromDate || toDate) {
+      url += `&month=all&year=all`;
+      if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+      if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    } else {
+      url += `&month=${encodeURIComponent(m)}&year=${encodeURIComponent(y)}`;
+    }
+
+    if (downloadType === 'payable') {
+      url += `&subtab=${encodeURIComponent(currentAPSubtab || 'advanced')}`;
+    }
+    if (downloadType === 'balance' && balanceType) {
+      url += `&balance_type=${encodeURIComponent(balanceType)}`;
+    }
     if (partyVal && partyVal !== 'all') url += `&party=${encodeURIComponent(partyVal)}`;
 
     if (token) {
@@ -656,13 +661,28 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
     const blob = await res.blob();
     const disposition = res.headers ? res.headers.get('Content-Disposition') : null;
     let fileName = `${m || 'All'}_${capitalize(downloadType)}_Report.xlsx`;
-    if (downloadType === 'payable' && currentAPSubtab) {
-      if (currentAPSubtab === 'overdue') {
-        fileName = `${m || 'All'}_Overdue_Payables_Report.xlsx`;
-      } else if (currentAPSubtab === 'advanced') {
-        fileName = `${m || 'All'}_Advanced_Payment_Report.xlsx`;
+    if (fromDate || toDate) {
+      const dateLabel = (fromDate && toDate) ? `${fromDate}_to_${toDate}` : (fromDate ? `from_${fromDate}` : `upto_${toDate}`);
+      if (downloadType === 'payable' && currentAPSubtab) {
+        if (currentAPSubtab === 'overdue') {
+          fileName = `${dateLabel}_Overdue_Payables_Report.xlsx`;
+        } else if (currentAPSubtab === 'advanced') {
+          fileName = `${dateLabel}_Advanced_Payment_Report.xlsx`;
+        } else {
+          fileName = `${dateLabel}_Pending_Payables_Report.xlsx`;
+        }
       } else {
-        fileName = `${m || 'All'}_Pending_Payables_Report.xlsx`;
+        fileName = `${dateLabel}_${capitalize(downloadType)}_Report.xlsx`;
+      }
+    } else {
+      if (downloadType === 'payable' && currentAPSubtab) {
+        if (currentAPSubtab === 'overdue') {
+          fileName = `${m || 'All'}_Overdue_Payables_Report.xlsx`;
+        } else if (currentAPSubtab === 'advanced') {
+          fileName = `${m || 'All'}_Advanced_Payment_Report.xlsx`;
+        } else {
+          fileName = `${m || 'All'}_Pending_Payables_Report.xlsx`;
+        }
       }
     }
     if (disposition && disposition.includes('filename=')) {
@@ -703,25 +723,41 @@ let allReceivedList = [];
 let allBalanceList = [];
 let currentAPSubtab = 'advanced'; // 'advanced' | 'pending' | 'overdue'
 
-function parseItemDate(dStr) {
-  if (!dStr) return null;
-  const s = String(dStr).trim();
-  if (!s) return null;
-  const isoMatch = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
-  if (isoMatch) {
-    return new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10)).getTime();
+function parseItemDate(dStr, rowItem = null) {
+  if (dStr) {
+    const s = String(dStr).trim();
+    if (s) {
+      const isoMatch = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+      if (isoMatch) {
+        return new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10)).getTime();
+      }
+      const dmyMatch = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+      if (dmyMatch) {
+        return new Date(parseInt(dmyMatch[3], 10), parseInt(dmyMatch[2], 10) - 1, parseInt(dmyMatch[1], 10)).getTime();
+      }
+      const d = new Date(s).getTime();
+      if (!isNaN(d)) return d;
+    }
   }
-  const dmyMatch = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
-  if (dmyMatch) {
-    return new Date(parseInt(dmyMatch[3], 10), parseInt(dmyMatch[2], 10) - 1, parseInt(dmyMatch[1], 10)).getTime();
+
+  if (rowItem && rowItem.month) {
+    const monthMap = {
+      'january': 1, 'february': 2, 'march': 3, 'april': 4, 'may': 5, 'june': 6,
+      'july': 7, 'august': 8, 'september': 9, 'october': 10, 'november': 11, 'december': 12
+    };
+    const mNum = monthMap[String(rowItem.month).trim().toLowerCase()];
+    if (mNum) {
+      const y = parseInt(rowItem.year, 10) || new Date().getFullYear();
+      return new Date(y, mNum - 1, 1).getTime();
+    }
   }
-  const d = new Date(s).getTime();
-  return isNaN(d) ? null : d;
+
+  return null;
 }
 
-function isRowInDateRange(rowDateStr, fromDateVal, toDateVal) {
+function isRowInDateRange(rowDateStr, fromDateVal, toDateVal, rowItem = null) {
   if (!fromDateVal && !toDateVal) return true;
-  const itemTime = parseItemDate(rowDateStr);
+  const itemTime = parseItemDate(rowDateStr, rowItem);
   if (itemTime === null) return true;
 
   if (fromDateVal) {
@@ -811,7 +847,7 @@ function renderAPTable() {
   const partyVal = partyEl ? partyEl.value : '';
 
   const listToFilter = allPayableList.filter(r => {
-    if (!isRowInDateRange(r.date, fromDate, toDate)) return false;
+    if (!isRowInDateRange(r.date, fromDate, toDate, r)) return false;
     if (!isRowMatchingParty(r.supplier_name, partyVal)) return false;
     return true;
   });
@@ -904,11 +940,14 @@ function renderAPTable() {
       emptyIcon = '🎉';
     }
 
+    const periodText = (fromDate && toDate) ? `${fromDate} to ${toDate}` : (fromDate ? `From ${fromDate}` : `Up to ${toDate}`);
+    const timeLabel = (fromDate || toDate) ? periodText : `${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}`;
+
     if (tbody) tbody.innerHTML = `
       <tr>
         <td colspan="11" style="text-align:center; padding:48px 24px; color:#64748b;">
           <div style="font-size:2.4rem; margin-bottom:8px;">${emptyIcon}</div>
-          <div style="font-weight:700; color:#0f172a; font-size:1rem;">${emptySubtabTitle} for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
+          <div style="font-weight:700; color:#0f172a; font-size:1rem;">${emptySubtabTitle} for ${timeLabel}</div>
           <p style="margin:4px 0 0; font-size:0.85rem;">${emptySubtabDesc}</p>
         </td>
       </tr>
@@ -1156,7 +1195,21 @@ async function loadPayableData() {
     const month = getActiveMonth();
     const year = getActiveYear();
 
-    const res = await apiFetch(`/accounts/payable-data?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}&branch=${encodeURIComponent(currentBranch)}`);
+    const fromEl = document.getElementById('ap-export-from-date');
+    const toEl = document.getElementById('ap-export-to-date');
+    const fromDate = fromEl ? fromEl.value : '';
+    const toDate = toEl ? toEl.value : '';
+
+    let url = `/accounts/payable-data?branch=${encodeURIComponent(currentBranch)}`;
+    if (fromDate || toDate) {
+      url += `&month=all&year=all`;
+      if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+      if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    } else {
+      url += `&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
+    }
+
+    const res = await apiFetch(url);
     if (!res || !res.ok) {
       if (tbody) tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Accounts Payable data</td></tr>`;
       return;
@@ -1288,7 +1341,21 @@ async function loadReceivableData() {
     const month = getActiveMonth();
     const year = getActiveYear();
 
-    const res = await apiFetch(`/accounts/receivable-data?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}&branch=${encodeURIComponent(currentBranch)}`);
+    const fromEl = document.getElementById('ar-export-from-date');
+    const toEl = document.getElementById('ar-export-to-date');
+    const fromDate = fromEl ? fromEl.value : '';
+    const toDate = toEl ? toEl.value : '';
+
+    let url = `/accounts/receivable-data?branch=${encodeURIComponent(currentBranch)}`;
+    if (fromDate || toDate) {
+      url += `&month=all&year=all`;
+      if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+      if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    } else {
+      url += `&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
+    }
+
+    const res = await apiFetch(url);
     if (!res || !res.ok) {
       if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Accounts Receivable data</td></tr>`;
       return;
@@ -1323,7 +1390,7 @@ function renderARTable() {
   const partyVal = partyEl ? partyEl.value : '';
 
   const list = allReceivableList.filter(r => {
-    if (!isRowInDateRange(r.date, fromDate, toDate)) return false;
+    if (!isRowInDateRange(r.date, fromDate, toDate, r)) return false;
     if (!isRowMatchingParty(r.customer_name, partyVal)) return false;
     return true;
   });
@@ -1337,11 +1404,14 @@ function renderARTable() {
   if (statClients) statClients.textContent = String(totalClients);
 
   if (list.length === 0) {
+    const periodText = (fromDate && toDate) ? `${fromDate} to ${toDate}` : (fromDate ? `From ${fromDate}` : `Up to ${toDate}`);
+    const timeLabel = (fromDate || toDate) ? periodText : `${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}`;
+
     if (tbody) tbody.innerHTML = `
       <tr>
         <td colspan="9" style="text-align:center; padding:48px 24px; color:#64748b;">
           <div style="font-size:2.4rem; margin-bottom:8px;">📥</div>
-          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Accounts Receivable for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
+          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Accounts Receivable for ${timeLabel}</div>
           <p style="margin:4px 0 0; font-size:0.85rem;">Adjust your From/To date filters or client selection, or upload a Receivable Tally sheet.</p>
         </td>
       </tr>
@@ -1382,7 +1452,21 @@ async function loadBillingData() {
     const month = getActiveMonth();
     const year = getActiveYear();
 
-    const res = await apiFetch(`/accounts/billing-data?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}&branch=${encodeURIComponent(currentBranch)}`);
+    const fromEl = document.getElementById('billing-export-from-date');
+    const toEl = document.getElementById('billing-export-to-date');
+    const fromDate = fromEl ? fromEl.value : '';
+    const toDate = toEl ? toEl.value : '';
+
+    let url = `/accounts/billing-data?branch=${encodeURIComponent(currentBranch)}`;
+    if (fromDate || toDate) {
+      url += `&month=all&year=all`;
+      if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+      if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    } else {
+      url += `&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
+    }
+
+    const res = await apiFetch(url);
     if (!res || !res.ok) {
       if (tbody) tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:36px; color:#ef4444;">Failed to load billing data</td></tr>`;
       return;
@@ -1418,7 +1502,7 @@ function renderBillingTable() {
   const partyVal = partyEl ? partyEl.value : '';
 
   const list = allBillingList.filter(r => {
-    if (!isRowInDateRange(r.date, fromDate, toDate)) return false;
+    if (!isRowInDateRange(r.date, fromDate, toDate, r)) return false;
     if (!isRowMatchingParty(r.party_name, partyVal)) return false;
     return true;
   });
@@ -1433,11 +1517,14 @@ function renderBillingTable() {
   if (statInvoices) statInvoices.textContent = String(totalInvoices);
 
   if (list.length === 0) {
+    const periodText = (fromDate && toDate) ? `${fromDate} to ${toDate}` : (fromDate ? `From ${fromDate}` : `Up to ${toDate}`);
+    const timeLabel = (fromDate || toDate) ? periodText : `${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}`;
+
     if (tbody) tbody.innerHTML = `
       <tr>
         <td colspan="13" style="text-align:center; padding:48px 24px; color:#64748b;">
           <div style="font-size:2.4rem; margin-bottom:8px;">📊</div>
-          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Billing Data for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
+          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Billing Data for ${timeLabel}</div>
           <p style="margin:4px 0 0; font-size:0.85rem;">Adjust your From/To date filters or party selection, or upload a Tally Sales Register sheet.</p>
         </td>
       </tr>
@@ -1478,7 +1565,21 @@ async function loadPaidData() {
     const month = getActiveMonth();
     const year = getActiveYear();
 
-    const res = await apiFetch(`/accounts/paid-data?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}&branch=${encodeURIComponent(currentBranch)}`);
+    const fromEl = document.getElementById('paid-export-from-date');
+    const toEl = document.getElementById('paid-export-to-date');
+    const fromDate = fromEl ? fromEl.value : '';
+    const toDate = toEl ? toEl.value : '';
+
+    let url = `/accounts/paid-data?branch=${encodeURIComponent(currentBranch)}`;
+    if (fromDate || toDate) {
+      url += `&month=all&year=all`;
+      if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+      if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    } else {
+      url += `&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
+    }
+
+    const res = await apiFetch(url);
     if (!res || !res.ok) {
       if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Amount Paid data</td></tr>`;
       return;
@@ -1513,7 +1614,7 @@ function renderPaidTable() {
   const partyVal = partyEl ? partyEl.value : '';
 
   const list = allPaidList.filter(r => {
-    if (!isRowInDateRange(r.date, fromDate, toDate)) return false;
+    if (!isRowInDateRange(r.date, fromDate, toDate, r)) return false;
     if (!isRowMatchingParty(r.supplier_name, partyVal)) return false;
     return true;
   });
@@ -1526,11 +1627,14 @@ function renderPaidTable() {
   if (statSuppliers) statSuppliers.textContent = String(totalSuppliers);
 
   if (list.length === 0) {
+    const periodText = (fromDate && toDate) ? `${fromDate} to ${toDate}` : (fromDate ? `From ${fromDate}` : `Up to ${toDate}`);
+    const timeLabel = (fromDate || toDate) ? periodText : `${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}`;
+
     if (tbody) tbody.innerHTML = `
       <tr>
         <td colspan="8" style="text-align:center; padding:48px 24px; color:#64748b;">
           <div style="font-size:2.4rem; margin-bottom:8px;">💸</div>
-          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Payment Entries for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
+          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Payment Entries for ${timeLabel}</div>
           <p style="margin:4px 0 0; font-size:0.85rem;">Adjust your From/To date filters or supplier selection, or upload an Amount Paid Tally sheet.</p>
         </td>
       </tr>
@@ -1566,7 +1670,21 @@ async function loadReceivedData() {
     const month = getActiveMonth();
     const year = getActiveYear();
 
-    const res = await apiFetch(`/accounts/received-data?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}&branch=${encodeURIComponent(currentBranch)}`);
+    const fromEl = document.getElementById('received-export-from-date');
+    const toEl = document.getElementById('received-export-to-date');
+    const fromDate = fromEl ? fromEl.value : '';
+    const toDate = toEl ? toEl.value : '';
+
+    let url = `/accounts/received-data?branch=${encodeURIComponent(currentBranch)}`;
+    if (fromDate || toDate) {
+      url += `&month=all&year=all`;
+      if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+      if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    } else {
+      url += `&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
+    }
+
+    const res = await apiFetch(url);
     if (!res || !res.ok) {
       if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Amount Received data</td></tr>`;
       return;
@@ -1601,7 +1719,7 @@ function renderReceivedTable() {
   const partyVal = partyEl ? partyEl.value : '';
 
   const list = allReceivedList.filter(r => {
-    if (!isRowInDateRange(r.date, fromDate, toDate)) return false;
+    if (!isRowInDateRange(r.date, fromDate, toDate, r)) return false;
     if (!isRowMatchingParty(r.customer_name, partyVal)) return false;
     return true;
   });
@@ -1614,11 +1732,14 @@ function renderReceivedTable() {
   if (statClients) statClients.textContent = String(totalClients);
 
   if (list.length === 0) {
+    const periodText = (fromDate && toDate) ? `${fromDate} to ${toDate}` : (fromDate ? `From ${fromDate}` : `Up to ${toDate}`);
+    const timeLabel = (fromDate || toDate) ? periodText : `${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}`;
+
     if (tbody) tbody.innerHTML = `
       <tr>
         <td colspan="8" style="text-align:center; padding:48px 24px; color:#64748b;">
           <div style="font-size:2.4rem; margin-bottom:8px;">💰</div>
-          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Receipt Entries for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
+          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Receipt Entries for ${timeLabel}</div>
           <p style="margin:4px 0 0; font-size:0.85rem;">Adjust your From/To date filters or client selection, or upload an Amount Received Tally sheet.</p>
         </td>
       </tr>
@@ -1690,9 +1811,14 @@ async function loadBalanceData() {
     const fromDate = fromEl ? fromEl.value : '';
     const toDate = toEl ? toEl.value : '';
 
-    let url = `/accounts/balance-data?type=${encodeURIComponent(balanceActiveType)}&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}&branch=${encodeURIComponent(currentBranch)}`;
-    if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
-    if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    let url = `/accounts/balance-data?type=${encodeURIComponent(balanceActiveType)}&branch=${encodeURIComponent(currentBranch)}`;
+    if (fromDate || toDate) {
+      url += `&month=all&year=all`;
+      if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+      if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    } else {
+      url += `&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
+    }
 
     const res = await apiFetch(url);
     if (!res || !res.ok) {
@@ -1740,11 +1866,18 @@ function renderBalanceTable() {
   if (statCount) statCount.textContent = String(list.length);
 
   if (list.length === 0) {
+    const fromEl = document.getElementById('balance-export-from-date');
+    const toEl = document.getElementById('balance-export-to-date');
+    const fromDate = fromEl ? fromEl.value : '';
+    const toDate = toEl ? toEl.value : '';
+    const periodText = (fromDate && toDate) ? `${fromDate} to ${toDate}` : (fromDate ? `From ${fromDate}` : `Up to ${toDate}`);
+    const timeLabel = (fromDate || toDate) ? periodText : `${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}`;
+
     if (tbody) tbody.innerHTML = `
       <tr>
         <td colspan="6" style="text-align:center; padding:48px 24px; color:#64748b;">
           <div style="font-size:2.4rem; margin-bottom:8px;">⚖️</div>
-          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No balance entries for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
+          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No balance entries for ${timeLabel}</div>
           <p style="margin:4px 0 0; font-size:0.85rem;">Adjust your From/To date filters or party selection, or upload the corresponding Tally sheets.</p>
         </td>
       </tr>
@@ -1780,12 +1913,12 @@ function renderBalanceTable() {
 
 function setupExportFilters() {
   const filterConfigs = [
-    { prefix: 'ap', handler: () => renderAPTable() },
-    { prefix: 'ar', handler: () => renderARTable() },
-    { prefix: 'billing', handler: () => renderBillingTable() },
-    { prefix: 'paid', handler: () => renderPaidTable() },
-    { prefix: 'received', handler: () => renderReceivedTable() },
-    { prefix: 'balance', handler: (isDateChange) => { if (isDateChange) loadBalanceData(); else renderBalanceTable(); } }
+    { prefix: 'ap', reload: () => loadPayableData(), render: () => renderAPTable() },
+    { prefix: 'ar', reload: () => loadReceivableData(), render: () => renderARTable() },
+    { prefix: 'billing', reload: () => loadBillingData(), render: () => renderBillingTable() },
+    { prefix: 'paid', reload: () => loadPaidData(), render: () => renderPaidTable() },
+    { prefix: 'received', reload: () => loadReceivedData(), render: () => renderReceivedTable() },
+    { prefix: 'balance', reload: () => loadBalanceData(), render: () => renderBalanceTable() }
   ];
 
   filterConfigs.forEach(cfg => {
@@ -1793,16 +1926,24 @@ function setupExportFilters() {
     const toEl = document.getElementById(`${cfg.prefix}-export-to-date`);
     const partyEl = document.getElementById(`${cfg.prefix}-export-party-select`);
 
+    let debounceTimer = null;
+    const triggerReload = () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        cfg.reload();
+      }, 250);
+    };
+
     if (fromEl) {
-      fromEl.addEventListener('change', () => cfg.handler(true));
-      fromEl.addEventListener('input', () => cfg.handler(true));
+      fromEl.addEventListener('change', () => cfg.reload());
+      fromEl.addEventListener('input', triggerReload);
     }
     if (toEl) {
-      toEl.addEventListener('change', () => cfg.handler(true));
-      toEl.addEventListener('input', () => cfg.handler(true));
+      toEl.addEventListener('change', () => cfg.reload());
+      toEl.addEventListener('input', triggerReload);
     }
     if (partyEl) {
-      partyEl.addEventListener('change', () => cfg.handler(false));
+      partyEl.addEventListener('change', () => cfg.render());
     }
   });
 }
