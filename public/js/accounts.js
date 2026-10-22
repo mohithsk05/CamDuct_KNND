@@ -123,6 +123,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupUploadedTallyModal();
   setupPlanningRequests();
   checkPlanningRequests();
+  setupExportFilters();
 
   // Restore active tab and subtab from URL or storage
   const initialTab = urlParams.get('tab') || sessionStorage.getItem('accounts_active_tab') || localStorage.getItem('accounts_active_tab');
@@ -569,7 +570,7 @@ function hasSubtabData(downloadType) {
     const tbody = document.getElementById(tbodyId);
     if (tbody) {
       const text = tbody.innerText || tbody.textContent || '';
-      if (text.includes('No Accounts Payable') || text.includes('No Advanced Payments') || text.includes('No Pending Payments') || text.includes('No Accounts Receivable') ||
+      if (text.includes('No Accounts Payable') || text.includes('No Advanced Payments') || text.includes('No Pending Payments') || text.includes('No Overdue Payments') || text.includes('No Accounts Receivable') ||
           text.includes('No Billing Data') || text.includes('No Payment Entries') ||
           text.includes('No Receipt Entries') || text.includes('No balance entries') ||
           text.includes('No entries') || text.includes('No data')) {
@@ -613,6 +614,30 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
     if (downloadType === 'balance' && balanceType) {
       url += `&balance_type=${encodeURIComponent(balanceType)}`;
     }
+
+    const subtabPrefixMap = {
+      'payable': 'ap',
+      'ap': 'ap',
+      'receivable': 'ar',
+      'ar': 'ar',
+      'billing': 'billing',
+      'paid': 'paid',
+      'received': 'received',
+      'balance': 'balance'
+    };
+    const prefix = subtabPrefixMap[downloadType] || downloadType;
+    const fromEl = document.getElementById(`${prefix}-export-from-date`);
+    const toEl = document.getElementById(`${prefix}-export-to-date`);
+    const partyEl = document.getElementById(`${prefix}-export-party-select`);
+
+    const fromDate = fromEl ? fromEl.value : '';
+    const toDate = toEl ? toEl.value : '';
+    const partyVal = partyEl ? partyEl.value : '';
+
+    if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+    if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    if (partyVal && partyVal !== 'all') url += `&party=${encodeURIComponent(partyVal)}`;
+
     if (token) {
       url += `&token=${encodeURIComponent(token)}`;
     }
@@ -632,7 +657,13 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
     const disposition = res.headers ? res.headers.get('Content-Disposition') : null;
     let fileName = `${m || 'All'}_${capitalize(downloadType)}_Report.xlsx`;
     if (downloadType === 'payable' && currentAPSubtab) {
-      fileName = `${m || 'All'}_${currentAPSubtab === 'advanced' ? 'Advanced_Payment' : 'Pending_Payables'}_Report.xlsx`;
+      if (currentAPSubtab === 'overdue') {
+        fileName = `${m || 'All'}_Overdue_Payables_Report.xlsx`;
+      } else if (currentAPSubtab === 'advanced') {
+        fileName = `${m || 'All'}_Advanced_Payment_Report.xlsx`;
+      } else {
+        fileName = `${m || 'All'}_Pending_Payables_Report.xlsx`;
+      }
     }
     if (disposition && disposition.includes('filename=')) {
       const match = disposition.match(/filename="?([^";]+)"?/);
@@ -665,14 +696,100 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
 // ═════════════════════════════════════════════════════════════════════════════
 
 let allPayableList = [];
-let currentAPSubtab = 'advanced'; // 'advanced' (Advanced payment) or 'pending' (Normal pending)
+let allReceivableList = [];
+let allBillingList = [];
+let allPaidList = [];
+let allReceivedList = [];
+let allBalanceList = [];
+let currentAPSubtab = 'advanced'; // 'advanced' | 'pending' | 'overdue'
+
+function parseItemDate(dStr) {
+  if (!dStr) return null;
+  const s = String(dStr).trim();
+  if (!s) return null;
+  const isoMatch = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (isoMatch) {
+    return new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10)).getTime();
+  }
+  const dmyMatch = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+  if (dmyMatch) {
+    return new Date(parseInt(dmyMatch[3], 10), parseInt(dmyMatch[2], 10) - 1, parseInt(dmyMatch[1], 10)).getTime();
+  }
+  const d = new Date(s).getTime();
+  return isNaN(d) ? null : d;
+}
+
+function isRowInDateRange(rowDateStr, fromDateVal, toDateVal) {
+  if (!fromDateVal && !toDateVal) return true;
+  const itemTime = parseItemDate(rowDateStr);
+  if (itemTime === null) return true;
+
+  if (fromDateVal) {
+    const fTime = parseItemDate(fromDateVal);
+    if (fTime !== null && itemTime < fTime) return false;
+  }
+  if (toDateVal) {
+    const tTime = parseItemDate(toDateVal);
+    if (tTime !== null && itemTime > (tTime + 86400000 - 1)) return false;
+  }
+  return true;
+}
+
+function isRowMatchingParty(rowPartyStr, selectedPartyVal) {
+  if (!selectedPartyVal || selectedPartyVal === 'all') return true;
+  const rowP = (rowPartyStr || '').toLowerCase().trim();
+  const selP = selectedPartyVal.toLowerCase().trim();
+  return rowP === selP || rowP.includes(selP);
+}
+
+function populatePartyDropdown(subtab, list) {
+  const selectEl = document.getElementById(`${subtab}-export-party-select`);
+  if (!selectEl) return;
+  const currentVal = selectEl.value;
+
+  const partyKeyMap = {
+    'ap': 'supplier_name',
+    'ar': 'customer_name',
+    'billing': 'party_name',
+    'paid': 'supplier_name',
+    'received': 'customer_name',
+    'balance': 'party_name'
+  };
+  const key = partyKeyMap[subtab] || 'party_name';
+
+  const defaultLabelMap = {
+    'ap': 'All Contractors / Suppliers',
+    'ar': 'All Clients / Customers',
+    'billing': 'All Clients / Parties',
+    'paid': 'All Contractors / Suppliers',
+    'received': 'All Clients / Customers',
+    'balance': 'All Parties'
+  };
+  const defaultLabel = defaultLabelMap[subtab] || 'All Parties';
+
+  const uniqueParties = Array.from(new Set(
+    (list || []).map(r => (r[key] || r.party_name || r.supplier_name || r.customer_name || '').trim()).filter(Boolean)
+  )).sort((a, b) => a.localeCompare(b));
+
+  let html = `<option value="all">${defaultLabel}</option>`;
+  uniqueParties.forEach(p => {
+    html += `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`;
+  });
+  selectEl.innerHTML = html;
+
+  if (currentVal && (currentVal === 'all' || uniqueParties.includes(currentVal))) {
+    selectEl.value = currentVal;
+  } else {
+    selectEl.value = 'all';
+  }
+}
 
 function setAPSubtab(subtab, e) {
   if (e && e.stopPropagation) {
     e.stopPropagation();
     e.preventDefault();
   }
-  currentAPSubtab = subtab === 'pending' ? 'pending' : 'advanced';
+  currentAPSubtab = ['advanced', 'pending', 'overdue'].includes(subtab) ? subtab : 'advanced';
   renderAPTable();
 }
 window.setAPSubtab = setAPSubtab;
@@ -686,38 +803,71 @@ function renderAPTable() {
   const month = getActiveMonth();
   const year = getActiveYear();
 
-  const isAdvItem = r => Boolean(
+  const fromEl = document.getElementById('ap-export-from-date');
+  const toEl = document.getElementById('ap-export-to-date');
+  const partyEl = document.getElementById('ap-export-party-select');
+  const fromDate = fromEl ? fromEl.value : '';
+  const toDate = toEl ? toEl.value : '';
+  const partyVal = partyEl ? partyEl.value : '';
+
+  const listToFilter = allPayableList.filter(r => {
+    if (!isRowInDateRange(r.date, fromDate, toDate)) return false;
+    if (!isRowMatchingParty(r.supplier_name, partyVal)) return false;
+    return true;
+  });
+
+  // 1. Overdue: payment is not done after due date is over
+  const isOverdueItem = r => Boolean((r.is_overdue || (typeof r.due_days === 'number' && r.due_days < 0)) && Number(r.pending_amount) > 0);
+
+  // 2. Advance: advance payment was done, and NOT overdue
+  const isAdvItem = r => !isOverdueItem(r) && Boolean(
     r.is_advance ||
     (r.payment_terms && /advance/i.test(r.payment_terms)) ||
     (r.advance_paid > 0) ||
     (r.advance_amount && parseFloat(String(r.advance_amount).replace(/[^0-9.]/g, '')) > 0)
   );
 
-  const advancedList = allPayableList.filter(isAdvItem);
-  const pendingList = allPayableList.filter(r => !isAdvItem(r));
+  // 3. Pending: normal IGR/PO linked payment within credit deadline
+  const isPendingItem = r => !isOverdueItem(r) && !isAdvItem(r);
+
+  const overdueList = listToFilter.filter(isOverdueItem);
+  const advancedList = listToFilter.filter(isAdvItem);
+  const pendingList = listToFilter.filter(isPendingItem);
 
   // Update badges on subtab buttons
   const badgeAdv = document.getElementById('badge-ap-advanced');
   if (badgeAdv) badgeAdv.textContent = String(advancedList.length);
   const badgePending = document.getElementById('badge-ap-pending');
   if (badgePending) badgePending.textContent = String(pendingList.length);
+  const badgeOverdue = document.getElementById('badge-ap-overdue');
+  if (badgeOverdue) badgeOverdue.textContent = String(overdueList.length);
 
   // Update button active states and description
   const btnAdv = document.getElementById('ap-subtab-advanced-btn');
   const btnPending = document.getElementById('ap-subtab-pending-btn');
+  const btnOverdue = document.getElementById('ap-subtab-overdue-btn');
   const descEl = document.getElementById('ap-subtab-desc');
 
+  if (btnAdv) btnAdv.classList.toggle('active', currentAPSubtab === 'advanced');
+  if (btnPending) btnPending.classList.toggle('active', currentAPSubtab === 'pending');
+  if (btnOverdue) btnOverdue.classList.toggle('active', currentAPSubtab === 'overdue');
+
   if (currentAPSubtab === 'advanced') {
-    if (btnAdv) btnAdv.classList.add('active');
-    if (btnPending) btnPending.classList.remove('active');
     if (descEl) descEl.textContent = 'Showing payments with advance paid during PO or IGR';
-  } else {
-    if (btnAdv) btnAdv.classList.remove('active');
-    if (btnPending) btnPending.classList.add('active');
-    if (descEl) descEl.textContent = 'Showing normal PO & IGR linked payments';
+  } else if (currentAPSubtab === 'pending') {
+    if (descEl) descEl.textContent = 'Showing normal PO & IGR linked payments within credit period';
+  } else if (currentAPSubtab === 'overdue') {
+    if (descEl) descEl.textContent = 'Showing bills & payments overdue past payment deadline';
   }
 
-  const activeList = currentAPSubtab === 'advanced' ? advancedList : pendingList;
+  let activeList = [];
+  if (currentAPSubtab === 'advanced') {
+    activeList = advancedList;
+  } else if (currentAPSubtab === 'pending') {
+    activeList = pendingList;
+  } else if (currentAPSubtab === 'overdue') {
+    activeList = overdueList;
+  }
 
   // Compute KPIs for active subtab
   const totalPayable = activeList.reduce((sum, item) => {
@@ -728,7 +878,7 @@ function renderAPTable() {
   }, 0);
   const totalBills = activeList.length;
   const uniqueSuppliers = new Set(activeList.map(i => i.supplier_name).filter(Boolean)).size;
-  const overdueCount = activeList.filter(i => i.is_overdue).length;
+  const overdueCount = activeList.filter(i => i.is_overdue || (typeof i.due_days === 'number' && i.due_days < 0)).length;
 
   if (statAmount) statAmount.innerHTML = formatCurrency(totalPayable);
   if (statBills) statBills.textContent = String(totalBills);
@@ -736,15 +886,28 @@ function renderAPTable() {
   if (statOverdue) statOverdue.textContent = String(overdueCount);
 
   if (activeList.length === 0) {
-    const emptySubtabTitle = currentAPSubtab === 'advanced' ? 'No Advanced Payments' : 'No Pending Payments';
-    const emptySubtabDesc = currentAPSubtab === 'advanced'
-      ? 'When a payment is marked as Advanced during PO or IGR entry in Purchase, it will be reflected here.'
-      : 'Normal PO &amp; IGR linked payments will appear here.';
+    let emptySubtabTitle = 'No Payments';
+    let emptySubtabDesc = '';
+    let emptyIcon = '📄';
+
+    if (currentAPSubtab === 'advanced') {
+      emptySubtabTitle = 'No Advanced Payments';
+      emptySubtabDesc = 'When a payment is marked as Advanced during PO or IGR entry in Purchase, it will be reflected here.';
+      emptyIcon = '💳';
+    } else if (currentAPSubtab === 'pending') {
+      emptySubtabTitle = 'No Pending Payments';
+      emptySubtabDesc = 'Normal PO &amp; IGR linked payments within credit deadline will appear here.';
+      emptyIcon = '⏳';
+    } else if (currentAPSubtab === 'overdue') {
+      emptySubtabTitle = 'No Overdue Payments';
+      emptySubtabDesc = 'Great job! No supplier bills or vouchers are currently overdue past their payment deadline.';
+      emptyIcon = '🎉';
+    }
 
     if (tbody) tbody.innerHTML = `
       <tr>
         <td colspan="11" style="text-align:center; padding:48px 24px; color:#64748b;">
-          <div style="font-size:2.4rem; margin-bottom:8px;">${currentAPSubtab === 'advanced' ? '💳' : '⏳'}</div>
+          <div style="font-size:2.4rem; margin-bottom:8px;">${emptyIcon}</div>
           <div style="font-weight:700; color:#0f172a; font-size:1rem;">${emptySubtabTitle} for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
           <p style="margin:4px 0 0; font-size:0.85rem;">${emptySubtabDesc}</p>
         </td>
@@ -1105,6 +1268,7 @@ async function loadPayableData() {
       }
     }
 
+    populatePartyDropdown('ap', allPayableList);
     renderAPTable();
   } catch (e) {
     console.error('Error loading payable data:', e);
@@ -1118,10 +1282,6 @@ async function loadPayableData() {
 
 async function loadReceivableData() {
   const tbody = document.getElementById('ar-data-tbody');
-  const statAmount = document.getElementById('stat-ar-rec-amount');
-  const statBills = document.getElementById('stat-ar-rec-bills');
-  const statClients = document.getElementById('stat-ar-rec-clients');
-
   if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:36px; color:#64748b;">Loading Accounts Receivable...</td></tr>`;
 
   try {
@@ -1137,46 +1297,76 @@ async function loadReceivableData() {
     const payload = await res.json();
     const list = payload.data || [];
     subtabDataCounts.ar = list.length;
+    allReceivableList = list;
 
-    if (statAmount) statAmount.innerHTML = formatCurrency(payload.total_receivable);
-    if (statBills) statBills.textContent = String(payload.total_bills || 0);
-    if (statClients) statClients.textContent = String(payload.total_clients || 0);
-
-    if (list.length === 0) {
-      if (tbody) tbody.innerHTML = `
-        <tr>
-          <td colspan="9" style="text-align:center; padding:48px 24px; color:#64748b;">
-            <div style="font-size:2.4rem; margin-bottom:8px;">📥</div>
-            <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Accounts Receivable for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
-            <p style="margin:4px 0 0; font-size:0.85rem;">Upload a Receivable Tally sheet using the "Upload Tally Sheet" button.</p>
-          </td>
-        </tr>
-      `;
-      return;
-    }
-
-    if (tbody) {
-      tbody.innerHTML = list.map((r, idx) => `
-        <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-          <td style="padding:11px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
-          <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
-          <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.ref_no || '—')}</td>
-          <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.customer_name || '—')}</td>
-          <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.75rem;">${escapeHtml(r.category || 'Customers')}</span></td>
-          <td style="padding:11px 14px; text-align:right; color:#64748b; white-space:nowrap;">${formatCurrency(r.opening_amount)}</td>
-          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8; white-space:nowrap;">${formatCurrency(r.pending_amount)}</td>
-          <td style="padding:11px 14px; text-align:center; color:#2563eb; font-weight:700;">${r.due_days ? `${r.due_days}d` : '—'}</td>
-          <td style="padding:11px 14px; text-align:center;">
-            <span style="font-size:0.75rem; font-weight:800; padding:3px 10px; border-radius:12px; background:${r.pending_amount > 0 ? '#eff6ff' : '#f0fdf4'}; color:${r.pending_amount > 0 ? '#1d4ed8' : '#15803d'}; border:1px solid ${r.pending_amount > 0 ? '#bfdbfe' : '#bbf7d0'};">
-              ${escapeHtml(r.status || 'Pending')}
-            </span>
-          </td>
-        </tr>
-      `).join('');
-    }
+    populatePartyDropdown('ar', allReceivableList);
+    renderARTable();
   } catch (e) {
     console.error('Error loading receivable data:', e);
     if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:36px; color:#ef4444;">Error loading Accounts Receivable</td></tr>`;
+  }
+}
+
+function renderARTable() {
+  const tbody = document.getElementById('ar-data-tbody');
+  const statAmount = document.getElementById('stat-ar-rec-amount');
+  const statBills = document.getElementById('stat-ar-rec-bills');
+  const statClients = document.getElementById('stat-ar-rec-clients');
+  const month = getActiveMonth();
+  const year = getActiveYear();
+
+  const fromEl = document.getElementById('ar-export-from-date');
+  const toEl = document.getElementById('ar-export-to-date');
+  const partyEl = document.getElementById('ar-export-party-select');
+  const fromDate = fromEl ? fromEl.value : '';
+  const toDate = toEl ? toEl.value : '';
+  const partyVal = partyEl ? partyEl.value : '';
+
+  const list = allReceivableList.filter(r => {
+    if (!isRowInDateRange(r.date, fromDate, toDate)) return false;
+    if (!isRowMatchingParty(r.customer_name, partyVal)) return false;
+    return true;
+  });
+
+  const totalReceivable = list.reduce((sum, r) => sum + (parseFloat(r.pending_amount) || 0), 0);
+  const totalBills = list.length;
+  const totalClients = new Set(list.map(r => r.customer_name).filter(Boolean)).size;
+
+  if (statAmount) statAmount.innerHTML = formatCurrency(totalReceivable);
+  if (statBills) statBills.textContent = String(totalBills);
+  if (statClients) statClients.textContent = String(totalClients);
+
+  if (list.length === 0) {
+    if (tbody) tbody.innerHTML = `
+      <tr>
+        <td colspan="9" style="text-align:center; padding:48px 24px; color:#64748b;">
+          <div style="font-size:2.4rem; margin-bottom:8px;">📥</div>
+          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Accounts Receivable for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
+          <p style="margin:4px 0 0; font-size:0.85rem;">Adjust your From/To date filters or client selection, or upload a Receivable Tally sheet.</p>
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  if (tbody) {
+    tbody.innerHTML = list.map((r, idx) => `
+      <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+        <td style="padding:11px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
+        <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
+        <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.ref_no || '—')}</td>
+        <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.customer_name || '—')}</td>
+        <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.75rem;">${escapeHtml(r.category || 'Customers')}</span></td>
+        <td style="padding:11px 14px; text-align:right; color:#64748b; white-space:nowrap;">${formatCurrency(r.opening_amount)}</td>
+        <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8; white-space:nowrap;">${formatCurrency(r.pending_amount)}</td>
+        <td style="padding:11px 14px; text-align:center; color:#2563eb; font-weight:700;">${r.due_days ? `${r.due_days}d` : '—'}</td>
+        <td style="padding:11px 14px; text-align:center;">
+          <span style="font-size:0.75rem; font-weight:800; padding:3px 10px; border-radius:12px; background:${r.pending_amount > 0 ? '#eff6ff' : '#f0fdf4'}; color:${r.pending_amount > 0 ? '#1d4ed8' : '#15803d'}; border:1px solid ${r.pending_amount > 0 ? '#bfdbfe' : '#bbf7d0'};">
+            ${escapeHtml(r.status || 'Pending')}
+          </span>
+        </td>
+      </tr>
+    `).join('');
   }
 }
 
@@ -1186,11 +1376,6 @@ async function loadReceivableData() {
 
 async function loadBillingData() {
   const tbody = document.getElementById('billing-data-tbody');
-  const statRev = document.getElementById('stat-ar-revenue');
-  const statItems = document.getElementById('stat-ar-items');
-  const statQty = document.getElementById('stat-ar-qty');
-  const statInvoices = document.getElementById('stat-ar-invoices');
-
   if (tbody) tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:36px; color:#64748b;">Loading Billing Data...</td></tr>`;
 
   try {
@@ -1206,47 +1391,78 @@ async function loadBillingData() {
     const payload = await res.json();
     const list = payload.data || [];
     subtabDataCounts.billing = list.length;
+    allBillingList = list;
 
-    if (statRev) statRev.innerHTML = formatCurrency(payload.total_revenue);
-    if (statItems) statItems.textContent = String(payload.count || 0);
-    if (statQty) statQty.textContent = Number(payload.total_qty || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-    if (statInvoices) statInvoices.textContent = String(payload.total_invoices || 0);
-
-    if (list.length === 0) {
-      if (tbody) tbody.innerHTML = `
-        <tr>
-          <td colspan="13" style="text-align:center; padding:48px 24px; color:#64748b;">
-            <div style="font-size:2.4rem; margin-bottom:8px;">📊</div>
-            <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Billing Data for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
-            <p style="margin:4px 0 0; font-size:0.85rem;">Upload a Tally Sales Register sheet using the "Upload Tally Sheet" button.</p>
-          </td>
-        </tr>
-      `;
-      return;
-    }
-
-    if (tbody) {
-      tbody.innerHTML = list.map((r, idx) => `
-        <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-          <td style="padding:10px 12px; font-weight:700; color:#475569;">${idx + 1}</td>
-          <td style="padding:10px 12px; color:#334155;">${escapeHtml(r.month || '')}</td>
-          <td style="padding:10px 12px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '')}</td>
-          <td style="padding:10px 12px; font-weight:600; color:#2563eb;">${escapeHtml(r.otf || '')}</td>
-          <td style="padding:10px 12px; font-weight:700; color:#0f172a;">${escapeHtml(r.invoice_no || '')}</td>
-          <td style="padding:10px 12px; font-weight:600; color:#1e293b; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(r.party_name || '')}">${escapeHtml(r.party_name || '')}</td>
-          <td style="padding:10px 12px; color:#475569; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(r.site || '')}">${escapeHtml(r.site || '')}</td>
-          <td style="padding:10px 12px; font-weight:600; color:#0f172a;">${escapeHtml(r.product || '')}</td>
-          <td style="padding:10px 12px; color:#475569;">${escapeHtml(r.raw_material || '')}</td>
-          <td style="padding:10px 12px; color:#64748b;">${escapeHtml(r.units || '')}</td>
-          <td style="padding:10px 12px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${Number(r.qty || 0).toLocaleString('en-IN')}</td>
-          <td style="padding:10px 12px; text-align:right; color:#475569; white-space:nowrap;">${formatCurrency(r.price, 2)}</td>
-          <td style="padding:10px 12px; text-align:right; font-weight:800; color:#0f172a; white-space:nowrap;">${formatCurrency(r.total, 2)}</td>
-        </tr>
-      `).join('');
-    }
+    populatePartyDropdown('billing', allBillingList);
+    renderBillingTable();
   } catch (e) {
     console.error('Error loading billing data:', e);
     if (tbody) tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:36px; color:#ef4444;">Error loading Billing Data</td></tr>`;
+  }
+}
+
+function renderBillingTable() {
+  const tbody = document.getElementById('billing-data-tbody');
+  const statRev = document.getElementById('stat-ar-revenue');
+  const statItems = document.getElementById('stat-ar-items');
+  const statQty = document.getElementById('stat-ar-qty');
+  const statInvoices = document.getElementById('stat-ar-invoices');
+  const month = getActiveMonth();
+  const year = getActiveYear();
+
+  const fromEl = document.getElementById('billing-export-from-date');
+  const toEl = document.getElementById('billing-export-to-date');
+  const partyEl = document.getElementById('billing-export-party-select');
+  const fromDate = fromEl ? fromEl.value : '';
+  const toDate = toEl ? toEl.value : '';
+  const partyVal = partyEl ? partyEl.value : '';
+
+  const list = allBillingList.filter(r => {
+    if (!isRowInDateRange(r.date, fromDate, toDate)) return false;
+    if (!isRowMatchingParty(r.party_name, partyVal)) return false;
+    return true;
+  });
+
+  const totalRev = list.reduce((sum, r) => sum + (parseFloat(r.total) || 0), 0);
+  const totalQty = list.reduce((sum, r) => sum + (parseFloat(r.qty) || 0), 0);
+  const totalInvoices = new Set(list.map(r => r.invoice_no).filter(Boolean)).size;
+
+  if (statRev) statRev.innerHTML = formatCurrency(totalRev);
+  if (statItems) statItems.textContent = String(list.length);
+  if (statQty) statQty.textContent = totalQty.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  if (statInvoices) statInvoices.textContent = String(totalInvoices);
+
+  if (list.length === 0) {
+    if (tbody) tbody.innerHTML = `
+      <tr>
+        <td colspan="13" style="text-align:center; padding:48px 24px; color:#64748b;">
+          <div style="font-size:2.4rem; margin-bottom:8px;">📊</div>
+          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Billing Data for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
+          <p style="margin:4px 0 0; font-size:0.85rem;">Adjust your From/To date filters or party selection, or upload a Tally Sales Register sheet.</p>
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  if (tbody) {
+    tbody.innerHTML = list.map((r, idx) => `
+      <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+        <td style="padding:10px 12px; font-weight:700; color:#475569;">${idx + 1}</td>
+        <td style="padding:10px 12px; color:#334155;">${escapeHtml(r.month || '')}</td>
+        <td style="padding:10px 12px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '')}</td>
+        <td style="padding:10px 12px; font-weight:600; color:#2563eb;">${escapeHtml(r.otf || '')}</td>
+        <td style="padding:10px 12px; font-weight:700; color:#0f172a;">${escapeHtml(r.invoice_no || '')}</td>
+        <td style="padding:10px 12px; font-weight:600; color:#1e293b; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(r.party_name || '')}">${escapeHtml(r.party_name || '')}</td>
+        <td style="padding:10px 12px; color:#475569; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(r.site || '')}">${escapeHtml(r.site || '')}</td>
+        <td style="padding:10px 12px; font-weight:600; color:#0f172a;">${escapeHtml(r.product || '')}</td>
+        <td style="padding:10px 12px; color:#475569;">${escapeHtml(r.raw_material || '')}</td>
+        <td style="padding:10px 12px; color:#64748b;">${escapeHtml(r.units || '')}</td>
+        <td style="padding:10px 12px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${Number(r.qty || 0).toLocaleString('en-IN')}</td>
+        <td style="padding:10px 12px; text-align:right; color:#475569; white-space:nowrap;">${formatCurrency(r.price, 2)}</td>
+        <td style="padding:10px 12px; text-align:right; font-weight:800; color:#0f172a; white-space:nowrap;">${formatCurrency(r.total, 2)}</td>
+      </tr>
+    `).join('');
   }
 }
 
@@ -1256,10 +1472,6 @@ async function loadBillingData() {
 
 async function loadPaidData() {
   const tbody = document.getElementById('paid-data-tbody');
-  const statAmount = document.getElementById('stat-paid-amount');
-  const statCount = document.getElementById('stat-paid-count');
-  const statSuppliers = document.getElementById('stat-paid-suppliers');
-
   if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:36px; color:#64748b;">Loading Amount Paid Data...</td></tr>`;
 
   try {
@@ -1275,41 +1487,70 @@ async function loadPaidData() {
     const payload = await res.json();
     const list = payload.data || [];
     subtabDataCounts.paid = list.length;
+    allPaidList = list;
 
-    if (statAmount) statAmount.innerHTML = formatCurrency(payload.total_paid);
-    if (statCount) statCount.textContent = String(payload.total_transactions || 0);
-    if (statSuppliers) statSuppliers.textContent = String(payload.total_suppliers || 0);
-
-    if (list.length === 0) {
-      if (tbody) tbody.innerHTML = `
-        <tr>
-          <td colspan="8" style="text-align:center; padding:48px 24px; color:#64748b;">
-            <div style="font-size:2.4rem; margin-bottom:8px;">💸</div>
-            <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Payment Entries for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
-            <p style="margin:4px 0 0; font-size:0.85rem;">Upload an Amount Paid Tally sheet using the "Upload Tally Sheet" button.</p>
-          </td>
-        </tr>
-      `;
-      return;
-    }
-
-    if (tbody) {
-      tbody.innerHTML = list.map((r, idx) => `
-        <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-          <td style="padding:11px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
-          <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
-          <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.voucher_no || '—')}</td>
-          <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.supplier_name || '—')}</td>
-          <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#eff6ff; color:#1d4ed8; padding:2px 8px; border-radius:6px; font-size:0.75rem; border:1px solid #bfdbfe;">${escapeHtml(r.voucher_type || 'Payment')}</span></td>
-          <td style="padding:11px 14px; color:#475569; font-size:0.8rem;">${escapeHtml(r.ref_no || '—')}</td>
-          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#0f172a; white-space:nowrap;">${formatCurrency(r.amount)}</td>
-          <td style="padding:11px 14px; text-align:center; color:#64748b; font-size:0.8rem;">${escapeHtml(r.payment_mode || 'Bank/Cash')}</td>
-        </tr>
-      `).join('');
-    }
+    populatePartyDropdown('paid', allPaidList);
+    renderPaidTable();
   } catch (e) {
     console.error('Error loading paid data:', e);
     if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:36px; color:#ef4444;">Error loading Amount Paid</td></tr>`;
+  }
+}
+
+function renderPaidTable() {
+  const tbody = document.getElementById('paid-data-tbody');
+  const statAmount = document.getElementById('stat-paid-amount');
+  const statCount = document.getElementById('stat-paid-count');
+  const statSuppliers = document.getElementById('stat-paid-suppliers');
+  const month = getActiveMonth();
+  const year = getActiveYear();
+
+  const fromEl = document.getElementById('paid-export-from-date');
+  const toEl = document.getElementById('paid-export-to-date');
+  const partyEl = document.getElementById('paid-export-party-select');
+  const fromDate = fromEl ? fromEl.value : '';
+  const toDate = toEl ? toEl.value : '';
+  const partyVal = partyEl ? partyEl.value : '';
+
+  const list = allPaidList.filter(r => {
+    if (!isRowInDateRange(r.date, fromDate, toDate)) return false;
+    if (!isRowMatchingParty(r.supplier_name, partyVal)) return false;
+    return true;
+  });
+
+  const totalPaid = list.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+  const totalSuppliers = new Set(list.map(r => r.supplier_name).filter(Boolean)).size;
+
+  if (statAmount) statAmount.innerHTML = formatCurrency(totalPaid);
+  if (statCount) statCount.textContent = String(list.length);
+  if (statSuppliers) statSuppliers.textContent = String(totalSuppliers);
+
+  if (list.length === 0) {
+    if (tbody) tbody.innerHTML = `
+      <tr>
+        <td colspan="8" style="text-align:center; padding:48px 24px; color:#64748b;">
+          <div style="font-size:2.4rem; margin-bottom:8px;">💸</div>
+          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Payment Entries for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
+          <p style="margin:4px 0 0; font-size:0.85rem;">Adjust your From/To date filters or supplier selection, or upload an Amount Paid Tally sheet.</p>
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  if (tbody) {
+    tbody.innerHTML = list.map((r, idx) => `
+      <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+        <td style="padding:11px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
+        <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
+        <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.voucher_no || '—')}</td>
+        <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.supplier_name || '—')}</td>
+        <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#eff6ff; color:#1d4ed8; padding:2px 8px; border-radius:6px; font-size:0.75rem; border:1px solid #bfdbfe;">${escapeHtml(r.voucher_type || 'Payment')}</span></td>
+        <td style="padding:11px 14px; color:#475569; font-size:0.8rem;">${escapeHtml(r.ref_no || '—')}</td>
+        <td style="padding:11px 14px; text-align:right; font-weight:800; color:#0f172a; white-space:nowrap;">${formatCurrency(r.amount)}</td>
+        <td style="padding:11px 14px; text-align:center; color:#64748b; font-size:0.8rem;">${escapeHtml(r.payment_mode || 'Bank/Cash')}</td>
+      </tr>
+    `).join('');
   }
 }
 
@@ -1319,10 +1560,6 @@ async function loadPaidData() {
 
 async function loadReceivedData() {
   const tbody = document.getElementById('received-data-tbody');
-  const statAmount = document.getElementById('stat-received-amount');
-  const statCount = document.getElementById('stat-received-count');
-  const statClients = document.getElementById('stat-received-clients');
-
   if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:36px; color:#64748b;">Loading Amount Received Data...</td></tr>`;
 
   try {
@@ -1338,41 +1575,70 @@ async function loadReceivedData() {
     const payload = await res.json();
     const list = payload.data || [];
     subtabDataCounts.received = list.length;
+    allReceivedList = list;
 
-    if (statAmount) statAmount.innerHTML = formatCurrency(payload.total_received);
-    if (statCount) statCount.textContent = String(payload.total_transactions || 0);
-    if (statClients) statClients.textContent = String(payload.total_clients || 0);
-
-    if (list.length === 0) {
-      if (tbody) tbody.innerHTML = `
-        <tr>
-          <td colspan="8" style="text-align:center; padding:48px 24px; color:#64748b;">
-            <div style="font-size:2.4rem; margin-bottom:8px;">💰</div>
-            <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Receipt Entries for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
-            <p style="margin:4px 0 0; font-size:0.85rem;">Upload an Amount Received Tally sheet using the "Upload Tally Sheet" button.</p>
-          </td>
-        </tr>
-      `;
-      return;
-    }
-
-    if (tbody) {
-      tbody.innerHTML = list.map((r, idx) => `
-        <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-          <td style="padding:11px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
-          <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
-          <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.voucher_no || '—')}</td>
-          <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.customer_name || '—')}</td>
-          <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#eff6ff; color:#1d4ed8; padding:2px 8px; border-radius:6px; font-size:0.75rem; border:1px solid #bfdbfe;">${escapeHtml(r.voucher_type || 'Receipt')}</span></td>
-          <td style="padding:11px 14px; color:#475569; font-size:0.8rem;">${escapeHtml(r.ref_no || '—')}</td>
-          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#0f172a; white-space:nowrap;">${formatCurrency(r.amount)}</td>
-          <td style="padding:11px 14px; text-align:center; color:#64748b; font-size:0.8rem;">${escapeHtml(r.payment_mode || 'Bank/Cash')}</td>
-        </tr>
-      `).join('');
-    }
+    populatePartyDropdown('received', allReceivedList);
+    renderReceivedTable();
   } catch (e) {
     console.error('Error loading received data:', e);
     if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:36px; color:#ef4444;">Error loading Amount Received</td></tr>`;
+  }
+}
+
+function renderReceivedTable() {
+  const tbody = document.getElementById('received-data-tbody');
+  const statAmount = document.getElementById('stat-received-amount');
+  const statCount = document.getElementById('stat-received-count');
+  const statClients = document.getElementById('stat-received-clients');
+  const month = getActiveMonth();
+  const year = getActiveYear();
+
+  const fromEl = document.getElementById('received-export-from-date');
+  const toEl = document.getElementById('received-export-to-date');
+  const partyEl = document.getElementById('received-export-party-select');
+  const fromDate = fromEl ? fromEl.value : '';
+  const toDate = toEl ? toEl.value : '';
+  const partyVal = partyEl ? partyEl.value : '';
+
+  const list = allReceivedList.filter(r => {
+    if (!isRowInDateRange(r.date, fromDate, toDate)) return false;
+    if (!isRowMatchingParty(r.customer_name, partyVal)) return false;
+    return true;
+  });
+
+  const totalReceived = list.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+  const totalClients = new Set(list.map(r => r.customer_name).filter(Boolean)).size;
+
+  if (statAmount) statAmount.innerHTML = formatCurrency(totalReceived);
+  if (statCount) statCount.textContent = String(list.length);
+  if (statClients) statClients.textContent = String(totalClients);
+
+  if (list.length === 0) {
+    if (tbody) tbody.innerHTML = `
+      <tr>
+        <td colspan="8" style="text-align:center; padding:48px 24px; color:#64748b;">
+          <div style="font-size:2.4rem; margin-bottom:8px;">💰</div>
+          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Receipt Entries for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
+          <p style="margin:4px 0 0; font-size:0.85rem;">Adjust your From/To date filters or client selection, or upload an Amount Received Tally sheet.</p>
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  if (tbody) {
+    tbody.innerHTML = list.map((r, idx) => `
+      <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+        <td style="padding:11px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
+        <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
+        <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.voucher_no || '—')}</td>
+        <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.customer_name || '—')}</td>
+        <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#eff6ff; color:#1d4ed8; padding:2px 8px; border-radius:6px; font-size:0.75rem; border:1px solid #bfdbfe;">${escapeHtml(r.voucher_type || 'Receipt')}</span></td>
+        <td style="padding:11px 14px; color:#475569; font-size:0.8rem;">${escapeHtml(r.ref_no || '—')}</td>
+        <td style="padding:11px 14px; text-align:right; font-weight:800; color:#0f172a; white-space:nowrap;">${formatCurrency(r.amount)}</td>
+        <td style="padding:11px 14px; text-align:center; color:#64748b; font-size:0.8rem;">${escapeHtml(r.payment_mode || 'Bank/Cash')}</td>
+      </tr>
+    `).join('');
   }
 }
 
@@ -1419,7 +1685,16 @@ async function loadBalanceData() {
     const month = getActiveMonth();
     const year = getActiveYear();
 
-    const res = await apiFetch(`/accounts/balance-data?type=${encodeURIComponent(balanceActiveType)}&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}&branch=${encodeURIComponent(currentBranch)}`);
+    const fromEl = document.getElementById('balance-export-from-date');
+    const toEl = document.getElementById('balance-export-to-date');
+    const fromDate = fromEl ? fromEl.value : '';
+    const toDate = toEl ? toEl.value : '';
+
+    let url = `/accounts/balance-data?type=${encodeURIComponent(balanceActiveType)}&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}&branch=${encodeURIComponent(currentBranch)}`;
+    if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+    if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+
+    const res = await apiFetch(url);
     if (!res || !res.ok) {
       if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:36px; color:#ef4444;">Failed to calculate balance statements</td></tr>`;
       return;
@@ -1428,53 +1703,108 @@ async function loadBalanceData() {
     const payload = await res.json();
     const list = payload.data || [];
     subtabDataCounts.balance = list.length;
+    allBalanceList = list;
 
-    if (statInvoiced) statInvoiced.innerHTML = formatCurrency(payload.total_invoiced);
-    if (statSettled) statSettled.innerHTML = formatCurrency(payload.total_settled);
-    if (statRemaining) statRemaining.innerHTML = formatCurrency(payload.total_balance);
-    if (statCount) statCount.textContent = String(payload.count || 0);
-
-    if (list.length === 0) {
-      if (tbody) tbody.innerHTML = `
-        <tr>
-          <td colspan="6" style="text-align:center; padding:48px 24px; color:#64748b;">
-            <div style="font-size:2.4rem; margin-bottom:8px;">⚖️</div>
-            <div style="font-weight:700; color:#0f172a; font-size:1rem;">No balance entries for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
-            <p style="margin:4px 0 0; font-size:0.85rem;">Upload the corresponding Payable &amp; Paid (or Receivable &amp; Received) Tally sheets to compute balances.</p>
-          </td>
-        </tr>
-      `;
-      return;
-    }
-
-    if (tbody) {
-      tbody.innerHTML = list.map((r, idx) => {
-        const isSettled = r.balance <= 0;
-        const isPartial = !isSettled && r.total_settled > 0;
-        const statusColor = isSettled ? '#15803d' : (isPartial ? '#d97706' : '#dc2626');
-        const statusBg = isSettled ? '#f0fdf4' : (isPartial ? '#fffbeb' : '#fef2f2');
-        const statusBorder = isSettled ? '#bbf7d0' : (isPartial ? '#fde68a' : '#fecaca');
-
-        return `
-          <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-            <td style="padding:12px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
-            <td style="padding:12px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.party_name)}</td>
-            <td style="padding:12px 14px; text-align:right; font-weight:600; color:#334155; white-space:nowrap;">${formatCurrency(r.total_invoiced)}</td>
-            <td style="padding:12px 14px; text-align:right; font-weight:600; color:#16a34a; white-space:nowrap;">${formatCurrency(r.total_settled)}</td>
-            <td style="padding:12px 14px; text-align:right; font-weight:800; color:${r.balance > 0 ? '#dc2626' : '#15803d'}; white-space:nowrap;">${formatCurrency(r.balance)}</td>
-            <td style="padding:12px 14px; text-align:center;">
-              <span style="font-size:0.75rem; font-weight:800; padding:3px 10px; border-radius:12px; background:${statusBg}; color:${statusColor}; border:1px solid ${statusBorder};">
-                ${escapeHtml(r.status)}
-              </span>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
+    populatePartyDropdown('balance', allBalanceList);
+    renderBalanceTable();
   } catch (e) {
     console.error('Error loading balance data:', e);
     if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:36px; color:#ef4444;">Error calculating Balance</td></tr>`;
   }
+}
+
+function renderBalanceTable() {
+  const tbody = document.getElementById('balance-data-tbody');
+  const statInvoiced = document.getElementById('stat-balance-invoiced');
+  const statSettled = document.getElementById('stat-balance-settled');
+  const statRemaining = document.getElementById('stat-balance-remaining');
+  const statCount = document.getElementById('stat-balance-count');
+  const month = getActiveMonth();
+  const year = getActiveYear();
+
+  const partyEl = document.getElementById('balance-export-party-select');
+  const partyVal = partyEl ? partyEl.value : '';
+
+  const list = allBalanceList.filter(r => {
+    if (!isRowMatchingParty(r.party_name, partyVal)) return false;
+    return true;
+  });
+
+  const totalInvoiced = list.reduce((sum, r) => sum + (parseFloat(r.total_invoiced) || 0), 0);
+  const totalSettled = list.reduce((sum, r) => sum + (parseFloat(r.total_settled) || 0), 0);
+  const totalBalance = list.reduce((sum, r) => sum + (parseFloat(r.balance) || 0), 0);
+
+  if (statInvoiced) statInvoiced.innerHTML = formatCurrency(totalInvoiced);
+  if (statSettled) statSettled.innerHTML = formatCurrency(totalSettled);
+  if (statRemaining) statRemaining.innerHTML = formatCurrency(totalBalance);
+  if (statCount) statCount.textContent = String(list.length);
+
+  if (list.length === 0) {
+    if (tbody) tbody.innerHTML = `
+      <tr>
+        <td colspan="6" style="text-align:center; padding:48px 24px; color:#64748b;">
+          <div style="font-size:2.4rem; margin-bottom:8px;">⚖️</div>
+          <div style="font-weight:700; color:#0f172a; font-size:1rem;">No balance entries for ${month === 'all' ? 'Any Month' : month} ${year === 'all' ? '' : year}</div>
+          <p style="margin:4px 0 0; font-size:0.85rem;">Adjust your From/To date filters or party selection, or upload the corresponding Tally sheets.</p>
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  if (tbody) {
+    tbody.innerHTML = list.map((r, idx) => {
+      const isSettled = r.balance <= 0;
+      const isPartial = !isSettled && r.total_settled > 0;
+      const statusColor = isSettled ? '#15803d' : (isPartial ? '#d97706' : '#dc2626');
+      const statusBg = isSettled ? '#f0fdf4' : (isPartial ? '#fffbeb' : '#fef2f2');
+      const statusBorder = isSettled ? '#bbf7d0' : (isPartial ? '#fde68a' : '#fecaca');
+
+      return `
+        <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+          <td style="padding:12px 14px; font-weight:700; color:#475569;">${idx + 1}</td>
+          <td style="padding:12px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.party_name)}</td>
+          <td style="padding:12px 14px; text-align:right; font-weight:600; color:#334155; white-space:nowrap;">${formatCurrency(r.total_invoiced)}</td>
+          <td style="padding:12px 14px; text-align:right; font-weight:600; color:#16a34a; white-space:nowrap;">${formatCurrency(r.total_settled)}</td>
+          <td style="padding:12px 14px; text-align:right; font-weight:800; color:${r.balance > 0 ? '#dc2626' : '#15803d'}; white-space:nowrap;">${formatCurrency(r.balance)}</td>
+          <td style="padding:12px 14px; text-align:center;">
+            <span style="font-size:0.75rem; font-weight:800; padding:3px 10px; border-radius:12px; background:${statusBg}; color:${statusColor}; border:1px solid ${statusBorder};">
+              ${escapeHtml(r.status)}
+            </span>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+}
+
+function setupExportFilters() {
+  const filterConfigs = [
+    { prefix: 'ap', handler: () => renderAPTable() },
+    { prefix: 'ar', handler: () => renderARTable() },
+    { prefix: 'billing', handler: () => renderBillingTable() },
+    { prefix: 'paid', handler: () => renderPaidTable() },
+    { prefix: 'received', handler: () => renderReceivedTable() },
+    { prefix: 'balance', handler: (isDateChange) => { if (isDateChange) loadBalanceData(); else renderBalanceTable(); } }
+  ];
+
+  filterConfigs.forEach(cfg => {
+    const fromEl = document.getElementById(`${cfg.prefix}-export-from-date`);
+    const toEl = document.getElementById(`${cfg.prefix}-export-to-date`);
+    const partyEl = document.getElementById(`${cfg.prefix}-export-party-select`);
+
+    if (fromEl) {
+      fromEl.addEventListener('change', () => cfg.handler(true));
+      fromEl.addEventListener('input', () => cfg.handler(true));
+    }
+    if (toEl) {
+      toEl.addEventListener('change', () => cfg.handler(true));
+      toEl.addEventListener('input', () => cfg.handler(true));
+    }
+    if (partyEl) {
+      partyEl.addEventListener('change', () => cfg.handler(false));
+    }
+  });
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

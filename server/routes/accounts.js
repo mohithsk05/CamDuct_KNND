@@ -325,16 +325,16 @@ function getPayableData() {
     }
 
     let creditDays = 30;
-    if (isAdvance) {
-      creditDays = 0;
-    } else if (item.payment_terms) {
-      const match = String(item.payment_terms).match(/\d+/);
-      if (match) creditDays = parseInt(match[0], 10);
+    if (item.due_days && typeof item.due_days === 'number' && item.due_days > 0 && !item.is_overdue) {
+      creditDays = item.due_days;
+      item.original_due_days = item.due_days;
     } else if (item.original_due_days && item.original_due_days > 0) {
       creditDays = item.original_due_days;
-    } else if (typeof item.due_days === 'number' && item.due_days > 0 && !item.is_overdue) {
-      item.original_due_days = item.due_days;
-      creditDays = item.due_days;
+    } else if (item.payment_terms) {
+      const cleanTerms = String(item.payment_terms).replace(/advance\s*(?:\(?paid:?\s*[\d,.]*\)?)?/i, '');
+      const match = cleanTerms.match(/\d+/);
+      if (match) creditDays = parseInt(match[0], 10);
+      else creditDays = 30;
     }
 
     let invDate = new Date();
@@ -344,7 +344,18 @@ function getPayableData() {
     }
     invDate.setHours(0, 0, 0, 0);
 
-    const deadline = new Date(invDate.getTime() + creditDays * 24 * 60 * 60 * 1000);
+    let deadline = null;
+    if (item.due_date) {
+      const parsedDue = new Date(String(item.due_date).split(' ')[0]);
+      if (!isNaN(parsedDue.getTime())) {
+        parsedDue.setHours(0, 0, 0, 0);
+        deadline = parsedDue;
+      }
+    }
+    if (!deadline) {
+      deadline = new Date(invDate.getTime() + creditDays * 24 * 60 * 60 * 1000);
+    }
+
     const diffMs = deadline.getTime() - today.getTime();
     const diffDays = Math.ceil(diffMs / (24 * 60 * 60 * 1000));
 
@@ -380,6 +391,131 @@ function getPayableData() {
   });
 
   return result;
+}
+
+/**
+ * Daily Notification Engine for Accounts Payable:
+ * For bills where payment is due or overdue and pending amount > 0,
+ * sends 1 notification per day to Admin and Manager asking them to pay,
+ * recurring everyday until the payment is cleared.
+ */
+function checkAndGeneratePayableDueNotifications() {
+  try {
+    const payables = getPayableData();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayDateStr = today.toISOString().split('T')[0];
+
+    if (!db.data.notifications) db.data.notifications = [];
+    if (!db.data.autoInc) db.data.autoInc = {};
+    if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
+
+    // Filter items with pending amount > 0 and due today or overdue
+    const dueOrOverdueItems = payables.filter(item => {
+      const pendingAmt = Number(item.pending_amount);
+      if (isNaN(pendingAmt) || pendingAmt <= 0) return false;
+      return Boolean(item.is_overdue || (typeof item.due_days === 'number' && item.due_days <= 0));
+    });
+
+    let createdCount = 0;
+
+    dueOrOverdueItems.forEach(item => {
+      const refId = String(item.ref_no || item.id || item.po_no || 'UNKNOWN');
+      const branch = (item.branch || 'maalur').toLowerCase();
+      const pendingAmt = Number(item.pending_amount) || 0;
+      const supplierName = item.supplier_name || 'Supplier';
+      const dueDateDisplay = item.due_date_str || 'Due Date';
+      const isOverdue = Boolean(item.is_overdue || (typeof item.due_days === 'number' && item.due_days < 0));
+      const overdueDays = item.overdue_days || (item.due_days < 0 ? Math.abs(item.due_days) : 0);
+
+      // Check if a notification for this bill was already sent TODAY to admin / manager
+      const alreadySentAdminToday = db.data.notifications.some(n =>
+        n.entry_type === 'payable_due' &&
+        n.entry_id === refId &&
+        n.role === 'admin' &&
+        n.created_at && n.created_at.startsWith(todayDateStr)
+      );
+
+      const alreadySentManagerToday = db.data.notifications.some(n =>
+        n.entry_type === 'payable_due' &&
+        n.entry_id === refId &&
+        n.role === 'manager' &&
+        (n.branch || '').toLowerCase() === branch &&
+        n.created_at && n.created_at.startsWith(todayDateStr)
+      );
+
+      let msg = '';
+      if (isOverdue) {
+        msg = `🚨 Overdue Payment Alert: Payment of ₹${pendingAmt.toLocaleString('en-IN')} to ${supplierName} (Ref: ${item.ref_no || '—'}, PO: ${item.po_no || '—'}) was due on ${dueDateDisplay} and is ${overdueDays}d overdue. Please clear this payment.`;
+      } else {
+        msg = `⏰ Payment Due Today: Payment of ₹${pendingAmt.toLocaleString('en-IN')} to ${supplierName} (Ref: ${item.ref_no || '—'}, PO: ${item.po_no || '—'}) is due today (${dueDateDisplay}). Please arrange payment.`;
+      }
+
+      const now = new Date().toISOString();
+
+      if (!alreadySentAdminToday) {
+        db.data.notifications.push({
+          id: db.data.autoInc.notifications++,
+          sender_id: 0,
+          sender_name: 'Accounts Dept',
+          target_user_id: null,
+          target_user_name: 'Admin',
+          role: 'admin',
+          dept: 'accounts',
+          branch: branch,
+          type: 'accounts',
+          entry_type: 'payable_due',
+          entry_id: refId,
+          message: msg,
+          validity: '1week',
+          expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+          is_read: 0,
+          created_at: now
+        });
+        createdCount++;
+      }
+
+      if (!alreadySentManagerToday) {
+        db.data.notifications.push({
+          id: db.data.autoInc.notifications++,
+          sender_id: 0,
+          sender_name: 'Accounts Dept',
+          target_user_id: null,
+          target_user_name: 'Manager',
+          role: 'manager',
+          dept: 'accounts',
+          branch: branch,
+          type: 'accounts',
+          entry_type: 'payable_due',
+          entry_id: refId,
+          message: msg,
+          validity: '1week',
+          expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+          is_read: 0,
+          created_at: now
+        });
+        createdCount++;
+      }
+    });
+
+    // Auto-mark notifications as cleared/read if payment balance has been completed
+    const clearedItems = payables.filter(item => Number(item.pending_amount) <= 0);
+    clearedItems.forEach(item => {
+      const refId = String(item.ref_no || item.id || item.po_no || '');
+      if (!refId) return;
+      db.data.notifications.forEach(n => {
+        if (n.entry_type === 'payable_due' && n.entry_id === refId && n.is_read === 0) {
+          n.is_read = 1;
+        }
+      });
+    });
+
+    if (createdCount > 0 && typeof db.saveData === 'function') {
+      db.saveData();
+    }
+  } catch (err) {
+    console.error('Error in checkAndGeneratePayableDueNotifications:', err);
+  }
 }
 function getReceivableData() {
   if (!db.data.accounts_receivable) db.data.accounts_receivable = [];
@@ -541,6 +677,7 @@ router.post('/upload-tally-sheet', auth, upload.single('tally_file'), (req, res)
 
 router.get('/payable-data', auth, (req, res) => {
   try {
+    checkAndGeneratePayableDueNotifications();
     const { month, year, branch } = req.query;
     let list = getPayableData();
 
@@ -1097,7 +1234,35 @@ function isItemOnOrBeforePeriod(item, targetMonth, targetYear) {
   return getItemPeriodKey(item) <= targetPeriod;
 }
 
-function computeBalanceList(month, year, branch, type = 'paid') {
+function parseDateValue(val) {
+  if (!val) return null;
+  const s = String(val).trim();
+  if (!s) return null;
+  const isoMatch = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (isoMatch) {
+    return new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10)).getTime();
+  }
+  const dmyMatch = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+  if (dmyMatch) {
+    return new Date(parseInt(dmyMatch[3], 10), parseInt(dmyMatch[2], 10) - 1, parseInt(dmyMatch[1], 10)).getTime();
+  }
+  const d = new Date(s).getTime();
+  return isNaN(d) ? null : d;
+}
+
+function computeBalanceList(month, year, branch, type = 'paid', fromDate = null, toDate = null) {
+  const fTime = fromDate ? parseDateValue(fromDate) : null;
+  const tTime = toDate ? (parseDateValue(toDate) ? parseDateValue(toDate) + 86400000 - 1 : null) : null;
+
+  function matchesDate(item) {
+    if (!fTime && !tTime) return true;
+    const itemT = parseDateValue(item.date);
+    if (!itemT) return true;
+    if (fTime && itemT < fTime) return false;
+    if (tTime && itemT > tTime) return false;
+    return true;
+  }
+
   if (type === 'paid') {
     let payables = getPayableData();
     let paids = getPaidData();
@@ -1107,8 +1272,8 @@ function computeBalanceList(month, year, branch, type = 'paid') {
       paids = paids.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
     }
 
-    payables = payables.filter(item => isItemOnOrBeforePeriod(item, month, year));
-    paids = paids.filter(item => isItemOnOrBeforePeriod(item, month, year));
+    payables = payables.filter(item => isItemOnOrBeforePeriod(item, month, year) && matchesDate(item));
+    paids = paids.filter(item => isItemOnOrBeforePeriod(item, month, year) && matchesDate(item));
 
     const supplierMap = {};
     payables.forEach(p => {
@@ -1151,8 +1316,8 @@ function computeBalanceList(month, year, branch, type = 'paid') {
       receiveds = receiveds.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
     }
 
-    receivables = receivables.filter(item => isItemOnOrBeforePeriod(item, month, year));
-    receiveds = receiveds.filter(item => isItemOnOrBeforePeriod(item, month, year));
+    receivables = receivables.filter(item => isItemOnOrBeforePeriod(item, month, year) && matchesDate(item));
+    receiveds = receiveds.filter(item => isItemOnOrBeforePeriod(item, month, year) && matchesDate(item));
 
     const clientMap = {};
     receivables.forEach(r => {
@@ -1191,8 +1356,8 @@ function computeBalanceList(month, year, branch, type = 'paid') {
 
 router.get('/balance-data', auth, (req, res) => {
   try {
-    const { month, year, branch, type = 'paid' } = req.query; // type: 'paid' (To be PAID) or 'received' (To be RECEIVED)
-    const list = computeBalanceList(month, year, branch, type);
+    const { month, year, branch, type = 'paid', from_date, to_date } = req.query; // type: 'paid' (To be PAID) or 'received' (To be RECEIVED)
+    const list = computeBalanceList(month, year, branch, type, from_date, to_date);
     const totalInvoiced = list.reduce((sum, i) => sum + i.total_invoiced, 0);
     const totalSettled = list.reduce((sum, i) => sum + i.total_settled, 0);
     const totalBalance = list.reduce((sum, i) => sum + i.balance, 0);
@@ -1311,16 +1476,50 @@ router.get('/uploaded-tally-sheets/:id/download', (req, res) => {
 
 router.get('/download-report', auth, (req, res) => {
   try {
-    const { type = 'billing', month, year, branch, balance_type = 'paid' } = req.query;
+    const { type = 'billing', month, year, branch, balance_type = 'paid', from_date, to_date, party } = req.query;
     let exportRows = [];
     let sheetTitle = 'Accounts Report';
     let fileName = `Accounts_${type}_Report.xlsx`;
+
+    function filterByDateAndParty(arr) {
+      let filtered = arr;
+      if (from_date) {
+        const fTime = parseDateValue(from_date);
+        if (fTime) {
+          filtered = filtered.filter(item => {
+            if (!item.date) return false;
+            const d = parseDateValue(item.date);
+            return d !== null && d >= fTime;
+          });
+        }
+      }
+      if (to_date) {
+        const tVal = parseDateValue(to_date);
+        if (tVal) {
+          const tTime = tVal + (24 * 60 * 60 * 1000 - 1);
+          filtered = filtered.filter(item => {
+            if (!item.date) return false;
+            const d = parseDateValue(item.date);
+            return d !== null && d <= tTime;
+          });
+        }
+      }
+      if (party && party !== 'all') {
+        const pLow = party.toLowerCase().trim();
+        filtered = filtered.filter(item => {
+          const pName = (item.supplier_name || item.customer_name || item.party_name || '').toLowerCase().trim();
+          return pName === pLow || pName.includes(pLow);
+        });
+      }
+      return filtered;
+    }
 
     if (type === 'billing') {
       let list = getBillingData();
       if (month && month !== 'all') list = list.filter(i => (i.month || '').toLowerCase() === month.toLowerCase());
       if (year && year !== 'all') list = list.filter(i => String(i.date || i.year || '').includes(year));
       if (branch && branch !== 'all') list = list.filter(i => !i.branch || i.branch.toLowerCase() === branch.toLowerCase());
+      list = filterByDateAndParty(list);
 
       sheetTitle = 'Billing Data';
       fileName = `${month || 'All'}_Billing_Data.xlsx`;
@@ -1344,14 +1543,28 @@ router.get('/download-report', auth, (req, res) => {
       if (month && month !== 'all') list = list.filter(i => (i.month || '').toLowerCase() === month.toLowerCase());
       if (year && year !== 'all') list = list.filter(i => String(i.date || i.year || '').includes(year));
       if (branch && branch !== 'all') list = list.filter(i => !i.branch || i.branch.toLowerCase() === branch.toLowerCase());
+      list = filterByDateAndParty(list);
 
       const { subtab } = req.query;
-      if (subtab === 'advanced') {
-        list = list.filter(r => r.is_advance || (r.payment_terms && /advance/i.test(r.payment_terms)) || (r.advance_paid > 0));
+      const isOverdueItem = r => Boolean((r.is_overdue || (typeof r.due_days === 'number' && r.due_days < 0)) && Number(r.pending_amount) > 0);
+      const isAdvItem = r => !isOverdueItem(r) && Boolean(
+        r.is_advance ||
+        (r.payment_terms && /advance/i.test(r.payment_terms)) ||
+        (r.advance_paid > 0) ||
+        (r.advance_amount && parseFloat(String(r.advance_amount).replace(/[^0-9.]/g, '')) > 0)
+      );
+      const isPendingItem = r => !isOverdueItem(r) && !isAdvItem(r);
+
+      if (subtab === 'overdue') {
+        list = list.filter(isOverdueItem);
+        sheetTitle = 'Overdue Payables';
+        fileName = `${month || 'All'}_Overdue_Payables_Report.xlsx`;
+      } else if (subtab === 'advanced') {
+        list = list.filter(isAdvItem);
         sheetTitle = 'Advanced Payment Payables';
         fileName = `${month || 'All'}_Advanced_Payment_Report.xlsx`;
       } else if (subtab === 'pending') {
-        list = list.filter(r => !r.is_advance && (!r.payment_terms || !/advance/i.test(r.payment_terms)) && !(r.advance_paid > 0));
+        list = list.filter(isPendingItem);
         sheetTitle = 'Pending Payables';
         fileName = `${month || 'All'}_Pending_Payables_Report.xlsx`;
       } else {
@@ -1365,12 +1578,12 @@ router.get('/download-report', auth, (req, res) => {
         'Ref. No.': r.ref_no || '',
         'PO. No.': r.po_no || '—',
         'Supplier / Vendor Name': r.supplier_name || '',
-        'Payment Subtab': (r.is_advance || (r.payment_terms && /advance/i.test(r.payment_terms)) || (r.advance_paid > 0)) ? 'Advanced Payment' : 'Pending',
+        'Payment Subtab': isOverdueItem(r) ? 'Overdue' : (isAdvItem(r) ? 'Advanced Payment' : 'Pending'),
         'Pending Item Bal.': r.ordered_qty ? (r.pending_item_balance > 0 ? `${r.pending_item_balance} ${r.item_unit || ''} Pending (Ord: ${r.ordered_qty}, Rec: ${r.received_qty})` : `All Received (${r.received_qty} ${r.item_unit || ''})`) : '—',
         'Total to Pay (₹)': r.total_amount || r.opening_amount || 0,
         'Advance Paid (PO / IGR) (₹)': r.advance_paid || 0,
         'Balance to Pay (₹)': (r.pending_amount !== undefined && r.pending_amount !== null) ? r.pending_amount : (r.opening_amount || 0),
-        'Due Days': r.is_overdue ? `${r.overdue_days}d overdue` : `${r.due_days}d`,
+        'Due Days': (r.is_overdue || (typeof r.due_days === 'number' && r.due_days < 0)) ? `${r.overdue_days || Math.abs(r.due_days)}d overdue` : `${r.due_days}d`,
         'Status': r.status_display || r.status || 'Pending'
       }));
     } else if (type === 'receivable' || type === 'ar') {
@@ -1378,6 +1591,7 @@ router.get('/download-report', auth, (req, res) => {
       if (month && month !== 'all') list = list.filter(i => (i.month || '').toLowerCase() === month.toLowerCase());
       if (year && year !== 'all') list = list.filter(i => String(i.date || i.year || '').includes(year));
       if (branch && branch !== 'all') list = list.filter(i => !i.branch || i.branch.toLowerCase() === branch.toLowerCase());
+      list = filterByDateAndParty(list);
 
       sheetTitle = 'Accounts Receivable';
       fileName = `${month || 'All'}_Receivable_Statement.xlsx`;
@@ -1396,6 +1610,7 @@ router.get('/download-report', auth, (req, res) => {
       if (month && month !== 'all') list = list.filter(i => (i.month || '').toLowerCase() === month.toLowerCase());
       if (year && year !== 'all') list = list.filter(i => String(i.date || i.year || '').includes(year));
       if (branch && branch !== 'all') list = list.filter(i => !i.branch || i.branch.toLowerCase() === branch.toLowerCase());
+      list = filterByDateAndParty(list);
 
       sheetTitle = 'Amount Paid';
       fileName = `${month || 'All'}_Amount_Paid_Register.xlsx`;
@@ -1413,6 +1628,7 @@ router.get('/download-report', auth, (req, res) => {
       if (month && month !== 'all') list = list.filter(i => (i.month || '').toLowerCase() === month.toLowerCase());
       if (year && year !== 'all') list = list.filter(i => String(i.date || i.year || '').includes(year));
       if (branch && branch !== 'all') list = list.filter(i => !i.branch || i.branch.toLowerCase() === branch.toLowerCase());
+      list = filterByDateAndParty(list);
 
       sheetTitle = 'Amount Received';
       fileName = `${month || 'All'}_Amount_Received_Register.xlsx`;
@@ -1427,7 +1643,11 @@ router.get('/download-report', auth, (req, res) => {
       }));
     } else if (type === 'balance') {
       const bType = balance_type === 'received' ? 'received' : 'paid';
-      const list = computeBalanceList(month, year, branch, bType);
+      let list = computeBalanceList(month, year, branch, bType, from_date, to_date);
+      if (party && party !== 'all') {
+        const pLow = party.toLowerCase().trim();
+        list = list.filter(r => (r.party_name || '').toLowerCase().trim() === pLow || (r.party_name || '').toLowerCase().trim().includes(pLow));
+      }
       const isPaid = bType === 'paid';
       sheetTitle = isPaid ? 'Balance To be Paid' : 'Balance To be Collected';
       fileName = isPaid
@@ -1480,5 +1700,17 @@ router.get('/download-billing-data', auth, (req, res) => {
   req.query.type = 'billing';
   return router.handle(req, res);
 });
+
+// Schedule periodic notification check for due / overdue payables
+setTimeout(() => {
+  checkAndGeneratePayableDueNotifications();
+}, 2000);
+
+const payableNotificationInterval = setInterval(() => {
+  checkAndGeneratePayableDueNotifications();
+}, 30 * 60 * 1000);
+if (payableNotificationInterval.unref) payableNotificationInterval.unref();
+
+router.checkAndGeneratePayableDueNotifications = checkAndGeneratePayableDueNotifications;
 
 module.exports = router;

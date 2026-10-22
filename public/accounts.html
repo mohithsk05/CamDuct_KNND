@@ -148,11 +148,7 @@
 
       <!-- Ledger Subtabs -->
       <div class="accounts-subtabs-bar" id="ledger-subtabs-bar">
-        <div class="accounts-subtabs-left" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-          <span
-            style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">
-            LEDGER SUBTABS:
-          </span>
+        <div class="accounts-subtabs-left">
           <button class="accounts-subtab-btn active" data-subtab="ap" id="subtab-btn-ap">
             <span>📤 Accounts Payable (AP)</span>
           </button>
@@ -204,30 +200,61 @@
                 style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:9px 18px; border-radius:8px; background:linear-gradient(135deg, #1d4ed8, #2563eb); color:#ffffff; cursor:pointer;">
                 <span>📤 Upload Tally Sheet</span>
               </label>
-              <button class="btn btn-outline" id="download-ap-btn" type="button"
-                style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:9px 18px; border-radius:8px; border-color:#16a34a; color:#15803d; background:#f0fdf4; cursor:pointer;">
-                <span>📊 Download Payable Report</span>
-              </button>
+              <div class="inventory-subtabs-download-group" id="ap-download-group" style="margin:0;">
+                <div class="export-date-field">
+                  <label for="ap-export-from-date">📅 From:</label>
+                  <input type="date" id="ap-export-from-date" title="Select From Date">
+                </div>
+                <div class="export-date-field">
+                  <label for="ap-export-to-date">To:</label>
+                  <input type="date" id="ap-export-to-date" title="Select To Date">
+                </div>
+                <div class="export-date-field">
+                  <label for="ap-export-party-select">🏢 Supplier:</label>
+                  <select id="ap-export-party-select" title="Filter by Supplier">
+                    <option value="all">All Contractors / Suppliers</option>
+                  </select>
+                </div>
+                <button class="btn-export-excel" id="download-ap-btn" type="button" title="Download Excel (.xlsx) data">
+                  <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  <span>Download Excel (.xlsx)</span>
+                </button>
+              </div>
             </div>
           </div>
 
           <!-- Accounts Payable Subtabs: 1. Advanced Payment | 2. Pending -->
-          <div class="ap-subtabs-bar" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin:20px 0 16px 0; padding:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
+          <div class="ap-subtabs-bar"
+            style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin:20px 0 16px 0; padding:10px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">
-                PAYABLE SUBTABS:
+              <span
+                style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">
+
               </span>
-              <button type="button" class="ap-subtab-btn active" id="ap-subtab-advanced-btn" onclick="setAPSubtab('advanced', event)">
+              <button type="button" class="ap-subtab-btn active" id="ap-subtab-advanced-btn"
+                onclick="setAPSubtab('advanced', event)">
                 <span>💳 1. Advanced Payment</span>
-                <span class="badge" id="badge-ap-advanced" style="background:#ede9fe; color:#6d28d9; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-left:4px;">0</span>
+                <span class="badge" id="badge-ap-advanced"
+                  style="background:#ede9fe; color:#6d28d9; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-left:4px;">0</span>
               </button>
-              <button type="button" class="ap-subtab-btn" id="ap-subtab-pending-btn" onclick="setAPSubtab('pending', event)">
+              <button type="button" class="ap-subtab-btn" id="ap-subtab-pending-btn"
+                onclick="setAPSubtab('pending', event)">
                 <span>⏳ 2. Pending</span>
-                <span class="badge" id="badge-ap-pending" style="background:#e0f2fe; color:#0369a1; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-left:4px;">0</span>
+                <span class="badge" id="badge-ap-pending"
+                  style="background:#e0f2fe; color:#0369a1; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-left:4px;">0</span>
+              </button>
+              <button type="button" class="ap-subtab-btn" id="ap-subtab-overdue-btn"
+                onclick="setAPSubtab('overdue', event)">
+                <span>🚨 3. Overdue</span>
+                <span class="badge" id="badge-ap-overdue"
+                  style="background:#fee2e2; color:#b91c1c; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-left:4px;">0</span>
               </button>
             </div>
             <div style="font-size:0.78rem; color:#64748b; font-weight:600;" id="ap-subtab-desc">
-              Showing payments with advance paid during PO or IGR
+
             </div>
           </div>
 
@@ -237,7 +264,8 @@
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
               <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Amount
                 Payable</div>
-              <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px; white-space:nowrap;" id="stat-ap-amount">₹ 0.00</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px; white-space:nowrap;"
+                id="stat-ap-amount">₹ 0.00</div>
             </div>
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
               <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Bills /
@@ -271,8 +299,11 @@
                   <th style="padding:12px 14px;">Supplier / Vendor Name</th>
                   <th style="padding:12px 14px;">Category</th>
                   <th style="padding:12px 14px; text-align:center; white-space:nowrap;">Pending Item Bal.</th>
-                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:140px;" title="Total invoice / bill amount to be paid and advance paid in PO">Total to Pay / Opening (₹)</th>
-                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:140px;" title="Remaining balance to be paid">Balance to Pay (₹)</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:140px;"
+                    title="Total invoice / bill amount to be paid and advance paid in PO">Total to Pay / Opening (₹)
+                  </th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:140px;"
+                    title="Remaining balance to be paid">Balance to Pay (₹)</th>
                   <th style="padding:12px 14px; text-align:center;">Due Days</th>
                   <th style="padding:12px 14px; text-align:center;">Status</th>
                 </tr>
@@ -314,10 +345,29 @@
                 style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:9px 18px; border-radius:8px; background:linear-gradient(135deg, #1d4ed8, #2563eb); color:#ffffff; cursor:pointer;">
                 <span>📤 Upload Tally Sheet</span>
               </label>
-              <button class="btn btn-outline" id="download-ar-btn" type="button"
-                style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:9px 18px; border-radius:8px; border-color:#16a34a; color:#15803d; background:#f0fdf4; cursor:pointer;">
-                <span>📊 Download Receivable Report</span>
-              </button>
+              <div class="inventory-subtabs-download-group" id="ar-download-group" style="margin:0;">
+                <div class="export-date-field">
+                  <label for="ar-export-from-date">📅 From:</label>
+                  <input type="date" id="ar-export-from-date" title="Select From Date">
+                </div>
+                <div class="export-date-field">
+                  <label for="ar-export-to-date">To:</label>
+                  <input type="date" id="ar-export-to-date" title="Select To Date">
+                </div>
+                <div class="export-date-field">
+                  <label for="ar-export-party-select">🏢 Customer:</label>
+                  <select id="ar-export-party-select" title="Filter by Customer">
+                    <option value="all">All Clients / Customers</option>
+                  </select>
+                </div>
+                <button class="btn-export-excel" id="download-ar-btn" type="button" title="Download Excel (.xlsx) data">
+                  <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  <span>Download Excel (.xlsx)</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -327,7 +377,8 @@
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
               <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Amount
                 Receivable</div>
-              <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px; white-space:nowrap;" id="stat-ar-rec-amount">₹ 0.00</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px; white-space:nowrap;"
+                id="stat-ar-rec-amount">₹ 0.00</div>
             </div>
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
               <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Pending
@@ -354,8 +405,10 @@
                   <th style="padding:12px 14px;">Ref. No.</th>
                   <th style="padding:12px 14px;">Client / Customer Name</th>
                   <th style="padding:12px 14px;">Category</th>
-                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:120px;">Opening Amount (₹)</th>
-                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:140px;">Pending Receivable (₹)</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:120px;">Opening Amount
+                    (₹)</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:140px;">Pending
+                    Receivable (₹)</th>
                   <th style="padding:12px 14px; text-align:center;">Due Days</th>
                   <th style="padding:12px 14px; text-align:center;">Status</th>
                 </tr>
@@ -397,10 +450,30 @@
                 style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:9px 18px; border-radius:8px; background:linear-gradient(135deg, #1d4ed8, #2563eb); color:#ffffff; cursor:pointer;">
                 <span>📤 Upload Tally Sheet</span>
               </label>
-              <button class="btn btn-outline" id="download-billing-btn" type="button"
-                style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:9px 18px; border-radius:8px; border-color:#16a34a; color:#15803d; background:#f0fdf4; cursor:pointer;">
-                <span>📊 Download Billing Data</span>
-              </button>
+              <div class="inventory-subtabs-download-group" id="billing-download-group" style="margin:0;">
+                <div class="export-date-field">
+                  <label for="billing-export-from-date">📅 From:</label>
+                  <input type="date" id="billing-export-from-date" title="Select From Date">
+                </div>
+                <div class="export-date-field">
+                  <label for="billing-export-to-date">To:</label>
+                  <input type="date" id="billing-export-to-date" title="Select To Date">
+                </div>
+                <div class="export-date-field">
+                  <label for="billing-export-party-select">🏢 Party:</label>
+                  <select id="billing-export-party-select" title="Filter by Party">
+                    <option value="all">All Clients / Parties</option>
+                  </select>
+                </div>
+                <button class="btn-export-excel" id="download-billing-btn" type="button"
+                  title="Download Excel (.xlsx) data">
+                  <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  <span>Download Excel (.xlsx)</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -410,7 +483,8 @@
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
               <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Revenue
                 Billed</div>
-              <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px; white-space:nowrap;" id="stat-ar-revenue">₹ 0.00</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px; white-space:nowrap;"
+                id="stat-ar-revenue">₹ 0.00</div>
             </div>
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
               <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Line Items
@@ -487,10 +561,30 @@
                 style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:9px 18px; border-radius:8px; background:linear-gradient(135deg, #1d4ed8, #2563eb); color:#ffffff; cursor:pointer;">
                 <span>📤 Upload Tally Sheet</span>
               </label>
-              <button class="btn btn-outline" id="download-paid-btn" type="button"
-                style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:9px 18px; border-radius:8px; border-color:#16a34a; color:#15803d; background:#f0fdf4; cursor:pointer;">
-                <span>📊 Download Paid Report</span>
-              </button>
+              <div class="inventory-subtabs-download-group" id="paid-download-group" style="margin:0;">
+                <div class="export-date-field">
+                  <label for="paid-export-from-date">📅 From:</label>
+                  <input type="date" id="paid-export-from-date" title="Select From Date">
+                </div>
+                <div class="export-date-field">
+                  <label for="paid-export-to-date">To:</label>
+                  <input type="date" id="paid-export-to-date" title="Select To Date">
+                </div>
+                <div class="export-date-field">
+                  <label for="paid-export-party-select">🏢 Supplier:</label>
+                  <select id="paid-export-party-select" title="Filter by Supplier">
+                    <option value="all">All Contractors / Suppliers</option>
+                  </select>
+                </div>
+                <button class="btn-export-excel" id="download-paid-btn" type="button"
+                  title="Download Excel (.xlsx) data">
+                  <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  <span>Download Excel (.xlsx)</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -500,7 +594,8 @@
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
               <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Amount
                 Paid</div>
-              <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px; white-space:nowrap;" id="stat-paid-amount">₹ 0.00</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px; white-space:nowrap;"
+                id="stat-paid-amount">₹ 0.00</div>
             </div>
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
               <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Payment
@@ -528,7 +623,8 @@
                   <th style="padding:12px 14px;">Supplier / Vendor Name</th>
                   <th style="padding:12px 14px;">Voucher Type</th>
                   <th style="padding:12px 14px;">Reference Details</th>
-                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:130px;">Amount Paid (₹)</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:130px;">Amount Paid (₹)
+                  </th>
                   <th style="padding:12px 14px; text-align:center;">Mode</th>
                 </tr>
               </thead>
@@ -569,10 +665,30 @@
                 style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:9px 18px; border-radius:8px; background:linear-gradient(135deg, #1d4ed8, #2563eb); color:#ffffff; cursor:pointer;">
                 <span>📤 Upload Tally Sheet</span>
               </label>
-              <button class="btn btn-outline" id="download-received-btn" type="button"
-                style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:9px 18px; border-radius:8px; border-color:#16a34a; color:#15803d; background:#f0fdf4; cursor:pointer;">
-                <span>📊 Download Received Report</span>
-              </button>
+              <div class="inventory-subtabs-download-group" id="received-download-group" style="margin:0;">
+                <div class="export-date-field">
+                  <label for="received-export-from-date">📅 From:</label>
+                  <input type="date" id="received-export-from-date" title="Select From Date">
+                </div>
+                <div class="export-date-field">
+                  <label for="received-export-to-date">To:</label>
+                  <input type="date" id="received-export-to-date" title="Select To Date">
+                </div>
+                <div class="export-date-field">
+                  <label for="received-export-party-select">🏢 Customer:</label>
+                  <select id="received-export-party-select" title="Filter by Customer">
+                    <option value="all">All Clients / Customers</option>
+                  </select>
+                </div>
+                <button class="btn-export-excel" id="download-received-btn" type="button"
+                  title="Download Excel (.xlsx) data">
+                  <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  <span>Download Excel (.xlsx)</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -582,7 +698,8 @@
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
               <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Amount
                 Received</div>
-              <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px; white-space:nowrap;" id="stat-received-amount">₹ 0.00</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px; white-space:nowrap;"
+                id="stat-received-amount">₹ 0.00</div>
             </div>
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
               <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Receipt
@@ -610,7 +727,8 @@
                   <th style="padding:12px 14px;">Client / Customer Name</th>
                   <th style="padding:12px 14px;">Voucher Type</th>
                   <th style="padding:12px 14px;">Reference Details</th>
-                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:130px;">Amount Received (₹)</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:130px;">Amount Received
+                    (₹)</th>
                   <th style="padding:12px 14px; text-align:center;">Mode</th>
                 </tr>
               </thead>
@@ -652,10 +770,30 @@
                   To Be Collected
                 </button>
               </div>
-              <button class="btn btn-outline" id="download-balance-btn" type="button"
-                style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:9px 18px; border-radius:8px; border-color:#16a34a; color:#15803d; background:#f0fdf4; cursor:pointer;">
-                <span>📊 Download Balance Report</span>
-              </button>
+              <div class="inventory-subtabs-download-group" id="balance-download-group" style="margin:0;">
+                <div class="export-date-field">
+                  <label for="balance-export-from-date">📅 From:</label>
+                  <input type="date" id="balance-export-from-date" title="Select From Date">
+                </div>
+                <div class="export-date-field">
+                  <label for="balance-export-to-date">To:</label>
+                  <input type="date" id="balance-export-to-date" title="Select To Date">
+                </div>
+                <div class="export-date-field">
+                  <label for="balance-export-party-select">🏢 Party:</label>
+                  <select id="balance-export-party-select" title="Filter by Party">
+                    <option value="all">All Parties</option>
+                  </select>
+                </div>
+                <button class="btn-export-excel" id="download-balance-btn" type="button"
+                  title="Download Excel (.xlsx) data">
+                  <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  <span>Download Excel (.xlsx)</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -671,7 +809,8 @@
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
               <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;"
                 id="stat-balance-settled-title">Total Amount Settled</div>
-              <div style="font-size:1.45rem; font-weight:800; color:#16a34a; margin-top:4px; white-space:nowrap;" id="stat-balance-settled">₹ 0.00</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#16a34a; margin-top:4px; white-space:nowrap;"
+                id="stat-balance-settled">₹ 0.00</div>
             </div>
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
               <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;"
@@ -695,9 +834,12 @@
                   style="background:#f1f5f9; border-bottom:2px solid #cbd5e1; color:#475569; font-weight:700; font-size:0.76rem; text-transform:uppercase;">
                   <th style="padding:12px 14px;">SI NO</th>
                   <th style="padding:12px 14px;" id="balance-col-party-title">Supplier / Vendor Name</th>
-                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:130px;" id="balance-col-due-title">Total Payable (₹)</th>
-                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:130px;" id="balance-col-paid-title">Total Paid (₹)</th>
-                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:140px;" id="balance-col-rem-title">Balance To be Paid (₹)</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:130px;"
+                    id="balance-col-due-title">Total Payable (₹)</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:130px;"
+                    id="balance-col-paid-title">Total Paid (₹)</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:140px;"
+                    id="balance-col-rem-title">Balance To be Paid (₹)</th>
                   <th style="padding:12px 14px; text-align:center;">Payment Status</th>
                 </tr>
               </thead>

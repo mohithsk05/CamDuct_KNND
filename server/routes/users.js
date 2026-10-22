@@ -262,6 +262,18 @@ function matchesDept(n, targetDept) {
 
 // GET /api/users/notifications — Get notifications for current user (received or sent)
 router.get('/notifications', auth, (req, res) => {
+  // Trigger accounts payable due notification check for Admin and Manager
+  if (req.user && (req.user.role === 'admin' || req.user.role === 'manager')) {
+    try {
+      const accountsRouter = require('./accounts');
+      if (accountsRouter && typeof accountsRouter.checkAndGeneratePayableDueNotifications === 'function') {
+        accountsRouter.checkAndGeneratePayableDueNotifications();
+      }
+    } catch (e) {
+      console.error('Error refreshing payable due notifications:', e);
+    }
+  }
+
   const tab = req.query.tab || 'received';
   const queryBranch = req.query.branch;
   const queryDept = req.query.dept;
