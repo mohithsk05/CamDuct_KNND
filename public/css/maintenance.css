@@ -182,13 +182,155 @@
   color: #fff;
 }
 
-/* Quick Tap Tally Widget (Staff Welfare) */
-.quick-tap-container {
-  background: linear-gradient(135deg, #f8fafc, #eff6ff);
-  border: 1px solid #bfdbfe;
-  border-radius: var(--radius);
-  padding: 18px 22px;
-  margin-bottom: 22px;
+/* Staff & Workers Inner Subtabs */
+.staff-inner-tabs-bar {
+  display: flex;
+  gap: 0;
+  margin-bottom: 18px;
+  border-bottom: 2px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  overflow: hidden;
+}
+
+.staff-inner-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 9px 6px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #64748b;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+
+.staff-inner-tab:hover {
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.staff-inner-tab.active {
+  color: #1d4ed8;
+  font-weight: 700;
+  border-bottom: 2px solid #2563eb;
+  background: #eff6ff;
+}
+
+.staff-inner-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #e2e8f0;
+  color: #64748b;
+}
+
+.staff-inner-tab.active .staff-inner-badge {
+  background: #2563eb;
+  color: #fff;
+}
+
+.staff-inner-panel {
+  display: block;
+}
+
+.staff-inner-panel.hidden {
+  display: none !important;
+}
+
+/* Formal Staff Section Header */
+.staff-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 20px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.staff-section-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.staff-section-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.staff-section-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* Formal Staff Quick Actions Bar */
+.staff-quick-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 20px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+  margin-bottom: 18px;
+}
+
+.staff-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  background: var(--white);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.staff-action-btn:hover {
+  background: #eff6ff;
+  border-color: #3b82f6;
+  color: #1d4ed8;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(37, 99, 235, 0.12);
+}
+
+.staff-action-btn:active {
+  transform: translateY(0);
+}
+
+.staff-action-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.staff-action-label {
+  font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
 .quick-tap-header {

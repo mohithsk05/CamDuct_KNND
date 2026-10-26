@@ -6,6 +6,19 @@
 let currentUser = null;
 let currentBranch = 'maalur';
 let activeSubtab = 'staff_welfare';
+let activeStaffInnerTab = 'tea_coffee';
+
+const STAFF_INNER_TABS = ['tea_coffee', 'snacks', 'meals', 'drinking_water', 'safety_gears', 'first_aid'];
+
+// Maps quick-tap item keys to their staff inner category
+const ITEM_TO_STAFF_CATEGORY = {
+  chai: 'tea_coffee', coffee: 'tea_coffee',
+  snacks: 'snacks', namkeen: 'snacks',
+  ot_meal: 'meals', lunch: 'meals',
+  water: 'drinking_water', ro_service: 'drinking_water',
+  helmet: 'safety_gears', gloves: 'safety_gears', safety_shoes: 'safety_gears', goggles: 'safety_gears',
+  first_aid_box: 'first_aid', medicines: 'first_aid', burn_spray: 'first_aid'
+};
 let currentMonth = 'all';
 let currentYear = '2026';
 let allRecords = [];
@@ -154,12 +167,29 @@ function setupEventListeners() {
     openRecordModalBtn.addEventListener('click', () => openCreateModal());
   }
 
-  // Quick Tap Tally Buttons
-  document.querySelectorAll('.quick-tap-btn').forEach(btn => {
+  // Quick Action / Tap Tally Buttons
+  document.querySelectorAll('.staff-action-btn, .quick-tap-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
       const item = btn.dataset.item;
-      await handleQuickTap(item);
+      const staffCategory = btn.dataset.staffCategory || ITEM_TO_STAFF_CATEGORY[item] || null;
+      await handleQuickTap(item, staffCategory);
     });
+  });
+
+  // Staff & Workers Inner Subtab Navigation
+  document.querySelectorAll('.staff-inner-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetTab = btn.dataset.staffTab;
+      switchStaffInnerTab(targetTab);
+    });
+  });
+
+  // Search inputs for inner staff tabs
+  STAFF_INNER_TABS.forEach(tab => {
+    const searchEl = document.getElementById(`maint-search-${tab}`);
+    if (searchEl) {
+      searchEl.addEventListener('input', () => renderStaffInnerTable(tab));
+    }
   });
 
   // Configure rates button
@@ -208,6 +238,22 @@ function switchSubtab(subtabKey) {
   } catch (e) {}
 
   renderActiveSubtabTable();
+}
+
+function switchStaffInnerTab(tabKey) {
+  activeStaffInnerTab = tabKey;
+
+  // Toggle active class on inner tab buttons
+  document.querySelectorAll('.staff-inner-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.staffTab === tabKey);
+  });
+
+  // Show/hide inner panels
+  document.querySelectorAll('.staff-inner-panel').forEach(panel => {
+    panel.classList.toggle('hidden', panel.id !== `staff-panel-${tabKey}`);
+  });
+
+  renderStaffInnerTable(tabKey);
 }
 
 // ─── API Data Loaders ───────────────────────────────────────────────────────
@@ -303,6 +349,13 @@ async function loadDrawer() {
 
 // ─── Rendering Methods ──────────────────────────────────────────────────────
 function renderActiveSubtabTable() {
+  // For staff_welfare, use inner tab rendering
+  if (activeSubtab === 'staff_welfare') {
+    renderAllStaffInnerBadges();
+    renderStaffInnerTable(activeStaffInnerTab);
+    return;
+  }
+
   const tbody = document.getElementById(`tbody-${activeSubtab}`);
   if (!tbody) return;
 
@@ -324,12 +377,76 @@ function renderActiveSubtabTable() {
   const badge = document.querySelector(`.maint-subtab-btn[data-subtab="${activeSubtab}"] .subtab-badge`);
   if (badge) badge.textContent = filtered.length;
 
+  renderTableRows(tbody, filtered, activeSubtab);
+}
+
+function renderAllStaffInnerBadges() {
+  const staffRecords = allRecords.filter(r => r.subtab === 'staff_welfare');
+  let totalStaffCount = 0;
+
+  STAFF_INNER_TABS.forEach(tab => {
+    const count = staffRecords.filter(r => (r.staff_category || categorizeStaffRecord(r)) === tab).length;
+    const badge = document.getElementById(`badge-inner-${tab}`);
+    if (badge) badge.textContent = count;
+    totalStaffCount += count;
+  });
+
+  // Update main Staff & Workers badge
+  const mainBadge = document.querySelector('.maint-subtab-btn[data-subtab="staff_welfare"] .subtab-badge');
+  if (mainBadge) mainBadge.textContent = totalStaffCount;
+}
+
+function categorizeStaffRecord(r) {
+  // Infer staff_category from item key or category text if not set
+  const item = (r.item_key || '').toLowerCase();
+  if (ITEM_TO_STAFF_CATEGORY[item]) return ITEM_TO_STAFF_CATEGORY[item];
+
+  const cat = (r.category || r.title || '').toLowerCase();
+  if (cat.includes('tea') || cat.includes('chai') || cat.includes('coffee')) return 'tea_coffee';
+  if (cat.includes('biscuit') || cat.includes('snack') || cat.includes('namkeen')) return 'snacks';
+  if (cat.includes('meal') || cat.includes('lunch') || cat.includes('dinner') || cat.includes('food')) return 'meals';
+  if (cat.includes('water') || cat.includes('ro ') || cat.includes('purifier')) return 'drinking_water';
+  if (cat.includes('helmet') || cat.includes('glove') || cat.includes('shoe') || cat.includes('goggle') || cat.includes('safety')) return 'safety_gears';
+  if (cat.includes('first aid') || cat.includes('medicine') || cat.includes('bandage') || cat.includes('burn') || cat.includes('antiseptic')) return 'first_aid';
+  return 'tea_coffee'; // default fallback
+}
+
+function renderStaffInnerTable(tabKey) {
+  const tbody = document.getElementById(`tbody-staff-${tabKey}`);
+  if (!tbody) return;
+
+  const searchQuery = (document.getElementById(`maint-search-${tabKey}`)?.value || '').toLowerCase().trim();
+
+  let filtered = allRecords.filter(r => {
+    if (r.subtab !== 'staff_welfare') return false;
+    const cat = r.staff_category || categorizeStaffRecord(r);
+    return cat === tabKey;
+  });
+
+  if (searchQuery) {
+    filtered = filtered.filter(r => 
+      (r.title && r.title.toLowerCase().includes(searchQuery)) ||
+      (r.payee && r.payee.toLowerCase().includes(searchQuery)) ||
+      (r.category && r.category.toLowerCase().includes(searchQuery)) ||
+      (r.voucher_ref && r.voucher_ref.toLowerCase().includes(searchQuery))
+    );
+  }
+
+  // Update inner badge
+  const badge = document.getElementById(`badge-inner-${tabKey}`);
+  if (badge) badge.textContent = filtered.length;
+
+  const tabLabel = tabKey.replace(/_/g, ' ');
+  renderTableRows(tbody, filtered, tabLabel);
+}
+
+function renderTableRows(tbody, filtered, label) {
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
         <td colspan="9" style="text-align:center; padding:36px; color:var(--text-muted);">
           <div style="font-size:1.8rem; margin-bottom:8px;">📁</div>
-          No expense records found for ${activeSubtab.replace('_', ' ')} in ${currentMonth} ${currentYear}.
+          No expense records found for ${label.replace(/_/g, ' ')} in ${currentMonth} ${currentYear}.
         </td>
       </tr>
     `;
@@ -512,7 +629,7 @@ async function submitRatesUpdate(e) {
 }
 
 // ─── Quick Tap Counter Action ───────────────────────────────────────────────
-async function handleQuickTap(itemKey) {
+async function handleQuickTap(itemKey, staffCategory) {
   try {
     const token = sessionStorage.getItem('auth_token') || localStorage.getItem('auth_token');
     const res = await fetch('/api/maintenance/tally-tap', {
@@ -524,7 +641,8 @@ async function handleQuickTap(itemKey) {
       body: JSON.stringify({
         branch: currentBranch,
         item: itemKey,
-        qty: 1
+        qty: 1,
+        staff_category: staffCategory || ITEM_TO_STAFF_CATEGORY[itemKey] || null
       })
     });
     const data = await res.json();
@@ -698,6 +816,12 @@ async function submitCreateRecord(e) {
     const form = document.getElementById('create-record-form');
     const formData = new FormData(form);
     formData.append('branch', currentBranch);
+
+    // If subtab is staff_welfare, attach the active inner tab as staff_category
+    const subtabVal = formData.get('subtab');
+    if (subtabVal === 'staff_welfare' && activeStaffInnerTab) {
+      formData.append('staff_category', activeStaffInnerTab);
+    }
 
     // If machine selected, attach name
     const machineSel = document.getElementById('modal-machine-id');

@@ -443,6 +443,7 @@ router.post('/records', auth, upload.single('proof'), (req, res) => {
       month,
       year,
       subtab,
+      staff_category: req.body.staff_category || null,
       category,
       title,
       payee: payee || (user.full_name || user.username),
@@ -507,16 +508,27 @@ router.post('/tally-tap', auth, (req, res) => {
     initMaintenanceDB();
     const user = req.user || {};
     const branch = (req.body.branch || user.branch || 'maalur').toLowerCase();
-    const item = req.body.item; // 'chai', 'coffee', 'water', 'snacks', 'ot_meal'
+    const item = req.body.item;
     const qty = parseInt(req.body.qty, 10) || 1;
     const date = req.body.date || new Date().toISOString().split('T')[0];
+    const staffCategory = req.body.staff_category || null;
 
     const currentRates = db.data.maintenance_rates || {
       chai: { name: 'Chai / Tea', rate: 12, category: 'Daily Refreshments' },
       coffee: { name: 'Filter Coffee', rate: 15, category: 'Daily Refreshments' },
       water: { name: '20L Drinking Water Can', rate: 35, category: 'Drinking Water' },
       snacks: { name: 'Shift Biscuits / Snacks', rate: 25, category: 'Daily Refreshments' },
-      ot_meal: { name: 'Overtime Shift Dinner', rate: 100, category: 'OT Food & Dinners' }
+      ot_meal: { name: 'Overtime Shift Dinner', rate: 100, category: 'OT Food & Dinners' },
+      namkeen: { name: 'Namkeen / Mixture', rate: 20, category: 'Daily Refreshments' },
+      lunch: { name: 'Staff Lunch', rate: 80, category: 'Staff Meals' },
+      ro_service: { name: 'RO Filter Service', rate: 500, category: 'Water & Maintenance' },
+      helmet: { name: 'Safety Helmet', rate: 250, category: 'Safety Gears' },
+      gloves: { name: 'Work Gloves (pair)', rate: 120, category: 'Safety Gears' },
+      safety_shoes: { name: 'Safety Shoes (pair)', rate: 800, category: 'Safety Gears' },
+      goggles: { name: 'Safety Goggles', rate: 180, category: 'Safety Gears' },
+      first_aid_box: { name: 'First Aid Box Refill', rate: 450, category: 'First Aid & Medical' },
+      medicines: { name: 'Medicines / Painkillers', rate: 200, category: 'First Aid & Medical' },
+      burn_spray: { name: 'Burn Spray / Antiseptic', rate: 150, category: 'First Aid & Medical' }
     };
 
     const target = currentRates[item];
@@ -535,6 +547,8 @@ router.post('/tally-tap', auth, (req, res) => {
       month,
       year,
       subtab: 'staff_welfare',
+      staff_category: staffCategory,
+      item_key: item,
       category: target.category,
       title: `Daily Tally: ${target.name} (x${qty})`,
       payee: 'Pantry / Local Tea Vendor',

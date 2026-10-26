@@ -159,83 +159,257 @@
 
     <!-- ─── SUBPANEL 1: Staff Welfare & Pantry ────────────────────────────── -->
     <div class="maint-subpanel" id="subpanel-staff_welfare">
-      <!-- Unique Feature: Quick Tap Tally Counter -->
-      <div class="quick-tap-container">
-        <div class="quick-tap-header">
-          <div>
-            <h4 style="margin:0; font-size:0.95rem; color:#1e3a8a; display:flex; align-items:center; gap:6px;">
-              <span>⚡ Quick Tap Daily Tally Counter</span>
-            </h4>
-            <p style="margin:2px 0 0 0; font-size:0.78rem; color:#475569;">
-              One-tap instant logging for chai, coffee, water cans &amp; overtime food without filling long forms.
-            </p>
-          </div>
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <div
-              style="font-size:0.75rem; background:#fef3c7; color:#92400e; font-weight:700; padding:4px 10px; border-radius:6px; border:1px solid #fde047;">
-              ⏳ Accrues as Pending • Requires Accounts Settlement
-            </div>
-            <button type="button" class="btn btn-outline btn-xs" id="configure-rates-btn"
-              style="padding:4px 8px; font-weight:700; font-size:0.75rem; background:#fff;">
-              ⚙️ Edit Rates
-            </button>
+
+      <!-- Inner Subtabs for Staff & Workers -->
+      <div class="staff-inner-tabs-bar">
+        <button class="staff-inner-tab active" data-staff-tab="tea_coffee">
+          <span>🍵 Tea / Coffee</span>
+          <span class="staff-inner-badge" id="badge-inner-tea_coffee">0</span>
+        </button>
+        <button class="staff-inner-tab" data-staff-tab="snacks">
+          <span>🍪 Snacks</span>
+          <span class="staff-inner-badge" id="badge-inner-snacks">0</span>
+        </button>
+        <button class="staff-inner-tab" data-staff-tab="meals">
+          <span>🍛 Meals</span>
+          <span class="staff-inner-badge" id="badge-inner-meals">0</span>
+        </button>
+        <button class="staff-inner-tab" data-staff-tab="drinking_water">
+          <span>💧 Drinking Water & Maintenance</span>
+          <span class="staff-inner-badge" id="badge-inner-drinking_water">0</span>
+        </button>
+        <button class="staff-inner-tab" data-staff-tab="safety_gears">
+          <span>🦺 Safety Gears</span>
+          <span class="staff-inner-badge" id="badge-inner-safety_gears">0</span>
+        </button>
+        <button class="staff-inner-tab" data-staff-tab="first_aid">
+          <span>🩹 First Aid Kits</span>
+          <span class="staff-inner-badge" id="badge-inner-first_aid">0</span>
+        </button>
+      </div>
+
+      <!-- ── Inner Panel: Tea / Coffee ──────────────────────────── -->
+      <div class="staff-inner-panel" id="staff-panel-tea_coffee">
+        <div class="staff-section-header">
+          <div class="staff-section-info">
+            <h4 class="staff-section-title">🍵 Tea &amp; Coffee</h4>
+            <p class="staff-section-desc">Daily chai and coffee orders from the vendor.</p>
           </div>
         </div>
-        <div class="quick-tap-grid">
-          <button class="quick-tap-btn" data-item="chai" type="button">
-            <span class="quick-tap-icon">🍵</span>
-            <span class="quick-tap-title">+ Chai / Tea</span>
-            <span class="quick-tap-rate">₹ 12 / cup</span>
+        <div class="staff-quick-actions">
+          <button class="staff-action-btn" data-item="chai" data-staff-category="tea_coffee" type="button">
+            <span class="staff-action-icon">🍵</span>
+            <span class="staff-action-label">+ Chai / Tea</span>
           </button>
-          <button class="quick-tap-btn" data-item="coffee" type="button">
-            <span class="quick-tap-icon">☕</span>
-            <span class="quick-tap-title">+ Filter Coffee</span>
-            <span class="quick-tap-rate">₹ 15 / cup</span>
+          <button class="staff-action-btn" data-item="coffee" data-staff-category="tea_coffee" type="button">
+            <span class="staff-action-icon">☕</span>
+            <span class="staff-action-label">+ Filter Coffee</span>
           </button>
-          <button class="quick-tap-btn" data-item="water" type="button">
-            <span class="quick-tap-icon">💧</span>
-            <span class="quick-tap-title">+ 20L Water Can</span>
-            <span class="quick-tap-rate">₹ 35 / bubble can</span>
-          </button>
-          <button class="quick-tap-btn" data-item="snacks" type="button">
-            <span class="quick-tap-icon">🍪</span>
-            <span class="quick-tap-title">+ Shift Biscuits</span>
-            <span class="quick-tap-rate">₹ 25 / pack</span>
-          </button>
-          <button class="quick-tap-btn" data-item="ot_meal" type="button">
-            <span class="quick-tap-icon">🍛</span>
-            <span class="quick-tap-title">+ OT Shift Dinner</span>
-            <span class="quick-tap-rate">₹ 100 / person</span>
-          </button>
+        </div>
+        <div class="maint-table-container">
+          <div class="maint-table-toolbar">
+            <input type="text" class="maint-search-input" id="maint-search-tea_coffee" placeholder="🔍 Search tea/coffee entries...">
+            <div style="font-size:0.8rem; color:var(--text-muted);">Daily tea vendor tally, chai rounds &amp; coffee orders</div>
+          </div>
+          <table class="maint-table">
+            <thead>
+              <tr>
+                <th>Date</th><th>Expense / Item</th><th>Vendor / Payee</th><th>Allocation</th>
+                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-staff-tea_coffee"></tbody>
+          </table>
         </div>
       </div>
 
-      <!-- Table -->
-      <div class="maint-table-container">
-        <div class="maint-table-toolbar">
-          <input type="text" class="maint-search-input" id="maint-search"
-            placeholder="🔍 Search description, vendor or payee...">
-          <div style="font-size:0.8rem; color:var(--text-muted);">
-            Includes daily tea vendor tally, water cans, night-shift OT dinners &amp; pantry supplies
+      <!-- ── Inner Panel: Snacks ──────────────────────────────── -->
+      <div class="staff-inner-panel hidden" id="staff-panel-snacks">
+        <div class="staff-section-header">
+          <div class="staff-section-info">
+            <h4 class="staff-section-title">🍪 Snacks</h4>
+            <p class="staff-section-desc">Shift biscuits, namkeen packets &amp; small refreshment items for workers.</p>
           </div>
         </div>
-        <table class="maint-table">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Expense / Item</th>
-              <th>Vendor / Payee</th>
-              <th>Allocation</th>
-              <th>Mode</th>
-              <th>Amount</th>
-              <th>Proof</th>
-              <th>Status</th>
-              <th style="text-align:right;">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="tbody-staff_welfare"></tbody>
-        </table>
+        <div class="staff-quick-actions">
+          <button class="staff-action-btn" data-item="snacks" data-staff-category="snacks" type="button">
+            <span class="staff-action-icon">🍪</span>
+            <span class="staff-action-label">+ Shift Biscuits</span>
+          </button>
+          <button class="staff-action-btn" data-item="namkeen" data-staff-category="snacks" type="button">
+            <span class="staff-action-icon">🥜</span>
+            <span class="staff-action-label">+ Namkeen / Mixture</span>
+          </button>
+        </div>
+        <div class="maint-table-container">
+          <div class="maint-table-toolbar">
+            <input type="text" class="maint-search-input" id="maint-search-snacks" placeholder="🔍 Search snack entries...">
+            <div style="font-size:0.8rem; color:var(--text-muted);">Biscuits, namkeen &amp; refreshment supplies for staff</div>
+          </div>
+          <table class="maint-table">
+            <thead>
+              <tr>
+                <th>Date</th><th>Expense / Item</th><th>Vendor / Payee</th><th>Allocation</th>
+                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-staff-snacks"></tbody>
+          </table>
+        </div>
       </div>
+
+      <!-- ── Inner Panel: Meals ───────────────────────────────── -->
+      <div class="staff-inner-panel hidden" id="staff-panel-meals">
+        <div class="staff-section-header">
+          <div class="staff-section-info">
+            <h4 class="staff-section-title">🍛 Meals</h4>
+            <p class="staff-section-desc">OT shift dinners, lunches ordered for workers &amp; staff meal allowances.</p>
+          </div>
+        </div>
+        <div class="staff-quick-actions">
+          <button class="staff-action-btn" data-item="ot_meal" data-staff-category="meals" type="button">
+            <span class="staff-action-icon">🍛</span>
+            <span class="staff-action-label">+ OT Shift Dinner</span>
+          </button>
+          <button class="staff-action-btn" data-item="lunch" data-staff-category="meals" type="button">
+            <span class="staff-action-icon">🍱</span>
+            <span class="staff-action-label">+ Staff Lunch</span>
+          </button>
+        </div>
+        <div class="maint-table-container">
+          <div class="maint-table-toolbar">
+            <input type="text" class="maint-search-input" id="maint-search-meals" placeholder="🔍 Search meal entries...">
+            <div style="font-size:0.8rem; color:var(--text-muted);">OT dinners, staff lunches &amp; overtime food allowances</div>
+          </div>
+          <table class="maint-table">
+            <thead>
+              <tr>
+                <th>Date</th><th>Expense / Item</th><th>Vendor / Payee</th><th>Allocation</th>
+                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-staff-meals"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── Inner Panel: Drinking Water & Maintenance ────────── -->
+      <div class="staff-inner-panel hidden" id="staff-panel-drinking_water">
+        <div class="staff-section-header">
+          <div class="staff-section-info">
+            <h4 class="staff-section-title">💧 Drinking Water &amp; Maintenance</h4>
+            <p class="staff-section-desc">20L bubble water cans, RO filter servicing &amp; purifier maintenance.</p>
+          </div>
+        </div>
+        <div class="staff-quick-actions">
+          <button class="staff-action-btn" data-item="water" data-staff-category="drinking_water" type="button">
+            <span class="staff-action-icon">💧</span>
+            <span class="staff-action-label">+ 20L Water Can</span>
+          </button>
+          <button class="staff-action-btn" data-item="ro_service" data-staff-category="drinking_water" type="button">
+            <span class="staff-action-icon">🔧</span>
+            <span class="staff-action-label">+ RO Filter Service</span>
+          </button>
+        </div>
+        <div class="maint-table-container">
+          <div class="maint-table-toolbar">
+            <input type="text" class="maint-search-input" id="maint-search-drinking_water" placeholder="🔍 Search water/maintenance entries...">
+            <div style="font-size:0.8rem; color:var(--text-muted);">Water cans, RO filter service &amp; purifier maintenance</div>
+          </div>
+          <table class="maint-table">
+            <thead>
+              <tr>
+                <th>Date</th><th>Expense / Item</th><th>Vendor / Payee</th><th>Allocation</th>
+                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-staff-drinking_water"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── Inner Panel: Safety Gears ────────────────────────── -->
+      <div class="staff-inner-panel hidden" id="staff-panel-safety_gears">
+        <div class="staff-section-header">
+          <div class="staff-section-info">
+            <h4 class="staff-section-title">🦺 Safety Gears</h4>
+            <p class="staff-section-desc">Helmets, gloves, safety shoes, goggles, welding shields &amp; ear plugs issued to workers.</p>
+          </div>
+        </div>
+        <div class="staff-quick-actions">
+          <button class="staff-action-btn" data-item="helmet" data-staff-category="safety_gears" type="button">
+            <span class="staff-action-icon">⛑️</span>
+            <span class="staff-action-label">+ Safety Helmet</span>
+          </button>
+          <button class="staff-action-btn" data-item="gloves" data-staff-category="safety_gears" type="button">
+            <span class="staff-action-icon">🧤</span>
+            <span class="staff-action-label">+ Work Gloves</span>
+          </button>
+          <button class="staff-action-btn" data-item="safety_shoes" data-staff-category="safety_gears" type="button">
+            <span class="staff-action-icon">👟</span>
+            <span class="staff-action-label">+ Safety Shoes</span>
+          </button>
+          <button class="staff-action-btn" data-item="goggles" data-staff-category="safety_gears" type="button">
+            <span class="staff-action-icon">🥽</span>
+            <span class="staff-action-label">+ Safety Goggles</span>
+          </button>
+        </div>
+        <div class="maint-table-container">
+          <div class="maint-table-toolbar">
+            <input type="text" class="maint-search-input" id="maint-search-safety_gears" placeholder="🔍 Search safety gear entries...">
+            <div style="font-size:0.8rem; color:var(--text-muted);">Helmets, gloves, shoes, goggles &amp; protective equipment</div>
+          </div>
+          <table class="maint-table">
+            <thead>
+              <tr>
+                <th>Date</th><th>Expense / Item</th><th>Vendor / Payee</th><th>Allocation</th>
+                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-staff-safety_gears"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── Inner Panel: First Aid Kits ──────────────────────── -->
+      <div class="staff-inner-panel hidden" id="staff-panel-first_aid">
+        <div class="staff-section-header">
+          <div class="staff-section-info">
+            <h4 class="staff-section-title">🩹 First Aid Kits</h4>
+            <p class="staff-section-desc">Bandages, antiseptic sprays, burn creams, painkillers &amp; emergency medical supplies for factory floor.</p>
+          </div>
+        </div>
+        <div class="staff-quick-actions">
+          <button class="staff-action-btn" data-item="first_aid_box" data-staff-category="first_aid" type="button">
+            <span class="staff-action-icon">🩹</span>
+            <span class="staff-action-label">+ First Aid Box Refill</span>
+          </button>
+          <button class="staff-action-btn" data-item="medicines" data-staff-category="first_aid" type="button">
+            <span class="staff-action-icon">💊</span>
+            <span class="staff-action-label">+ Medicines / Painkillers</span>
+          </button>
+          <button class="staff-action-btn" data-item="burn_spray" data-staff-category="first_aid" type="button">
+            <span class="staff-action-icon">🧴</span>
+            <span class="staff-action-label">+ Burn Spray / Antiseptic</span>
+          </button>
+        </div>
+        <div class="maint-table-container">
+          <div class="maint-table-toolbar">
+            <input type="text" class="maint-search-input" id="maint-search-first_aid" placeholder="🔍 Search first aid entries...">
+            <div style="font-size:0.8rem; color:var(--text-muted);">First aid refills, medicines, bandages &amp; emergency medical supplies</div>
+          </div>
+          <table class="maint-table">
+            <thead>
+              <tr>
+                <th>Date</th><th>Expense / Item</th><th>Vendor / Payee</th><th>Allocation</th>
+                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-staff-first_aid"></tbody>
+          </table>
+        </div>
+      </div>
+
     </div>
 
     <!-- ─── SUBPANEL 2: Machine & Tooling Upkeep ──────────────────────────── -->
