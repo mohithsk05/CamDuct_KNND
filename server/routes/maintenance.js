@@ -55,19 +55,16 @@ function initMaintenanceDB() {
   if (!db.data.autoInc.maintenance_drawer_logs) db.data.autoInc.maintenance_drawer_logs = 1;
   if (!db.data.autoInc.maintenance_tally_tap) db.data.autoInc.maintenance_tally_tap = 1;
 
-  // Seed default machines if empty
-  if (db.data.maintenance_machines.length === 0) {
-    db.data.maintenance_machines = [
-      { id: 'M-01', name: 'CNC Plasma Cutting Machine #1', branch: 'maalur', model: 'AutoCut 3000', amcVendor: 'Parath Tech Services', amcExpiry: '2027-03-31', warrantyStatus: 'Under AMC', totalRunHours: 1420 },
-      { id: 'M-02', name: 'TDF Duct Flange Roll Former', branch: 'maalur', model: 'TF-16 Auto', amcVendor: 'Toolings Ocean', amcExpiry: '2026-11-15', warrantyStatus: 'Expiring Soon', totalRunHours: 890 },
-      { id: 'M-03', name: 'Lockformer / Pittsburgh Seamer', branch: 'maalur', model: 'LF-1200', amcVendor: 'Internal Workshop', amcExpiry: '2027-06-30', warrantyStatus: 'Active', totalRunHours: 2150 },
-      { id: 'M-04', name: 'Industrial Air Compressor (10 HP)', branch: 'maalur', model: 'Elgi Screw 7.5', amcVendor: 'Elgi Services', amcExpiry: '2027-01-31', warrantyStatus: 'Active', totalRunHours: 3200 },
-      { id: 'M-05', name: 'Hydraulic Shearing Machine (3.2mm)', branch: 'maalur', model: 'HS-3200', amcVendor: 'Toolings Ocean', amcExpiry: '2026-12-31', warrantyStatus: 'Active', totalRunHours: 1780 },
-      { id: 'M-06', name: 'Multi-Spot Duct Welder', branch: 'maalur', model: 'SW-50kVA', amcVendor: 'A G Systems', amcExpiry: '2027-08-31', warrantyStatus: 'Active', totalRunHours: 940 },
-      // Haryana branch machines
-      { id: 'M-07', name: 'CNC Plasma Cutting Machine #2', branch: 'haryana', model: 'PlasmaJet 4000', amcVendor: 'Shree Shyam Tech', amcExpiry: '2027-04-30', warrantyStatus: 'Active', totalRunHours: 1100 },
-      { id: 'M-08', name: 'TDF Flange Forming Line', branch: 'haryana', model: 'TDF-2025', amcVendor: 'RS Form Teknic', amcExpiry: '2026-11-30', warrantyStatus: 'Expiring Soon', totalRunHours: 760 }
-    ];
+  // Seed default machines if empty or less than 65
+  if (!db.data.maintenance_machines || db.data.maintenance_machines.length < 65) {
+    try {
+      const machinesPath = path.join(__dirname, '../data/camduct_machines.json');
+      if (fs.existsSync(machinesPath)) {
+        db.data.maintenance_machines = JSON.parse(fs.readFileSync(machinesPath, 'utf8'));
+      }
+    } catch (e) {
+      console.error('Error loading machines list:', e);
+    }
   }
 
   // Seed initial realistic records from the Accounts statement if empty
@@ -621,7 +618,7 @@ router.get('/machines', auth, (req, res) => {
   try {
     initMaintenanceDB();
     const branch = (req.query.branch || 'maalur').toLowerCase();
-    const machines = db.data.maintenance_machines.filter(m => m.branch === branch);
+    const machines = (db.data.maintenance_machines || []).filter(m => !m.branch || m.branch === branch || m.branch === 'all');
     res.json({ success: true, machines });
   } catch (err) {
     console.error('Error fetching machines:', err);

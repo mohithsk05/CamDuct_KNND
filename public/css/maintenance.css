@@ -391,6 +391,91 @@
   margin-top: 2px;
 }
 
+/* Machine & Tooling Inner Subtabs */
+.machine-inner-tabs-bar {
+  display: flex;
+  gap: 0;
+  margin-bottom: 18px;
+  border-bottom: 2px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  overflow: hidden;
+}
+
+.machine-inner-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 10px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #64748b;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+
+.machine-inner-tab:hover {
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.machine-inner-tab.active {
+  color: #1d4ed8;
+  font-weight: 700;
+  border-bottom: 2px solid #2563eb;
+  background: #eff6ff;
+}
+
+.machine-inner-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: #e2e8f0;
+  color: #64748b;
+}
+
+.machine-inner-tab.active .machine-inner-badge {
+  background: #2563eb;
+  color: #fff;
+}
+
+.machine-inner-panel {
+  display: block;
+}
+
+.machine-inner-panel.hidden {
+  display: none !important;
+}
+
+/* Machine Tag & Make Badges */
+.machine-tag-badge {
+  display: inline-block;
+  font-family: monospace, var(--font-main);
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 3px 8px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  border-radius: 4px;
+  letter-spacing: 0.03em;
+}
+
+.machine-make-badge {
+  font-weight: 600;
+  color: #334155;
+  font-size: 0.85rem;
+}
+
 /* Machine Asset Registry Grid */
 .machine-cards-grid {
   display: grid;

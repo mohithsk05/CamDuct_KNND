@@ -6,18 +6,20 @@
 let currentUser = null;
 let currentBranch = 'maalur';
 let activeSubtab = 'staff_welfare';
-let activeStaffInnerTab = 'tea_coffee';
+let activeStaffInnerTab = 'tea_coffee_snacks';
+let activeMachineInnerTab = 'registry';
 
-const STAFF_INNER_TABS = ['tea_coffee', 'snacks', 'meals', 'drinking_water', 'safety_gears', 'first_aid'];
+const STAFF_INNER_TABS = ['tea_coffee_snacks', 'meals', 'drinking_water', 'safety_gears', 'first_aid', 'rents'];
 
 // Maps quick-tap item keys to their staff inner category
 const ITEM_TO_STAFF_CATEGORY = {
-  chai: 'tea_coffee', coffee: 'tea_coffee',
-  snacks: 'snacks', namkeen: 'snacks',
+  chai: 'tea_coffee_snacks', coffee: 'tea_coffee_snacks',
+  snacks: 'tea_coffee_snacks', namkeen: 'tea_coffee_snacks',
   ot_meal: 'meals', lunch: 'meals',
   water: 'drinking_water', ro_service: 'drinking_water',
   helmet: 'safety_gears', gloves: 'safety_gears', safety_shoes: 'safety_gears', goggles: 'safety_gears',
-  first_aid_box: 'first_aid', medicines: 'first_aid', burn_spray: 'first_aid'
+  first_aid_box: 'first_aid', medicines: 'first_aid', burn_spray: 'first_aid',
+  factory_rent: 'rents', labour_quarters_rent: 'rents'
 };
 let currentMonth = 'all';
 let currentYear = '2026';
@@ -172,6 +174,35 @@ function setupEventListeners() {
     btn.addEventListener('click', async () => {
       const item = btn.dataset.item;
       const staffCategory = btn.dataset.staffCategory || ITEM_TO_STAFF_CATEGORY[item] || null;
+
+      if (item === 'factory_rent') {
+        openCreateModal();
+        const subtabSelect = document.getElementById('modal-subtab');
+        if (subtabSelect) subtabSelect.value = 'staff_welfare';
+        const titleInput = document.getElementById('modal-title');
+        if (titleInput) titleInput.value = 'Factory Shed Lease / Rent Payment';
+        const catInput = document.getElementById('modal-category');
+        if (catInput) catInput.value = 'Factory Rent';
+        const payeeInput = document.getElementById('modal-payee');
+        if (payeeInput) payeeInput.value = 'Industrial Estate Landlord';
+        activeStaffInnerTab = 'rents';
+        return;
+      }
+
+      if (item === 'labour_quarters_rent') {
+        openCreateModal();
+        const subtabSelect = document.getElementById('modal-subtab');
+        if (subtabSelect) subtabSelect.value = 'staff_welfare';
+        const titleInput = document.getElementById('modal-title');
+        if (titleInput) titleInput.value = 'Labour Quarters & Worker Residential Rooms Lease';
+        const catInput = document.getElementById('modal-category');
+        if (catInput) catInput.value = 'Labour Quarters Rent';
+        const payeeInput = document.getElementById('modal-payee');
+        if (payeeInput) payeeInput.value = 'Quarters Landlord';
+        activeStaffInnerTab = 'rents';
+        return;
+      }
+
       await handleQuickTap(item, staffCategory);
     });
   });
@@ -183,6 +214,26 @@ function setupEventListeners() {
       switchStaffInnerTab(targetTab);
     });
   });
+
+  // Machine & Tooling Inner Subtab Navigation
+  document.querySelectorAll('.machine-inner-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetTab = btn.dataset.machineTab;
+      switchMachineInnerTab(targetTab);
+    });
+  });
+
+  // Search input for machine registry
+  const searchMachines = document.getElementById('maint-search-machines');
+  if (searchMachines) {
+    searchMachines.addEventListener('input', () => renderMachineRegistryTable());
+  }
+
+  // Search input for machine upkeep ledger
+  const searchMachineUpkeep = document.getElementById('maint-search-machine_upkeep');
+  if (searchMachineUpkeep) {
+    searchMachineUpkeep.addEventListener('input', () => renderMachineLedgerTable());
+  }
 
   // Search inputs for inner staff tabs
   STAFF_INNER_TABS.forEach(tab => {
@@ -256,6 +307,26 @@ function switchStaffInnerTab(tabKey) {
   renderStaffInnerTable(tabKey);
 }
 
+function switchMachineInnerTab(tabKey) {
+  activeMachineInnerTab = tabKey;
+
+  // Toggle active class on inner tab buttons
+  document.querySelectorAll('.machine-inner-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.machineTab === tabKey);
+  });
+
+  // Show/hide inner panels
+  document.querySelectorAll('.machine-inner-panel').forEach(panel => {
+    panel.classList.toggle('hidden', panel.id !== `machine-panel-${tabKey}`);
+  });
+
+  if (tabKey === 'registry') {
+    renderMachineRegistryTable();
+  } else {
+    renderMachineLedgerTable();
+  }
+}
+
 // ─── API Data Loaders ───────────────────────────────────────────────────────
 async function reloadAllData() {
   await Promise.all([
@@ -290,7 +361,8 @@ async function loadMachines() {
     const data = await res.json();
     if (data.success) {
       allMachines = data.machines || [];
-      renderMachineCards();
+      renderMachineBadges();
+      renderMachineRegistryTable();
       populateMachineSelect();
     }
   } catch (err) {
@@ -356,6 +428,17 @@ function renderActiveSubtabTable() {
     return;
   }
 
+  // For machine_upkeep, use inner tab rendering (Registry & Ledger)
+  if (activeSubtab === 'machine_upkeep') {
+    renderMachineBadges();
+    if (activeMachineInnerTab === 'registry') {
+      renderMachineRegistryTable();
+    } else {
+      renderMachineLedgerTable();
+    }
+    return;
+  }
+
   const tbody = document.getElementById(`tbody-${activeSubtab}`);
   if (!tbody) return;
 
@@ -397,18 +480,23 @@ function renderAllStaffInnerBadges() {
 }
 
 function categorizeStaffRecord(r) {
+  const staffCat = r.staff_category;
+  if (staffCat === 'tea_coffee' || staffCat === 'snacks' || staffCat === 'tea_coffee_snacks') return 'tea_coffee_snacks';
+  if (staffCat === 'rents') return 'rents';
+  if (STAFF_INNER_TABS.includes(staffCat)) return staffCat;
+
   // Infer staff_category from item key or category text if not set
   const item = (r.item_key || '').toLowerCase();
   if (ITEM_TO_STAFF_CATEGORY[item]) return ITEM_TO_STAFF_CATEGORY[item];
 
   const cat = (r.category || r.title || '').toLowerCase();
-  if (cat.includes('tea') || cat.includes('chai') || cat.includes('coffee')) return 'tea_coffee';
-  if (cat.includes('biscuit') || cat.includes('snack') || cat.includes('namkeen')) return 'snacks';
+  if (cat.includes('rent') || cat.includes('quarter') || cat.includes('lease') || cat.includes('shed') || cat.includes('room')) return 'rents';
+  if (cat.includes('tea') || cat.includes('chai') || cat.includes('coffee') || cat.includes('biscuit') || cat.includes('snack') || cat.includes('namkeen')) return 'tea_coffee_snacks';
   if (cat.includes('meal') || cat.includes('lunch') || cat.includes('dinner') || cat.includes('food')) return 'meals';
   if (cat.includes('water') || cat.includes('ro ') || cat.includes('purifier')) return 'drinking_water';
   if (cat.includes('helmet') || cat.includes('glove') || cat.includes('shoe') || cat.includes('goggle') || cat.includes('safety')) return 'safety_gears';
   if (cat.includes('first aid') || cat.includes('medicine') || cat.includes('bandage') || cat.includes('burn') || cat.includes('antiseptic')) return 'first_aid';
-  return 'tea_coffee'; // default fallback
+  return 'tea_coffee_snacks'; // default fallback
 }
 
 function renderStaffInnerTable(tabKey) {
@@ -498,57 +586,112 @@ function renderTableRows(tbody, filtered, label) {
   }).join('');
 }
 
-function renderMachineCards() {
-  const container = document.getElementById('machine-cards-grid');
-  if (!container) return;
+function renderMachineBadges() {
+  const regBadge = document.getElementById('badge-machine-registry');
+  if (regBadge) regBadge.textContent = allMachines.length;
 
-  if (allMachines.length === 0) {
-    container.innerHTML = `<p style="color:var(--text-muted); font-size:0.85rem;">No machinery assets registered for ${currentBranch}.</p>`;
+  const ledgerRecords = allRecords.filter(r => r.subtab === 'machine_upkeep');
+  const ledBadge = document.getElementById('badge-machine-ledger');
+  if (ledBadge) ledBadge.textContent = ledgerRecords.length;
+
+  const mainBadge = document.querySelector('.maint-subtab-btn[data-subtab="machine_upkeep"] .subtab-badge');
+  if (mainBadge) mainBadge.textContent = allMachines.length;
+}
+
+function renderMachineRegistryTable() {
+  const tbody = document.getElementById('tbody-machine-registry');
+  if (!tbody) return;
+
+  const search = (document.getElementById('maint-search-machines')?.value || '').toLowerCase().trim();
+
+  // Compute maintenance spend per machine from records
+  const spendByMachine = {};
+  allRecords.filter(r => r.subtab === 'machine_upkeep').forEach(r => {
+    const key = r.machine_id || r.machine_name;
+    if (key) {
+      spendByMachine[key] = (spendByMachine[key] || 0) + (r.amount || 0);
+    }
+  });
+
+  let filtered = allMachines;
+  if (search) {
+    filtered = filtered.filter(m =>
+      (m.name && m.name.toLowerCase().includes(search)) ||
+      (m.tag && m.tag.toLowerCase().includes(search)) ||
+      (m.make && m.make.toLowerCase().includes(search)) ||
+      (m.id && m.id.toLowerCase().includes(search))
+    );
+  }
+
+  const countLabel = document.getElementById('machine-registry-count-label');
+  if (countLabel) {
+    countLabel.textContent = `Showing ${filtered.length} of ${allMachines.length} Machines`;
+  }
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" style="text-align:center; padding:36px; color:var(--text-muted);">
+          <div style="font-size:1.8rem; margin-bottom:8px;">🔍</div>
+          No machinery assets found matching "${escapeHTML(search)}".
+        </td>
+      </tr>
+    `;
     return;
   }
 
-  container.innerHTML = allMachines.map(m => {
-    let badgeClass = 'warranty-active';
-    let badgeText = m.warrantyStatus || 'Active';
-    if (badgeText.toLowerCase().includes('expiring')) badgeClass = 'warranty-expiring';
-    if (badgeText.toLowerCase().includes('expired')) badgeClass = 'warranty-expired';
-
-    // Calculate maintenance cost spent on this machine from records
-    const machineExpenses = allRecords.filter(r => r.machine_id === m.id);
-    const totalSpent = machineExpenses.reduce((sum, r) => sum + (r.amount || 0), 0);
-
+  tbody.innerHTML = filtered.map(m => {
+    const tag = m.tag || m.id || '—';
+    const spend = spendByMachine[tag] || spendByMachine[m.id] || spendByMachine[m.name] || 0;
     return `
-      <div class="machine-card">
-        <div>
-          <div class="machine-card-header">
-            <div>
-              <div class="machine-card-title">${escapeHTML(m.name)}</div>
-              <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">Model: ${escapeHTML(m.model)}</div>
-            </div>
-            <span class="machine-card-id">${m.id}</span>
-          </div>
-          <div style="margin: 10px 0; display:flex; align-items:center; justify-content:space-between;">
-            <span class="warranty-badge ${badgeClass}">🛡️ AMC: ${m.amcExpiry}</span>
-            <span style="font-size:0.75rem; font-weight:700; color:#475569;">Run: ${m.totalRunHours} hrs</span>
-          </div>
-          <div style="font-size:0.78rem; color:var(--text-second); margin-top:4px;">
-            AMC Partner: <strong>${escapeHTML(m.amcVendor)}</strong>
-          </div>
-        </div>
-        <div style="margin-top:14px; border-top:1px solid #f1f5f9; padding-top:10px; display:flex; justify-content:space-between; align-items:center;">
-          <span style="font-size:0.78rem; color:var(--text-muted);">Maint. Spent:</span>
-          <span style="font-size:0.92rem; font-weight:800; color:#7c3aed;">${formatCurrency(totalSpent)}</span>
-        </div>
-      </div>
+      <tr>
+        <td style="color:var(--text-muted); font-weight:600; text-align:center;">${m.sl_no || '—'}</td>
+        <td><span class="machine-tag-badge">${escapeHTML(tag)}</span></td>
+        <td style="font-weight:700; color:var(--text-primary);">${escapeHTML(m.name)}</td>
+        <td class="machine-make-badge">${escapeHTML(m.make || '—')}</td>
+        <td style="text-align:center; font-weight:600;">${m.qty || 1}</td>
+        <td style="text-align:right; font-weight:700; color:${spend > 0 ? '#1d4ed8' : 'var(--text-muted)'};">
+          ${spend > 0 ? formatCurrency(spend) : '—'}
+        </td>
+      </tr>
     `;
   }).join('');
+}
+
+function renderMachineLedgerTable() {
+  const tbody = document.getElementById('tbody-machine_upkeep');
+  if (!tbody) return;
+
+  const searchQuery = (document.getElementById('maint-search-machine_upkeep')?.value || '').toLowerCase().trim();
+
+  let filtered = allRecords.filter(r => r.subtab === 'machine_upkeep');
+
+  if (searchQuery) {
+    filtered = filtered.filter(r => 
+      (r.title && r.title.toLowerCase().includes(searchQuery)) ||
+      (r.payee && r.payee.toLowerCase().includes(searchQuery)) ||
+      (r.category && r.category.toLowerCase().includes(searchQuery)) ||
+      (r.machine_name && r.machine_name.toLowerCase().includes(searchQuery)) ||
+      (r.machine_id && r.machine_id.toLowerCase().includes(searchQuery)) ||
+      (r.voucher_ref && r.voucher_ref.toLowerCase().includes(searchQuery))
+    );
+  }
+
+  const ledBadge = document.getElementById('badge-machine-ledger');
+  if (ledBadge) ledBadge.textContent = filtered.length;
+
+  renderTableRows(tbody, filtered, 'Machine Maintenance & Tooling');
 }
 
 function populateMachineSelect() {
   const sel = document.getElementById('modal-machine-id');
   if (!sel) return;
   sel.innerHTML = '<option value="">-- None / General Maintenance --</option>' +
-    allMachines.map(m => `<option value="${m.id}" data-name="${escapeHTML(m.name)}">${m.id} - ${escapeHTML(m.name)}</option>`).join('');
+    allMachines.map(m => {
+      const tag = m.tag || m.id;
+      const make = m.make && m.make !== '—' ? ` [${m.make}]` : '';
+      return `<option value="${tag}" data-name="${escapeHTML(m.name)}">${tag} - ${escapeHTML(m.name)}${make}</option>`;
+    }).join('');
 }
 
 // ─── Contracted Rates Management ───────────────────────────────────────────
@@ -819,8 +962,13 @@ async function submitCreateRecord(e) {
 
     // If subtab is staff_welfare, attach the active inner tab as staff_category
     const subtabVal = formData.get('subtab');
-    if (subtabVal === 'staff_welfare' && activeStaffInnerTab) {
-      formData.append('staff_category', activeStaffInnerTab);
+    if (subtabVal === 'staff_welfare') {
+      const catVal = (formData.get('category') || formData.get('title') || '').toLowerCase();
+      if (catVal.includes('rent') || catVal.includes('quarter')) {
+        formData.set('staff_category', 'rents');
+      } else if (activeStaffInnerTab) {
+        formData.set('staff_category', activeStaffInnerTab);
+      }
     }
 
     // If machine selected, attach name

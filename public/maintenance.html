@@ -162,20 +162,16 @@
 
       <!-- Inner Subtabs for Staff & Workers -->
       <div class="staff-inner-tabs-bar">
-        <button class="staff-inner-tab active" data-staff-tab="tea_coffee">
-          <span>🍵 Tea / Coffee</span>
-          <span class="staff-inner-badge" id="badge-inner-tea_coffee">0</span>
-        </button>
-        <button class="staff-inner-tab" data-staff-tab="snacks">
-          <span>🍪 Snacks</span>
-          <span class="staff-inner-badge" id="badge-inner-snacks">0</span>
+        <button class="staff-inner-tab active" data-staff-tab="tea_coffee_snacks">
+          <span>🍵 Tea, Coffee &amp; Snacks</span>
+          <span class="staff-inner-badge" id="badge-inner-tea_coffee_snacks">0</span>
         </button>
         <button class="staff-inner-tab" data-staff-tab="meals">
           <span>🍛 Meals</span>
           <span class="staff-inner-badge" id="badge-inner-meals">0</span>
         </button>
         <button class="staff-inner-tab" data-staff-tab="drinking_water">
-          <span>💧 Drinking Water & Maintenance</span>
+          <span>💧 Drinking Water &amp; Maint.</span>
           <span class="staff-inner-badge" id="badge-inner-drinking_water">0</span>
         </button>
         <button class="staff-inner-tab" data-staff-tab="safety_gears">
@@ -186,65 +182,42 @@
           <span>🩹 First Aid Kits</span>
           <span class="staff-inner-badge" id="badge-inner-first_aid">0</span>
         </button>
+        <button class="staff-inner-tab" data-staff-tab="rents">
+          <span>🏠 Rents</span>
+          <span class="staff-inner-badge" id="badge-inner-rents">0</span>
+        </button>
       </div>
 
-      <!-- ── Inner Panel: Tea / Coffee ──────────────────────────── -->
-      <div class="staff-inner-panel" id="staff-panel-tea_coffee">
+      <!-- ── Inner Panel: Tea, Coffee & Snacks ────────────────────── -->
+      <div class="staff-inner-panel" id="staff-panel-tea_coffee_snacks">
         <div class="staff-section-header">
           <div class="staff-section-info">
-            <h4 class="staff-section-title">🍵 Tea &amp; Coffee</h4>
-            <p class="staff-section-desc">Daily chai and coffee orders from the vendor.</p>
+            <h4 class="staff-section-title">🍵 Tea, Coffee &amp; Snacks</h4>
+            <p class="staff-section-desc">Daily chai, coffee orders, shift biscuits &amp; refreshment packets for workers.</p>
           </div>
         </div>
         <div class="staff-quick-actions">
-          <button class="staff-action-btn" data-item="chai" data-staff-category="tea_coffee" type="button">
+          <button class="staff-action-btn" data-item="chai" data-staff-category="tea_coffee_snacks" type="button">
             <span class="staff-action-icon">🍵</span>
             <span class="staff-action-label">+ Chai / Tea</span>
           </button>
-          <button class="staff-action-btn" data-item="coffee" data-staff-category="tea_coffee" type="button">
+          <button class="staff-action-btn" data-item="coffee" data-staff-category="tea_coffee_snacks" type="button">
             <span class="staff-action-icon">☕</span>
             <span class="staff-action-label">+ Filter Coffee</span>
           </button>
-        </div>
-        <div class="maint-table-container">
-          <div class="maint-table-toolbar">
-            <input type="text" class="maint-search-input" id="maint-search-tea_coffee" placeholder="🔍 Search tea/coffee entries...">
-            <div style="font-size:0.8rem; color:var(--text-muted);">Daily tea vendor tally, chai rounds &amp; coffee orders</div>
-          </div>
-          <table class="maint-table">
-            <thead>
-              <tr>
-                <th>Date</th><th>Expense / Item</th><th>Vendor / Payee</th><th>Allocation</th>
-                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="tbody-staff-tea_coffee"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- ── Inner Panel: Snacks ──────────────────────────────── -->
-      <div class="staff-inner-panel hidden" id="staff-panel-snacks">
-        <div class="staff-section-header">
-          <div class="staff-section-info">
-            <h4 class="staff-section-title">🍪 Snacks</h4>
-            <p class="staff-section-desc">Shift biscuits, namkeen packets &amp; small refreshment items for workers.</p>
-          </div>
-        </div>
-        <div class="staff-quick-actions">
-          <button class="staff-action-btn" data-item="snacks" data-staff-category="snacks" type="button">
+          <button class="staff-action-btn" data-item="snacks" data-staff-category="tea_coffee_snacks" type="button">
             <span class="staff-action-icon">🍪</span>
             <span class="staff-action-label">+ Shift Biscuits</span>
           </button>
-          <button class="staff-action-btn" data-item="namkeen" data-staff-category="snacks" type="button">
+          <button class="staff-action-btn" data-item="namkeen" data-staff-category="tea_coffee_snacks" type="button">
             <span class="staff-action-icon">🥜</span>
             <span class="staff-action-label">+ Namkeen / Mixture</span>
           </button>
         </div>
         <div class="maint-table-container">
           <div class="maint-table-toolbar">
-            <input type="text" class="maint-search-input" id="maint-search-snacks" placeholder="🔍 Search snack entries...">
-            <div style="font-size:0.8rem; color:var(--text-muted);">Biscuits, namkeen &amp; refreshment supplies for staff</div>
+            <input type="text" class="maint-search-input" id="maint-search-tea_coffee_snacks" placeholder="🔍 Search tea, coffee &amp; snack entries...">
+            <div style="font-size:0.8rem; color:var(--text-muted);">Daily tea vendor tally, chai rounds, coffee orders &amp; refreshment supplies</div>
           </div>
           <table class="maint-table">
             <thead>
@@ -253,7 +226,7 @@
                 <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
               </tr>
             </thead>
-            <tbody id="tbody-staff-snacks"></tbody>
+            <tbody id="tbody-staff-tea_coffee_snacks"></tbody>
           </table>
         </div>
       </div>
@@ -407,6 +380,38 @@
             </thead>
             <tbody id="tbody-staff-first_aid"></tbody>
           </table>
+      <!-- ── Inner Panel: Rents ─────────────────────────────────── -->
+      <div class="staff-inner-panel hidden" id="staff-panel-rents">
+        <div class="staff-section-header">
+          <div class="staff-section-info">
+            <h4 class="staff-section-title">🏠 Factory &amp; Labour Quarters Rents</h4>
+            <p class="staff-section-desc">Monthly property leases for factory production shed, warehouse facilities and worker residential quarters.</p>
+          </div>
+        </div>
+        <div class="staff-quick-actions">
+          <button class="staff-action-btn" data-item="factory_rent" data-staff-category="rents" type="button">
+            <span class="staff-action-icon">🏭</span>
+            <span class="staff-action-label">+ Record Factory Rent</span>
+          </button>
+          <button class="staff-action-btn" data-item="labour_quarters_rent" data-staff-category="rents" type="button">
+            <span class="staff-action-icon">🏡</span>
+            <span class="staff-action-label">+ Record Labour Quarters Rent</span>
+          </button>
+        </div>
+        <div class="maint-table-container">
+          <div class="maint-table-toolbar">
+            <input type="text" class="maint-search-input" id="maint-search-rents" placeholder="🔍 Search rent entries...">
+            <div style="font-size:0.8rem; color:var(--text-muted);">Factory shed lease &amp; worker residential quarters payments</div>
+          </div>
+          <table class="maint-table">
+            <thead>
+              <tr>
+                <th>Date</th><th>Expense / Lease</th><th>Landlord / Payee</th><th>Premises / Allocation</th>
+                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-staff-rents"></tbody>
+          </table>
         </div>
       </div>
 
@@ -414,40 +419,80 @@
 
     <!-- ─── SUBPANEL 2: Machine & Tooling Upkeep ──────────────────────────── -->
     <div class="maint-subpanel hidden" id="subpanel-machine_upkeep">
-      <!-- Unique Feature: Machine Asset Registry & AMC/Warranty Alerts -->
-      <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
-        <h4 style="margin:0; font-size:0.95rem; color:var(--text-primary);">⚙️ Plant Machinery &amp; Equipment Asset
-          Registry</h4>
-        <span style="font-size:0.78rem; color:var(--text-muted);">Track cost-per-machine, breakdown vs preventive
-          servicing, and warranty status</span>
-      </div>
-      <div class="machine-cards-grid" id="machine-cards-grid"></div>
 
-      <!-- Table -->
-      <div class="maint-table-container">
-        <div class="maint-table-toolbar">
-          <div style="font-weight:700; font-size:0.88rem; color:var(--text-primary);">Machine Maintenance &amp;
-            Consumables Ledger</div>
-          <div style="font-size:0.8rem; color:var(--text-muted);">Plasma nozzles, shearing blade sharpening, oils &amp;
-            technician charges</div>
-        </div>
-        <table class="maint-table">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Service / Item</th>
-              <th>Service Partner</th>
-              <th>Machine Link</th>
-              <th>Mode</th>
-              <th>Cost</th>
-              <th>Proof</th>
-              <th>Status</th>
-              <th style="text-align:right;">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="tbody-machine_upkeep"></tbody>
-        </table>
+      <!-- Inner Subtabs for Machine & Tooling: Registry & Ledger -->
+      <div class="machine-inner-tabs-bar">
+        <button class="machine-inner-tab active" data-machine-tab="registry">
+          <span>📋 Machine Registry</span>
+          <span class="machine-inner-badge" id="badge-machine-registry">65</span>
+        </button>
+        <button class="machine-inner-tab" data-machine-tab="ledger">
+          <span>📖 Maintenance &amp; Spares Ledger</span>
+          <span class="machine-inner-badge" id="badge-machine-ledger">0</span>
+        </button>
       </div>
+
+      <!-- ── Inner Panel 1: Machine Registry ──────────────────────── -->
+      <div class="machine-inner-panel" id="machine-panel-registry">
+        <div class="staff-section-header">
+          <div class="staff-section-info">
+            <h4 class="staff-section-title">📋 CamDuct Machine Details &amp; Asset Registry</h4>
+            <p class="staff-section-desc">Master catalog of all production machinery, bending lines, welders, and tooling assets with assigned tag codes and make.</p>
+          </div>
+        </div>
+        <div class="maint-table-container">
+          <div class="maint-table-toolbar">
+            <input type="text" class="maint-search-input" id="maint-search-machines" placeholder="🔍 Search machine name, tag no (e.g. SLM-01), make...">
+            <div style="font-size:0.8rem; color:var(--text-muted); font-weight:600;" id="machine-registry-count-label">Showing 65 Machines</div>
+          </div>
+          <table class="maint-table">
+            <thead>
+              <tr>
+                <th style="width:70px; text-align:center;">Sl No.</th>
+                <th style="width:140px;">Tag No.</th>
+                <th>Name of Machine</th>
+                <th>Make</th>
+                <th style="width:80px; text-align:center;">Qty</th>
+                <th style="width:160px; text-align:right;">Maint. Spent</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-machine-registry"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ── Inner Panel 2: Maintenance & Spares Ledger ───────────── -->
+      <div class="machine-inner-panel hidden" id="machine-panel-ledger">
+        <div class="staff-section-header">
+          <div class="staff-section-info">
+            <h4 class="staff-section-title">⚙️ Machine Maintenance &amp; Consumables Ledger</h4>
+            <p class="staff-section-desc">Plasma nozzles, shearing blade sharpening, oils, technician charges &amp; repairs ledger.</p>
+          </div>
+        </div>
+        <div class="maint-table-container">
+          <div class="maint-table-toolbar">
+            <input type="text" class="maint-search-input" id="maint-search-machine_upkeep" placeholder="🔍 Search machine maintenance entries...">
+            <div style="font-size:0.8rem; color:var(--text-muted);">Spares, consumables &amp; machine repairs ledger</div>
+          </div>
+          <table class="maint-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Service / Item</th>
+                <th>Service Partner</th>
+                <th>Machine Link</th>
+                <th>Mode</th>
+                <th>Cost</th>
+                <th>Proof</th>
+                <th>Status</th>
+                <th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-machine_upkeep"></tbody>
+          </table>
+        </div>
+      </div>
+
     </div>
 
     <!-- ─── SUBPANEL 3: Petty Vouchers & Reimbursements ──────────────────── -->

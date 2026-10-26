@@ -1,0 +1,587 @@
+[
+  {
+    "id": "SLM-01",
+    "sl_no": 1,
+    "tag": "SLM-01",
+    "name": "STARTER LINE MACHINE-1 (2 Coil Loader)",
+    "make": "FORMTEK",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SLM-02",
+    "sl_no": 2,
+    "tag": "SLM-02",
+    "name": "STARTER LINE MACHINE-2 (4 Coil Loader)",
+    "make": "FORMTEK",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "VPCM-01",
+    "sl_no": 3,
+    "tag": "VPCM-01",
+    "name": "VULCAN PLASMA CUTTING MACHINE (3M Bed)",
+    "make": "FORMTEK",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "CPCM-01",
+    "sl_no": 4,
+    "tag": "CPCM-01",
+    "name": "CNC PLASMA CUTTING MACHINE (China, 6M Bed)",
+    "make": "SIMTEK",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "LPLM-01",
+    "sl_no": 5,
+    "tag": "LPLM-01",
+    "name": "LG PITTSBURGH LOCK MACHINE-1",
+    "make": "LOCKFORMER",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "GM-01",
+    "sl_no": 6,
+    "tag": "GM-01",
+    "name": "GROOVING MACHINE",
+    "make": "LOCKFORMER",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "TDFM-01",
+    "sl_no": 7,
+    "tag": "TDFM-01",
+    "name": "TDF MACHINE-1",
+    "make": "LOCKFORMER",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "TDFM-02",
+    "sl_no": 8,
+    "tag": "TDFM-02",
+    "name": "TDF MACHINE-2 (Not in Use)",
+    "make": "LOCKFORMER",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "WBM-01",
+    "sl_no": 9,
+    "tag": "WBM-01",
+    "name": "WRAP BRAKE MACHINE (Electrical)",
+    "make": "FORMTEK",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "WLM-01",
+    "sl_no": 10,
+    "tag": "WLM-01",
+    "name": "WHISPER LOC MACHINE-1",
+    "make": "FORMTEK",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "WLM-02",
+    "sl_no": 11,
+    "tag": "WLM-02",
+    "name": "WHISPER LOC MACHINE-2",
+    "make": "FORMTEK",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SPLM-01",
+    "sl_no": 12,
+    "tag": "SPLM-01",
+    "name": "SM PITTSBURGH LOCK MACHINE-1",
+    "make": "JAG",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SPLM-02",
+    "sl_no": 13,
+    "tag": "SPLM-02",
+    "name": "SM PITTSBURGH LOCK MACHINE-2",
+    "make": "LOCKFORMER",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "LPLM-02",
+    "sl_no": 14,
+    "tag": "LPLM-02",
+    "name": "LG PITTSBURGH LOCK MACHINE-2",
+    "make": "JAG",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SCM-01",
+    "sl_no": 15,
+    "tag": "SCM-01",
+    "name": "S & C CLEAT MACHINE",
+    "make": "LOCKFORMER",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SM-01",
+    "sl_no": 16,
+    "tag": "SM-01",
+    "name": "SHEARING MACHINE (Electrical)",
+    "make": "—",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "PPM5-01",
+    "sl_no": 17,
+    "tag": "PPM5-01",
+    "name": "POWER PRESS MACHINE ( 5 TON )",
+    "make": "—",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "PPM30-01",
+    "sl_no": 18,
+    "tag": "PPM30-01",
+    "name": "POWER PRESS MACHINE ( 30 TON )",
+    "make": "CITY",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "BM-01",
+    "sl_no": 19,
+    "tag": "BM-01",
+    "name": "HYDRAULIC BENDING MACHINE",
+    "make": "CITY",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "CPM-01",
+    "sl_no": 20,
+    "tag": "CPM-01",
+    "name": "CORNER PRESSING MACHINE-1 (Old, Pneumatic)",
+    "make": "CAMDUCT",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "CPM-02",
+    "sl_no": 21,
+    "tag": "CPM-02",
+    "name": "CORNER PRESSING MACHINE-2 (Metal Works)",
+    "make": "CAMDUCT",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "CPM-03",
+    "sl_no": 22,
+    "tag": "CPM-03",
+    "name": "CORNER PRESSING MACHINE-3 (Hydraulic)",
+    "make": "CAMDUCT",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "LCB-01",
+    "sl_no": 23,
+    "tag": "LCB-01",
+    "name": "LION CLEAT BENDER (S&C)",
+    "make": "FORMTEK",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "AGF16-01",
+    "sl_no": 24,
+    "tag": "AGF16-01",
+    "name": "AUTO GUIDE FLANGER - 16 GAUGE (For 10mm Single)",
+    "make": "FORMTEK",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "STM-01",
+    "sl_no": 25,
+    "tag": "STM-01",
+    "name": "SPIRAL TUBE MACHINE",
+    "make": "YANCHENG SHIBO",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SDOM-01",
+    "sl_no": 26,
+    "tag": "SDOM-01",
+    "name": "HYDRAULIC OVALIZER MACHINE",
+    "make": "YANCHENG SHIBO",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SOPM-01",
+    "sl_no": 27,
+    "tag": "SOPM-01",
+    "name": "SPIRAL DUCT PRESSING MACHINE",
+    "make": "CAMDUCT",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SWM-01",
+    "sl_no": 28,
+    "tag": "SWM-01",
+    "name": "SEAM WELDING MACHINE (STITCH WELDING MACHINE)",
+    "make": "DEZHOU DADONG",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "C3-01",
+    "sl_no": 29,
+    "tag": "C3-01",
+    "name": "CRANE ( 2 TON )",
+    "make": "—",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "C12-01",
+    "sl_no": 30,
+    "tag": "C12-01",
+    "name": "CRANE ( 8 TON )",
+    "make": "—",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "CO2WM-01",
+    "sl_no": 31,
+    "tag": "CO2WM-01",
+    "name": "CO2 WELDING MACHINE-1",
+    "make": "MICRO",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "RBM8-01",
+    "sl_no": 32,
+    "tag": "RBM8-01",
+    "name": "8 MTR ROLL BENDING MACHINE",
+    "make": "YANCHENG SHIBO",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "RBM1-01",
+    "sl_no": 33,
+    "tag": "RBM1-01",
+    "name": "1 MTR ROLL BENDING MACHINE-1 (Not in Use)",
+    "make": "—",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "RBM1-02",
+    "sl_no": 34,
+    "tag": "RBM1-02",
+    "name": "1 MTR ROLL BENDING MACHINE-2 (Not in Use)",
+    "make": "—",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SPWM-01",
+    "sl_no": 35,
+    "tag": "SPWM-01",
+    "name": "SPOT WELDING MACHINE-1 (Arm Length 810,760)",
+    "make": "JERMEX",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SPWM-02",
+    "sl_no": 36,
+    "tag": "SPWM-02",
+    "name": "SPOT WELDING MACHINE-2 (Arm Length 810,760)",
+    "make": "JERMEX",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SPWM-03",
+    "sl_no": 37,
+    "tag": "SPWM-03",
+    "name": "SPOT WELDING MACHINE-3 (Arm Length 600,500)",
+    "make": "JERMEX (20 Kw)",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "PPM10-01",
+    "sl_no": 38,
+    "tag": "PPM10-01",
+    "name": "POWER PRESS MACHINE ( 10 TON )",
+    "make": "—",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "CO2WM-02",
+    "sl_no": 39,
+    "tag": "CO2WM-02",
+    "name": "CO2 WELDING MACHINE-2",
+    "make": "ESAB",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "RGM-01",
+    "sl_no": 40,
+    "tag": "RGM-01",
+    "name": "ROUND GROOVING MACHINE-1",
+    "make": "JAG",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "HEFM-01",
+    "sl_no": 41,
+    "tag": "HEFM-01",
+    "name": "HYDRAULIC ELBOW FORMING MACHINE (Gore Locker)",
+    "make": "DEZHOU DADONG",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "RGM-02",
+    "sl_no": 42,
+    "tag": "RGM-02",
+    "name": "ROUND GROOVING MACHINE-2",
+    "make": "WNS",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "ACM-01",
+    "sl_no": 43,
+    "tag": "ACM-01",
+    "name": "HYDRAULIC \"L\" ANGLE CUTTING MACHINE",
+    "make": "J.K.E",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "MBM-01",
+    "sl_no": 44,
+    "tag": "MBM-01",
+    "name": "MANUAL BENDING MACHINE",
+    "make": "—",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "VDM-01",
+    "sl_no": 45,
+    "tag": "VDM-01",
+    "name": "VERTICAL DRILLING MACHINE",
+    "make": "NEW MASTER",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "PDCM-01",
+    "sl_no": 46,
+    "tag": "PDCM-01",
+    "name": "PIR DUCT CUTTING MACHINE",
+    "make": "—",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "AC-01",
+    "sl_no": 47,
+    "tag": "AC-01",
+    "name": "AIR COMPRESSOR ( LRS20TMD, 20 HP )",
+    "make": "LEINTZ PNEUMATICS",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "AWM-01",
+    "sl_no": 48,
+    "tag": "AWM-01",
+    "name": "ARC WELDING MACHINE (400A)",
+    "make": "TOSHON",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "AC-02",
+    "sl_no": 49,
+    "tag": "AC-02",
+    "name": "AIR COMPRESSOR ( CPA15D, 15 HP )",
+    "make": "CHICAGO PNEUMATICS",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "AC-03",
+    "sl_no": 50,
+    "tag": "AC-03",
+    "name": "AIR COMPRESSOR ( LAC7250 ) (Not in Use)",
+    "make": "LEINTZ PNEUMATICS",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "DG66-01",
+    "sl_no": 51,
+    "tag": "DG66-01",
+    "name": "DIESEL GENERATOR ( 66 KW )",
+    "make": "POWERICA",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "CM-01",
+    "sl_no": 52,
+    "tag": "CM-01",
+    "name": "Manual Sheet Cutter",
+    "make": "—",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "CO2WM-03",
+    "sl_no": 53,
+    "tag": "CO2WM-03",
+    "name": "CO2 WELDING MACHINE-3",
+    "make": "MIGATRONIC",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "CO2WM-04",
+    "sl_no": 54,
+    "tag": "CO2WM-04",
+    "name": "CO2 WELDING MACHINE-4",
+    "make": "MIGATRONIC",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "BR-01",
+    "sl_no": 55,
+    "tag": "BR-01",
+    "name": "BLOWER (For Floor hot air Exhaust)",
+    "make": "—",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SFBM-01",
+    "sl_no": 56,
+    "tag": "SFBM-01",
+    "name": "SPIGOT FLANGE BENDING MACHINE (Old)",
+    "make": "CAMDUCT",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SFBM-02",
+    "sl_no": 57,
+    "tag": "SFBM-02",
+    "name": "SPIGOT FLANGE BENDING MACHINE (New)",
+    "make": "CAMDUCT",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SC-01",
+    "sl_no": 58,
+    "tag": "SC-01",
+    "name": "SEAM CLOSER - 1 (Old)",
+    "make": "CAMDUCT",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SC-02",
+    "sl_no": 59,
+    "tag": "SC-02",
+    "name": "SEAM CLOSER - 2 (New)",
+    "make": "CAMDUCT",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "HPP - 01",
+    "sl_no": 60,
+    "tag": "HPP - 01",
+    "name": "HP PRINTER PLOTTER",
+    "make": "HP",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "RGMB-03",
+    "sl_no": 61,
+    "tag": "RGMB-03",
+    "name": "ROUND GROOVING MACHINE BIG",
+    "make": "CAMDUCT",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "PIW-01",
+    "sl_no": 62,
+    "tag": "PIW-01",
+    "name": "Pneumatic Impact Wrench",
+    "make": "Elgi 1/2\"",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "PT-01",
+    "sl_no": 63,
+    "tag": "PT-01",
+    "name": "Pallet Truck",
+    "make": "—",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "ML-01",
+    "sl_no": 64,
+    "tag": "ML-01",
+    "name": "Magnetic Lifter",
+    "make": "CAMDUCT",
+    "qty": 1,
+    "branch": "maalur"
+  },
+  {
+    "id": "SDPM-01",
+    "sl_no": 65,
+    "tag": "SDPM-01",
+    "name": "Spiral Duct Hole Punching Machine",
+    "make": "CAMDUCT",
+    "qty": 1,
+    "branch": "maalur"
+  }
+]
