@@ -21,6 +21,52 @@ const ITEM_TO_STAFF_CATEGORY = {
   first_aid_box: 'first_aid', medicines: 'first_aid', burn_spray: 'first_aid',
   factory_rent: 'rents', labour_quarters_rent: 'rents'
 };
+
+const SUBTAB_CATEGORIES = {
+  staff_welfare: [
+    { label: '🍵 Tea, Coffee & Snacks', value: 'Tea, Coffee & Snacks', staff_category: 'tea_coffee_snacks' },
+    { label: '🍛 Meals (Staff Lunch & OT Dinners)', value: 'Meals', staff_category: 'meals' },
+    { label: '💧 Drinking Water & Maintenance', value: 'Drinking Water & Maintenance', staff_category: 'drinking_water' },
+    { label: '🦺 Safety Gears & PPE', value: 'Safety Gears', staff_category: 'safety_gears' },
+    { label: '🩹 First Aid Kits & Medical Supplies', value: 'First Aid Kits', staff_category: 'first_aid' },
+    { label: '🏭 Factory Rent', value: 'Factory Rent', staff_category: 'rents' },
+    { label: '🏡 Labour Quarters Rent', value: 'Labour Quarters Rent', staff_category: 'rents' },
+    { label: '✏️ Other / Custom Category...', value: '__custom__' }
+  ],
+  machine_upkeep: [
+    { label: '⚙️ Machine Consumables & Spares (Nozzles, Electrodes)', value: 'Machine Consumables' },
+    { label: '🔧 Preventive Servicing & Overhaul', value: 'Preventive Servicing' },
+    { label: '🔪 Blade Sharpening & Setting', value: 'Blade Sharpening' },
+    { label: '🛢️ Hydraulic Oils, Lubricants & Greasing', value: 'Lubricants & Greasing' },
+    { label: '🛠️ Breakdown Repairs & Emergency Maintenance', value: 'Breakdown Repairs' },
+    { label: '⚡ External Technician Charges', value: 'Technician Charges' },
+    { label: '✏️ Other / Custom Category...', value: '__custom__' }
+  ],
+  petty_vouchers: [
+    { label: '🚗 Local Travel & Conveyance', value: 'Local Travel / Conveyance' },
+    { label: '🔩 Emergency Spot Hardware & Spares', value: 'Emergency Site Purchase' },
+    { label: '📄 Courier, Xerox, Printing & Stationary', value: 'Courier & Printing' },
+    { label: '🏢 Site Incidentals & Employee Out-of-Pocket Claims', value: 'Site Incidentals' },
+    { label: '✏️ Other / Custom Category...', value: '__custom__' }
+  ],
+  facility_utilities: [
+    { label: '⚡ BESCOM / EB Factory Electricity Bill', value: 'Electricity / EB' },
+    { label: '⛽ DG Generator Backup Fuel (Diesel)', value: 'DG Generator Fuel' },
+    { label: '🌐 Internet Broadband & Landline', value: 'Broadband & Internet' },
+    { label: '🧹 Factory Housekeeping & Waste Disposal', value: 'Housekeeping & Cleaning' },
+    { label: '🏢 Infrastructure Maintenance & Civil Repairs', value: 'Facility Maintenance' },
+    { label: '✏️ Other / Custom Category...', value: '__custom__' }
+  ],
+  logistics_site: [
+    { label: '🚚 Urgent Porter / Local Mini-Truck Transit', value: 'Urgent Porter Delivery' },
+    { label: '🚛 Heavy Vehicle Transport & Freight', value: 'Freight / Transport' },
+    { label: '🛣️ Highway Tolls & FASTag Recharges', value: 'Tolls & FASTag' },
+    { label: '🛞 Truck Maintenance & Servicing', value: 'Vehicle Upkeep' },
+    { label: '👷 Site Installation Team Transit', value: 'Site Team Transit' },
+    { label: '✏️ Other / Custom Category...', value: '__custom__' }
+  ]
+};
+
 let currentMonth = 'all';
 let currentYear = '2026';
 let allRecords = [];
@@ -176,13 +222,9 @@ function setupEventListeners() {
       const staffCategory = btn.dataset.staffCategory || ITEM_TO_STAFF_CATEGORY[item] || null;
 
       if (item === 'factory_rent') {
-        openCreateModal();
-        const subtabSelect = document.getElementById('modal-subtab');
-        if (subtabSelect) subtabSelect.value = 'staff_welfare';
+        openCreateModal({ subtab: 'staff_welfare', category: 'Factory Rent' });
         const titleInput = document.getElementById('modal-title');
         if (titleInput) titleInput.value = 'Factory Shed Lease / Rent Payment';
-        const catInput = document.getElementById('modal-category');
-        if (catInput) catInput.value = 'Factory Rent';
         const payeeInput = document.getElementById('modal-payee');
         if (payeeInput) payeeInput.value = 'Industrial Estate Landlord';
         activeStaffInnerTab = 'rents';
@@ -190,13 +232,9 @@ function setupEventListeners() {
       }
 
       if (item === 'labour_quarters_rent') {
-        openCreateModal();
-        const subtabSelect = document.getElementById('modal-subtab');
-        if (subtabSelect) subtabSelect.value = 'staff_welfare';
+        openCreateModal({ subtab: 'staff_welfare', category: 'Labour Quarters Rent' });
         const titleInput = document.getElementById('modal-title');
         if (titleInput) titleInput.value = 'Labour Quarters & Worker Residential Rooms Lease';
-        const catInput = document.getElementById('modal-category');
-        if (catInput) catInput.value = 'Labour Quarters Rent';
         const payeeInput = document.getElementById('modal-payee');
         if (payeeInput) payeeInput.value = 'Quarters Landlord';
         activeStaffInnerTab = 'rents';
@@ -243,6 +281,22 @@ function setupEventListeners() {
     }
   });
 
+  // Search inputs for dedicated main subpanels (Petty Vouchers, Utilities, Logistics)
+  ['petty_vouchers', 'facility_utilities', 'logistics_site'].forEach(subtab => {
+    const searchEl = document.getElementById(`maint-search-${subtab}`);
+    if (searchEl) {
+      searchEl.addEventListener('input', () => renderActiveSubtabTable());
+    }
+  });
+
+  // Modal machine quick search filter
+  const modalMachineSearch = document.getElementById('modal-machine-search');
+  if (modalMachineSearch) {
+    modalMachineSearch.addEventListener('input', (e) => {
+      populateMachineSelect(e.target.value);
+    });
+  }
+
   // Configure rates button
   const configRatesBtn = document.getElementById('configure-rates-btn');
   if (configRatesBtn) {
@@ -261,7 +315,7 @@ function setupEventListeners() {
     reconcileBtn.addEventListener('click', submitDrawerReconciliation);
   }
 
-  // Search input
+  // Generic Search input fallback
   const searchInput = document.getElementById('maint-search');
   if (searchInput) {
     searchInput.addEventListener('input', () => {
@@ -442,7 +496,8 @@ function renderActiveSubtabTable() {
   const tbody = document.getElementById(`tbody-${activeSubtab}`);
   if (!tbody) return;
 
-  const searchQuery = (document.getElementById('maint-search')?.value || '').toLowerCase().trim();
+  const searchInput = document.getElementById(`maint-search-${activeSubtab}`) || document.getElementById('maint-search');
+  const searchQuery = (searchInput?.value || '').toLowerCase().trim();
 
   let filtered = allRecords.filter(r => r.subtab === activeSubtab);
 
@@ -452,7 +507,11 @@ function renderActiveSubtabTable() {
       (r.payee && r.payee.toLowerCase().includes(searchQuery)) ||
       (r.category && r.category.toLowerCase().includes(searchQuery)) ||
       (r.job_tag && r.job_tag.toLowerCase().includes(searchQuery)) ||
-      (r.voucher_ref && r.voucher_ref.toLowerCase().includes(searchQuery))
+      (r.voucher_ref && r.voucher_ref.toLowerCase().includes(searchQuery)) ||
+      (r.remarks && r.remarks.toLowerCase().includes(searchQuery)) ||
+      (r.description && r.description.toLowerCase().includes(searchQuery)) ||
+      (r.payment_mode && r.payment_mode.toLowerCase().includes(searchQuery)) ||
+      (r.status && r.status.toLowerCase().includes(searchQuery))
     );
   }
 
@@ -683,11 +742,21 @@ function renderMachineLedgerTable() {
   renderTableRows(tbody, filtered, 'Machine Maintenance & Tooling');
 }
 
-function populateMachineSelect() {
+function populateMachineSelect(filterQuery = '') {
   const sel = document.getElementById('modal-machine-id');
   if (!sel) return;
+  const q = (filterQuery || '').toLowerCase().trim();
+  let list = allMachines;
+  if (q) {
+    list = allMachines.filter(m =>
+      (m.name && m.name.toLowerCase().includes(q)) ||
+      (m.tag && m.tag.toLowerCase().includes(q)) ||
+      (m.make && m.make.toLowerCase().includes(q)) ||
+      (m.id && m.id.toLowerCase().includes(q))
+    );
+  }
   sel.innerHTML = '<option value="">-- None / General Maintenance --</option>' +
-    allMachines.map(m => {
+    list.map(m => {
       const tag = m.tag || m.id;
       const make = m.make && m.make !== '—' ? ` [${m.make}]` : '';
       return `<option value="${tag}" data-name="${escapeHTML(m.name)}">${tag} - ${escapeHTML(m.name)}${make}</option>`;
@@ -878,59 +947,132 @@ async function submitDrawerReconciliation() {
   }
 }
 
-function renderDrawerRecentLogs(logs) {
-  const container = document.getElementById('drawer-recent-logs');
-  if (!container || !logs || logs.length === 0) return;
+let currentDrawerLogs = [];
 
-  container.innerHTML = `
-    <h4 style="font-size:0.85rem; margin-bottom:8px; color:var(--text-primary);">Recent Drawer Reconciliation Audits</h4>
-    <table class="maint-table">
-      <thead>
-        <tr>
-          <th>Date / Time</th>
-          <th>Cashier</th>
-          <th>Expected</th>
-          <th>Counted</th>
-          <th>Discrepancy</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${logs.map(l => `
-          <tr>
-            <td style="font-weight:600;">${l.date} ${new Date(l.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
-            <td>${escapeHTML(l.cashier)}</td>
-            <td>${formatCurrency(l.expected_balance)}</td>
-            <td style="font-weight:700;">${formatCurrency(l.counted_balance)}</td>
-            <td style="color:${l.difference === 0 ? '#16a34a' : '#dc2626'}; font-weight:700;">
-              ${l.difference === 0 ? '₹ 0.00' : `₹ ${l.difference.toFixed(2)}`}
-            </td>
-            <td>
-              <span class="status-pill status-${l.difference === 0 ? 'settled' : 'rejected'}">
-                ${l.difference === 0 ? 'Matched' : 'Flagged'}
-              </span>
-            </td>
-          </tr>
-        `).join('')}
-      </tbody>
-    </table>
-  `;
+function renderDrawerRecentLogs(logs) {
+  if (logs !== undefined) {
+    currentDrawerLogs = logs || [];
+  }
+  const container = document.getElementById('drawer-recent-logs');
+  if (!container) return;
+
+  if (!document.getElementById('maint-search-drawer_logs')) {
+    container.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:22px; margin-bottom:10px; gap:12px; flex-wrap:wrap;">
+        <h4 style="font-size:0.88rem; margin:0; color:var(--text-primary); font-weight:700;">
+          Recent Drawer Reconciliation Audits <span id="drawer-logs-count-badge" style="font-size:0.75rem; color:var(--text-muted); font-weight:500;"></span>
+        </h4>
+        <input type="text" class="maint-search-input" id="maint-search-drawer_logs"
+          placeholder="🔍 Search audits by cashier, date, status, notes..."
+          style="max-width:320px; font-size:0.8rem; padding:6px 12px;">
+      </div>
+      <div class="maint-table-container">
+        <table class="maint-table">
+          <thead>
+            <tr>
+              <th>Date / Time</th>
+              <th>Cashier</th>
+              <th>Expected</th>
+              <th>Counted</th>
+              <th>Discrepancy</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-drawer-recent-logs"></tbody>
+        </table>
+      </div>
+    `;
+
+    const searchInput = document.getElementById('maint-search-drawer_logs');
+    if (searchInput) {
+      searchInput.addEventListener('input', () => updateDrawerLogsTable());
+    }
+  }
+
+  updateDrawerLogsTable();
+}
+
+function updateDrawerLogsTable() {
+  const tbody = document.getElementById('tbody-drawer-recent-logs');
+  if (!tbody) return;
+
+  const searchQuery = (document.getElementById('maint-search-drawer_logs')?.value || '').toLowerCase().trim();
+  let filtered = currentDrawerLogs;
+  if (searchQuery) {
+    filtered = filtered.filter(l =>
+      (l.cashier && l.cashier.toLowerCase().includes(searchQuery)) ||
+      (l.date && l.date.toLowerCase().includes(searchQuery)) ||
+      (l.notes && l.notes.toLowerCase().includes(searchQuery)) ||
+      (l.difference === 0 ? 'matched zero' : 'flagged discrepancy deficit surplus').includes(searchQuery)
+    );
+  }
+
+  const countBadge = document.getElementById('drawer-logs-count-badge');
+  if (countBadge) {
+    countBadge.textContent = `(${filtered.length} of ${currentDrawerLogs.length})`;
+  }
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">
+          <div style="font-size:1.6rem; margin-bottom:6px;">🔍</div>
+          No reconciliation audit logs found matching "${escapeHTML(searchQuery)}".
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(l => `
+    <tr>
+      <td style="font-weight:600;">${l.date} ${new Date(l.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
+      <td>${escapeHTML(l.cashier)}</td>
+      <td>${formatCurrency(l.expected_balance)}</td>
+      <td style="font-weight:700;">${formatCurrency(l.counted_balance)}</td>
+      <td style="color:${l.difference === 0 ? '#16a34a' : '#dc2626'}; font-weight:700;">
+        ${l.difference === 0 ? '₹ 0.00' : `₹ ${l.difference.toFixed(2)}`}
+      </td>
+      <td>
+        <span class="status-pill status-${l.difference === 0 ? 'settled' : 'rejected'}">
+          ${l.difference === 0 ? 'Matched' : 'Flagged'}
+        </span>
+      </td>
+    </tr>
+  `).join('');
 }
 
 // ─── Create Expense Modal ──────────────────────────────────────────────────
-function openCreateModal() {
+function openCreateModal(preset = {}) {
   const modal = document.getElementById('create-record-modal');
   if (!modal) return;
 
   // Pre-select active subtab
   const subtabSelect = document.getElementById('modal-subtab');
-  if (subtabSelect) subtabSelect.value = activeSubtab;
+  if (subtabSelect) {
+    if (preset.subtab) {
+      subtabSelect.value = preset.subtab;
+    } else if (activeSubtab === 'petty_cash_drawer') {
+      subtabSelect.value = 'petty_vouchers';
+    } else {
+      subtabSelect.value = activeSubtab;
+    }
+  }
 
   // Pre-fill date with today
   const dateInput = document.getElementById('modal-date');
   if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
 
-  handleModalSubtabChange();
+  handleModalSubtabChange(preset.category);
+
+  // Clear machine search filter
+  const machineSearch = document.getElementById('modal-machine-search');
+  if (machineSearch) machineSearch.value = '';
+  populateMachineSelect();
+
+  // Populate job tags autocomplete
+  populateJobTagsDatalist();
+
   modal.classList.remove('hidden');
 }
 
@@ -939,13 +1081,81 @@ function closeCreateModal() {
   if (modal) modal.classList.add('hidden');
 }
 
-function handleModalSubtabChange() {
-  const subtab = document.getElementById('modal-subtab')?.value;
+function handleModalCategorySelectChange() {
+  const select = document.getElementById('modal-category-select');
+  const customInput = document.getElementById('modal-category');
+  if (!select || !customInput) return;
+
+  if (select.value === '__custom__') {
+    customInput.classList.remove('hidden');
+    customInput.value = '';
+    customInput.focus();
+  } else {
+    customInput.classList.add('hidden');
+    customInput.value = select.value;
+  }
+}
+
+function handleModalSubtabChange(presetCategory) {
+  const subtab = document.getElementById('modal-subtab')?.value || 'staff_welfare';
   const machineGroup = document.getElementById('modal-machine-group');
   const dgGroup = document.getElementById('modal-dg-group');
 
   if (machineGroup) machineGroup.classList.toggle('hidden', subtab !== 'machine_upkeep');
   if (dgGroup) dgGroup.classList.toggle('hidden', subtab !== 'facility_utilities');
+
+  const catSelect = document.getElementById('modal-category-select');
+  const customInput = document.getElementById('modal-category');
+  if (!catSelect || !customInput) return;
+
+  const categories = SUBTAB_CATEGORIES[subtab] || [];
+  catSelect.innerHTML = '<option value="">-- Select Expense Category --</option>' +
+    categories.map(c => `<option value="${escapeHTML(c.value)}">${escapeHTML(c.label)}</option>`).join('');
+
+  // Determine what to pre-select
+  let selectedValue = '';
+  if (presetCategory) {
+    const match = categories.find(c => c.value.toLowerCase() === presetCategory.toLowerCase());
+    if (match) {
+      selectedValue = match.value;
+    } else {
+      selectedValue = '__custom__';
+      customInput.value = presetCategory;
+    }
+  } else if (subtab === 'staff_welfare') {
+    // If on staff tab, preselect matching subtab category!
+    const staffMap = {
+      tea_coffee_snacks: 'Tea, Coffee & Snacks',
+      meals: 'Meals',
+      drinking_water: 'Drinking Water & Maintenance',
+      safety_gears: 'Safety Gears',
+      first_aid: 'First Aid Kits',
+      rents: 'Factory Rent'
+    };
+    selectedValue = staffMap[activeStaffInnerTab] || (categories[0] ? categories[0].value : '');
+  } else if (categories.length > 0) {
+    selectedValue = categories[0].value;
+  }
+
+  catSelect.value = selectedValue;
+
+  if (selectedValue === '__custom__') {
+    customInput.classList.remove('hidden');
+  } else {
+    customInput.classList.add('hidden');
+    customInput.value = selectedValue;
+  }
+}
+
+function populateJobTagsDatalist() {
+  const datalist = document.getElementById('job-tags-datalist');
+  if (!datalist) return;
+  const tags = new Set();
+  allRecords.forEach(r => {
+    if (r.job_tag && r.job_tag.trim()) tags.add(r.job_tag.trim());
+  });
+  ['General Maintenance', 'Factory Overheads', 'Plant Operations', 'Shopfloor Welfare'].forEach(t => tags.add(t));
+  datalist.innerHTML = Array.from(tags).sort().map(t => `<option value="${escapeHTML(t)}">`).join('');
 }
 
 async function submitCreateRecord(e) {
@@ -960,14 +1170,42 @@ async function submitCreateRecord(e) {
     const formData = new FormData(form);
     formData.append('branch', currentBranch);
 
-    // If subtab is staff_welfare, attach the active inner tab as staff_category
+    // Resolve category from select or custom text input
+    const catSelect = document.getElementById('modal-category-select');
+    const customInput = document.getElementById('modal-category');
+    let finalCategory = '';
+    if (catSelect && catSelect.value && catSelect.value !== '__custom__') {
+      finalCategory = catSelect.value;
+    } else if (customInput && customInput.value) {
+      finalCategory = customInput.value.trim();
+    }
+    if (finalCategory) {
+      formData.set('category', finalCategory);
+    }
+
+    // If subtab is staff_welfare, map to appropriate staff_category
     const subtabVal = formData.get('subtab');
     if (subtabVal === 'staff_welfare') {
-      const catVal = (formData.get('category') || formData.get('title') || '').toLowerCase();
-      if (catVal.includes('rent') || catVal.includes('quarter')) {
-        formData.set('staff_category', 'rents');
-      } else if (activeStaffInnerTab) {
-        formData.set('staff_category', activeStaffInnerTab);
+      const chosenOpt = (SUBTAB_CATEGORIES.staff_welfare || []).find(o => o.value === finalCategory);
+      if (chosenOpt && chosenOpt.staff_category) {
+        formData.set('staff_category', chosenOpt.staff_category);
+      } else {
+        const catVal = (finalCategory || formData.get('title') || '').toLowerCase();
+        if (catVal.includes('rent') || catVal.includes('quarter')) {
+          formData.set('staff_category', 'rents');
+        } else if (catVal.includes('meal') || catVal.includes('lunch') || catVal.includes('dinner')) {
+          formData.set('staff_category', 'meals');
+        } else if (catVal.includes('water')) {
+          formData.set('staff_category', 'drinking_water');
+        } else if (catVal.includes('safety') || catVal.includes('shoe') || catVal.includes('helmet') || catVal.includes('glove')) {
+          formData.set('staff_category', 'safety_gears');
+        } else if (catVal.includes('first aid') || catVal.includes('bandage') || catVal.includes('medicine')) {
+          formData.set('staff_category', 'first_aid');
+        } else if (catVal.includes('tea') || catVal.includes('coffee') || catVal.includes('snack')) {
+          formData.set('staff_category', 'tea_coffee_snacks');
+        } else if (activeStaffInnerTab) {
+          formData.set('staff_category', activeStaffInnerTab);
+        }
       }
     }
 
@@ -1000,6 +1238,13 @@ async function submitCreateRecord(e) {
     btn.textContent = 'Save Expense Record';
   }
 }
+
+// Window attachments for inline event handlers
+window.openCreateModal = openCreateModal;
+window.closeCreateModal = closeCreateModal;
+window.handleModalSubtabChange = handleModalSubtabChange;
+window.handleModalCategorySelectChange = handleModalCategorySelectChange;
+window.submitCreateRecord = submitCreateRecord;
 
 async function updateRecordStatus(id, newStatus) {
   try {
