@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CamDuct KNND — Maintenance &amp; Overheads Hub</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/maintenance.css">
+</head>
+
+<body>
+
+  <!-- ─── Topbar ─────────────────────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar-logo">
+      <div class="topbar-logo-icon">🛠️</div>
+      <div>
+        <div class="topbar-title">CamDuct KNND</div>
+        <div class="topbar-subtitle">Maintenance &amp; Overheads Hub</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="user-chip">
+        <div class="user-avatar" id="user-avatar">M</div>
+        <span class="user-chip-name" id="user-name">Maintenance</span>
+      </div>
+      <button class="btn btn-outline btn-sm" id="back-btn" title="Back to Dashboard">← Dashboard</button>
+      <button class="btn btn-outline btn-sm" id="refresh-btn" title="Refresh Page">🔄 Refresh</button>
+      <button class="btn btn-outline btn-sm" id="logout-btn">Logout</button>
+    </div>
+  </header>
+
+  <!-- ─── Main Content ────────────────────────────────────────────────────── -->
+  <main class="maint-page">
+
+    <!-- Header & Filter Bar -->
+    <div class="maint-header">
+      <div class="maint-header-top">
+        <div>
+          <div class="dept-grid-branch-pill" id="branch-pill" style="margin-bottom:8px; display:inline-flex; align-items:center; gap:6px; background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; padding:3px 10px; border-radius:12px; font-size:0.78rem; font-weight:700;">
+            <svg width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+              <circle cx="12" cy="12" r="5" />
+            </svg>
+            <span id="branch-pill-text">—</span>
+          </div>
+          <div class="maint-title-wrap">
+            <h2 style="margin:0; font-size:1.4rem;">🛠️ Maintenance &amp; Operational Overheads Hub</h2>
+            <div class="maint-filter-pill">
+              <label for="month-filter-select" style="font-weight:700; color:var(--text-second);">📅 Month:</label>
+              <select id="month-filter-select" class="form-select" style="border:none; outline:none; font-weight:600; background:transparent; cursor:pointer;">
+                <option value="all">All Months</option>
+                <option value="January">January</option>
+                <option value="February">February</option>
+                <option value="March">March</option>
+                <option value="April">April</option>
+                <option value="May">May</option>
+                <option value="June">June</option>
+                <option value="July">July</option>
+                <option value="August">August</option>
+                <option value="September">September</option>
+                <option value="October">October</option>
+                <option value="November">November</option>
+                <option value="December">December</option>
+              </select>
+            </div>
+            <div class="maint-filter-pill">
+              <label for="year-filter-select" style="font-weight:700; color:var(--text-second);">📅 Year:</label>
+              <select id="year-filter-select" class="form-select" style="border:none; outline:none; font-weight:600; background:transparent; cursor:pointer;">
+                <option value="all">All Years</option>
+                <option value="2025">2025</option>
+                <option value="2026">2026</option>
+                <option value="2027">2027</option>
+              </select>
+            </div>
+          </div>
+          <p style="font-size:0.82rem; color:var(--text-muted); margin-top:6px;">
+            Comprehensive tracking of every minute factory operational expense, staff welfare, machinery upkeep, out-of-pocket vouchers &amp; cash drawer balancing.
+          </p>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" id="export-maint-btn" style="display:inline-flex; align-items:center; gap:6px; font-weight:700; padding:8px 14px;">
+            <span>📥 Export Excel (.xlsx)</span>
+          </button>
+          <button class="btn btn-primary btn-sm" id="open-record-modal-btn" style="display:inline-flex; align-items:center; gap:6px; font-weight:700; padding:8px 16px; background:linear-gradient(135deg, #1d4ed8, #2563eb); border:none; box-shadow:0 2px 6px rgba(37,99,235,0.25);">
+            <span>+ Record Expense / Claim</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Executive KPI Metric Ribbon ─────────────────────────────────────── -->
+    <div class="maint-kpi-grid">
+      <div class="maint-kpi-card kpi-total">
+        <div class="maint-kpi-label">
+          <span>Total Overheads Outflow</span>
+          <span>💳</span>
+        </div>
+        <div class="maint-kpi-value" id="kpi-total-val">₹ 0.00</div>
+        <div class="maint-kpi-sub">Total operational overheads incurred</div>
+      </div>
+      <div class="maint-kpi-card kpi-drawer">
+        <div class="maint-kpi-label">
+          <span>Petty Cash in Box</span>
+          <span>💵</span>
+        </div>
+        <div class="maint-kpi-value" id="kpi-drawer-val">₹ 0.00</div>
+        <div class="maint-kpi-sub">Physical drawer expected balance</div>
+      </div>
+      <div class="maint-kpi-card kpi-claims">
+        <div class="maint-kpi-label">
+          <span>Pending Staff Claims</span>
+          <span>⏳</span>
+        </div>
+        <div class="maint-kpi-value" id="kpi-claims-val">₹ 0.00</div>
+        <div class="maint-kpi-sub" id="kpi-claims-count">0 claims pending approval</div>
+      </div>
+      <div class="maint-kpi-card kpi-machine">
+        <div class="maint-kpi-label">
+          <span>Machine Maintenance</span>
+          <span>⚙️</span>
+        </div>
+        <div class="maint-kpi-value" id="kpi-machine-val">₹ 0.00</div>
+        <div class="maint-kpi-sub">Spares, toolings &amp; servicing cost</div>
+      </div>
+    </div>
+
+    <!-- ─── The 6 Subtabs Navigation Bar ──────────────────────────────────── -->
+    <div class="maint-subtabs-bar">
+      <button class="maint-subtab-btn active" data-subtab="staff_welfare">
+        <span>🍵 1. Staff Welfare &amp; Pantry</span>
+        <span class="subtab-badge" id="badge-staff_welfare">0</span>
+      </button>
+      <button class="maint-subtab-btn" data-subtab="machine_upkeep">
+        <span>⚙️ 2. Machine &amp; Tooling Upkeep</span>
+        <span class="subtab-badge" id="badge-machine_upkeep">0</span>
+      </button>
+      <button class="maint-subtab-btn" data-subtab="petty_vouchers">
+        <span>🧾 3. Petty Vouchers &amp; Reimbursements</span>
+        <span class="subtab-badge" id="badge-petty_vouchers">0</span>
+      </button>
+      <button class="maint-subtab-btn" data-subtab="facility_utilities">
+        <span>🏢 4. Facility, Utilities &amp; Power</span>
+        <span class="subtab-badge" id="badge-facility_utilities">0</span>
+      </button>
+      <button class="maint-subtab-btn" data-subtab="logistics_site">
+        <span>🚚 5. Logistics &amp; Site Running Costs</span>
+        <span class="subtab-badge" id="badge-logistics_site">0</span>
+      </button>
+      <button class="maint-subtab-btn" data-subtab="petty_cash_drawer">
+        <span>💰 6. Petty Cash Float &amp; Drawer</span>
+        <span class="subtab-badge">Audit</span>
+      </button>
+    </div>
+
+    <!-- ─── SUBPANEL 1: Staff Welfare & Pantry ────────────────────────────── -->
+    <div class="maint-subpanel" id="subpanel-staff_welfare">
+      <!-- Unique Feature: Quick Tap Tally Counter -->
+      <div class="quick-tap-container">
+        <div class="quick-tap-header">
+          <div>
+            <h4 style="margin:0; font-size:0.95rem; color:#1e3a8a; display:flex; align-items:center; gap:6px;">
+              <span>⚡ Quick Tap Daily Tally Counter</span>
+            </h4>
+            <p style="margin:2px 0 0 0; font-size:0.78rem; color:#475569;">
+              One-tap instant logging for chai, coffee, water cans &amp; overtime food without filling long forms.
+            </p>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div style="font-size:0.75rem; background:#fef3c7; color:#92400e; font-weight:700; padding:4px 10px; border-radius:6px; border:1px solid #fde047;">
+              ⏳ Accrues as Pending • Requires Accounts Settlement
+            </div>
+            <button type="button" class="btn btn-outline btn-xs" id="configure-rates-btn" style="padding:4px 8px; font-weight:700; font-size:0.75rem; background:#fff;">
+              ⚙️ Edit Rates
+            </button>
+          </div>
+        </div>
+        <div class="quick-tap-grid">
+          <button class="quick-tap-btn" data-item="chai" type="button">
+            <span class="quick-tap-icon">🍵</span>
+            <span class="quick-tap-title">+ Chai / Tea</span>
+            <span class="quick-tap-rate">₹ 12 / cup</span>
+          </button>
+          <button class="quick-tap-btn" data-item="coffee" type="button">
+            <span class="quick-tap-icon">☕</span>
+            <span class="quick-tap-title">+ Filter Coffee</span>
+            <span class="quick-tap-rate">₹ 15 / cup</span>
+          </button>
+          <button class="quick-tap-btn" data-item="water" type="button">
+            <span class="quick-tap-icon">💧</span>
+            <span class="quick-tap-title">+ 20L Water Can</span>
+            <span class="quick-tap-rate">₹ 35 / bubble can</span>
+          </button>
+          <button class="quick-tap-btn" data-item="snacks" type="button">
+            <span class="quick-tap-icon">🍪</span>
+            <span class="quick-tap-title">+ Shift Biscuits</span>
+            <span class="quick-tap-rate">₹ 25 / pack</span>
+          </button>
+          <button class="quick-tap-btn" data-item="ot_meal" type="button">
+            <span class="quick-tap-icon">🍛</span>
+            <span class="quick-tap-title">+ OT Shift Dinner</span>
+            <span class="quick-tap-rate">₹ 100 / person</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="maint-table-container">
+        <div class="maint-table-toolbar">
+          <input type="text" class="maint-search-input" id="maint-search" placeholder="🔍 Search description, vendor or payee...">
+          <div style="font-size:0.8rem; color:var(--text-muted);">
+            Includes daily tea vendor tally, water cans, night-shift OT dinners &amp; pantry supplies
+          </div>
+        </div>
+        <table class="maint-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Expense / Item</th>
+              <th>Vendor / Payee</th>
+              <th>Allocation</th>
+              <th>Mode</th>
+              <th>Amount</th>
+              <th>Proof</th>
+              <th>Status</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-staff_welfare"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ─── SUBPANEL 2: Machine & Tooling Upkeep ──────────────────────────── -->
+    <div class="maint-subpanel hidden" id="subpanel-machine_upkeep">
+      <!-- Unique Feature: Machine Asset Registry & AMC/Warranty Alerts -->
+      <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+        <h4 style="margin:0; font-size:0.95rem; color:var(--text-primary);">⚙️ Plant Machinery &amp; Equipment Asset Registry</h4>
+        <span style="font-size:0.78rem; color:var(--text-muted);">Track cost-per-machine, breakdown vs preventive servicing, and warranty status</span>
+      </div>
+      <div class="machine-cards-grid" id="machine-cards-grid"></div>
+
+      <!-- Table -->
+      <div class="maint-table-container">
+        <div class="maint-table-toolbar">
+          <div style="font-weight:700; font-size:0.88rem; color:var(--text-primary);">Machine Maintenance &amp; Consumables Ledger</div>
+          <div style="font-size:0.8rem; color:var(--text-muted);">Plasma nozzles, shearing blade sharpening, oils &amp; technician charges</div>
+        </div>
+        <table class="maint-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Service / Item</th>
+              <th>Service Partner</th>
+              <th>Machine Link</th>
+              <th>Mode</th>
+              <th>Cost</th>
+              <th>Proof</th>
+              <th>Status</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-machine_upkeep"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ─── SUBPANEL 3: Petty Vouchers & Reimbursements ──────────────────── -->
+    <div class="maint-subpanel hidden" id="subpanel-petty_vouchers">
+      <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:var(--radius); padding:14px 18px; margin-bottom:18px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:1.6rem;">🛡️</span>
+          <div>
+            <h4 style="margin:0; font-size:0.88rem; color:#166534;">Duplicate Invoice Sentinel &amp; Digital Sign-Off Active</h4>
+            <p style="margin:2px 0 0 0; font-size:0.75rem; color:#15803d;">
+              Prevents double reimbursement claims. Direct approval workflow: Submitted ➔ Approved by Manager ➔ Settled by Accounts.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="maint-table-container">
+        <div class="maint-table-toolbar">
+          <div style="font-weight:700; font-size:0.88rem; color:var(--text-primary);">Employee Out-of-Pocket Claims Register</div>
+          <div style="font-size:0.8rem; color:var(--text-muted);">Conveyance, emergency spot hardware, xerox/courier &amp; site petty cash</div>
+        </div>
+        <table class="maint-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Claim Purpose</th>
+              <th>Claimant / Staff</th>
+              <th>Linked Job</th>
+              <th>Mode</th>
+              <th>Claimed Amount</th>
+              <th>Receipt</th>
+              <th>Status</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-petty_vouchers"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ─── SUBPANEL 4: Facility, Utilities & Power ──────────────────────── -->
+    <div class="maint-subpanel hidden" id="subpanel-facility_utilities">
+      <!-- Unique Feature: DG Generator Fuel & Efficiency Card -->
+      <div class="dg-calc-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
+          <div>
+            <h4 style="margin:0; font-size:0.95rem; color:#854d0e;">⚡ DG Generator Power Run-Hour &amp; Fuel Efficiency Metric</h4>
+            <p style="margin:2px 0 0 0; font-size:0.78rem; color:#a16207;">
+              Tracks backup diesel consumption and computes exact cost per factory operating hour during power outages.
+            </p>
+          </div>
+          <div style="font-size:0.82rem; font-weight:800; background:#fef08a; color:#713f12; padding:4px 12px; border-radius:6px;">
+            Standard Rate: ~₹420 / Run-Hour
+          </div>
+        </div>
+      </div>
+
+      <div class="maint-table-container">
+        <div class="maint-table-toolbar">
+          <div style="font-weight:700; font-size:0.88rem; color:var(--text-primary);">Facility Infrastructure &amp; Utilities Ledger</div>
+          <div style="font-size:0.8rem; color:var(--text-muted);">BESCOM / UHBVL Electricity, factory rent, worker room rent, internet broadband</div>
+        </div>
+        <table class="maint-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Utility / Facility Item</th>
+              <th>Utility Provider</th>
+              <th>Allocation</th>
+              <th>Mode</th>
+              <th>Bill Amount</th>
+              <th>Receipt</th>
+              <th>Status</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-facility_utilities"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ─── SUBPANEL 5: Logistics & Site Running Costs ───────────────────── -->
+    <div class="maint-subpanel hidden" id="subpanel-logistics_site">
+      <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:var(--radius); padding:14px 18px; margin-bottom:18px;">
+        <h4 style="margin:0; font-size:0.88rem; color:#1e40af;">🎯 Job-Specific Transit &amp; Freight Attribution</h4>
+        <p style="margin:2px 0 0 0; font-size:0.75rem; color:#3b82f6;">
+          Every urgent Porter, mini-truck or courier delivery is tagged to a specific Job Number (e.g. Job #CD-204) to compute true project profitability.
+        </p>
+      </div>
+
+      <div class="maint-table-container">
+        <div class="maint-table-toolbar">
+          <div style="font-weight:700; font-size:0.88rem; color:var(--text-primary);">Local Logistics, Transporters &amp; Site Transit</div>
+          <div style="font-size:0.8rem; color:var(--text-muted);">Urgent Porter ducts delivery, truck servicing, toll fastags &amp; installation team travel</div>
+        </div>
+        <table class="maint-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Delivery / Service</th>
+              <th>Transporter</th>
+              <th>Charged to Job</th>
+              <th>Mode</th>
+              <th>Freight Amount</th>
+              <th>Waybill</th>
+              <th>Status</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-logistics_site"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ─── SUBPANEL 6: Petty Cash Float & Drawer Reconciliation ─────────── -->
+    <div class="maint-subpanel hidden" id="subpanel-petty_cash_drawer">
+      <div class="card" style="padding:22px; margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+          <div>
+            <h3 style="margin:0 0 4px 0; font-size:1.15rem; color:var(--text-primary);">💰 Physical Petty Cash Drawer Reconciliation</h3>
+            <p style="font-size:0.82rem; color:var(--text-muted); margin:0;">
+              Zero-Discrepancy daily cash drawer verification: Match physical counted cash notes against system-expected balance.
+            </p>
+          </div>
+          <div style="display:flex; gap:14px; align-items:center;">
+            <div style="text-align:right;">
+              <span style="font-size:0.75rem; color:var(--text-muted); display:block;">Branch Float Limit:</span>
+              <span style="font-size:1.1rem; font-weight:800; color:var(--text-primary);" id="drawer-float-box">₹ 15,000.00</span>
+            </div>
+            <div style="text-align:right;">
+              <span style="font-size:0.75rem; color:var(--text-muted); display:block;">System Expected in Drawer:</span>
+              <span style="font-size:1.1rem; font-weight:800; color:#1d4ed8;" id="drawer-expected-box">₹ 0.00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Denomination Counter -->
+        <h4 style="font-size:0.85rem; color:var(--text-second); margin-bottom:8px;">Enter Physical Denominations in Cash Box:</h4>
+        <div class="denom-grid" id="denomination-container">
+          <div class="denom-box">
+            <label for="denom-500">₹ 500 Notes</label>
+            <input type="number" id="denom-500" min="0" placeholder="0">
+            <div class="subtotal" id="subtotal-500">₹ 0</div>
+          </div>
+          <div class="denom-box">
+            <label for="denom-200">₹ 200 Notes</label>
+            <input type="number" id="denom-200" min="0" placeholder="0">
+            <div class="subtotal" id="subtotal-200">₹ 0</div>
+          </div>
+          <div class="denom-box">
+            <label for="denom-100">₹ 100 Notes</label>
+            <input type="number" id="denom-100" min="0" placeholder="0">
+            <div class="subtotal" id="subtotal-100">₹ 0</div>
+          </div>
+          <div class="denom-box">
+            <label for="denom-50">₹ 50 Notes</label>
+            <input type="number" id="denom-50" min="0" placeholder="0">
+            <div class="subtotal" id="subtotal-50">₹ 0</div>
+          </div>
+          <div class="denom-box">
+            <label for="denom-20">₹ 20 Notes</label>
+            <input type="number" id="denom-20" min="0" placeholder="0">
+            <div class="subtotal" id="subtotal-20">₹ 0</div>
+          </div>
+          <div class="denom-box">
+            <label for="denom-10">₹ 10 Notes</label>
+            <input type="number" id="denom-10" min="0" placeholder="0">
+            <div class="subtotal" id="subtotal-10">₹ 0</div>
+          </div>
+          <div class="denom-box">
+            <label for="denom-coins">Coins &amp; Loose</label>
+            <input type="number" id="denom-coins" min="0" step="1" placeholder="0">
+            <div class="subtotal">Total coins</div>
+          </div>
+        </div>
+
+        <!-- Live Difference Ribbon -->
+        <div class="drawer-reconcile-ribbon">
+          <div>
+            <span style="font-size:0.8rem; color:var(--text-muted); display:block;">Total Physical Counted Cash:</span>
+            <span style="font-size:1.4rem; font-weight:800; color:var(--text-primary);" id="drawer-counted-box">₹ 0.00</span>
+          </div>
+          <div id="reconcile-status-pill" class="reconcile-pill reconcile-discrepancy">
+            Calculating Difference...
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <input type="text" id="drawer-notes" class="form-input" placeholder="Closing audit remarks (optional)" style="max-width:240px; font-size:0.82rem; padding:6px 10px;">
+            <button class="btn btn-primary" id="submit-reconciliation-btn" style="font-weight:700; padding:8px 16px;">
+              ✓ Sign &amp; Close Daily Drawer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Drawer Reconciliation Logs -->
+      <div id="drawer-recent-logs"></div>
+    </div>
+
+  </main>
+
+  <!-- ─── Modal: Create Expense / Voucher Record ──────────────────────────── -->
+  <div class="maint-modal-overlay hidden" id="create-record-modal">
+    <div class="maint-modal">
+      <div class="maint-modal-header">
+        <h3 style="margin:0; font-size:1.1rem; color:var(--text-primary);">+ Record Maintenance Expense / Claim</h3>
+        <button class="maint-modal-close" onclick="closeCreateModal()">✕</button>
+      </div>
+      <form id="create-record-form" onsubmit="submitCreateRecord(event)">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px;">
+          <div>
+            <label class="form-label" for="modal-subtab">Expense Subtab / Module *</label>
+            <select id="modal-subtab" name="subtab" class="form-select" onchange="handleModalSubtabChange()" required>
+              <option value="staff_welfare">🍵 Staff Welfare &amp; Pantry</option>
+              <option value="machine_upkeep">⚙️ Machine &amp; Tooling Upkeep</option>
+              <option value="petty_vouchers">🧾 Petty Vouchers &amp; Reimbursements</option>
+              <option value="facility_utilities">🏢 Facility, Utilities &amp; Power</option>
+              <option value="logistics_site">🚚 Logistics &amp; Site Running Costs</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="modal-date">Date of Expense *</label>
+            <input type="date" id="modal-date" name="date" class="form-input" required>
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label class="form-label" for="modal-title">Expense Title / Description *</label>
+          <input type="text" id="modal-title" name="title" class="form-input" placeholder="e.g. Plasma torch nozzles, urgent Porter delivery..." required>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px;">
+          <div>
+            <label class="form-label" for="modal-category">Expense Category</label>
+            <input type="text" id="modal-category" name="category" class="form-input" placeholder="e.g. Refreshments, Tooling, Diesel...">
+          </div>
+          <div>
+            <label class="form-label" for="modal-payee">Payee / Vendor / Staff Name *</label>
+            <input type="text" id="modal-payee" name="payee" class="form-input" placeholder="Vendor or claimant name" required>
+          </div>
+        </div>
+
+        <!-- Machine Link Group (conditional) -->
+        <div id="modal-machine-group" class="hidden" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:var(--radius-sm); padding:10px 14px; margin-bottom:12px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div>
+              <label class="form-label" for="modal-machine-id">Select Plant Machine</label>
+              <select id="modal-machine-id" name="machine_id" class="form-select"></select>
+            </div>
+            <div>
+              <label class="form-label" for="modal-maint-type">Maintenance Nature</label>
+              <select id="modal-maint-type" name="maint_type" class="form-select">
+                <option value="Preventive">Scheduled / Preventive</option>
+                <option value="Breakdown">Emergency / Breakdown</option>
+                <option value="Consumable">Tooling / Consumable Part</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- DG Diesel Fuel Group (conditional) -->
+        <div id="modal-dg-group" class="hidden" style="background:#fefce8; border:1px solid #fde047; border-radius:var(--radius-sm); padding:10px 14px; margin-bottom:12px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div>
+              <label class="form-label" for="modal-dg-liters">Diesel Purchased (Liters)</label>
+              <input type="number" id="modal-dg-liters" name="dg_liters" class="form-input" step="0.5" placeholder="e.g. 50">
+            </div>
+            <div>
+              <label class="form-label" for="modal-dg-hours">DG Generator Run Hours</label>
+              <input type="number" id="modal-dg-hours" name="dg_run_hours" class="form-input" step="0.5" placeholder="e.g. 12">
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label class="form-label" for="modal-amount">Amount (₹) *</label>
+            <input type="number" id="modal-amount" name="amount" class="form-input" step="0.01" min="1" placeholder="0.00" required>
+          </div>
+          <div>
+            <label class="form-label" for="modal-payment-mode">Payment Mode</label>
+            <select id="modal-payment-mode" name="payment_mode" class="form-select">
+              <option value="Cash">Cash (Petty Drawer)</option>
+              <option value="UPI">UPI / GPay</option>
+              <option value="Bank Transfer">Bank Transfer / NEFT</option>
+              <option value="Company Cheque">Company Cheque</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="modal-job-tag">Charge to Job / PO</label>
+            <input type="text" id="modal-job-tag" name="job_tag" class="form-input" placeholder="e.g. Job #CD-108 or General">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+          <div>
+            <label class="form-label" for="modal-voucher-ref">Bill / Cash Memo / Voucher Ref #</label>
+            <input type="text" id="modal-voucher-ref" name="voucher_ref" class="form-input" placeholder="Invoice or Voucher number">
+          </div>
+          <div>
+            <label class="form-label" for="modal-proof">Upload Receipt / Proof (Image/PDF)</label>
+            <input type="file" id="modal-proof" name="proof" class="form-input" accept=".jpg,.jpeg,.png,.webp,.pdf">
+          </div>
+        </div>
+
+        <div style="margin-bottom:18px;">
+          <label class="form-label" for="modal-notes">Additional Remarks / Justification</label>
+          <textarea id="modal-notes" name="notes" class="form-textarea" rows="2" placeholder="Brief explanation of expense..."></textarea>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" class="btn btn-outline" onclick="closeCreateModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="modal-submit-btn">Save Expense Record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ─── Modal: Configure Quick Tap Unit Rates ──────────────────────────── -->
+  <div class="maint-modal-overlay hidden" id="rates-modal">
+    <div class="maint-modal" style="max-width:480px;">
+      <div class="maint-modal-header">
+        <h3 style="margin:0; font-size:1.1rem; color:var(--text-primary);">⚙️ Configure Contracted Unit Rates</h3>
+        <button class="maint-modal-close" onclick="closeRatesModal()">✕</button>
+      </div>
+      <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:16px;">
+        Set your branch's exact agreed vendor rates. Every tap multiplies by these rates and is recorded as an <strong>unsettled payable</strong>.
+      </p>
+      <form id="rates-form" onsubmit="submitRatesUpdate(event)">
+        <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:20px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label style="font-size:0.85rem; font-weight:700;">🍵 Chai / Tea Rate (₹ / cup):</label>
+            <input type="number" id="rate-chai" class="form-input" style="width:110px;" step="0.5" min="1" required>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label style="font-size:0.85rem; font-weight:700;">☕ Filter Coffee Rate (₹ / cup):</label>
+            <input type="number" id="rate-coffee" class="form-input" style="width:110px;" step="0.5" min="1" required>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label style="font-size:0.85rem; font-weight:700;">💧 20L Water Can (₹ / bubble can):</label>
+            <input type="number" id="rate-water" class="form-input" style="width:110px;" step="0.5" min="1" required>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label style="font-size:0.85rem; font-weight:700;">🍪 Shift Biscuits (₹ / pack):</label>
+            <input type="number" id="rate-snacks" class="form-input" style="width:110px;" step="0.5" min="1" required>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label style="font-size:0.85rem; font-weight:700;">🍛 OT Shift Dinner (₹ / meal):</label>
+            <input type="number" id="rate-ot_meal" class="form-input" style="width:110px;" step="1" min="1" required>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" class="btn btn-outline" onclick="closeRatesModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="save-rates-btn">Save Contracted Rates</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/vendor/xlsx/xlsx.full.min.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/maintenance.js"></script>
+</body>
+
+</html>

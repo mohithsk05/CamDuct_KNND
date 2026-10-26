@@ -4875,47 +4875,7 @@ async function renderDispatchPanel(container, role, user) {
 // ─── Maintainance Panel ──────────────────────────────────────────────────────
 function renderMaintainancePanel(container, role, user) {
   const scopedBranch = (currentBranch || (user && user.branch) || 'maalur').toLowerCase();
-  container.innerHTML = `
-    <div class="card" style="margin-bottom:24px; padding:24px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:16px;">
-        <div>
-          <h3 style="margin:0 0 4px 0; color:var(--text-primary);">🛠️ Maintainance Department</h3>
-          <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
-            Branch: <strong>${capitalize(scopedBranch)}</strong> • Machinery, tools &amp; plant facilities upkeep
-          </p>
-        </div>
-      </div>
-
-      <div class="overview-stats" style="margin-top:16px; display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:16px;">
-        <div class="stat-card">
-          <div class="stat-card-label">MODULE STATUS</div>
-          <div class="stat-card-value" style="font-size:1.2rem; color:var(--success);">Active</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-card-label">SCHEDULED SERVICES</div>
-          <div class="stat-card-value" style="font-size:1.4rem; color:var(--primary);">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-card-label">PENDING WORK ORDERS</div>
-          <div class="stat-card-value" style="font-size:1.4rem; color:var(--warning);">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-card-label">ACTIVE BRANCH</div>
-          <div class="stat-card-value" style="font-size:1.1rem;">${capitalize(scopedBranch)}</div>
-        </div>
-      </div>
-
-      <div style="margin-top:24px; border-top:1px solid var(--border-light, #e2e8f0); padding-top:20px;">
-        <div class="empty-state" style="padding:48px 16px; text-align:center;">
-          <div class="empty-state-icon" style="font-size:2.4rem; margin-bottom:12px;">🛠️</div>
-          <h4 style="margin:0 0 6px 0; color:var(--text-primary);">Maintainance Department Workspace</h4>
-          <p style="font-size:0.85rem; color:var(--text-muted); margin:0; max-width:540px; margin:0 auto;">
-            Administrative and managerial authority active. Department-oriented operational features and workflows will be configured in the next phase.
-          </p>
-        </div>
-      </div>
-    </div>
-  `;
+  window.location.href = `/maintenance.html?branch=${scopedBranch}`;
 }
 
 // ─── Security Panel ──────────────────────────────────────────────────────────

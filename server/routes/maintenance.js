@@ -1,0 +1,752 @@
+const express = require('express');
+const router = express.Router();
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+const db = require('../db');
+const auth = require('../middleware/auth');
+
+// Upload directory setup for receipts/proofs
+const uploadsDir = path.join(__dirname, '..', 'uploads');
+if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, uploadsDir),
+  filename: (req, file, cb) => {
+    const ts = Date.now();
+    const safe = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+    cb(null, `${ts}_maint_${safe}`);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 25 * 1024 * 1024 }, // 25MB max
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (['.jpg', '.jpeg', '.png', '.webp', '.pdf'].includes(ext)) {
+      return cb(null, true);
+    }
+    cb(new Error('Only images (.jpg, .png, .webp) and PDF documents are allowed as expense proof'), false);
+  }
+});
+
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+
+function initMaintenanceDB() {
+  if (!db.data.maintenance_records) db.data.maintenance_records = [];
+  if (!db.data.maintenance_machines) db.data.maintenance_machines = [];
+  if (!db.data.maintenance_drawer_logs) db.data.maintenance_drawer_logs = [];
+  if (!db.data.maintenance_tally_tap) db.data.maintenance_tally_tap = [];
+  if (!db.data.maintenance_rates) {
+    db.data.maintenance_rates = {
+      chai: { name: 'Chai / Tea', rate: 12, category: 'Daily Refreshments', unit: 'cup' },
+      coffee: { name: 'Filter Coffee', rate: 15, category: 'Daily Refreshments', unit: 'cup' },
+      water: { name: '20L Drinking Water Can', rate: 35, category: 'Drinking Water', unit: 'bubble can' },
+      snacks: { name: 'Shift Biscuits / Snacks', rate: 25, category: 'Daily Refreshments', unit: 'pack' },
+      ot_meal: { name: 'Overtime Shift Dinner', rate: 100, category: 'OT Food & Dinners', unit: 'person' }
+    };
+  }
+  if (!db.data.autoInc) db.data.autoInc = {};
+  if (!db.data.autoInc.maintenance_records) db.data.autoInc.maintenance_records = 1;
+  if (!db.data.autoInc.maintenance_drawer_logs) db.data.autoInc.maintenance_drawer_logs = 1;
+  if (!db.data.autoInc.maintenance_tally_tap) db.data.autoInc.maintenance_tally_tap = 1;
+
+  // Seed default machines if empty
+  if (db.data.maintenance_machines.length === 0) {
+    db.data.maintenance_machines = [
+      { id: 'M-01', name: 'CNC Plasma Cutting Machine #1', branch: 'maalur', model: 'AutoCut 3000', amcVendor: 'Parath Tech Services', amcExpiry: '2027-03-31', warrantyStatus: 'Under AMC', totalRunHours: 1420 },
+      { id: 'M-02', name: 'TDF Duct Flange Roll Former', branch: 'maalur', model: 'TF-16 Auto', amcVendor: 'Toolings Ocean', amcExpiry: '2026-11-15', warrantyStatus: 'Expiring Soon', totalRunHours: 890 },
+      { id: 'M-03', name: 'Lockformer / Pittsburgh Seamer', branch: 'maalur', model: 'LF-1200', amcVendor: 'Internal Workshop', amcExpiry: '2027-06-30', warrantyStatus: 'Active', totalRunHours: 2150 },
+      { id: 'M-04', name: 'Industrial Air Compressor (10 HP)', branch: 'maalur', model: 'Elgi Screw 7.5', amcVendor: 'Elgi Services', amcExpiry: '2027-01-31', warrantyStatus: 'Active', totalRunHours: 3200 },
+      { id: 'M-05', name: 'Hydraulic Shearing Machine (3.2mm)', branch: 'maalur', model: 'HS-3200', amcVendor: 'Toolings Ocean', amcExpiry: '2026-12-31', warrantyStatus: 'Active', totalRunHours: 1780 },
+      { id: 'M-06', name: 'Multi-Spot Duct Welder', branch: 'maalur', model: 'SW-50kVA', amcVendor: 'A G Systems', amcExpiry: '2027-08-31', warrantyStatus: 'Active', totalRunHours: 940 },
+      // Haryana branch machines
+      { id: 'M-07', name: 'CNC Plasma Cutting Machine #2', branch: 'haryana', model: 'PlasmaJet 4000', amcVendor: 'Shree Shyam Tech', amcExpiry: '2027-04-30', warrantyStatus: 'Active', totalRunHours: 1100 },
+      { id: 'M-08', name: 'TDF Flange Forming Line', branch: 'haryana', model: 'TDF-2025', amcVendor: 'RS Form Teknic', amcExpiry: '2026-11-30', warrantyStatus: 'Expiring Soon', totalRunHours: 760 }
+    ];
+  }
+
+  // Seed initial realistic records from the Accounts statement if empty
+  if (db.data.maintenance_records.length === 0) {
+    const today = new Date().toISOString().split('T')[0];
+    const initialSeed = [
+      // S1: Staff Welfare & Pantry
+      {
+        id: db.data.autoInc.maintenance_records++,
+        branch: 'maalur',
+        date: today,
+        month: 'October',
+        year: '2026',
+        subtab: 'staff_welfare',
+        category: 'Daily Refreshments',
+        title: 'Daily Tea & Coffee Vendor (Raju Chaitall)',
+        payee: 'Raju Tea Stall',
+        amount: 280,
+        payment_mode: 'Cash',
+        job_tag: 'Factory General Overhead',
+        status: 'Settled',
+        created_by: 'Supervisor',
+        proof_file: null,
+        notes: 'Morning & evening tea count (20 teas @ ₹14)'
+      },
+      {
+        id: db.data.autoInc.maintenance_records++,
+        branch: 'maalur',
+        date: '2026-10-24',
+        month: 'October',
+        year: '2026',
+        subtab: 'staff_welfare',
+        category: 'OT Food & Dinners',
+        title: 'Overtime Shift Dinner (18 workers - KNND Rush Order)',
+        payee: 'Sri Venkateshwara Mess',
+        amount: 2700,
+        payment_mode: 'UPI',
+        job_tag: 'KNND Phase-2 Ducts',
+        status: 'Settled',
+        created_by: 'Supervisor',
+        proof_file: null,
+        notes: 'OT Dinner for late shift sheet cutting (matches OT attendance)'
+      },
+      {
+        id: db.data.autoInc.maintenance_records++,
+        branch: 'maalur',
+        date: '2026-10-20',
+        month: 'October',
+        year: '2026',
+        subtab: 'staff_welfare',
+        category: 'Drinking Water',
+        title: 'RO Packaged Drinking Water Cans (15 Bubble Cans)',
+        payee: 'Ganga Aqua Pure',
+        amount: 525,
+        payment_mode: 'Cash',
+        job_tag: 'Factory General Overhead',
+        status: 'Settled',
+        created_by: 'Staff',
+        proof_file: null,
+        notes: '15 cans @ ₹35 each for factory floor & office'
+      },
+      // S2: Machine & Tooling Upkeep
+      {
+        id: db.data.autoInc.maintenance_records++,
+        branch: 'maalur',
+        date: '2026-10-25',
+        month: 'October',
+        year: '2026',
+        subtab: 'machine_upkeep',
+        category: 'Machine Consumables',
+        title: 'Plasma Torch Nozzles & Electrodes (Pack of 10)',
+        payee: 'KM Tools & Hardware Store',
+        amount: 6850,
+        payment_mode: 'Bank Transfer',
+        machine_id: 'M-01',
+        machine_name: 'CNC Plasma Cutting Machine #1',
+        maint_type: 'Preventive',
+        job_tag: 'Factory General Overhead',
+        status: 'Settled',
+        created_by: 'Maintainance',
+        proof_file: null,
+        notes: 'Replaced worn nozzle electrodes to maintain clean bevel cutting'
+      },
+      {
+        id: db.data.autoInc.maintenance_records++,
+        branch: 'maalur',
+        date: '2026-10-22',
+        month: 'October',
+        year: '2026',
+        subtab: 'machine_upkeep',
+        category: 'Blade Resharpening & Spares',
+        title: 'Shearing Machine Blade Re-grinding & Setting',
+        payee: 'Toolings Ocean',
+        amount: 4500,
+        payment_mode: 'UPI',
+        machine_id: 'M-05',
+        machine_name: 'Hydraulic Shearing Machine (3.2mm)',
+        maint_type: 'Breakdown',
+        job_tag: 'Factory General Overhead',
+        status: 'Settled',
+        created_by: 'Maintainance',
+        proof_file: null,
+        notes: 'Blade edge burr removed and clearance realigned'
+      },
+      {
+        id: db.data.autoInc.maintenance_records++,
+        branch: 'maalur',
+        date: '2026-10-18',
+        month: 'October',
+        year: '2026',
+        subtab: 'machine_upkeep',
+        category: 'Lubricants & Oil',
+        title: 'Hydraulic Oil 68 Grade (20L Bucket) + Grease',
+        payee: 'Hardwares Junction',
+        amount: 5200,
+        payment_mode: 'Cash',
+        machine_id: 'M-02',
+        machine_name: 'TDF Duct Flange Roll Former',
+        maint_type: 'Preventive',
+        job_tag: 'Factory General Overhead',
+        status: 'Settled',
+        created_by: 'Maintainance',
+        proof_file: null,
+        notes: 'Monthly roller bearing greasing and oil top-up'
+      },
+      // S3: Petty Vouchers & Reimbursements
+      {
+        id: db.data.autoInc.maintenance_records++,
+        branch: 'maalur',
+        date: '2026-10-24',
+        month: 'October',
+        year: '2026',
+        subtab: 'petty_vouchers',
+        category: 'Emergency Site Purchase',
+        title: 'Urgent M6 Stainless Hex Bolts & Washers (Site delivery)',
+        payee: 'Deepak K V (Staff Reimbursement)',
+        amount: 740,
+        payment_mode: 'Cash',
+        job_tag: 'Job #CD-204 - Metro Line',
+        status: 'Approved',
+        created_by: 'deepak_site',
+        proof_file: null,
+        voucher_ref: 'VCH-2026-104',
+        notes: 'Bought locally near site to avoid duct hanging delay'
+      },
+      {
+        id: db.data.autoInc.maintenance_records++,
+        branch: 'maalur',
+        date: '2026-10-21',
+        month: 'October',
+        year: '2026',
+        subtab: 'petty_vouchers',
+        category: 'Local Travel / Conveyance',
+        title: 'Auto fare to client architect office for drawing revision sign-off',
+        payee: 'Ramesh (Site Supervisor)',
+        amount: 450,
+        payment_mode: 'Cash',
+        job_tag: 'Job #CD-188 - Phoenix Mall',
+        status: 'Settled',
+        created_by: 'ramesh_sup',
+        proof_file: null,
+        voucher_ref: 'VCH-2026-098',
+        notes: 'Signed hard-copy blueprints returned to factory'
+      },
+      // S4: Facility, Utilities & Power
+      {
+        id: db.data.autoInc.maintenance_records++,
+        branch: 'maalur',
+        date: '2026-10-15',
+        month: 'October',
+        year: '2026',
+        subtab: 'facility_utilities',
+        category: 'Electricity / EB',
+        title: 'BESCOM Factory High-Tension Electricity Bill',
+        payee: 'BESCOM',
+        amount: 68420,
+        payment_mode: 'Bank Transfer',
+        job_tag: 'Factory General Overhead',
+        status: 'Settled',
+        created_by: 'Accounts',
+        proof_file: null,
+        notes: 'Factory production power consumption for September billing cycle'
+      },
+      {
+        id: db.data.autoInc.maintenance_records++,
+        branch: 'maalur',
+        date: '2026-10-22',
+        month: 'October',
+        year: '2026',
+        subtab: 'facility_utilities',
+        category: 'DG Generator Fuel',
+        title: 'Diesel Fuel for Backup Generator (60 Liters)',
+        payee: 'Sri Venkateshwara Petrol Pump',
+        amount: 5880,
+        payment_mode: 'UPI',
+        dg_liters: 60,
+        dg_run_hours: 14,
+        cost_per_hour: 420,
+        job_tag: 'Factory General Overhead',
+        status: 'Settled',
+        created_by: 'Maintainance',
+        proof_file: null,
+        notes: 'Backup power during 6-hour power cut (60L @ ₹98/L)'
+      },
+      {
+        id: db.data.autoInc.maintenance_records++,
+        branch: 'maalur',
+        date: '2026-10-05',
+        month: 'October',
+        year: '2026',
+        subtab: 'facility_utilities',
+        category: 'Factory / Office Rent',
+        title: 'Factory Shed Lease / Rent Payment',
+        payee: 'Times Automation Pvt Ltd',
+        amount: 85000,
+        payment_mode: 'Bank Transfer',
+        job_tag: 'Factory General Overhead',
+        status: 'Settled',
+        created_by: 'Accounts',
+        proof_file: null,
+        notes: 'Monthly lease for Maalur manufacturing facility'
+      },
+      // S5: Logistics & Site Running Costs
+      {
+        id: db.data.autoInc.maintenance_records++,
+        branch: 'maalur',
+        date: '2026-10-23',
+        month: 'October',
+        year: '2026',
+        subtab: 'logistics_site',
+        category: 'Urgent Site Freight',
+        title: 'Porter Mini-Truck: Urgent 12 Transition Ducts Delivery to Site',
+        payee: 'Porter India',
+        amount: 850,
+        payment_mode: 'UPI',
+        job_tag: 'Job #CD-204 - Metro Line',
+        status: 'Settled',
+        created_by: 'Dispatch',
+        proof_file: null,
+        notes: 'Immediate dispatch to avoid site installation downtime'
+      },
+      {
+        id: db.data.autoInc.maintenance_records++,
+        branch: 'maalur',
+        date: '2026-10-19',
+        month: 'October',
+        year: '2026',
+        subtab: 'logistics_site',
+        category: 'Vehicle Maintenance',
+        title: 'Company Pickup Truck Routine Service & Brake Pad Replacement',
+        payee: 'Maruthi Service Station',
+        amount: 4200,
+        payment_mode: 'Cash',
+        job_tag: 'Factory General Overhead',
+        status: 'Settled',
+        created_by: 'Driver',
+        proof_file: null,
+        notes: 'Vehicle KA-04-MB-2041 oil filter and brake pad overhaul'
+      }
+    ];
+
+    db.data.maintenance_records = initialSeed;
+  }
+
+  // Seed default drawer state if empty
+  if (db.data.maintenance_drawer_logs.length === 0) {
+    db.data.maintenance_drawer_logs = [
+      {
+        id: db.data.autoInc.maintenance_drawer_logs++,
+        branch: 'maalur',
+        date: new Date().toISOString().split('T')[0],
+        timestamp: new Date().toISOString(),
+        opening_float: 15000,
+        cash_in: 5000,
+        cash_out: 4190,
+        expected_balance: 15810,
+        counted_balance: 15810,
+        difference: 0,
+        denominations: { '500': 20, '200': 15, '100': 25, '50': 6, '20': 0, '10': 1, coins: 0 },
+        cashier: 'Accounts Maalur',
+        notes: 'Daily physical drawer matched with zero discrepancy.'
+      }
+    ];
+  }
+
+  db.saveData();
+}
+
+initMaintenanceDB();
+
+// ─── GET /api/maintenance/records ──────────────────────────────────────────
+router.get('/records', auth, (req, res) => {
+  try {
+    initMaintenanceDB();
+    const branch = (req.query.branch || 'maalur').toLowerCase();
+    const subtab = req.query.subtab;
+    const month = req.query.month;
+    const year = req.query.year;
+    const status = req.query.status;
+
+    let list = db.data.maintenance_records.filter(r => r.branch === branch);
+
+    if (subtab && subtab !== 'all') {
+      list = list.filter(r => r.subtab === subtab);
+    }
+    if (month && month !== 'all') {
+      list = list.filter(r => r.month.toLowerCase() === month.toLowerCase());
+    }
+    if (year && year !== 'all') {
+      list = list.filter(r => String(r.year) === String(year));
+    }
+    if (status && status !== 'all') {
+      list = list.filter(r => r.status.toLowerCase() === status.toLowerCase());
+    }
+
+    // Sort descending by date & ID
+    list.sort((a, b) => new Date(b.date) - new Date(a.date) || b.id - a.id);
+
+    res.json({ success: true, count: list.length, records: list });
+  } catch (err) {
+    console.error('Error fetching maintenance records:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── POST /api/maintenance/records ─────────────────────────────────────────
+router.post('/records', auth, upload.single('proof'), (req, res) => {
+  try {
+    initMaintenanceDB();
+    const user = req.user || {};
+    const branch = (req.body.branch || user.branch || 'maalur').toLowerCase();
+
+    const title = (req.body.title || '').trim();
+    const subtab = (req.body.subtab || 'staff_welfare').trim();
+    const category = (req.body.category || 'General').trim();
+    const payee = (req.body.payee || '').trim();
+    const amount = parseFloat(req.body.amount) || 0;
+    const payment_mode = req.body.payment_mode || 'Cash';
+    const job_tag = (req.body.job_tag || 'Factory General Overhead').trim();
+    const notes = (req.body.notes || '').trim();
+    const voucher_ref = (req.body.voucher_ref || '').trim();
+    const date = req.body.date || new Date().toISOString().split('T')[0];
+
+    if (!title || amount <= 0) {
+      return res.status(400).json({ error: 'Title and a valid positive amount are required.' });
+    }
+
+    // Duplicate Invoice/Voucher Sentinel check
+    if (voucher_ref) {
+      const duplicate = db.data.maintenance_records.find(
+        r => r.branch === branch && r.voucher_ref && r.voucher_ref.toLowerCase() === voucher_ref.toLowerCase() && r.amount === amount
+      );
+      if (duplicate) {
+        return res.status(409).json({
+          error: `Duplicate voucher reference "${voucher_ref}" with identical amount (₹${amount}) already recorded on ${duplicate.date}.`
+        });
+      }
+    }
+
+    const dObj = new Date(date);
+    const month = MONTH_NAMES[dObj.getMonth()] || 'October';
+    const year = String(dObj.getFullYear());
+
+    let proof_file = null;
+    if (req.file) {
+      proof_file = `/uploads/${req.file.filename}`;
+    }
+
+    const newRec = {
+      id: db.data.autoInc.maintenance_records++,
+      branch,
+      date,
+      month,
+      year,
+      subtab,
+      category,
+      title,
+      payee: payee || (user.full_name || user.username),
+      amount,
+      payment_mode,
+      job_tag,
+      machine_id: req.body.machine_id || null,
+      machine_name: req.body.machine_name || null,
+      maint_type: req.body.maint_type || null, // Preventive or Breakdown
+      dg_liters: parseFloat(req.body.dg_liters) || null,
+      dg_run_hours: parseFloat(req.body.dg_run_hours) || null,
+      cost_per_hour: (parseFloat(req.body.dg_liters) && parseFloat(req.body.dg_run_hours))
+        ? parseFloat((amount / parseFloat(req.body.dg_run_hours)).toFixed(2))
+        : null,
+      voucher_ref: voucher_ref || `VCH-${year}-${String(db.data.autoInc.maintenance_records).padStart(3, '0')}`,
+      status: req.body.status || 'Pending', // ALWAYS Pending by default - requires manual review/settlement
+      created_by: user.full_name || user.username || 'Staff',
+      created_at: new Date().toISOString(),
+      proof_file,
+      notes
+    };
+
+    db.data.maintenance_records.push(newRec);
+    db.saveData();
+
+    res.status(201).json({ success: true, record: newRec });
+  } catch (err) {
+    console.error('Error creating maintenance record:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── GET /api/maintenance/tally-rates ───────────────────────────────────────
+router.get('/tally-rates', auth, (req, res) => {
+  try {
+    initMaintenanceDB();
+    res.json({ success: true, rates: db.data.maintenance_rates });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── POST /api/maintenance/tally-rates ──────────────────────────────────────
+router.post('/tally-rates', auth, (req, res) => {
+  try {
+    initMaintenanceDB();
+    const updatedRates = req.body.rates;
+    if (updatedRates && typeof updatedRates === 'object') {
+      db.data.maintenance_rates = { ...db.data.maintenance_rates, ...updatedRates };
+      db.saveData();
+      return res.json({ success: true, rates: db.data.maintenance_rates, message: 'Contracted rates updated.' });
+    }
+    res.status(400).json({ error: 'Invalid rates payload' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── POST /api/maintenance/tally-tap (Quick Tap Counter) ───────────────────
+router.post('/tally-tap', auth, (req, res) => {
+  try {
+    initMaintenanceDB();
+    const user = req.user || {};
+    const branch = (req.body.branch || user.branch || 'maalur').toLowerCase();
+    const item = req.body.item; // 'chai', 'coffee', 'water', 'snacks', 'ot_meal'
+    const qty = parseInt(req.body.qty, 10) || 1;
+    const date = req.body.date || new Date().toISOString().split('T')[0];
+
+    const currentRates = db.data.maintenance_rates || {
+      chai: { name: 'Chai / Tea', rate: 12, category: 'Daily Refreshments' },
+      coffee: { name: 'Filter Coffee', rate: 15, category: 'Daily Refreshments' },
+      water: { name: '20L Drinking Water Can', rate: 35, category: 'Drinking Water' },
+      snacks: { name: 'Shift Biscuits / Snacks', rate: 25, category: 'Daily Refreshments' },
+      ot_meal: { name: 'Overtime Shift Dinner', rate: 100, category: 'OT Food & Dinners' }
+    };
+
+    const target = currentRates[item];
+    if (!target) return res.status(400).json({ error: 'Invalid quick tap item' });
+
+    const totalAmount = target.rate * qty;
+    const dObj = new Date(date);
+    const month = MONTH_NAMES[dObj.getMonth()] || 'October';
+    const year = String(dObj.getFullYear());
+
+    // Record as PENDING (accrued on vendor tab, NEVER auto-settled without manual payment verification!)
+    const newRec = {
+      id: db.data.autoInc.maintenance_records++,
+      branch,
+      date,
+      month,
+      year,
+      subtab: 'staff_welfare',
+      category: target.category,
+      title: `Daily Tally: ${target.name} (x${qty})`,
+      payee: 'Pantry / Local Tea Vendor',
+      amount: totalAmount,
+      payment_mode: 'Pending Settlement',
+      job_tag: 'Factory General Overhead',
+      status: 'Pending', // Accrues as an unsettled payable!
+      created_by: user.full_name || user.username || 'Pantry Tally',
+      created_at: new Date().toISOString(),
+      proof_file: null,
+      notes: `Quick Tap count (${qty} x ₹${target.rate}). Unsettled tab - requires manual review/settlement by Accounts.`
+    };
+
+    db.data.maintenance_records.push(newRec);
+    db.saveData();
+
+    res.json({ success: true, record: newRec, item: target.name, qty, totalAmount });
+  } catch (err) {
+    console.error('Error logging quick tap:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── PUT /api/maintenance/records/:id/status ───────────────────────────────
+router.put('/records/:id/status', auth, (req, res) => {
+  try {
+    initMaintenanceDB();
+    const id = parseInt(req.params.id, 10);
+    const { status, remarks, payment_ref } = req.body;
+
+    const record = db.data.maintenance_records.find(r => r.id === id);
+    if (!record) return res.status(404).json({ error: 'Record not found' });
+
+    record.status = status;
+    if (remarks) record.admin_remarks = remarks;
+    if (payment_ref) record.payment_ref = payment_ref;
+    record.updated_at = new Date().toISOString();
+    record.updated_by = req.user.full_name || req.user.username;
+
+    db.saveData();
+    res.json({ success: true, record });
+  } catch (err) {
+    console.error('Error updating status:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── DELETE /api/maintenance/records/:id ───────────────────────────────────
+router.delete('/records/:id', auth, (req, res) => {
+  try {
+    initMaintenanceDB();
+    const id = parseInt(req.params.id, 10);
+    const initialLen = db.data.maintenance_records.length;
+    db.data.maintenance_records = db.data.maintenance_records.filter(r => r.id !== id);
+
+    if (db.data.maintenance_records.length === initialLen) {
+      return res.status(404).json({ error: 'Record not found' });
+    }
+
+    db.saveData();
+    res.json({ success: true, message: 'Record deleted' });
+  } catch (err) {
+    console.error('Error deleting record:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── GET /api/maintenance/machines ─────────────────────────────────────────
+router.get('/machines', auth, (req, res) => {
+  try {
+    initMaintenanceDB();
+    const branch = (req.query.branch || 'maalur').toLowerCase();
+    const machines = db.data.maintenance_machines.filter(m => m.branch === branch);
+    res.json({ success: true, machines });
+  } catch (err) {
+    console.error('Error fetching machines:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── GET /api/maintenance/drawer ───────────────────────────────────────────
+router.get('/drawer', auth, (req, res) => {
+  try {
+    initMaintenanceDB();
+    const branch = (req.query.branch || 'maalur').toLowerCase();
+
+    // Standard initial cash float: Maalur = ₹15,000, Haryana = ₹15,000
+    const floatAmount = 15000;
+
+    // Calculate total cash spent in records for this branch
+    const cashRecords = db.data.maintenance_records.filter(
+      r => r.branch === branch && (r.payment_mode === 'Cash' || r.status === 'Settled' && r.payment_mode === 'Cash')
+    );
+    const totalCashOut = cashRecords.reduce((sum, r) => sum + (r.amount || 0), 0);
+
+    // Latest reconciliation log
+    const branchLogs = db.data.maintenance_drawer_logs.filter(l => l.branch === branch);
+    const lastReconcile = branchLogs.length > 0 ? branchLogs[branchLogs.length - 1] : null;
+
+    const expectedCashInBox = Math.max(0, floatAmount - (totalCashOut % floatAmount));
+
+    res.json({
+      success: true,
+      branch,
+      opening_float: floatAmount,
+      total_cash_out: totalCashOut,
+      expected_balance: expectedCashInBox,
+      last_reconcile: lastReconcile,
+      recent_logs: branchLogs.slice(-5).reverse()
+    });
+  } catch (err) {
+    console.error('Error fetching drawer data:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── POST /api/maintenance/drawer/reconcile ────────────────────────────────
+router.post('/drawer/reconcile', auth, (req, res) => {
+  try {
+    initMaintenanceDB();
+    const user = req.user || {};
+    const branch = (req.body.branch || user.branch || 'maalur').toLowerCase();
+    const denominations = req.body.denominations || {};
+    const notes = req.body.notes || '';
+
+    // Calculate total physical cash
+    let totalCounted = 0;
+    const multipliers = { '500': 500, '200': 200, '100': 100, '50': 50, '20': 20, '10': 10 };
+    for (const [denom, mult] of Object.entries(multipliers)) {
+      totalCounted += (parseInt(denominations[denom], 10) || 0) * mult;
+    }
+    totalCounted += parseFloat(denominations.coins) || 0;
+
+    const opening_float = parseFloat(req.body.opening_float) || 15000;
+    const cash_in = parseFloat(req.body.cash_in) || 0;
+    const cash_out = parseFloat(req.body.cash_out) || 0;
+    const expected = (opening_float + cash_in) - cash_out;
+    const difference = totalCounted - expected;
+
+    const newLog = {
+      id: db.data.autoInc.maintenance_drawer_logs++,
+      branch,
+      date: new Date().toISOString().split('T')[0],
+      timestamp: new Date().toISOString(),
+      opening_float,
+      cash_in,
+      cash_out,
+      expected_balance: expected,
+      counted_balance: totalCounted,
+      difference,
+      denominations,
+      cashier: user.full_name || user.username || 'Cashier',
+      notes
+    };
+
+    db.data.maintenance_drawer_logs.push(newLog);
+    db.saveData();
+
+    res.json({ success: true, log: newLog, isBalanced: difference === 0 });
+  } catch (err) {
+    console.error('Error reconciling drawer:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── GET /api/maintenance/stats ────────────────────────────────────────────
+router.get('/stats', auth, (req, res) => {
+  try {
+    initMaintenanceDB();
+    const branch = (req.query.branch || 'maalur').toLowerCase();
+    const month = req.query.month;
+    const year = req.query.year;
+
+    let records = db.data.maintenance_records.filter(r => r.branch === branch);
+    if (month && month !== 'all') records = records.filter(r => r.month.toLowerCase() === month.toLowerCase());
+    if (year && year !== 'all') records = records.filter(r => String(r.year) === String(year));
+
+    const totalOverheads = records.reduce((sum, r) => sum + (r.amount || 0), 0);
+
+    const bySubtab = {
+      staff_welfare: 0,
+      machine_upkeep: 0,
+      petty_vouchers: 0,
+      facility_utilities: 0,
+      logistics_site: 0
+    };
+
+    let pendingClaimsCount = 0;
+    let pendingClaimsAmt = 0;
+
+    records.forEach(r => {
+      if (bySubtab[r.subtab] !== undefined) {
+        bySubtab[r.subtab] += (r.amount || 0);
+      }
+      if (r.subtab === 'petty_vouchers' && (r.status === 'Pending' || r.status === 'Submitted')) {
+        pendingClaimsCount++;
+        pendingClaimsAmt += (r.amount || 0);
+      }
+    });
+
+    res.json({
+      success: true,
+      branch,
+      total_overheads: totalOverheads,
+      by_subtab: bySubtab,
+      pending_claims: { count: pendingClaimsCount, amount: pendingClaimsAmt },
+      machines_count: db.data.maintenance_machines.filter(m => m.branch === branch).length
+    });
+  } catch (err) {
+    console.error('Error generating maintenance stats:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+module.exports = router;

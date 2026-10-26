@@ -124,6 +124,8 @@
         window.location.href = '/admin-dashboard.html';
       } else if (user.role === 'manager') {
         window.location.href = '/manager-dashboard.html';
+      } else if (user.role === 'maintainance' || user.role === 'maintenance') {
+        window.location.href = `/maintenance.html?branch=${user.branch || 'maalur'}`;
       } else {
         // department user
         window.location.href = '/dept-dashboard.html';

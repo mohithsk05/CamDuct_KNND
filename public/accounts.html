@@ -140,9 +140,12 @@
 
     <!-- ─── Accounts Navigation Tabs ──────────────────────────────────────── -->
     <div class="accounts-tabs-container">
-      <div class="accounts-main-tabs">
+      <div class="accounts-main-tabs" style="display:flex; gap:10px;">
         <button class="accounts-tab-btn active" data-tab="ledger" id="tab-btn-ledger">
           <span>📒 Ledger</span>
+        </button>
+        <button class="accounts-tab-btn" data-tab="maintenance" id="tab-btn-maintenance" onclick="window.location.href='/maintenance.html?branch=' + (currentBranch || 'maalur')">
+          <span>🛠️ Maintenance &amp; Overheads Hub</span>
         </button>
       </div>
 
