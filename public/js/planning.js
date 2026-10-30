@@ -2123,6 +2123,12 @@ function renderProjectCardGroup(group, serialNo) {
           ${conversionWidget}
         </div>
         <div style="display: flex; align-items: center; gap: 10px;">
+          ${(() => {
+            const isCompleted = group.uploads.some(u => u.is_completed || u.completion_status === 'completed');
+            return isCompleted
+              ? `<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; font-weight:700; font-size:0.75rem; padding:2px 8px; border-radius:6px; cursor:pointer;" onclick="event.stopPropagation(); toggleProjectCompletion('${latestProj.id}', '${escapeHtml(group.job_no)}', false);" title="Project is COMPLETED. Click to mark In-Progress">✅ Completed</span>`
+              : `<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:700; font-size:0.75rem; padding:2px 8px; border-radius:6px; cursor:pointer;" onclick="event.stopPropagation(); toggleProjectCompletion('${latestProj.id}', '${escapeHtml(group.job_no)}', true);" title="Project is IN-PROGRESS. Click to mark Completed">⏳ In-Progress</span>`;
+          })()}
           ${statusBadge}
           <button class="btn btn-outline btn-sm excel-dl-btn" data-id="${latestProj.id}" style="font-size: 0.75rem; padding: 3px 8px;">📊 Download Excel</button>
           <span class="toggle-icon-indicator" style="font-size: 0.8rem; color: var(--text-second); transition: transform 0.2s;">▼</span>
@@ -3497,4 +3503,23 @@ function safeParseItems(raw, legacyQty, legacyUnit, legacyRate, defaultLabel = '
 }
 
 // ─── Start ────────────────────────────────────────────────────────────────────
+window.toggleProjectCompletion = async function(projectId, jobNo, targetStatus) {
+  try {
+    const res = await apiFetch(`/api/planning/projects/${projectId}/completion`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_completed: targetStatus })
+    });
+    if (res.ok) {
+      showToast(`Job #${jobNo} marked as ${targetStatus ? 'COMPLETED' : 'IN-PROGRESS'}`);
+      loadProjects();
+    } else {
+      const err = await res.json();
+      showToast(err.error || 'Failed to update project completion status', 'error');
+    }
+  } catch (err) {
+    console.error('Error toggling project completion:', err);
+    showToast('Failed to update project completion status', 'error');
+  }
+};
+
 initPlanning();

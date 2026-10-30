@@ -61,6 +61,9 @@ if (fs.existsSync(DATA_FILE)) {
     if (!data.autoInc.purchase_bpr) data.autoInc.purchase_bpr = 1;
     if (!data.autoInc.rate_enquiries) data.autoInc.rate_enquiries = 1;
     if (!data.autoInc.consumption_entries) data.autoInc.consumption_entries = 1;
+    if (!data.dispatches) data.dispatches = [];
+    if (!data.archived_projects) data.archived_projects = [];
+    if (!data.autoInc.dispatches) data.autoInc.dispatches = 1;
     
     // Ensure plain_password field exists for existing users
     if (Array.isArray(data.users)) {
@@ -117,6 +120,8 @@ if (fs.existsSync(DATA_FILE)) {
     data.projects.forEach(p => {
       if (p.location_edit_requested === undefined) p.location_edit_requested = false;
       if (p.location_unlocked_at === undefined) p.location_unlocked_at = null;
+      if (p.is_completed === undefined) p.is_completed = false;
+      if (p.completion_status === undefined) p.completion_status = p.is_completed ? 'completed' : 'in_progress';
     });
 
     // Ensure purchase_materials is separated by branch

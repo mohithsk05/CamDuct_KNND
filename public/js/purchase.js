@@ -3988,6 +3988,16 @@ function resetPOForm(initialItems) {
 
   renderPOItemRows(defaultItems);
   updateSearchInputIcons();
+
+  // Auto-suggest next sequential PO Number based on active Financial Year
+  if (!editingPOId && typeof apiFetch === 'function') {
+    apiFetch('/api/purchase/next-po-no').then(r => r.ok ? r.json() : null).then(data => {
+      if (data && data.next_po_no) {
+        const poNoEl = document.getElementById('po-no');
+        if (poNoEl && !poNoEl.value) poNoEl.value = data.next_po_no;
+      }
+    }).catch(() => {});
+  }
 }
 
 function recalculatePOModalFields() {

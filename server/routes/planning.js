@@ -6,6 +6,7 @@ const fs = require('fs');
 const db = require('../db');
 const auth = require('../middleware/auth');
 const XLSX = require('xlsx');
+const { getFinancialYear, isDateInFY } = require('../utils/financialYear');
 
 // ─── File Storage ─────────────────────────────────────────────────────────
 const uploadsDir = path.join(__dirname, '..', 'uploads');
@@ -73,7 +74,8 @@ router.get('/next-job-no', auth, (req, res) => {
 
     // Generate next sequential number for branch (HCD for haryana, CD for maalur)
     const prefix = branch === 'haryana' ? 'HCD' : 'CD';
-    const yy = new Date().getFullYear().toString().slice(-2); // e.g. "26" for 2026
+    const fy = getFinancialYear();
+    const yy = String(fy.startYear).slice(-2); // e.g. "26" for FY 2026-27 (rolls over to "27" on 1st April)
     const jobNoPattern = `${prefix}-KNND-${yy}-`;
 
     // Query projects strictly for this branch
@@ -201,7 +203,64 @@ router.get('/projects', auth, (req, res) => {
     });
   }
 
+  // Filter by Financial Year
+  const fyParam = req.query.fy;
+  if (fyParam && fyParam.toLowerCase() !== 'all') {
+    projects = projects.filter(p => isDateInFY(p.created_at || p.date, fyParam));
+  }
+
+  // Filter by Completion Status
+  const completionParam = req.query.completion_status;
+  if (completionParam && completionParam.toLowerCase() !== 'all') {
+    if (completionParam === 'completed') {
+      projects = projects.filter(p => p.completion_status === 'completed' || p.is_completed);
+    } else if (completionParam === 'in_progress') {
+      projects = projects.filter(p => p.completion_status !== 'completed' && !p.is_completed);
+    }
+  }
+
+  // Ensure completion fields exist on response
+  projects = projects.map(p => ({
+    ...p,
+    completion_status: p.completion_status || (p.is_completed ? 'completed' : 'in_progress'),
+    is_completed: Boolean(p.is_completed || p.completion_status === 'completed')
+  }));
+
   res.json(projects);
+});
+
+// PATCH /api/planning/projects/:id/completion — Toggle or set project completion status
+router.patch('/projects/:id/completion', auth, (req, res) => {
+  try {
+    const id = req.params.id;
+    const project = (db.data.projects || []).find(p => String(p.id) === String(id));
+    if (!project) return res.status(404).json({ error: 'Project not found' });
+
+    const isCompleted = req.body.is_completed !== undefined
+      ? Boolean(req.body.is_completed)
+      : (project.completion_status !== 'completed' && !project.is_completed);
+
+    const related = (db.data.projects || []).filter(p => p.job_no === project.job_no);
+    related.forEach(p => {
+      p.completion_status = isCompleted ? 'completed' : 'in_progress';
+      p.is_completed = isCompleted;
+      p.completed_at = isCompleted ? (req.body.completed_at || new Date().toISOString()) : null;
+      p.updated_at = new Date().toISOString();
+    });
+
+    db.saveData();
+
+    res.json({
+      success: true,
+      job_no: project.job_no,
+      completion_status: isCompleted ? 'completed' : 'in_progress',
+      is_completed: isCompleted,
+      completed_at: isCompleted ? project.completed_at : null
+    });
+  } catch (err) {
+    console.error('Error updating project completion status:', err);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // GET /api/planning/projects/:id — Single project details

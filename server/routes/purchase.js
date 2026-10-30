@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const auth = require('../middleware/auth');
+const { getFinancialYear, isDateInFY } = require('../utils/financialYear');
 // Updated DB state sync - purchase_po reset
 
 const MONTH_NAMES = [
@@ -423,6 +424,37 @@ function adjustMaterialStock(branch, items, isAddition = true) {
   });
   db.saveData();
 }
+
+// GET /api/purchase/next-po-no — Generate next sequential PO number based on Financial Year (1 Apr - 31 Mar)
+router.get('/next-po-no', auth, (req, res) => {
+  try {
+    const fy = getFinancialYear();
+    const fySuffix = `/${fy.code}`; // e.g. "/2026-27"
+    const poList = db.data.purchase_po || [];
+    
+    let maxSeq = 0;
+    poList.forEach(p => {
+      const pNo = String(p.po_no || '').trim();
+      if (pNo.endsWith(fySuffix) && pNo.startsWith('PO-')) {
+        const numPart = pNo.replace('PO-', '').replace(fySuffix, '');
+        const seq = parseInt(numPart, 10);
+        if (!isNaN(seq) && seq > maxSeq) {
+          maxSeq = seq;
+        }
+      }
+    });
+
+    const nextSeq = String(maxSeq + 1).padStart(4, '0');
+    res.json({
+      success: true,
+      next_po_no: `PO-${nextSeq}${fySuffix}`,
+      financial_year: fy.code
+    });
+  } catch (err) {
+    console.error('Error generating next PO number:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // ─── IGR ROUTES ─────────────────────────────────────────────────────────────
 
