@@ -25,7 +25,7 @@
         <div class="user-avatar" id="user-avatar">M</div>
         <span class="user-chip-name" id="user-name">Maintenance</span>
       </div>
-      <button class="btn btn-outline btn-sm" id="back-btn" title="Back to Dashboard">← Dashboard</button>
+      <button class="btn btn-outline btn-sm" id="back-btn">Back</button>
       <button class="btn btn-outline btn-sm" id="refresh-btn" title="Refresh Page">🔄 Refresh</button>
       <button class="btn btn-outline btn-sm" id="logout-btn">Logout</button>
     </div>
@@ -129,32 +129,34 @@
       </div>
     </div>
 
-    <!-- ─── The 6 Subtabs Navigation Bar ──────────────────────────────────── -->
-    <div class="maint-subtabs-bar">
-      <button class="maint-subtab-btn active" data-subtab="staff_welfare">
-        <span>🍵 1. Staff &amp; Workers</span>
-        <span class="subtab-badge" id="badge-staff_welfare">0</span>
-      </button>
-      <button class="maint-subtab-btn" data-subtab="machine_upkeep">
-        <span>⚙️ 2. Machine &amp; Tooling</span>
-        <span class="subtab-badge" id="badge-machine_upkeep">0</span>
-      </button>
-      <button class="maint-subtab-btn" data-subtab="petty_vouchers">
-        <span>🧾 3. Petty Vouchers </span>
-        <span class="subtab-badge" id="badge-petty_vouchers">0</span>
-      </button>
-      <button class="maint-subtab-btn" data-subtab="facility_utilities">
-        <span>🏢 4. Facility, Utilities &amp; Power</span>
-        <span class="subtab-badge" id="badge-facility_utilities">0</span>
-      </button>
-      <button class="maint-subtab-btn" data-subtab="logistics_site">
-        <span>🚚 5. Logistics </span>
-        <span class="subtab-badge" id="badge-logistics_site">0</span>
-      </button>
-      <button class="maint-subtab-btn" data-subtab="petty_cash_drawer">
-        <span>💰 6. Petty Cash </span>
-        <span class="subtab-badge">Audit</span>
-      </button>
+    <!-- ─── The 6 Main Tabs Navigation Bar ──────────────────────────────────── -->
+    <div class="maint-tabs-container">
+      <div class="maint-subtabs-bar">
+        <button class="maint-subtab-btn active" data-subtab="staff_welfare">
+          <span>🍵 1. Staff &amp; Workers</span>
+          <span class="subtab-badge" id="badge-staff_welfare">0</span>
+        </button>
+        <button class="maint-subtab-btn" data-subtab="machine_upkeep">
+          <span>⚙️ 2. Machine &amp; Tooling</span>
+          <span class="subtab-badge" id="badge-machine_upkeep">0</span>
+        </button>
+        <button class="maint-subtab-btn" data-subtab="petty_vouchers">
+          <span>🧾 3. Petty Vouchers</span>
+          <span class="subtab-badge" id="badge-petty_vouchers">0</span>
+        </button>
+        <button class="maint-subtab-btn" data-subtab="facility_utilities">
+          <span>🏢 4. Facility, Utilities &amp; Power</span>
+          <span class="subtab-badge" id="badge-facility_utilities">0</span>
+        </button>
+        <button class="maint-subtab-btn" data-subtab="logistics_site">
+          <span>🚚 5. Logistics</span>
+          <span class="subtab-badge" id="badge-logistics_site">0</span>
+        </button>
+        <button class="maint-subtab-btn" data-subtab="petty_cash_drawer">
+          <span>💰 6. Petty Cash</span>
+          <span class="subtab-badge">Audit</span>
+        </button>
+      </div>
     </div>
 
     <!-- ─── SUBPANEL 1: Staff Welfare & Pantry ────────────────────────────── -->
@@ -196,23 +198,24 @@
             <p class="staff-section-desc">Daily chai, coffee orders, shift biscuits &amp; refreshment packets for workers.</p>
           </div>
         </div>
-        <div class="staff-quick-actions">
-          <button class="staff-action-btn" data-item="chai" data-staff-category="tea_coffee_snacks" type="button">
-            <span class="staff-action-icon">🍵</span>
-            <span class="staff-action-label">+ Chai / Tea</span>
-          </button>
-          <button class="staff-action-btn" data-item="coffee" data-staff-category="tea_coffee_snacks" type="button">
-            <span class="staff-action-icon">☕</span>
-            <span class="staff-action-label">+ Filter Coffee</span>
-          </button>
-          <button class="staff-action-btn" data-item="snacks" data-staff-category="tea_coffee_snacks" type="button">
-            <span class="staff-action-icon">🍪</span>
-            <span class="staff-action-label">+ Shift Biscuits</span>
-          </button>
-          <button class="staff-action-btn" data-item="namkeen" data-staff-category="tea_coffee_snacks" type="button">
-            <span class="staff-action-icon">🥜</span>
-            <span class="staff-action-label">+ Namkeen / Mixture</span>
-          </button>
+        <div class="staff-filter-tabs-bar">
+          <div class="filter-tabs-group" data-staff-category="tea_coffee_snacks">
+            <button class="staff-filter-tab-btn active" data-filter="all" data-staff-category="tea_coffee_snacks" type="button">
+              <span>All</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="chai" data-staff-category="tea_coffee_snacks" type="button">
+              <span>🍵 Chai / Tea</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="coffee" data-staff-category="tea_coffee_snacks" type="button">
+              <span>☕ Filter Coffee</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="snacks" data-staff-category="tea_coffee_snacks" type="button">
+              <span>🍪 Shift Biscuits</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="namkeen" data-staff-category="tea_coffee_snacks" type="button">
+              <span>🥜 Namkeen / Mixture</span>
+            </button>
+          </div>
         </div>
         <div class="maint-table-container">
           <div class="maint-table-toolbar">
@@ -239,15 +242,18 @@
             <p class="staff-section-desc">OT shift dinners, lunches ordered for workers &amp; staff meal allowances.</p>
           </div>
         </div>
-        <div class="staff-quick-actions">
-          <button class="staff-action-btn" data-item="ot_meal" data-staff-category="meals" type="button">
-            <span class="staff-action-icon">🍛</span>
-            <span class="staff-action-label">+ OT Shift Dinner</span>
-          </button>
-          <button class="staff-action-btn" data-item="lunch" data-staff-category="meals" type="button">
-            <span class="staff-action-icon">🍱</span>
-            <span class="staff-action-label">+ Staff Lunch</span>
-          </button>
+        <div class="staff-filter-tabs-bar">
+          <div class="filter-tabs-group" data-staff-category="meals">
+            <button class="staff-filter-tab-btn active" data-filter="all" data-staff-category="meals" type="button">
+              <span>All</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="ot_meal" data-staff-category="meals" type="button">
+              <span>🍛 OT Shift Dinner</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="lunch" data-staff-category="meals" type="button">
+              <span>🍱 Staff Lunch</span>
+            </button>
+          </div>
         </div>
         <div class="maint-table-container">
           <div class="maint-table-toolbar">
@@ -274,15 +280,18 @@
             <p class="staff-section-desc">20L bubble water cans, RO filter servicing &amp; purifier maintenance.</p>
           </div>
         </div>
-        <div class="staff-quick-actions">
-          <button class="staff-action-btn" data-item="water" data-staff-category="drinking_water" type="button">
-            <span class="staff-action-icon">💧</span>
-            <span class="staff-action-label">+ 20L Water Can</span>
-          </button>
-          <button class="staff-action-btn" data-item="ro_service" data-staff-category="drinking_water" type="button">
-            <span class="staff-action-icon">🔧</span>
-            <span class="staff-action-label">+ RO Filter Service</span>
-          </button>
+        <div class="staff-filter-tabs-bar">
+          <div class="filter-tabs-group" data-staff-category="drinking_water">
+            <button class="staff-filter-tab-btn active" data-filter="all" data-staff-category="drinking_water" type="button">
+              <span>All</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="water" data-staff-category="drinking_water" type="button">
+              <span>💧 20L Water Can</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="ro_service" data-staff-category="drinking_water" type="button">
+              <span>🔧 RO Filter Service</span>
+            </button>
+          </div>
         </div>
         <div class="maint-table-container">
           <div class="maint-table-toolbar">
@@ -309,23 +318,24 @@
             <p class="staff-section-desc">Helmets, gloves, safety shoes, goggles, welding shields &amp; ear plugs issued to workers.</p>
           </div>
         </div>
-        <div class="staff-quick-actions">
-          <button class="staff-action-btn" data-item="helmet" data-staff-category="safety_gears" type="button">
-            <span class="staff-action-icon">⛑️</span>
-            <span class="staff-action-label">+ Safety Helmet</span>
-          </button>
-          <button class="staff-action-btn" data-item="gloves" data-staff-category="safety_gears" type="button">
-            <span class="staff-action-icon">🧤</span>
-            <span class="staff-action-label">+ Work Gloves</span>
-          </button>
-          <button class="staff-action-btn" data-item="safety_shoes" data-staff-category="safety_gears" type="button">
-            <span class="staff-action-icon">👟</span>
-            <span class="staff-action-label">+ Safety Shoes</span>
-          </button>
-          <button class="staff-action-btn" data-item="goggles" data-staff-category="safety_gears" type="button">
-            <span class="staff-action-icon">🥽</span>
-            <span class="staff-action-label">+ Safety Goggles</span>
-          </button>
+        <div class="staff-filter-tabs-bar">
+          <div class="filter-tabs-group" data-staff-category="safety_gears">
+            <button class="staff-filter-tab-btn active" data-filter="all" data-staff-category="safety_gears" type="button">
+              <span>All</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="helmet" data-staff-category="safety_gears" type="button">
+              <span>⛑️ Safety Helmet</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="gloves" data-staff-category="safety_gears" type="button">
+              <span>🧤 Work Gloves</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="safety_shoes" data-staff-category="safety_gears" type="button">
+              <span>👟 Safety Shoes</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="goggles" data-staff-category="safety_gears" type="button">
+              <span>🥽 Safety Goggles</span>
+            </button>
+          </div>
         </div>
         <div class="maint-table-container">
           <div class="maint-table-toolbar">
@@ -352,19 +362,21 @@
             <p class="staff-section-desc">Bandages, antiseptic sprays, burn creams, painkillers &amp; emergency medical supplies for factory floor.</p>
           </div>
         </div>
-        <div class="staff-quick-actions">
-          <button class="staff-action-btn" data-item="first_aid_box" data-staff-category="first_aid" type="button">
-            <span class="staff-action-icon">🩹</span>
-            <span class="staff-action-label">+ First Aid Box Refill</span>
-          </button>
-          <button class="staff-action-btn" data-item="medicines" data-staff-category="first_aid" type="button">
-            <span class="staff-action-icon">💊</span>
-            <span class="staff-action-label">+ Medicines / Painkillers</span>
-          </button>
-          <button class="staff-action-btn" data-item="burn_spray" data-staff-category="first_aid" type="button">
-            <span class="staff-action-icon">🧴</span>
-            <span class="staff-action-label">+ Burn Spray / Antiseptic</span>
-          </button>
+        <div class="staff-filter-tabs-bar">
+          <div class="filter-tabs-group" data-staff-category="first_aid">
+            <button class="staff-filter-tab-btn active" data-filter="all" data-staff-category="first_aid" type="button">
+              <span>All</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="first_aid_box" data-staff-category="first_aid" type="button">
+              <span>🩹 First Aid Box Refill</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="medicines" data-staff-category="first_aid" type="button">
+              <span>💊 Medicines / Painkillers</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="burn_spray" data-staff-category="first_aid" type="button">
+              <span>🧴 Burn Spray / Antiseptic</span>
+            </button>
+          </div>
         </div>
         <div class="maint-table-container">
           <div class="maint-table-toolbar">
@@ -391,15 +403,18 @@
             <p class="staff-section-desc">Monthly property leases for factory production shed, warehouse facilities and worker residential quarters.</p>
           </div>
         </div>
-        <div class="staff-quick-actions">
-          <button class="staff-action-btn" data-item="factory_rent" data-staff-category="rents" type="button">
-            <span class="staff-action-icon">🏭</span>
-            <span class="staff-action-label">+ Record Factory Rent</span>
-          </button>
-          <button class="staff-action-btn" data-item="labour_quarters_rent" data-staff-category="rents" type="button">
-            <span class="staff-action-icon">🏡</span>
-            <span class="staff-action-label">+ Record Labour Quarters Rent</span>
-          </button>
+        <div class="staff-filter-tabs-bar">
+          <div class="filter-tabs-group" data-staff-category="rents">
+            <button class="staff-filter-tab-btn active" data-filter="all" data-staff-category="rents" type="button">
+              <span>All</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="factory_rent" data-staff-category="rents" type="button">
+              <span>🏭 Factory Rent</span>
+            </button>
+            <button class="staff-filter-tab-btn" data-filter="labour_quarters_rent" data-staff-category="rents" type="button">
+              <span>🏡 Labour Quarters Rent</span>
+            </button>
+          </div>
         </div>
         <div class="maint-table-container">
           <div class="maint-table-toolbar">
@@ -446,7 +461,13 @@
         <div class="maint-table-container">
           <div class="maint-table-toolbar">
             <input type="text" class="maint-search-input" id="maint-search-machines" placeholder="🔍 Search machine name, tag no (e.g. SLM-01), make...">
-            <div style="font-size:0.8rem; color:var(--text-muted); font-weight:600;" id="machine-registry-count-label">Showing 65 Machines</div>
+            <div style="display:flex; align-items:center; gap:14px; margin-left:auto;">
+              <div style="font-size:0.8rem; color:var(--text-muted); font-weight:600;" id="machine-registry-count-label">Showing 65 Machines</div>
+              <button class="btn btn-primary btn-sm" id="open-add-machine-modal-btn" type="button"
+                style="display:inline-flex; align-items:center; gap:6px; font-weight:700; white-space:nowrap; padding:7px 14px; background:linear-gradient(135deg, #1d4ed8, #2563eb); border:none; box-shadow:0 2px 6px rgba(37,99,235,0.25);">
+                <span>+ Add New Machine</span>
+              </button>
+            </div>
           </div>
           <table class="maint-table">
             <thead>
@@ -839,6 +860,55 @@
         <div style="display:flex; justify-content:flex-end; gap:10px;">
           <button type="button" class="btn btn-outline" onclick="closeCreateModal()">Cancel</button>
           <button type="submit" class="btn btn-primary" id="modal-submit-btn">Save Expense Record</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ─── Modal: Add New Machine ────────────────────────────────────────────── -->
+  <div class="maint-modal-overlay hidden" id="add-machine-modal">
+    <div class="maint-modal" style="max-width:500px;">
+      <div class="maint-modal-header">
+        <h3 style="margin:0; font-size:1.15rem; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+          <span>📋 Add New Machine to Registry</span>
+        </h3>
+        <button class="maint-modal-close" onclick="closeAddMachineModal()">✕</button>
+      </div>
+      <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:16px;">
+        Register a new production machine, fabrication line, cutting bed or tooling asset in the master catalog.
+      </p>
+      <form id="add-machine-form" onsubmit="submitAddMachine(event)">
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px; margin-bottom:14px;">
+          <div>
+            <label class="form-label" for="new-machine-tag">Tag No. / Asset Code *</label>
+            <input type="text" id="new-machine-tag" class="form-input" placeholder="e.g. SLM-03" style="text-transform:uppercase; font-weight:700;" required>
+          </div>
+          <div>
+            <label class="form-label" for="new-machine-qty">Quantity *</label>
+            <input type="number" id="new-machine-qty" class="form-input" value="1" min="1" step="1" required>
+          </div>
+        </div>
+        <div style="margin-bottom:14px;">
+          <label class="form-label" for="new-machine-name">Name of Machine *</label>
+          <input type="text" id="new-machine-name" class="form-input" placeholder="e.g. CORNER CAD / BENDING MACHINE" required>
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px; margin-bottom:20px;">
+          <div>
+            <label class="form-label" for="new-machine-make">Make / Manufacturer</label>
+            <input type="text" id="new-machine-make" class="form-input" placeholder="e.g. FORMTEK, SIMTEK">
+          </div>
+          <div>
+            <label class="form-label" for="new-machine-branch">Branch Allocation</label>
+            <select id="new-machine-branch" class="form-select">
+              <option value="maalur">Maalur Plant</option>
+              <option value="haryana">Haryana Plant</option>
+              <option value="all">All Branches</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" class="btn btn-outline" onclick="closeAddMachineModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="save-new-machine-btn" style="background:linear-gradient(135deg, #1d4ed8, #2563eb);">Save Machine</button>
         </div>
       </form>
     </div>

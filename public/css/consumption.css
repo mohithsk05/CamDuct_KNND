@@ -744,9 +744,6 @@ select option, datalist option {
   color: inherit;
 }
 
-.consumption-table tbody tr:hover .cell-calc-orange {
-  /* Yellow background removed — standard background matches table */
-}
 
 .form-input-calc-orange {
   background-color: #fffbeb !important;

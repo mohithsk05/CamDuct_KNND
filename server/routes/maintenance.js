@@ -626,6 +626,55 @@ router.get('/machines', auth, (req, res) => {
   }
 });
 
+// ─── POST /api/maintenance/machines ────────────────────────────────────────
+router.post('/machines', auth, (req, res) => {
+  try {
+    initMaintenanceDB();
+    const branch = (req.body.branch || req.user?.branch || 'maalur').toLowerCase();
+    const tag = (req.body.tag || '').trim().toUpperCase();
+    const name = (req.body.name || '').trim().toUpperCase();
+    const make = (req.body.make || 'GENERIC / CUSTOM').trim().toUpperCase();
+    const qty = parseInt(req.body.qty, 10) || 1;
+
+    if (!tag) {
+      return res.status(400).json({ error: 'Machine Tag / Asset ID is required.' });
+    }
+    if (!name) {
+      return res.status(400).json({ error: 'Machine Name is required.' });
+    }
+
+    // Check if tag already exists for this branch
+    const existing = (db.data.maintenance_machines || []).find(
+      m => m.tag && m.tag.toUpperCase() === tag && (!m.branch || m.branch === branch || m.branch === 'all')
+    );
+    if (existing) {
+      return res.status(409).json({ error: `A machine with tag "${tag}" already exists (${existing.name}).` });
+    }
+
+    const nextSlNo = (db.data.maintenance_machines || []).length + 1;
+    const newMachine = {
+      id: tag,
+      sl_no: nextSlNo,
+      tag: tag,
+      name: name,
+      make: make,
+      qty: qty,
+      branch: branch
+    };
+
+    if (!db.data.maintenance_machines) {
+      db.data.maintenance_machines = [];
+    }
+    db.data.maintenance_machines.push(newMachine);
+    db.saveData();
+
+    res.json({ success: true, machine: newMachine });
+  } catch (err) {
+    console.error('Error adding machine:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ─── GET /api/maintenance/drawer ───────────────────────────────────────────
 router.get('/drawer', auth, (req, res) => {
   try {
