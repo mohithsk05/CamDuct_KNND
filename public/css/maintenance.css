@@ -124,48 +124,61 @@
   margin-top: 4px;
 }
 
-/* Subtabs Navigation Bar */
+/* ─── Main Tabs Bar Container (Uniform with other departments) ────────── */
+.maint-tabs-container {
+  margin-bottom: 22px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 10px 14px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .maint-subtabs-bar {
   display: flex;
-  gap: 0;
-  overflow-x: hidden;
-  padding-bottom: 0;
-  margin-bottom: 20px;
-  border-bottom: 2px solid var(--border-light);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  border-bottom: none;
+  scrollbar-width: thin;
 }
 
 .maint-subtab-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   flex: 1 1 0;
   min-width: 0;
-  padding: 10px 8px;
-  font-size: 0.78rem;
+  padding: 11px 16px;
+  font-size: 0.88rem;
   font-weight: 600;
   color: var(--text-second);
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   text-align: center;
 }
 
 .maint-subtab-btn:hover {
-  color: var(--accent);
-  background: var(--accent-light);
+  background: var(--bg);
+  color: var(--text-primary);
 }
 
 .maint-subtab-btn.active {
-  color: var(--accent);
-  background: var(--white);
-  border-bottom: 3px solid var(--accent);
-  border-color: var(--border) var(--border) transparent var(--border);
+  background: var(--accent);
+  color: var(--white);
+  border-color: var(--accent);
   font-weight: 700;
-  box-shadow: 0 -2px 6px rgba(37,99,235,0.06);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
 }
 
 .subtab-badge {
@@ -173,12 +186,13 @@
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 10px;
-  background: var(--border-light);
-  color: var(--text-second);
+  background: #f1f5f9;
+  color: #64748b;
+  transition: all 0.2s ease;
 }
 
 .maint-subtab-btn.active .subtab-badge {
-  background: var(--accent);
+  background: rgba(255, 255, 255, 0.25);
   color: #fff;
 }
 
@@ -279,6 +293,59 @@
   margin: 0;
   font-size: 0.8rem;
   color: var(--text-muted);
+}
+
+/* Staff Filter Tabs (acting as tabs inside each subtab) */
+.staff-filter-tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 18px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+  margin-bottom: 18px;
+}
+
+.filter-tabs-group {
+  display: inline-flex;
+  align-items: center;
+  background: #e2e8f0;
+  padding: 3px;
+  border-radius: 8px;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+.staff-filter-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  color: #64748b;
+  background: transparent;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.staff-filter-tab-btn:hover {
+  color: #1e293b;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.staff-filter-tab-btn.active {
+  background: #ffffff;
+  color: #2563eb;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 /* Formal Staff Quick Actions Bar */

@@ -11,6 +11,67 @@ let activeMachineInnerTab = 'registry';
 
 const STAFF_INNER_TABS = ['tea_coffee_snacks', 'meals', 'drinking_water', 'safety_gears', 'first_aid', 'rents'];
 
+// Active filter tabs state for each staff subtab (defaults to 'all')
+const activeStaffFilters = {
+  tea_coffee_snacks: 'all',
+  meals: 'all',
+  drinking_water: 'all',
+  safety_gears: 'all',
+  first_aid: 'all',
+  rents: 'all'
+};
+
+function matchesStaffItemFilter(record, filterKey) {
+  if (!filterKey || filterKey === 'all') return true;
+
+  if (record.item_key && record.item_key.toLowerCase() === filterKey.toLowerCase()) {
+    return true;
+  }
+
+  const title = (record.title || '').toLowerCase();
+  const category = (record.category || '').toLowerCase();
+  const combined = `${title} ${category}`;
+
+  switch (filterKey) {
+    case 'chai':
+      return combined.includes('chai') || combined.includes('tea');
+    case 'coffee':
+      return combined.includes('coffee');
+    case 'snacks':
+      return combined.includes('biscuit') || combined.includes('snack');
+    case 'namkeen':
+      return combined.includes('namkeen') || combined.includes('mixture');
+    case 'ot_meal':
+      return combined.includes('ot') || combined.includes('dinner') || combined.includes('overtime');
+    case 'lunch':
+      return combined.includes('lunch') || combined.includes('meal');
+    case 'water':
+      return combined.includes('water') || combined.includes('can') || combined.includes('bubble');
+    case 'ro_service':
+      return combined.includes('ro') || combined.includes('service') || combined.includes('purifier') || combined.includes('filter');
+    case 'helmet':
+      return combined.includes('helmet');
+    case 'gloves':
+      return combined.includes('glove');
+    case 'safety_shoes':
+      return combined.includes('shoe') || combined.includes('boot');
+    case 'goggles':
+      return combined.includes('goggle') || combined.includes('glasses');
+    case 'first_aid_box':
+      return combined.includes('first aid box') || combined.includes('box refill') || combined.includes('kit');
+    case 'medicines':
+      return combined.includes('medicine') || combined.includes('painkiller') || combined.includes('tablet');
+    case 'burn_spray':
+      return combined.includes('burn') || combined.includes('spray') || combined.includes('antiseptic') || combined.includes('ointment');
+    case 'factory_rent':
+      return category === 'factory rent' || combined.includes('factory') || combined.includes('shed');
+    case 'labour_quarters_rent':
+      return category === 'labour quarters rent' || combined.includes('quarter') || combined.includes('labour') || combined.includes('room');
+    default:
+      return true;
+  }
+}
+
 // Maps quick-tap item keys to their staff inner category
 const ITEM_TO_STAFF_CATEGORY = {
   chai: 'tea_coffee_snacks', coffee: 'tea_coffee_snacks',
@@ -322,6 +383,29 @@ function setupEventListeners() {
       renderActiveSubtabTable();
     });
   }
+
+  // Staff filter tabs navigation inside subtabs
+  document.querySelectorAll('.staff-filter-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const category = btn.dataset.staffCategory;
+      const filter = btn.dataset.filter;
+      if (!category) return;
+      activeStaffFilters[category] = filter;
+
+      // Update active state among siblings in the same group
+      btn.closest('.filter-tabs-group')?.querySelectorAll('.staff-filter-tab-btn').forEach(b => {
+        b.classList.toggle('active', b === btn);
+      });
+
+      renderStaffInnerTable(category);
+    });
+  });
+
+  // Add Machine modal button
+  const openAddMachineBtn = document.getElementById('open-add-machine-modal-btn');
+  if (openAddMachineBtn) {
+    openAddMachineBtn.addEventListener('click', openAddMachineModal);
+  }
 }
 
 function switchSubtab(subtabKey) {
@@ -563,11 +647,13 @@ function renderStaffInnerTable(tabKey) {
   if (!tbody) return;
 
   const searchQuery = (document.getElementById(`maint-search-${tabKey}`)?.value || '').toLowerCase().trim();
+  const activeFilter = activeStaffFilters[tabKey] || 'all';
 
   let filtered = allRecords.filter(r => {
     if (r.subtab !== 'staff_welfare') return false;
     const cat = r.staff_category || categorizeStaffRecord(r);
-    return cat === tabKey;
+    if (cat !== tabKey) return false;
+    return matchesStaffItemFilter(r, activeFilter);
   });
 
   if (searchQuery) {
@@ -580,10 +666,14 @@ function renderStaffInnerTable(tabKey) {
   }
 
   // Update inner badge
+  const totalSubtabCount = allRecords.filter(r => {
+    if (r.subtab !== 'staff_welfare') return false;
+    return (r.staff_category || categorizeStaffRecord(r)) === tabKey;
+  }).length;
   const badge = document.getElementById(`badge-inner-${tabKey}`);
-  if (badge) badge.textContent = filtered.length;
+  if (badge) badge.textContent = totalSubtabCount;
 
-  const tabLabel = tabKey.replace(/_/g, ' ');
+  const tabLabel = activeFilter !== 'all' ? `${tabKey.replace(/_/g, ' ')} (${activeFilter.replace(/_/g, ' ')})` : tabKey.replace(/_/g, ' ');
   renderTableRows(tbody, filtered, tabLabel);
 }
 
@@ -839,6 +929,81 @@ async function submitRatesUpdate(e) {
     btn.textContent = 'Save Contracted Rates';
   }
 }
+
+// ─── Machine Asset Registry Modal Functions ────────────────────────────────
+function openAddMachineModal() {
+  const modal = document.getElementById('add-machine-modal');
+  const branchSelect = document.getElementById('new-machine-branch');
+  if (branchSelect) branchSelect.value = currentBranch || 'maalur';
+  const tagInput = document.getElementById('new-machine-tag');
+  if (tagInput) tagInput.value = '';
+  const nameInput = document.getElementById('new-machine-name');
+  if (nameInput) nameInput.value = '';
+  const makeInput = document.getElementById('new-machine-make');
+  if (makeInput) makeInput.value = '';
+  const qtyInput = document.getElementById('new-machine-qty');
+  if (qtyInput) qtyInput.value = '1';
+
+  if (modal) modal.classList.remove('hidden');
+}
+
+function closeAddMachineModal() {
+  const modal = document.getElementById('add-machine-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function submitAddMachine(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  const btn = document.getElementById('save-new-machine-btn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Saving Machine...';
+  }
+
+  const tag = (document.getElementById('new-machine-tag')?.value || '').trim();
+  const name = (document.getElementById('new-machine-name')?.value || '').trim();
+  const make = (document.getElementById('new-machine-make')?.value || '').trim();
+  const qty = parseInt(document.getElementById('new-machine-qty')?.value, 10) || 1;
+  const branch = document.getElementById('new-machine-branch')?.value || currentBranch;
+
+  if (!tag || !name) {
+    showToast('Please provide both Machine Tag and Machine Name', 'error');
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Save Machine';
+    }
+    return;
+  }
+
+  try {
+    const token = sessionStorage.getItem('auth_token') || localStorage.getItem('auth_token');
+    const res = await fetch('/api/maintenance/machines', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ tag, name, make, qty, branch })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to add machine');
+
+    showToast(`Machine ${data.machine.tag} added successfully!`, 'success');
+    closeAddMachineModal();
+    await loadMachines();
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Save Machine';
+    }
+  }
+}
+
+window.openAddMachineModal = openAddMachineModal;
+window.closeAddMachineModal = closeAddMachineModal;
+window.submitAddMachine = submitAddMachine;
 
 // ─── Quick Tap Counter Action ───────────────────────────────────────────────
 async function handleQuickTap(itemKey, staffCategory) {
