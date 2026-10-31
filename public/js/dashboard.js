@@ -4968,7 +4968,7 @@ async function renderDispatchPanel(container, role, user) {
           const id = btn.dataset.id;
           const current = btn.dataset.current === 'true';
           try {
-            const resp = await apiFetch(`/api/dispatch/${id}/toggle-project-completion`, {
+            const resp = await apiFetch(`/dispatch/${id}/toggle-project-completion`, {
               method: 'PATCH',
               body: JSON.stringify({ is_completed: !current })
             });
@@ -5105,7 +5105,7 @@ async function openLogDispatchModal(branch, onSavedCallback) {
   jobSelect.innerHTML = '<option value="">Loading active projects...</option>';
 
   try {
-    const pRes = await apiFetch(`/api/dispatch/projects-for-dispatch?branch=${branch}`);
+    const pRes = await apiFetch(`/dispatch/projects-for-dispatch?branch=${branch}`);
     const projects = pRes.ok ? await pRes.json() : [];
     cachedDispatchProjects = projects;
 
@@ -5154,7 +5154,7 @@ async function openLogDispatchModal(branch, onSavedCallback) {
     };
 
     try {
-      const saveRes = await apiFetch('/api/dispatch', {
+      const saveRes = await apiFetch('/dispatch', {
         method: 'POST',
         body: JSON.stringify(payload)
       });
@@ -5214,10 +5214,13 @@ async function renderArchivePanel(container, role, user) {
   const fyContent = document.getElementById('archive-fy-content');
 
   try {
-    const res = await apiFetch('/api/archive/financial-years');
+    const res = await apiFetch('/archive/financial-years');
     const data = res.ok ? await res.json() : {};
-    const availableFYs = data.financial_years || [];
+    let availableFYs = data.financial_years || [];
     const currentFY = data.current_fy || '2026-27';
+    if (!availableFYs || availableFYs.length === 0) {
+      availableFYs = [currentFY, '2025-26', '2024-25'];
+    }
 
     fySelect.innerHTML = availableFYs.map(fy => 
       `<option value="${fy}" ${fy === currentFY ? 'selected' : ''}>FY ${fy} (1 Apr ${fy.split('-')[0]} – 31 Mar ${parseInt(fy.split('-')[0]) + 1})</option>`
@@ -5235,7 +5238,7 @@ async function renderArchivePanel(container, role, user) {
   async function loadFYStats(fy) {
     fyContent.innerHTML = `<div style="text-align:center; padding:32px; color:var(--text-muted);">Calculating statistics for FY ${fy}...</div>`;
     try {
-      const res = await apiFetch(`/api/archive/summary?fy=${fy}`);
+      const res = await apiFetch(`/archive/summary?fy=${encodeURIComponent(fy)}`);
       const summary = res.ok ? await res.json() : null;
       if (!summary) throw new Error('Could not load summary');
 
@@ -5318,10 +5321,10 @@ async function renderArchivePanel(container, role, user) {
 
       document.getElementById('btn-dl-fy-zip').onclick = () => {
         showToast('Preparing complete FY ZIP archive... download will begin shortly.');
-        const token = localStorage.getItem('token') || sessionStorage.getItem('token');
-        const downloadUrl = `/api/archive/download-fy-zip?fy=${fy}`;
+        const token = (typeof getToken === 'function' ? getToken() : null) || sessionStorage.getItem('auth_token') || localStorage.getItem('auth_token') || '';
+        const downloadUrl = `/api/archive/download-fy-zip?fy=${encodeURIComponent(fy)}&token=${encodeURIComponent(token)}`;
         fetch(downloadUrl, {
-          headers: { 'Authorization': `Bearer ${token}` }
+          headers: token ? { 'Authorization': `Bearer ${token}` } : {}
         })
         .then(response => {
           if (!response.ok) throw new Error('Failed to generate ZIP');
@@ -5360,7 +5363,7 @@ async function renderArchivePanel(container, role, user) {
 
         try {
           showToast('Cleaning server files for completed projects...');
-          const cRes = await apiFetch('/api/archive/clean-fy-data', {
+          const cRes = await apiFetch('/archive/clean-fy-data', {
             method: 'POST',
             body: JSON.stringify({ fy, confirm: true })
           });

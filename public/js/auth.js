@@ -121,7 +121,9 @@ async function apiFetch(path, options = {}) {
     delete headers['Content-Type'];
   }
 
-  const res = await fetch(`${API}${path}`, { ...options, headers });
+  // Normalize path to prevent double '/api/api' if path already has '/api/'
+  const normalizedPath = path.startsWith('/api/') ? path.substring(4) : (path === '/api' ? '' : path);
+  const res = await fetch(`${API}${normalizedPath}`, { ...options, headers });
   if (res.status === 401) {
     // Token expired — redirect to portal
     clearAuthSession();
