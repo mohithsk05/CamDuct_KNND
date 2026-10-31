@@ -33,7 +33,7 @@ function getFinancialYear(dateInput) {
     shortCode: `${shortStart}-${shortEnd}`, // e.g. "26-27"
     yearPrefix: shortStart, // e.g. "26"
     startDate: new Date(Date.UTC(startYear, 3, 1, 0, 0, 0, 0)), // 1st April 00:00:00 UTC
-    endDate: new Date(Date.UTC(endYear, 2, 31, 23, 59, 59, 999))  // 31st March 23:59:59 UTC
+    endDate: new Date(Date.UTC(endYear, 3, 1, 23, 59, 59, 999))  // 1st April 23:59:59 UTC of next year
   };
 }
 
@@ -69,7 +69,7 @@ function getFinancialYearRange(fyStr) {
     code: `${startYear}-${shortEnd}`,
     label: `FY ${startYear}-${shortEnd}`,
     startDate: new Date(Date.UTC(startYear, 3, 1, 0, 0, 0, 0)),
-    endDate: new Date(Date.UTC(endYear, 2, 31, 23, 59, 59, 999))
+    endDate: new Date(Date.UTC(endYear, 3, 1, 23, 59, 59, 999)) // 1st April 23:59:59 UTC of next year
   };
 }
 

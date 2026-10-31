@@ -5193,7 +5193,7 @@ async function renderArchivePanel(container, role, user) {
             <span>📦</span> Annual Financial Year Archive &amp; Storage Optimization
           </h3>
           <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
-            Download all files across departments for the Financial Year (1st April – 31st March) as a ZIP, and safely clean completed project storage.
+            Download all files across departments for the Financial Year (1st April – 1st April of next year) as a ZIP, and safely clean completed project storage.
           </p>
         </div>
         <div style="display:flex; align-items:center; gap:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:6px 14px;">
@@ -5217,14 +5217,25 @@ async function renderArchivePanel(container, role, user) {
     const res = await apiFetch('/archive/financial-years');
     const data = res.ok ? await res.json() : {};
     let availableFYs = data.financial_years || [];
-    const currentFY = data.current_fy || '2026-27';
+    const now = new Date();
+    const nowCalYear = now.getFullYear();
+    const nowCalMonth = now.getMonth();
+    const autoStartYear = nowCalMonth >= 3 ? nowCalYear : nowCalYear - 1;
+    const autoCurrentFY = `${autoStartYear}-${String(autoStartYear + 1).slice(-2)}`;
+    const currentFY = data.current_fy || autoCurrentFY;
     if (!availableFYs || availableFYs.length === 0) {
-      availableFYs = [currentFY, '2025-26', '2024-25'];
+      availableFYs = [
+        currentFY,
+        `${autoStartYear - 1}-${String(autoStartYear).slice(-2)}`,
+        `${autoStartYear - 2}-${String(autoStartYear - 1).slice(-2)}`
+      ];
     }
 
-    fySelect.innerHTML = availableFYs.map(fy => 
-      `<option value="${fy}" ${fy === currentFY ? 'selected' : ''}>FY ${fy} (1 Apr ${fy.split('-')[0]} – 31 Mar ${parseInt(fy.split('-')[0]) + 1})</option>`
-    ).join('');
+    fySelect.innerHTML = availableFYs.map(fy => {
+      const sY = parseInt(fy.split('-')[0], 10);
+      const eY = sY + 1;
+      return `<option value="${fy}" ${fy === currentFY ? 'selected' : ''}>FY ${fy} (1 Apr ${sY} – 1 Apr ${eY})</option>`;
+    }).join('');
 
     fySelect.onchange = () => {
       loadFYStats(fySelect.value);
@@ -5251,7 +5262,7 @@ async function renderArchivePanel(container, role, user) {
           <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:12px 18px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
             <div>
               <span style="font-weight:700; color:#15803d; font-size:0.95rem;">📅 Active Financial Year Window:</span>
-              <span style="font-weight:600; color:#1e293b; font-size:0.9rem; margin-left:6px;">1st April ${startY} to 31st March ${endY}</span>
+              <span style="font-weight:600; color:#1e293b; font-size:0.9rem; margin-left:6px;">1st April ${startY} to 1st April ${endY}</span>
             </div>
             <span style="font-size:0.75rem; background:#ffffff; border:1px solid #86efac; color:#15803d; padding:3px 10px; border-radius:12px; font-weight:700;">Zero Data Loss Guarantee</span>
           </div>
