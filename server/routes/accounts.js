@@ -428,22 +428,6 @@ function checkAndGeneratePayableDueNotifications() {
       const isOverdue = Boolean(item.is_overdue || (typeof item.due_days === 'number' && item.due_days < 0));
       const overdueDays = item.overdue_days || (item.due_days < 0 ? Math.abs(item.due_days) : 0);
 
-      // Check if a notification for this bill was already sent TODAY to admin / manager
-      const alreadySentAdminToday = db.data.notifications.some(n =>
-        n.entry_type === 'payable_due' &&
-        n.entry_id === refId &&
-        n.role === 'admin' &&
-        n.created_at && n.created_at.startsWith(todayDateStr)
-      );
-
-      const alreadySentManagerToday = db.data.notifications.some(n =>
-        n.entry_type === 'payable_due' &&
-        n.entry_id === refId &&
-        n.role === 'manager' &&
-        (n.branch || '').toLowerCase() === branch &&
-        n.created_at && n.created_at.startsWith(todayDateStr)
-      );
-
       let msg = '';
       if (isOverdue) {
         msg = `🚨 Overdue Payment Alert: Payment of ₹${pendingAmt.toLocaleString('en-IN')} to ${supplierName} (Ref: ${item.ref_no || '—'}, PO: ${item.po_no || '—'}) was due on ${dueDateDisplay} and is ${overdueDays}d overdue. Please clear this payment.`;
@@ -453,7 +437,18 @@ function checkAndGeneratePayableDueNotifications() {
 
       const now = new Date().toISOString();
 
-      if (!alreadySentAdminToday) {
+      // Find existing notification for admin
+      const existingAdminNotif = db.data.notifications.find(n =>
+        n.entry_type === 'payable_due' &&
+        String(n.entry_id) === String(refId) &&
+        n.role === 'admin' &&
+        (!n.branch || (n.branch || '').toLowerCase() === branch)
+      );
+
+      if (existingAdminNotif) {
+        existingAdminNotif.message = msg;
+        existingAdminNotif.expires_at = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      } else {
         db.data.notifications.push({
           id: db.data.autoInc.notifications++,
           sender_id: 0,
@@ -475,7 +470,18 @@ function checkAndGeneratePayableDueNotifications() {
         createdCount++;
       }
 
-      if (!alreadySentManagerToday) {
+      // Find existing notification for manager
+      const existingManagerNotif = db.data.notifications.find(n =>
+        n.entry_type === 'payable_due' &&
+        String(n.entry_id) === String(refId) &&
+        n.role === 'manager' &&
+        (n.branch || '').toLowerCase() === branch
+      );
+
+      if (existingManagerNotif) {
+        existingManagerNotif.message = msg;
+        existingManagerNotif.expires_at = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      } else {
         db.data.notifications.push({
           id: db.data.autoInc.notifications++,
           sender_id: 0,

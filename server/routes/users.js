@@ -220,9 +220,9 @@ router.post('/send-notification', auth, (req, res) => {
 
 function matchesDept(n, targetDept) {
   if (!n || !targetDept) return true;
-  const deptLower = targetDept.toLowerCase();
+  const deptLower = targetDept.toLowerCase().trim();
 
-  // Explicit dept property on notification
+  // If notification explicitly has dept set
   if (n.dept && n.dept.toLowerCase() === deptLower) return true;
 
   // Planning Department
@@ -230,7 +230,7 @@ function matchesDept(n, targetDept) {
     if (n.role === 'planning') return true;
     if (n.type === 'review' || n.type === 'planning') return true;
     if (n.entry_type === 'planning' || n.project_id) return true;
-    if (n.message && (n.message.includes('Job #') || n.message.includes('APPROVED') || n.message.includes('REJECTED') || n.message.includes('REVISION'))) return true;
+    if (n.message && (n.message.includes('Job #') || n.message.includes('APPROVED') || n.message.includes('REJECTED') || n.message.includes('REVISION') || n.message.toLowerCase().includes('planning') || n.message.toLowerCase().includes('drawing'))) return true;
     return false;
   }
 
@@ -238,24 +238,75 @@ function matchesDept(n, targetDept) {
   if (deptLower === 'purchase') {
     if (n.role === 'purchase') return true;
     if (n.type === 'purchase_edit_request' || n.type === 'purchase_edit_unlocked' || n.type === 'purchase') return true;
-    if (['igr', 'bpr', 'purchase'].includes(n.entry_type)) return true;
-    if (n.message && (n.message.includes('Purchase Dept') || n.message.includes('IGR Entry') || n.message.includes('BPR Entry') || n.message.includes('Edit Access Request') || n.message.includes('Edit Access Granted'))) return true;
+    if (['igr', 'bpr', 'purchase', 'po', 'wo'].includes(n.entry_type)) return true;
+    if (n.message && (n.message.includes('Purchase Dept') || n.message.includes('IGR Entry') || n.message.includes('BPR Entry') || n.message.includes('Edit Access Request') || n.message.includes('Edit Access Granted') || n.message.toLowerCase().includes('purchase') || n.message.toLowerCase().includes('po-') || n.message.toLowerCase().includes('wo-'))) return true;
+    return false;
+  }
+
+  // Accounts Department
+  if (deptLower === 'accounts') {
+    if (n.role === 'accounts' || n.type === 'accounts' || n.entry_type === 'accounts' || n.entry_type === 'payable_due') return true;
+    if (n.message && (n.message.toLowerCase().includes('account') || n.message.toLowerCase().includes('payable') || n.message.toLowerCase().includes('invoice') || n.message.toLowerCase().includes('bill') || n.message.toLowerCase().includes('payment'))) return true;
+    return false;
+  }
+
+  // Consumption Department
+  if (deptLower === 'consumption') {
+    if (n.role === 'consumption' || n.type === 'consumption' || n.entry_type === 'consumption') return true;
+    if (n.message && n.message.toLowerCase().includes('consumption')) return true;
     return false;
   }
 
   // Maintainance / Maintenance Department
   if (deptLower === 'maintainance' || deptLower === 'maintenance') {
     if (n.role === 'maintainance' || n.role === 'maintenance' || n.type === 'maintainance' || n.type === 'maintenance' || n.entry_type === 'maintainance' || n.entry_type === 'maintenance') return true;
+    if (n.message && (n.message.toLowerCase().includes('maintenance') || n.message.toLowerCase().includes('maintainance') || n.message.toLowerCase().includes('breakdown') || n.message.toLowerCase().includes('machine'))) return true;
+    return false;
   }
 
-  // Other Departments (Consumption, Accounts, Dispatch, Security)
+  // Dispatch Department
+  if (deptLower === 'dispatch') {
+    if (n.role === 'dispatch' || n.type === 'dispatch' || n.entry_type === 'dispatch') return true;
+    if (n.message && (n.message.toLowerCase().includes('dispatch') || n.message.toLowerCase().includes('shipment') || n.message.toLowerCase().includes('delivery'))) return true;
+    return false;
+  }
+
+  // Security Department
+  if (deptLower === 'security') {
+    if (n.role === 'security' || n.type === 'security' || n.entry_type === 'security') return true;
+    if (n.message && (n.message.toLowerCase().includes('security') || n.message.toLowerCase().includes('gate'))) return true;
+    return false;
+  }
+
+  // Scrap Department
+  if (deptLower === 'scrap') {
+    if (n.role === 'scrap' || n.type === 'scrap' || n.entry_type === 'scrap') return true;
+    if (n.message && n.message.toLowerCase().includes('scrap')) return true;
+    return false;
+  }
+
+  // Balance Department
+  if (deptLower === 'balance') {
+    if (n.role === 'balance' || n.type === 'balance' || n.entry_type === 'balance') return true;
+    if (n.message && n.message.toLowerCase().includes('balance')) return true;
+    return false;
+  }
+
+  // Users Management
+  if (deptLower === 'users') {
+    if (n.role === 'users' || n.type === 'users' || n.entry_type === 'users') return true;
+    if (n.message && (n.message.toLowerCase().includes('user') || n.message.toLowerCase().includes('password') || n.message.toLowerCase().includes('account created'))) return true;
+    return false;
+  }
+
+  // Archive
+  if (deptLower === 'archive') {
+    if (n.role === 'archive' || n.type === 'archive' || n.entry_type === 'archive') return true;
+    if (n.message && n.message.toLowerCase().includes('archive')) return true;
+    return false;
+  }
+
   if (n.role === deptLower || n.type === deptLower || n.entry_type === deptLower) return true;
-
-  // Custom / broadcast notifications sent directly to user
-  if (n.type === 'custom' || n.type === 'system') {
-    if (n.dept) return n.dept.toLowerCase() === deptLower;
-    return true;
-  }
 
   return false;
 }
@@ -318,23 +369,37 @@ router.patch('/notifications/:id/read', auth, (req, res) => {
 router.patch('/notifications/read-all', auth, (req, res) => {
   const userId = req.user.id;
   const userRole = req.user.role;
-  const userBranch = req.user.branch ? req.user.branch.toLowerCase() : null;
+  const queryBranch = (req.body && req.body.branch) || req.query.branch;
+  const queryDept = (req.body && req.body.dept) || req.query.dept;
+  const userBranch = (queryBranch || req.user.branch || '').toLowerCase();
 
   db.data.notifications.forEach(n => {
     let match = false;
-    if (n.target_user_id == userId) match = true;
-    else if (n.target_user_id === 'all' || n.role === 'all') {
+    if (n.target_user_id == userId) {
+      match = true;
+    } else if (n.target_user_id === 'all' || n.role === 'all') {
       if (n.branch) {
         if (userRole === 'admin' || (userBranch && userBranch === n.branch.toLowerCase())) match = true;
       } else {
         match = true;
       }
-    } else if (userRole === 'admin' && (n.role === 'admin' || (!n.role && !n.target_user_id))) {
-      match = true;
+    } else if (userRole === 'admin') {
+      if (!userBranch || !n.branch || n.branch.toLowerCase() === userBranch) {
+        match = true;
+      }
+    } else if (userRole === 'manager') {
+      if (!n.branch || !userBranch || n.branch.toLowerCase() === userBranch) {
+        match = true;
+      }
     } else if (n.role && n.role === userRole) {
       if (!n.branch || !userBranch || n.branch.toLowerCase() === userBranch) {
         match = true;
       }
+    }
+
+    // If marked read from within a department, restrict to notifications matching that department
+    if (match && queryDept) {
+      match = matchesDept(n, queryDept);
     }
 
     if (match) {

@@ -154,6 +154,8 @@ async function initDashboard(role) {
       if (backBtn) backBtn.classList.remove('hidden');
 
       setupAdminTiles(user);
+      window.currentBranch = currentBranch;
+      if (typeof loadNotifications === 'function') loadNotifications();
     };
 
     const deactivateBranchDashboard = (options = {}) => {
@@ -171,6 +173,8 @@ async function initDashboard(role) {
       if (panel) panel.classList.add('hidden');
       if (selector) selector.classList.remove('hidden');
       if (backBtn) backBtn.classList.add('hidden');
+      window.currentBranch = null;
+      if (typeof loadNotifications === 'function') loadNotifications();
     };
 
     adminActivateBranch = activateBranchDashboard;
@@ -389,6 +393,8 @@ function setupDeptTiles(user) {
 
 function closeDeptPanel(options = {}) {
   activePanelDept = null;
+  window.activePanelDept = null;
+  if (typeof loadNotifications === 'function') loadNotifications();
   const mainDash = document.getElementById('main-dashboard');
   const panel = document.getElementById('content-panel');
   if (panel) panel.classList.add('hidden');
@@ -414,6 +420,8 @@ function closeDeptPanel(options = {}) {
 
 function openDeptPanel(dept, role, user, options = {}) {
   activePanelDept = dept;
+  window.activePanelDept = dept;
+  if (typeof loadNotifications === 'function') loadNotifications();
   const mainDash = document.getElementById('main-dashboard');
   const panel = document.getElementById('content-panel');
   const titleEl = document.getElementById('panel-title');

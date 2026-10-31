@@ -32,7 +32,17 @@
         <div class="notif-panel hidden" id="notif-panel">
           <div class="notif-panel-header">
             <h4 style="font-size:0.82rem;">🔔 Alerts &amp; Notifications</h4>
-            <button class="mark-all-read-box-btn" id="mark-all-read" type="button">Mark all read</button>
+            <div class="notif-header-actions">
+            <button class="mark-all-read-box-btn" id="mark-all-read" type="button"><span>✓</span> Mark All Read</button>
+            <button class="notif-resize-btn" id="notif-resize-btn" type="button" title="Maximize">
+              <svg class="notif-resize-icon-max" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+              </svg>
+              <svg class="notif-resize-icon-min hidden" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>
+              </svg>
+            </button>
+          </div>
           </div>
           <div class="notif-list" id="notif-list">
             <div class="empty-state" style="padding:24px 16px;">

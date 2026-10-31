@@ -430,9 +430,18 @@ function executeQuery(sql, args) {
           return true;
         }
 
-        // Admin role sees admin system notifications
+        // Admin role sees all notifications (from all departments and alerts)
         if (userRole === 'admin' || (!userRole && sql.includes("role = 'admin'"))) {
-          if (n.role === 'admin' || (!n.role && !n.target_user_id)) return true;
+          if (!userBranch || !n.branch || (n.branch || '').toLowerCase() === (userBranch || '').toLowerCase()) {
+            return true;
+          }
+        }
+
+        // Manager role sees all notifications in manager's branch (from all departments and alerts)
+        if (userRole === 'manager') {
+          if (!n.branch || !userBranch || (n.branch || '').toLowerCase() === (userBranch || '').toLowerCase()) {
+            return true;
+          }
         }
 
         // Matching system notification role and branch
@@ -444,7 +453,7 @@ function executeQuery(sql, args) {
         return false;
       })
       .sort((a,b) => new Date(b.created_at) - new Date(a.created_at))
-      .slice(0, 50);
+      .slice(0, 150);
   }
 
   return [];

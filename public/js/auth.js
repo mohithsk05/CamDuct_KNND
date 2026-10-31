@@ -374,6 +374,62 @@ function ensureNotifTabsInPanel() {
   });
 }
 
+/** Ensure Maximize / Minimize button is present in notification panel header */
+function ensureResizeBtnInHeader(panel) {
+  if (!panel) panel = document.getElementById('notif-panel');
+  if (!panel) return;
+  const header = panel.querySelector('.notif-panel-header');
+  if (!header) return;
+
+  let resizeBtn = header.querySelector('#notif-resize-btn');
+  const markBtn = header.querySelector('#mark-all-read, .mark-all-read-box-btn');
+
+  if (!resizeBtn && markBtn) {
+    let actionsWrap = header.querySelector('.notif-header-actions');
+    if (!actionsWrap) {
+      actionsWrap = document.createElement('div');
+      actionsWrap.className = 'notif-header-actions';
+      markBtn.parentNode.insertBefore(actionsWrap, markBtn);
+      actionsWrap.appendChild(markBtn);
+    }
+
+    resizeBtn = document.createElement('button');
+    resizeBtn.className = 'notif-resize-btn';
+    resizeBtn.id = 'notif-resize-btn';
+    resizeBtn.type = 'button';
+    resizeBtn.title = 'Maximize';
+    resizeBtn.innerHTML = `
+      <svg class="notif-resize-icon-max" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+      </svg>
+      <svg class="notif-resize-icon-min hidden" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>
+      </svg>
+    `;
+    actionsWrap.appendChild(resizeBtn);
+  }
+
+  if (resizeBtn && !resizeBtn.dataset.bound) {
+    resizeBtn.dataset.bound = 'true';
+    resizeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      const isMax = panel.classList.toggle('maximized');
+      const iconMax = resizeBtn.querySelector('.notif-resize-icon-max');
+      const iconMin = resizeBtn.querySelector('.notif-resize-icon-min');
+      if (isMax) {
+        resizeBtn.title = 'Minimize';
+        if (iconMax) iconMax.classList.add('hidden');
+        if (iconMin) iconMin.classList.remove('hidden');
+      } else {
+        resizeBtn.title = 'Maximize';
+        if (iconMax) iconMax.classList.remove('hidden');
+        if (iconMin) iconMin.classList.add('hidden');
+      }
+    });
+  }
+}
+
 /** Helper to resolve current active branch & department context for notifications */
 function getActiveNotifContext() {
   const me = getUser();
@@ -385,12 +441,34 @@ function getActiveNotifContext() {
   let dept = '';
   const path = window.location.pathname.toLowerCase();
 
-  if (path.includes('planning')) {
+  if (path.includes('admin-dashboard') || path.includes('manager-dashboard')) {
+    if (window.activePanelDept && window.activePanelDept !== 'overview') {
+      dept = window.activePanelDept.toLowerCase();
+    } else {
+      const deptParam = urlParams.get('dept');
+      if (deptParam && deptParam !== 'overview') {
+        dept = deptParam.toLowerCase();
+      } else {
+        dept = '';
+      }
+    }
+  } else if (path.includes('planning')) {
     dept = 'planning';
   } else if (path.includes('purchase')) {
     dept = 'purchase';
-  } else if (window.activePanelDept) {
-    dept = window.activePanelDept;
+  } else if (path.includes('accounts')) {
+    dept = 'accounts';
+  } else if (path.includes('consumption')) {
+    dept = 'consumption';
+  } else if (path.includes('dept-dashboard')) {
+    const deptParam = urlParams.get('dept');
+    if (deptParam) {
+      dept = deptParam.toLowerCase();
+    } else if (me && me.role && !['admin', 'manager'].includes(me.role)) {
+      dept = me.role.toLowerCase();
+    }
+  } else if (window.activePanelDept && window.activePanelDept !== 'overview') {
+    dept = window.activePanelDept.toLowerCase();
   } else if (me && me.role && !['admin', 'manager'].includes(me.role)) {
     dept = me.role.toLowerCase();
   }
@@ -429,6 +507,8 @@ async function updateNotifBadge() {
 /** Load and display notifications */
 async function loadNotifications() {
   ensureNotifTabsInPanel();
+  const pEl = document.getElementById('notif-panel');
+  if (pEl) ensureResizeBtnInHeader(pEl);
   try {
     updateNotifBadge();
 
@@ -767,7 +847,13 @@ function setupNotifications() {
     }
   });
 
-  document.addEventListener('click', () => panel.classList.add('hidden'));
+  ensureResizeBtnInHeader(panel);
+
+  document.addEventListener('click', (e) => {
+    if (!panel.contains(e.target) && !btn.contains(e.target)) {
+      panel.classList.add('hidden');
+    }
+  });
 
   panel.addEventListener('click', async (e) => {
     const markBtn = e.target.closest('#mark-all-read, .mark-all-read-box-btn');
@@ -787,7 +873,13 @@ function setupNotifications() {
         listEl.querySelectorAll('.notif-item').forEach(item => item.classList.remove('unread'));
       }
 
-      await apiFetch('/users/notifications/read-all', { method: 'PATCH' });
+      const ctx = getActiveNotifContext();
+      const queryParams = [];
+      if (ctx.branch) queryParams.push(`branch=${encodeURIComponent(ctx.branch)}`);
+      if (ctx.dept) queryParams.push(`dept=${encodeURIComponent(ctx.dept)}`);
+      const qs = queryParams.length ? `?${queryParams.join('&')}` : '';
+
+      await apiFetch(`/users/notifications/read-all${qs}`, { method: 'PATCH' });
       await loadNotifications();
       if (typeof showToast === 'function') {
         showToast('✓ All notifications marked as read', 'success');
