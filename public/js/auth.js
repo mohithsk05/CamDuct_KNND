@@ -374,25 +374,25 @@ function ensureNotifTabsInPanel() {
   });
 }
 
-/** Ensure Maximize / Minimize button is present in notification panel header */
+/** Ensure Maximize / Minimize and Cancel buttons are present in notification panel header */
 function ensureResizeBtnInHeader(panel) {
   if (!panel) panel = document.getElementById('notif-panel');
   if (!panel) return;
   const header = panel.querySelector('.notif-panel-header');
   if (!header) return;
 
-  let resizeBtn = header.querySelector('#notif-resize-btn');
+  let actionsWrap = header.querySelector('.notif-header-actions');
   const markBtn = header.querySelector('#mark-all-read, .mark-all-read-box-btn');
 
-  if (!resizeBtn && markBtn) {
-    let actionsWrap = header.querySelector('.notif-header-actions');
-    if (!actionsWrap) {
-      actionsWrap = document.createElement('div');
-      actionsWrap.className = 'notif-header-actions';
-      markBtn.parentNode.insertBefore(actionsWrap, markBtn);
-      actionsWrap.appendChild(markBtn);
-    }
+  if (!actionsWrap && markBtn) {
+    actionsWrap = document.createElement('div');
+    actionsWrap.className = 'notif-header-actions';
+    markBtn.parentNode.insertBefore(actionsWrap, markBtn);
+    actionsWrap.appendChild(markBtn);
+  }
 
+  let resizeBtn = header.querySelector('#notif-resize-btn');
+  if (!resizeBtn && actionsWrap) {
     resizeBtn = document.createElement('button');
     resizeBtn.className = 'notif-resize-btn';
     resizeBtn.id = 'notif-resize-btn';
@@ -409,6 +409,22 @@ function ensureResizeBtnInHeader(panel) {
     actionsWrap.appendChild(resizeBtn);
   }
 
+  let closeBtn = header.querySelector('#notif-close-btn');
+  if (!closeBtn && actionsWrap) {
+    closeBtn = document.createElement('button');
+    closeBtn.className = 'notif-close-btn';
+    closeBtn.id = 'notif-close-btn';
+    closeBtn.type = 'button';
+    closeBtn.title = 'Cancel / Close';
+    closeBtn.innerHTML = `
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    `;
+    actionsWrap.appendChild(closeBtn);
+  }
+
   if (resizeBtn && !resizeBtn.dataset.bound) {
     resizeBtn.dataset.bound = 'true';
     resizeBtn.addEventListener('click', (e) => {
@@ -423,6 +439,23 @@ function ensureResizeBtnInHeader(panel) {
         if (iconMin) iconMin.classList.remove('hidden');
       } else {
         resizeBtn.title = 'Maximize';
+        if (iconMax) iconMax.classList.remove('hidden');
+        if (iconMin) iconMin.classList.add('hidden');
+      }
+    });
+  }
+
+  if (closeBtn && !closeBtn.dataset.bound) {
+    closeBtn.dataset.bound = 'true';
+    closeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      panel.classList.add('hidden');
+      panel.classList.remove('maximized');
+      if (resizeBtn) {
+        resizeBtn.title = 'Maximize';
+        const iconMax = resizeBtn.querySelector('.notif-resize-icon-max');
+        const iconMin = resizeBtn.querySelector('.notif-resize-icon-min');
         if (iconMax) iconMax.classList.remove('hidden');
         if (iconMin) iconMin.classList.add('hidden');
       }
