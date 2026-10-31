@@ -15,22 +15,37 @@ function sanitizeZipName(str) {
   return (str || '').replace(/[\\/:*?"<>|]/g, '_').trim();
 }
 
+// Normalize material names for matching
+function normalizeMatName(str) {
+  return String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+// Match material name against catalog items
+function matchMaterialName(matName, queryName) {
+  if (!matName || !queryName) return false;
+  const mClean = String(matName).trim().toLowerCase();
+  const qClean = String(queryName).trim().toLowerCase();
+  if (mClean === qClean) return true;
+  const mNorm = normalizeMatName(matName);
+  const qNorm = normalizeMatName(queryName);
+  if (mNorm && qNorm && mNorm === qNorm) return true;
+  if (mNorm.length >= 4 && qNorm.length >= 4 && (mNorm.includes(qNorm) || qNorm.includes(mNorm))) return true;
+  return false;
+}
+
 // Helper to check if a PO is pending or partially fulfilled
 function getPoFulfillmentStatus(po, allIgrs) {
-  if (!po || !po.po_no) return { isPending: true, isPartial: false, isFulfilled: false, receivedRatio: 0 };
+  if (!po || !po.po_no) {
+    return { isPending: true, isPartial: false, isFulfilled: false, receivedRatio: 0, totalOrdered: 0, totalReceived: 0 };
+  }
   
   const poNoClean = String(po.po_no).trim().toLowerCase();
   const matchingIgrs = (allIgrs || []).filter(igr => 
     String(igr.po_no || '').trim().toLowerCase() === poNoClean
   );
 
-  if (matchingIgrs.length === 0) {
-    return { isPending: true, isPartial: false, isFulfilled: false, receivedRatio: 0 };
-  }
-
-  // Calculate ordered vs received quantities
   let totalOrdered = 0;
-  if (Array.isArray(po.items)) {
+  if (Array.isArray(po.items) && po.items.length > 0) {
     po.items.forEach(it => { totalOrdered += parseFloat(it.qty || it.quantity) || 0; });
   } else {
     totalOrdered = parseFloat(po.total_qty || po.qty) || 0;
@@ -38,35 +53,59 @@ function getPoFulfillmentStatus(po, allIgrs) {
 
   let totalReceived = 0;
   matchingIgrs.forEach(igr => {
-    if (Array.isArray(igr.items)) {
+    if (Array.isArray(igr.items) && igr.items.length > 0) {
       igr.items.forEach(it => { totalReceived += parseFloat(it.qty || it.quantity) || 0; });
     } else {
       totalReceived += parseFloat(igr.qty) || 0;
     }
   });
 
+  if (matchingIgrs.length === 0) {
+    return { isPending: true, isPartial: false, isFulfilled: false, receivedRatio: 0, totalOrdered, totalReceived: 0 };
+  }
+
   if (totalOrdered <= 0) {
-    // If no explicit quantity was specified, having at least one IGR counts as fulfilled
-    return { isPending: false, isPartial: false, isFulfilled: true, receivedRatio: 1 };
+    return { isPending: false, isPartial: false, isFulfilled: true, receivedRatio: 1, totalOrdered, totalReceived };
   }
 
   const ratio = totalReceived / totalOrdered;
   if (ratio >= 0.999) {
-    return { isPending: false, isPartial: false, isFulfilled: true, receivedRatio: ratio };
+    return { isPending: false, isPartial: false, isFulfilled: true, receivedRatio: ratio, totalOrdered, totalReceived };
   } else if (totalReceived > 0) {
-    return { isPending: false, isPartial: true, isFulfilled: false, receivedRatio: ratio };
+    return { isPending: false, isPartial: true, isFulfilled: false, receivedRatio: ratio, totalOrdered, totalReceived };
   } else {
-    return { isPending: true, isPartial: false, isFulfilled: false, receivedRatio: 0 };
+    return { isPending: true, isPartial: false, isFulfilled: false, receivedRatio: 0, totalOrdered, totalReceived };
   }
+}
+
+// Helper to create an Excel sheet with auto-column widths
+function createStyledSheet(rows) {
+  if (!rows || rows.length === 0) {
+    return XLSX.utils.json_to_sheet([{ 'Info': 'No records found' }]);
+  }
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const keys = Object.keys(rows[0] || {});
+  const colWidths = keys.map(k => {
+    let maxLen = k.length;
+    for (let i = 0; i < Math.min(rows.length, 100); i++) {
+      const valStr = rows[i][k] != null ? String(rows[i][k]) : '';
+      if (valStr.length > maxLen) maxLen = valStr.length;
+    }
+    return { wch: Math.min(Math.max(maxLen + 3, 10), 60) };
+  });
+  ws['!cols'] = colWidths;
+  return ws;
 }
 
 // ─── 1. GET /api/archive/financial-years — List all available Financial Years ───
 router.get('/financial-years', auth, (req, res) => {
   try {
     const dates = [];
-    (db.data.projects || []).forEach(p => { if (p.created_at) dates.push(p.created_at); });
-    (db.data.uploaded_tally_sheets || []).forEach(t => { if (t.uploaded_at) dates.push(t.uploaded_at); });
-    (db.data.purchase_po || []).forEach(po => { if (po.po_date || po.created_at) dates.push(po.po_date || po.created_at); });
+    (db.data.projects || []).forEach(p => { if (p.created_at || p.date) dates.push(p.created_at || p.date); });
+    (db.data.uploaded_tally_sheets || []).forEach(t => { if (t.uploaded_at || t.created_at) dates.push(t.uploaded_at || t.created_at); });
+    (db.data.purchase_po || []).forEach(po => { if (po.po_date || po.date || po.created_at) dates.push(po.po_date || po.date || po.created_at); });
+    (db.data.purchase_igr || []).forEach(igr => { if (igr.date || igr.created_at) dates.push(igr.date || igr.created_at); });
+    (db.data.consumption_entries || []).forEach(c => { if (c.date || c.created_at) dates.push(c.date || c.created_at); });
     (db.data.dispatches || []).forEach(d => { if (d.dispatch_date || d.created_at) dates.push(d.dispatch_date || d.created_at); });
 
     const fyList = getAvailableFinancialYears(dates);
@@ -108,22 +147,82 @@ router.get('/summary', auth, (req, res) => {
       });
     });
 
-    // Accounts sheets in this FY
+    // Accounts sheets and billing in this FY
     const fyTallySheets = (db.data.uploaded_tally_sheets || []).filter(t => 
       isDateInFY(t.uploaded_at || t.created_at, targetFY)
     );
+    const fyBilling = (db.data.accounts_billing || []).filter(b => 
+      isDateInFY(b.date || b.created_at, targetFY)
+    );
 
-    // Purchase POs in this FY
+    // Purchase POs and IGRs in this FY
     const allIgrs = db.data.purchase_igr || [];
     const fyPOs = (db.data.purchase_po || []).filter(po => 
-      isDateInFY(po.po_date || po.created_at, targetFY)
+      isDateInFY(po.po_date || po.date || po.created_at, targetFY)
     );
+    const fyIGRs = allIgrs.filter(igr => 
+      isDateInFY(igr.date || igr.created_at, targetFY)
+    );
+
     let pendingOrPartialPOs = 0;
     let fulfilledPOs = 0;
     fyPOs.forEach(po => {
       const st = getPoFulfillmentStatus(po, allIgrs);
       if (st.isPending || st.isPartial) pendingOrPartialPOs++;
       else fulfilledPOs++;
+    });
+
+    // Material Balances & Stock metrics
+    const branches = ['maalur', 'haryana'];
+    let totalMaterialsTracked = 0;
+    let rawMaterialsCount = 0;
+    let consumablesCount = 0;
+    let electricCount = 0;
+    let toolsCount = 0;
+    let lowStockCount = 0;
+
+    branches.forEach(b => {
+      const mats = (db.data.purchase_materials && db.data.purchase_materials[b]) || {};
+      const raw = mats.raw_materials || [];
+      const cons = mats.consumable_items || [];
+      const elec = mats.electric_materials || [];
+      const tools = mats.tools || [];
+
+      rawMaterialsCount += raw.length;
+      consumablesCount += cons.length;
+      electricCount += elec.length;
+      toolsCount += tools.length;
+      totalMaterialsTracked += (raw.length + cons.length + elec.length + tools.length);
+
+      [...raw, ...cons, ...elec, ...tools].forEach(mat => {
+        const qty = parseFloat(mat.qty) || 0;
+        const minQty = parseFloat(mat.min_qty) || 0;
+        const unit = (mat.displayed_unit || mat.purchased_unit || mat.uom || '').toLowerCase();
+        const isKg = unit.includes('kg');
+        const balanceMT = isKg ? (qty / 1000) : qty;
+
+        let isLow = false;
+        if (minQty > 0) {
+          isLow = (isKg && minQty < 100) ? (balanceMT < minQty || qty < minQty) : (qty < minQty);
+        } else {
+          isLow = (qty <= 0);
+        }
+        if (isLow) lowStockCount++;
+      });
+    });
+
+    // Scrap metrics from consumption entries
+    const fyConsumption = (db.data.consumption_entries || []).filter(c => 
+      isDateInFY(c.date || c.created_at, targetFY)
+    );
+    let totalScrapKg = 0;
+    let totalConsumptionKg = 0;
+    let totalReusedScrapKg = 0;
+
+    fyConsumption.forEach(c => {
+      totalScrapKg += parseFloat(c.scrap_kg) || 0;
+      totalConsumptionKg += parseFloat(c.consumption) || 0;
+      totalReusedScrapKg += parseFloat(c.used_scr_kg) || 0;
     });
 
     // Dispatches
@@ -147,13 +246,32 @@ router.get('/summary', auth, (req, res) => {
         completed_files_size_formatted: `${(completedFilesBytes / (1024 * 1024)).toFixed(2)} MB`
       },
       accounts: {
-        tally_sheets_count: fyTallySheets.length
+        tally_sheets_count: fyTallySheets.length,
+        billing_count: fyBilling.length
       },
       purchase: {
         total_pos: fyPOs.length,
         pending_or_partial_pos: pendingOrPartialPOs,
         fulfilled_pos: fulfilledPOs,
+        total_igrs: fyIGRs.length,
         note: 'Pending and partial POs are permanently protected from deletion'
+      },
+      balance: {
+        total_materials_tracked: totalMaterialsTracked,
+        raw_materials_count: rawMaterialsCount,
+        consumables_count: consumablesCount,
+        electric_count: electricCount,
+        tools_count: toolsCount,
+        low_stock_items: lowStockCount,
+        note: 'Material inventory and stock balances carry forward continuously'
+      },
+      scrap: {
+        entries_count: fyConsumption.length,
+        total_scrap_kg: parseFloat(totalScrapKg.toFixed(2)),
+        total_consumption_kg: parseFloat(totalConsumptionKg.toFixed(2)),
+        reused_scrap_kg: parseFloat(totalReusedScrapKg.toFixed(2)),
+        net_scrap_kg: parseFloat(Math.max(0, totalScrapKg - totalReusedScrapKg).toFixed(2)),
+        note: 'Scrap balances and consumption history are permanently preserved'
       },
       dispatches: {
         total: fyDispatches.length
@@ -163,6 +281,7 @@ router.get('/summary', auth, (req, res) => {
         purchase_materials_deleted: false,
         stock_balances_deleted: false,
         scrap_deleted: false,
+        pending_and_partial_pos_deleted: false,
         master_lists_deleted: false
       }
     });
@@ -224,10 +343,13 @@ router.get('/download-fy-zip', auth, (req, res) => {
       }
     });
 
-    // ── C. Purchase Department Documents ──
+    // ── C. Purchase Department (POs and Documents) ──
+    const allIgrs = db.data.purchase_igr || [];
     const fyPOs = (db.data.purchase_po || []).filter(po => 
-      isDateInFY(po.po_date || po.created_at, targetFY)
+      isDateInFY(po.po_date || po.date || po.created_at, targetFY)
     );
+    
+    // Copy any physical PO document uploads
     fyPOs.forEach(po => {
       if (po.file_path || po.document_path) {
         const filename = path.basename(po.file_path || po.document_path);
@@ -241,8 +363,398 @@ router.get('/download-fy-zip', auth, (req, res) => {
       }
     });
 
-    // ── D. Consolidated Excel Summary Workbook ──
-    const wb = XLSX.utils.book_new();
+    // Generate PO Excel workbook
+    const poRegisterRows = [];
+    const poLineItemsRows = [];
+    fyPOs.forEach((po, idx) => {
+      const st = getPoFulfillmentStatus(po, allIgrs);
+      poRegisterRows.push({
+        'SI NO': idx + 1,
+        'Branch': (po.branch || '').toUpperCase(),
+        'PO No': po.po_no || '',
+        'PO Date': po.po_date || '',
+        'Month': po.month || '',
+        'Supplier Name': po.supplier || '',
+        'Supplier Address': po.supplier_address || '',
+        'Payment Terms': po.payment_terms || '',
+        'Warehouse': po.warehouse || '',
+        'Kind Attn': po.kind_attn || '',
+        'Billing Name': po.billing_name || '',
+        'Billing Mobile': po.billing_mobile || '',
+        'Delivery Name': po.delivery_name || '',
+        'Delivery Mobile': po.delivery_mobile || '',
+        'Delivery Date': po.delivery_date || '',
+        'Make': po.make || '',
+        'Raw Material / Items': po.raw_material || '',
+        'Description': po.item_description || '',
+        'Total Ordered Qty': st.totalOrdered,
+        'Unit': po.unit || "Kg's",
+        'Average Rate': po.rate || 0,
+        'Basic Value': po.basic || 0,
+        'Tax Rate': po.tax_rate || '',
+        'CGST': po.cgst || 0,
+        'SGST': po.sgst || 0,
+        'IGST': po.igst || 0,
+        'Transport as Invoice': po.trans_as_invoice || 0,
+        'Transport per Unit': po.trans_per_unit || 0,
+        'Round Off': po.round_off || 0,
+        'Total PO Amount': po.total || 0,
+        'Fulfillment Status': st.isFulfilled ? 'FULFILLED' : (st.isPartial ? 'PARTIALLY RECEIVED' : 'PENDING'),
+        'Received Qty (IGR)': st.totalReceived,
+        'Pending Qty to Receive': Math.max(0, st.totalOrdered - st.totalReceived),
+        'Fulfillment %': `${(st.receivedRatio * 100).toFixed(1)}%`,
+        'Moderation Status': (po.moderation_status || 'approved').toUpperCase(),
+        'Moderated By': po.moderated_by || '',
+        'Created By': po.created_by || '',
+        'Created Date': po.created_at ? po.created_at.split('T')[0] : '',
+        'Remarks': po.remarks || ''
+      });
+
+      const items = Array.isArray(po.items) && po.items.length > 0 ? po.items : [{
+        item_index: 1,
+        make: po.make,
+        raw_material: po.raw_material,
+        item_description: po.item_description,
+        hsn_code: po.hsn_code,
+        qty: po.qty,
+        unit: po.unit,
+        rate: po.rate,
+        basic: po.basic
+      }];
+
+      items.forEach((it, itIdx) => {
+        poLineItemsRows.push({
+          'SI NO': poLineItemsRows.length + 1,
+          'Branch': (po.branch || '').toUpperCase(),
+          'PO No': po.po_no || '',
+          'PO Date': po.po_date || '',
+          'Supplier': po.supplier || '',
+          'Item Index': it.item_index || (itIdx + 1),
+          'Make': it.make || po.make || '',
+          'Raw Material': it.raw_material || '',
+          'Item Description': it.item_description || it.description || '',
+          'HSN Code': it.hsn_code || '-',
+          'Quantity': parseFloat(it.qty) || 0,
+          'Unit': it.unit || po.unit || "Kg's",
+          'Rate': parseFloat(it.rate) || 0,
+          'Basic Amount': parseFloat(it.basic) || 0,
+          'Tax Rate': po.tax_rate || '',
+          'CGST': po.cgst || 0,
+          'SGST': po.sgst || 0,
+          'IGST': po.igst || 0,
+          'Total PO Value': po.total || 0
+        });
+      });
+    });
+
+    const poWb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(poWb, createStyledSheet(poRegisterRows), 'PO_Register');
+    XLSX.utils.book_append_sheet(poWb, createStyledSheet(poLineItemsRows), 'PO_Line_Items');
+    filesToZip.push({
+      path: `Purchase/Purchase_Orders_FY_${targetFY}.xlsx`,
+      content: XLSX.write(poWb, { type: 'buffer', bookType: 'xlsx' })
+    });
+
+    // ── D. Inward Goods Receipts (IGR) ──
+    const fyIGRs = allIgrs.filter(igr => 
+      isDateInFY(igr.date || igr.created_at, targetFY)
+    );
+
+    // Copy any physical IGR document uploads
+    fyIGRs.forEach(igr => {
+      if (igr.file_path || igr.document_path || igr.invoice_file) {
+        const filename = path.basename(igr.file_path || igr.document_path || igr.invoice_file);
+        const fullDiskPath = path.join(uploadsDir, filename);
+        if (fs.existsSync(fullDiskPath)) {
+          filesToZip.push({
+            path: `Purchase/IGR_Documents/${sanitizeZipName(igr.igr_no || `IGR_${igr.id}`)}_${filename}`,
+            diskPath: fullDiskPath
+          });
+        }
+      }
+    });
+
+    // Generate IGR Excel workbook
+    const igrRegisterRows = [];
+    const igrLineItemsRows = [];
+    fyIGRs.forEach((igr, idx) => {
+      igrRegisterRows.push({
+        'SI NO': idx + 1,
+        'Branch': (igr.branch || '').toUpperCase(),
+        'IGR No': igr.igr_no || '',
+        'IGR Date': igr.date || '',
+        'Month': igr.month || '',
+        'Associated PO No': igr.po_no || '',
+        'Invoice No & Date': igr.invoice_no_date || '',
+        'Supplier Name': igr.supplier_name || '',
+        'Payment Terms': igr.payment_terms || '',
+        'Description': igr.description || '',
+        'Material Value': igr.material_value || 0,
+        'Transport Charges': igr.transport || 0,
+        'Labour Charges': igr.labour_charges || 0,
+        'Taxable Value': igr.taxable_value || 0,
+        'Tax Mode': igr.tax_mode || '',
+        'Taxable Rate %': igr.taxable_rate != null ? `${(parseFloat(igr.taxable_rate) * 100).toFixed(0)}%` : '',
+        'IGST Amount': igr.igst || 0,
+        'CGST Amount': igr.cgst || 0,
+        'SGST Amount': igr.sgst || 0,
+        'Total Invoice Value': igr.invoice_value || 0,
+        'Created By': igr.created_by || '',
+        'Created Date': igr.created_at ? igr.created_at.split('T')[0] : ''
+      });
+
+      const items = Array.isArray(igr.items) && igr.items.length > 0 ? igr.items : [{
+        description: igr.description,
+        qty: igr.qty,
+        material_value: igr.material_value,
+        taxable_value: igr.taxable_value,
+        tax_mode: igr.tax_mode,
+        igst: igr.igst,
+        cgst: igr.cgst,
+        sgst: igr.sgst
+      }];
+
+      items.forEach((it, itIdx) => {
+        igrLineItemsRows.push({
+          'SI NO': igrLineItemsRows.length + 1,
+          'Branch': (igr.branch || '').toUpperCase(),
+          'IGR No': igr.igr_no || '',
+          'IGR Date': igr.date || '',
+          'Associated PO No': igr.po_no || '',
+          'Supplier Name': igr.supplier_name || '',
+          'Item Index': itIdx + 1,
+          'Item Description': it.description || it.raw_material || '',
+          'Quantity': parseFloat(it.qty) || 0,
+          'Material Value': parseFloat(it.material_value) || 0,
+          'Taxable Value': parseFloat(it.taxable_value) || 0,
+          'Tax Mode': it.tax_mode || igr.tax_mode || '',
+          'IGST': parseFloat(it.igst) || 0,
+          'CGST': parseFloat(it.cgst) || 0,
+          'SGST': parseFloat(it.sgst) || 0,
+          'Total Value': igr.invoice_value || 0
+        });
+      });
+    });
+
+    const igrWb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(igrWb, createStyledSheet(igrRegisterRows), 'IGR_Register');
+    XLSX.utils.book_append_sheet(igrWb, createStyledSheet(igrLineItemsRows), 'IGR_Line_Items');
+    filesToZip.push({
+      path: `Purchase/Inward_Goods_Receipts_FY_${targetFY}.xlsx`,
+      content: XLSX.write(igrWb, { type: 'buffer', bookType: 'xlsx' })
+    });
+
+    // ── E. Stock & Materials Balance ──
+    const branches = ['maalur', 'haryana'];
+    const balanceWb = XLSX.utils.book_new();
+    const rawRows = [];
+    const consRows = [];
+    const elecRows = [];
+    const toolRows = [];
+    const lowStockRows = [];
+
+    branches.forEach(branch => {
+      const bBranch = branch.toUpperCase();
+      const mats = (db.data.purchase_materials && db.data.purchase_materials[branch]) || {};
+
+      const branchPOs = fyPOs.filter(p => (p.branch || '').toLowerCase() === branch);
+      const branchIGRs = fyIGRs.filter(i => (i.branch || '').toLowerCase() === branch);
+
+      function calculateMatStats(mat, catName) {
+        const unit = mat.displayed_unit || mat.purchased_unit || mat.uom || 'NOS';
+        const stockQty = parseFloat(mat.qty) || 0;
+        const minQty = parseFloat(mat.min_qty) || 0;
+
+        let orderedQty = 0;
+        branchPOs.forEach(po => {
+          (po.items || [{ raw_material: po.raw_material, qty: po.qty }]).forEach(it => {
+            const itName = it.raw_material || it.item_description;
+            if (matchMaterialName(mat.name, itName)) {
+              orderedQty += parseFloat(it.qty) || 0;
+            }
+          });
+        });
+
+        let inwardQty = 0;
+        branchIGRs.forEach(igr => {
+          (igr.items || [{ description: igr.description, qty: igr.qty }]).forEach(it => {
+            const itName = it.description || it.raw_material;
+            if (matchMaterialName(mat.name, itName)) {
+              inwardQty += parseFloat(it.qty) || 0;
+            }
+          });
+        });
+
+        const pendingInward = Math.max(0, orderedQty - inwardQty);
+        const isKg = unit.toLowerCase().includes('kg');
+        const balanceMT = isKg ? (stockQty / 1000) : stockQty;
+        let isLow = false;
+        if (minQty > 0) {
+          isLow = (isKg && minQty < 100) ? (balanceMT < minQty || stockQty < minQty) : (stockQty < minQty);
+        } else {
+          isLow = (stockQty <= 0);
+        }
+
+        const row = {
+          'SI NO': 0,
+          'Branch': bBranch,
+          'Item ID': mat.id,
+          'Material / Item Name': mat.name,
+          'Make': mat.make || '',
+          'Unit / UOM': unit,
+          'Current Balance (In-Stock)': parseFloat(stockQty.toFixed(2)),
+          'Min Stock Threshold': minQty,
+          'Stock Alert Status': isLow ? '⚠️ LOW STOCK' : '✅ HEALTHY',
+          'Ordered in FY (PO)': parseFloat(orderedQty.toFixed(2)),
+          'Inward in FY (IGR)': parseFloat(inwardQty.toFixed(2)),
+          'Pending Inward (Yet to Arrive)': parseFloat(pendingInward.toFixed(2)),
+          'Last Updated Date': mat.updated_at ? mat.updated_at.split('T')[0] : '',
+          'Last Updated By': mat.updated_by || ''
+        };
+
+        if (isLow) {
+          lowStockRows.push({
+            'SI NO': lowStockRows.length + 1,
+            'Branch': bBranch,
+            'Category': catName,
+            'Material / Item Name': mat.name,
+            'Make': mat.make || '',
+            'Unit': unit,
+            'Current Balance': parseFloat(stockQty.toFixed(2)),
+            'Min Threshold': minQty,
+            'Ordered Qty (PO)': parseFloat(orderedQty.toFixed(2)),
+            'Inward Qty (IGR)': parseFloat(inwardQty.toFixed(2)),
+            'Pending Inward': parseFloat(pendingInward.toFixed(2)),
+            'Status': 'CRITICAL / LOW STOCK'
+          });
+        }
+
+        return row;
+      }
+
+      (mats.raw_materials || []).forEach(m => rawRows.push(calculateMatStats(m, 'Raw Materials')));
+      (mats.consumable_items || []).forEach(m => consRows.push(calculateMatStats(m, 'Consumables')));
+      (mats.electric_materials || []).forEach(m => elecRows.push(calculateMatStats(m, 'Electric Materials')));
+      (mats.tools || []).forEach(m => toolRows.push(calculateMatStats(m, 'Tools')));
+    });
+
+    rawRows.forEach((r, i) => r['SI NO'] = i + 1);
+    consRows.forEach((r, i) => r['SI NO'] = i + 1);
+    elecRows.forEach((r, i) => r['SI NO'] = i + 1);
+    toolRows.forEach((r, i) => r['SI NO'] = i + 1);
+
+    XLSX.utils.book_append_sheet(balanceWb, createStyledSheet(rawRows), 'Raw_Materials_Balance');
+    XLSX.utils.book_append_sheet(balanceWb, createStyledSheet(consRows), 'Consumables_Balance');
+    XLSX.utils.book_append_sheet(balanceWb, createStyledSheet(elecRows), 'Electric_Materials_Balance');
+    XLSX.utils.book_append_sheet(balanceWb, createStyledSheet(toolRows), 'Tools_Balance');
+    XLSX.utils.book_append_sheet(balanceWb, createStyledSheet(lowStockRows), 'Low_Stock_Alerts');
+
+    filesToZip.push({
+      path: `Stock_and_Balances/Stock_and_Materials_Balance_FY_${targetFY}.xlsx`,
+      content: XLSX.write(balanceWb, { type: 'buffer', bookType: 'xlsx' })
+    });
+
+    // ── F. Scrap & Consumption ──
+    const fyConsumption = (db.data.consumption_entries || []).filter(c => 
+      isDateInFY(c.date || c.created_at, targetFY)
+    );
+    const scrapLogRows = [];
+    const scrapSummaryMap = {};
+    let totalScrapKg = 0;
+
+    fyConsumption.forEach((c, idx) => {
+      const feed = parseFloat(c.feed_qty) || 0;
+      const cons = parseFloat(c.consumption) || 0;
+      const foldKg = parseFloat(c.fold_kg) || 0;
+      const scrapKg = parseFloat(c.scrap_kg) || 0;
+      const usedScrapKg = parseFloat(c.used_scr_kg) || 0;
+      const netScrap = Math.max(0, scrapKg - usedScrapKg);
+      totalScrapKg += scrapKg;
+
+      scrapLogRows.push({
+        'SI NO': idx + 1,
+        'Branch': (c.branch || '').toUpperCase(),
+        'Date': c.date || '',
+        'Month': c.month || '',
+        'Job No': c.job_no || '',
+        'Project ID': c.project_id || '',
+        'Customer Name': c.customer_name || '',
+        'Project Name': c.project_name || '',
+        'Location': c.location || '',
+        'Product': c.product || '',
+        'Raw Material': c.raw_material || '',
+        'Planning Sqmt': c.planning_sqmt || 0,
+        'S-Line Rmt': c.sline_rmt || 0,
+        'Vulcan Rmt': c.vulcan_rmt || 0,
+        'Bill Qty Sqmt': c.bill_qty_sqmt || 0,
+        'Area Fold': c.area_fold || 0,
+        'Fitting': c.fitting || 0,
+        'Ratio': c.ratio || 0,
+        'Feed Qty (Sqmt)': feed,
+        'Consumption (Kg)': cons,
+        'Fold Sqmt': c.fold_sqmt || 0,
+        'Fold (Kg)': foldKg,
+        'Fold %': c.fold_pct != null ? `${c.fold_pct}%` : '',
+        'Scrap Sqmt': c.scrap_sqmt || 0,
+        'Scrap Generated (Kg)': scrapKg,
+        'Scrap %': c.scrap_pct != null ? `${c.scrap_pct}%` : '',
+        'Used / Reused Scrap (Kg)': usedScrapKg,
+        'Net Scrap Added (Kg)': parseFloat(netScrap.toFixed(3)),
+        'Coil Number': c.coil_number || '',
+        'Remarks': c.remarks || '',
+        'Recorded By': c.created_by_name || '',
+        'Recorded At': c.created_at || ''
+      });
+
+      const sumKey = `${(c.branch || 'maalur').toLowerCase()}__${(c.raw_material || 'unknown').trim().toLowerCase()}`;
+      if (!scrapSummaryMap[sumKey]) {
+        scrapSummaryMap[sumKey] = {
+          branch: (c.branch || 'maalur').toUpperCase(),
+          raw_material: c.raw_material || 'Unknown',
+          runs: 0,
+          total_feed: 0,
+          total_cons: 0,
+          total_fold: 0,
+          total_scrap: 0,
+          total_reused: 0
+        };
+      }
+      scrapSummaryMap[sumKey].runs += 1;
+      scrapSummaryMap[sumKey].total_feed += feed;
+      scrapSummaryMap[sumKey].total_cons += cons;
+      scrapSummaryMap[sumKey].total_fold += foldKg;
+      scrapSummaryMap[sumKey].total_scrap += scrapKg;
+      scrapSummaryMap[sumKey].total_reused += usedScrapKg;
+    });
+
+    const scrapSummaryRows = Object.values(scrapSummaryMap).map((s, idx) => {
+      const avgScrapPct = s.total_cons > 0 ? ((s.total_scrap / s.total_cons) * 100).toFixed(2) : '0.00';
+      const netScrapBal = Math.max(0, s.total_scrap - s.total_reused);
+      return {
+        'SI NO': idx + 1,
+        'Branch': s.branch,
+        'Raw Material': s.raw_material,
+        'Consumption Runs': s.runs,
+        'Total Feed Qty (Sqmt)': parseFloat(s.total_feed.toFixed(3)),
+        'Total Consumption (Kg)': parseFloat(s.total_cons.toFixed(3)),
+        'Total Fold Weight (Kg)': parseFloat(s.total_fold.toFixed(3)),
+        'Total Scrap Generated (Kg)': parseFloat(s.total_scrap.toFixed(3)),
+        'Average Scrap %': `${avgScrapPct}%`,
+        'Total Scrap Reused (Kg)': parseFloat(s.total_reused.toFixed(3)),
+        'Net Scrap Balance (Kg)': parseFloat(netScrapBal.toFixed(3))
+      };
+    });
+
+    const scrapWb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(scrapWb, createStyledSheet(scrapLogRows), 'Scrap_and_Consumption_Log');
+    XLSX.utils.book_append_sheet(scrapWb, createStyledSheet(scrapSummaryRows), 'Scrap_Summary_By_Material');
+    filesToZip.push({
+      path: `Scrap/Scrap_Generation_and_Balance_FY_${targetFY}.xlsx`,
+      content: XLSX.write(scrapWb, { type: 'buffer', bookType: 'xlsx' })
+    });
+
+    // ── G. Consolidated Excel Summary Workbook ──
+    const consolidatedWb = XLSX.utils.book_new();
 
     // Sheet 1: Projects
     const projectRows = fyProjects.map((p, idx) => ({
@@ -261,7 +773,7 @@ router.get('/download-fy-zip', auth, (req, res) => {
       'Completed Date': p.completed_at ? p.completed_at.split('T')[0] : '',
       'Created Date': p.created_at ? p.created_at.split('T')[0] : ''
     }));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(projectRows.length ? projectRows : [{ 'Info': 'No projects in this FY' }]), 'Projects');
+    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(projectRows), 'Projects');
 
     // Sheet 2: Accounts Billing
     const fyBilling = (db.data.accounts_billing || []).filter(b => isDateInFY(b.date || b.created_at, targetFY));
@@ -275,27 +787,24 @@ router.get('/download-fy-zip', auth, (req, res) => {
       'Project': b.project_name || '',
       'Amount': b.amount || 0
     }));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(billingRows.length ? billingRows : [{ 'Info': 'No billing records' }]), 'Accounts_Billing');
+    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(billingRows), 'Accounts_Billing');
 
     // Sheet 3: Purchase POs
-    const allIgrs = db.data.purchase_igr || [];
-    const poRows = fyPOs.map((po, idx) => {
-      const st = getPoFulfillmentStatus(po, allIgrs);
-      return {
-        'SI NO': idx + 1,
-        'PO No': po.po_no || '',
-        'PO Date': po.po_date || '',
-        'Branch': (po.branch || '').toUpperCase(),
-        'Supplier': po.supplier || '',
-        'Total Amount': po.total || 0,
-        'Status': po.status || 'Pending',
-        'Fulfillment': st.isFulfilled ? 'FULFILLED' : (st.isPartial ? 'PARTIALLY RECEIVED' : 'PENDING'),
-        'Received Ratio': `${(st.receivedRatio * 100).toFixed(1)}%`
-      };
-    });
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(poRows.length ? poRows : [{ 'Info': 'No POs' }]), 'Purchase_POs');
+    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(poRegisterRows), 'Purchase_POs');
 
-    // Sheet 4: Dispatches
+    // Sheet 4: Inward Goods Receipts (IGR)
+    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(igrRegisterRows), 'Inward_Goods_Receipts_IGR');
+
+    // Sheet 5: Stock & Material Balances
+    const activeBalanceRows = [...rawRows, ...consRows, ...elecRows, ...toolRows].filter(r => 
+      r['Current Balance (In-Stock)'] > 0 || r['Min Stock Threshold'] > 0 || r['Ordered in FY (PO)'] > 0
+    );
+    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(activeBalanceRows), 'Stock_Material_Balances');
+
+    // Sheet 6: Scrap & Consumption
+    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(scrapLogRows), 'Scrap_and_Consumption');
+
+    // Sheet 7: Dispatches
     const fyDispatches = (db.data.dispatches || []).filter(d => isDateInFY(d.dispatch_date || d.created_at, targetFY));
     const dispatchRows = fyDispatches.map((d, idx) => ({
       'SI NO': idx + 1,
@@ -309,15 +818,15 @@ router.get('/download-fy-zip', auth, (req, res) => {
       'Total Qty': d.total_qty || 0,
       'Project Completed': d.is_project_completed ? 'YES' : 'NO'
     }));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dispatchRows.length ? dispatchRows : [{ 'Info': 'No dispatches' }]), 'Dispatches');
+    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(dispatchRows), 'Dispatches');
 
-    const excelBuffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    const excelBuffer = XLSX.write(consolidatedWb, { type: 'buffer', bookType: 'xlsx' });
     filesToZip.push({
       path: `Financial_Year_Summary_${targetFY}.xlsx`,
       content: excelBuffer
     });
 
-    // ── E. Archive Manifest JSON ──
+    // ── H. Archive Manifest JSON ──
     const manifest = {
       archive_generated_at: new Date().toISOString(),
       financial_year: targetFY,
@@ -328,7 +837,13 @@ router.get('/download-fy-zip', auth, (req, res) => {
         completed_projects: fyProjects.filter(p => p.is_completed || p.completion_status === 'completed').length,
         in_progress_projects: fyProjects.filter(p => !p.is_completed && p.completion_status !== 'completed').length,
         accounts_tally_sheets: fyTallySheets.length,
+        accounts_billing_records: fyBilling.length,
         purchase_pos: fyPOs.length,
+        purchase_igrs: fyIGRs.length,
+        stock_materials_tracked: rawRows.length + consRows.length + elecRows.length + toolRows.length,
+        low_stock_items: lowStockRows.length,
+        scrap_entries: fyConsumption.length,
+        total_scrap_kg_generated: parseFloat(totalScrapKg.toFixed(2)),
         dispatches: fyDispatches.length
       },
       retention_rules_applied: {
@@ -471,4 +986,3 @@ router.post('/clean-fy-data', auth, (req, res) => {
 });
 
 module.exports = router;
-

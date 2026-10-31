@@ -5257,31 +5257,46 @@ async function renderArchivePanel(container, role, user) {
           </div>
 
           <!-- Stats Grid -->
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-bottom:24px;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:14px; margin-bottom:24px;">
             <div class="stat-card" style="border-top:4px solid #4f46e5;">
-              <div class="stat-card-label">TOTAL PROJECTS IN FY</div>
-              <div class="stat-card-value" style="font-size:1.5rem; color:#4f46e5;">${summary.projects.total}</div>
+              <div class="stat-card-label">TOTAL PROJECTS</div>
+              <div class="stat-card-value" style="font-size:1.4rem; color:#4f46e5;">${summary.projects.total}</div>
               <small style="color:#64748b; font-size:0.75rem;">Created during this FY</small>
             </div>
             <div class="stat-card" style="border-top:4px solid #16a34a;">
               <div class="stat-card-label">COMPLETED PROJECTS</div>
-              <div class="stat-card-value" style="font-size:1.5rem; color:#16a34a;">${summary.projects.completed}</div>
+              <div class="stat-card-value" style="font-size:1.4rem; color:#16a34a;">${summary.projects.completed}</div>
               <small style="color:#15803d; font-size:0.75rem;">Eligible for server file cleanup</small>
             </div>
             <div class="stat-card" style="border-top:4px solid #d97706;">
               <div class="stat-card-label">IN-PROGRESS PROJECTS</div>
-              <div class="stat-card-value" style="font-size:1.5rem; color:#d97706;">${summary.projects.in_progress}</div>
+              <div class="stat-card-value" style="font-size:1.4rem; color:#d97706;">${summary.projects.in_progress}</div>
               <small style="color:#b45309; font-size:0.75rem;">🛡️ Permanently protected</small>
             </div>
             <div class="stat-card" style="border-top:4px solid #0284c7;">
               <div class="stat-card-label">COMPLETED FILES SIZE</div>
-              <div class="stat-card-value" style="font-size:1.5rem; color:#0284c7;">${summary.projects.completed_files_size_formatted}</div>
-              <small style="color:#64748b; font-size:0.75rem;">${summary.projects.completed_files_count} files on server disk</small>
+              <div class="stat-card-value" style="font-size:1.4rem; color:#0284c7;">${summary.projects.completed_files_size_formatted}</div>
+              <small style="color:#64748b; font-size:0.75rem;">${summary.projects.completed_files_count} files on disk</small>
             </div>
             <div class="stat-card" style="border-top:4px solid #8b5cf6;">
-              <div class="stat-card-label">PENDING / PARTIAL POs</div>
-              <div class="stat-card-value" style="font-size:1.5rem; color:#8b5cf6;">${summary.purchase.pending_or_partial_pos}</div>
-              <small style="color:#6d28d9; font-size:0.75rem;">🛡️ Kept active for inward</small>
+              <div class="stat-card-label">PURCHASE ORDERS (PO)</div>
+              <div class="stat-card-value" style="font-size:1.4rem; color:#8b5cf6;">${summary.purchase.total_pos}</div>
+              <small style="color:#6d28d9; font-size:0.75rem;">🛡️ ${summary.purchase.pending_or_partial_pos} Pending/Partial</small>
+            </div>
+            <div class="stat-card" style="border-top:4px solid #0d9488;">
+              <div class="stat-card-label">INWARD RECEIPTS (IGR)</div>
+              <div class="stat-card-value" style="font-size:1.4rem; color:#0d9488;">${summary.purchase.total_igrs || 0}</div>
+              <small style="color:#0f766e; font-size:0.75rem;">Goods receipts inwarded</small>
+            </div>
+            <div class="stat-card" style="border-top:4px solid #ea580c;">
+              <div class="stat-card-label">STOCK &amp; BALANCES</div>
+              <div class="stat-card-value" style="font-size:1.4rem; color:#ea580c;">${summary.balance ? summary.balance.total_materials_tracked : 0}</div>
+              <small style="color:#c2410c; font-size:0.75rem;">🛡️ ${summary.balance ? summary.balance.low_stock_items : 0} Low Stock Alerts</small>
+            </div>
+            <div class="stat-card" style="border-top:4px solid #64748b;">
+              <div class="stat-card-label">SCRAP GENERATION</div>
+              <div class="stat-card-value" style="font-size:1.4rem; color:#334155;">${summary.scrap ? summary.scrap.total_scrap_kg : 0} <span style="font-size:0.85rem; font-weight:normal;">Kg</span></div>
+              <small style="color:#475569; font-size:0.75rem;">🛡️ ${summary.scrap ? summary.scrap.net_scrap_kg : 0} Kg Net Balance</small>
             </div>
           </div>
 
@@ -5295,7 +5310,8 @@ async function renderArchivePanel(container, role, user) {
               <div>🛡️ <strong>Incomplete Projects:</strong> Never deleted. All drawings and files remain active.</div>
               <div>🛡️ <strong>Purchase Stock &amp; Materials:</strong> Never deleted. Balances carry forward continuously.</div>
               <div>🛡️ <strong>Scrap &amp; Running Balances:</strong> Never deleted. Continues into the new year.</div>
-              <div>🛡️ <strong>Pending &amp; Partial POs:</strong> Kept active until full IGR goods are received.</div>
+              <div>🛡️ <strong>Purchase POs &amp; IGRs:</strong> Complete registers in ZIP. Pending &amp; partial POs kept active.</div>
+              <div>🛡️ <strong>Stock &amp; Materials Balance:</strong> Never deleted. Raw materials, consumables &amp; tools carry forward.</div>
               <div>🛡️ <strong>Master Lists:</strong> Suppliers, customers, machines, and users are 100% preserved.</div>
             </div>
           </div>
@@ -5306,7 +5322,7 @@ async function renderArchivePanel(container, role, user) {
               <button class="btn btn-primary" id="btn-dl-fy-zip" style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:10px 22px; font-size:0.92rem; border-radius:6px; cursor:pointer;">
                 <span>📥</span> Download All Files as ZIP (All Depts)
               </button>
-              <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Includes Drawings, Area Lists, Customer POs, Tally Sheets, and Consolidated Excel report.</div>
+              <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Includes Planning Drawings & Customer POs, Accounts Sheets, Purchase Orders (PO), Inward Goods Receipts (IGR), Stock & Materials Balance, Scrap & Consumption Data, and Consolidated Master Excel.</div>
             </div>
 
             <div>
