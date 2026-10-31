@@ -6,6 +6,7 @@ const fs = require('fs');
 const XLSX = require('xlsx');
 const db = require('../db');
 const auth = require('../middleware/auth');
+const { generatePayableStatementWorkbook } = require('../utils/payableStatementGenerator');
 const {
   parseTallySheet,
   parseTallyPayable,
@@ -1537,50 +1538,28 @@ router.get('/download-report', auth, (req, res) => {
     } else if (type === 'payable' || type === 'ap') {
       let list = filterAccountsList(getPayableData(), { month, year, branch, from_date, to_date, party });
 
-      const { subtab } = req.query;
-      const isOverdueItem = r => Boolean((r.is_overdue || (typeof r.due_days === 'number' && r.due_days < 0)) && Number(r.pending_amount) > 0);
-      const isAdvItem = r => !isOverdueItem(r) && Boolean(
-        r.is_advance ||
-        (r.payment_terms && /advance/i.test(r.payment_terms)) ||
-        (r.advance_paid > 0) ||
-        (r.advance_amount && parseFloat(String(r.advance_amount).replace(/[^0-9.]/g, '')) > 0)
-      );
-      const isPendingItem = r => !isOverdueItem(r) && !isAdvItem(r);
-
       const prefix = hasDateRange ? dateLabel : (month || 'All');
-      if (subtab === 'overdue') {
-        list = list.filter(isOverdueItem);
-        sheetTitle = 'Overdue Payables';
-        fileName = `${prefix}_Overdue_Payables_Report.xlsx`;
-      } else if (subtab === 'advanced') {
-        list = list.filter(isAdvItem);
-        sheetTitle = 'Advanced Payment Payables';
-        fileName = `${prefix}_Advanced_Payment_Report.xlsx`;
-      } else if (subtab === 'pending') {
-        list = list.filter(isPendingItem);
-        sheetTitle = 'Pending Payables';
-        fileName = `${prefix}_Pending_Payables_Report.xlsx`;
-      } else {
-        sheetTitle = 'Accounts Payable';
-        fileName = `${prefix}_Payable_Statement.xlsx`;
+      fileName = `${prefix}_Payable_Statement.xlsx`;
+
+      if (!list || list.length === 0) {
+        return res.status(400).json({ error: 'no entry download not possible', no_data: true });
       }
 
-      exportRows = list.map((r, idx) => ({
-        'SI NO': idx + 1,
-        'Date': r.date || '',
-        'Ref. No.': r.ref_no || '',
-        'PO. No.': r.po_no || '—',
-        'Supplier / Vendor Name': r.supplier_name || '',
-        'Payment Subtab': isOverdueItem(r) ? 'Overdue' : (isAdvItem(r) ? 'Advanced Payment' : 'Pending'),
-        'Ordered': r.ordered_qty ? `${Number(r.ordered_qty).toLocaleString('en-IN')} ${r.item_unit || ''}`.trim() : '—',
-        'Received': r.ordered_qty ? `${Number(r.received_qty || 0).toLocaleString('en-IN')} ${r.item_unit || ''}`.trim() : '—',
-        'Pending': r.ordered_qty ? (r.pending_item_balance > 0 ? `${Number(r.pending_item_balance).toLocaleString('en-IN')} ${r.item_unit || ''}`.trim() : '0 (All Received)') : '—',
-        'Total to Pay (₹)': r.total_amount || r.opening_amount || 0,
-        'Advance Paid (PO / IGR) (₹)': r.advance_paid || 0,
-        'Balance to Pay (₹)': (r.pending_amount !== undefined && r.pending_amount !== null) ? r.pending_amount : (r.opening_amount || 0),
-        'Due Days': (r.is_overdue || (typeof r.due_days === 'number' && r.due_days < 0)) ? `${r.overdue_days || Math.abs(r.due_days)}d overdue` : `${r.due_days}d`,
-        'Status': r.status_display || r.status || 'Pending'
-      }));
+      const wb = generatePayableStatementWorkbook({
+        payableList: list,
+        paidList: getPaidData(),
+        month,
+        year,
+        branch,
+        from_date,
+        to_date,
+        isPaidType: false
+      });
+
+      const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      return res.send(buffer);
     } else if (type === 'receivable' || type === 'ar') {
       let list = filterAccountsList(getReceivableData(), { month, year, branch, from_date, to_date, party });
 
@@ -1598,20 +1577,31 @@ router.get('/download-report', auth, (req, res) => {
         'Status': r.status || 'Pending'
       }));
     } else if (type === 'paid') {
-      let list = filterAccountsList(getPaidData(), { month, year, branch, from_date, to_date, party });
+      let payableList = filterAccountsList(getPayableData(), { month, year, branch, from_date, to_date, party });
+      let paidList = filterAccountsList(getPaidData(), { month, year, branch, from_date, to_date, party });
 
-      sheetTitle = 'Amount Paid';
       const prefix = hasDateRange ? dateLabel : (month || 'All');
-      fileName = `${prefix}_Amount_Paid_Register.xlsx`;
-      exportRows = list.map((r, idx) => ({
-        'SI NO': idx + 1,
-        'Date': r.date || '',
-        'Voucher No.': r.voucher_no || '',
-        'Supplier / Vendor Name': r.supplier_name || '',
-        'Voucher Type': r.voucher_type || 'Payment',
-        'Amount Paid (₹)': r.amount || 0,
-        'Payment Mode': r.payment_mode || 'Bank/Cash'
-      }));
+      fileName = `${prefix}_Payable_Statement.xlsx`;
+
+      if ((!payableList || payableList.length === 0) && (!paidList || paidList.length === 0)) {
+        return res.status(400).json({ error: 'no entry download not possible', no_data: true });
+      }
+
+      const wb = generatePayableStatementWorkbook({
+        payableList: (payableList && payableList.length > 0) ? payableList : getPayableData(),
+        paidList: paidList || [],
+        month,
+        year,
+        branch,
+        from_date,
+        to_date,
+        isPaidType: true
+      });
+
+      const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      return res.send(buffer);
     } else if (type === 'received') {
       let list = filterAccountsList(getReceivedData(), { month, year, branch, from_date, to_date, party });
 
