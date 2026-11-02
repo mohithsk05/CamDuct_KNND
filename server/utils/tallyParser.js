@@ -488,8 +488,12 @@ function parseTallyPayable(filePathOrBuffer) {
       }
       if (rawParty) currentParty = rawParty;
 
-      if (!rawRef && rawAmount <= 0) continue;
+      // A valid bill must have an invoice reference number and a valid date.
+      // Skip empty/subtotal rows without reference or invoice date to avoid creating fake cumulative entries.
+      if (!rawRef || rawRef.toLowerCase() === 'suppliers') continue;
+      if (!rawDate || String(rawDate).trim() === '' || String(rawDate).toLowerCase() === 'suppliers') continue;
       if (cleanStr(row[0]).toUpperCase().includes('TOTAL') || currentParty.toUpperCase().includes('TOTAL')) continue;
+      if (currentParty.toLowerCase().includes('over due') || currentParty.toLowerCase().includes('available book') || currentParty.toLowerCase().includes('custom duty')) continue;
 
       const parsedDt = parseDateAndMonth(rawDate, sheetName);
 

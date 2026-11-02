@@ -62,17 +62,43 @@ function getPayableData() {
   if (!db.data.purchase_igr) db.data.purchase_igr = [];
   if (!db.data.purchase_po) db.data.purchase_po = [];
 
-  const rawPayables = db.data.accounts_payable;
-  const igrList = db.data.purchase_igr;
-  const poList = db.data.purchase_po;
-
   const cleanStr = s => String(s || '').trim().toLowerCase();
   const cleanAlphaNum = s => cleanStr(s).replace(/[^a-z0-9]/g, '');
+
+  // Filter out any dummy subtotal/total rows imported from spreadsheet summaries
+  const validRawPayables = (db.data.accounts_payable || []).filter(item => {
+    if (!item || !item.supplier_name) return false;
+    const sName = cleanStr(item.supplier_name);
+    if (sName === 'total' || sName.includes('over due outstatnding') || sName.includes('available book balance') || sName.includes('custom duty') || sName.includes('rawmaterial')) return false;
+    const dateStr = String(item.date || '').trim();
+    if (dateStr === 'Suppliers' || dateStr.toLowerCase().includes('contract')) return false;
+    const ref = String(item.ref_no || '').trim();
+    if (ref.startsWith('REF-') && !item.po_no && !item.igr_id) return false;
+    return true;
+  });
+
+  // Deduplicate raw payables so repeated uploads do not duplicate bills
+  const seenPayables = new Set();
+  const rawPayables = [];
+  validRawPayables.forEach(item => {
+    const cleanRef = cleanAlphaNum(item.ref_no);
+    const cleanSup = cleanStr(item.supplier_name);
+    const cleanDate = String(item.date || '').split(' ')[0].trim();
+    const cleanAmt = Math.round(parseFloat(item.opening_amount) || 0);
+    const key = `${cleanRef}|${cleanSup}|${cleanDate}|${cleanAmt}`;
+    if (!seenPayables.has(key)) {
+      seenPayables.add(key);
+      rawPayables.push(item);
+    }
+  });
+
+  const igrList = db.data.purchase_igr;
+  const poList = db.data.purchase_po;
 
   function parseAdvAmt(terms) {
     if (!terms) return '';
     const str = String(terms);
-    const m = str.match(/Paid:\s*([^)]+)/i) || str.match(/Advanced\s*[:\-\(]?\s*(?:Paid:\s*)?([0-9.,]+)/i);
+    const m = str.match(/Paid:\s*([^)]+)/i) || str.match(/Advanced\s*[:\-\()]?\s*(?:Paid:\s*)?([0-9.,]+)/i);
     return (m && m[1]) ? m[1].trim() : '';
   }
 
@@ -81,7 +107,7 @@ function getPayableData() {
   const result = rawPayables.map((item) => {
     const copy = { ...item };
 
-    // Find matching IGR
+    // Find matching IGR strictly by IGR ID or Invoice/Ref Number (never merge separate bills by date alone)
     const matchedIgr = igrList.find(igr => {
       if (copy.igr_id && String(copy.igr_id) === String(igr.id)) return true;
 
@@ -97,11 +123,6 @@ function getPayableData() {
       if (apRef && igrInv && (igrInv.includes(apRef) || apRef.includes(igrInv))) return true;
       if (apRef && igrNo && (igrNo.includes(apRef) || apRef.includes(igrNo))) return true;
 
-      if (igr.date && copy.date) {
-        const d1 = String(igr.date).split(' ')[0].split('T')[0];
-        const d2 = String(copy.date).split(' ')[0].split('T')[0];
-        if (d1 === d2) return true;
-      }
       return false;
     });
 
