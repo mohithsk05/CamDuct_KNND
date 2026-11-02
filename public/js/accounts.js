@@ -896,6 +896,17 @@ function parseItemDate(dStr, rowItem = null) {
 
 function isRowInDateRange(rowDateStr, fromDateVal, toDateVal, rowItem = null) {
   if (!fromDateVal && !toDateVal) return true;
+
+  // Carried forward unpaid payable continues to be active unless created after toDate
+  if (rowItem && rowItem.is_carried_forward && Number(rowItem.pending_amount) > 0) {
+    if (toDateVal) {
+      const tTime = parseItemDate(toDateVal);
+      const itemTime = parseItemDate(rowDateStr, rowItem);
+      if (tTime !== null && itemTime !== null && itemTime > (tTime + 86400000 - 1)) return false;
+    }
+    return true;
+  }
+
   const itemTime = parseItemDate(rowDateStr, rowItem);
   if (itemTime === null) return true;
 
@@ -1324,7 +1335,10 @@ function renderAPTable() {
       return `
         <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
           <td style="padding:11px 14px; font-weight:700; color:#475569;">${startIdx + idx + 1}</td>
-          <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
+          <td style="padding:11px 14px; white-space:nowrap; color:#334155;">
+            ${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}
+            ${r.is_carried_forward ? `<span style="margin-left:6px; font-size:0.68rem; background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:4px; padding:1px 5px; font-weight:700;" title="Carried forward from ${escapeHtml(r.origin_month || '')} ${escapeHtml(r.origin_year || '')}">B/F</span>` : ''}
+          </td>
           <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.ref_no || '—')}</td>
           <td style="padding:11px 14px; white-space:nowrap;">${poCellHtml}</td>
           <td style="padding:11px 14px; font-weight:700; color:#0f172a;">

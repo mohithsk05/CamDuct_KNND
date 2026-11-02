@@ -735,6 +735,160 @@ function filterAccountsList(list, { month, year, branch, from_date, to_date, par
   return filtered;
 }
 
+/**
+ * Helper to determine if an accounts payable record is unpaid.
+ * An item is unpaid if its pending amount > 0 and its status is not complete/settled.
+ */
+function isPayableUnpaid(item) {
+  if (!item) return false;
+  const pAmt = (item.pending_amount !== undefined && item.pending_amount !== null && !isNaN(item.pending_amount))
+    ? parseFloat(item.pending_amount)
+    : (parseFloat(item.opening_amount) || 0);
+
+  if (pAmt <= 0) return false;
+
+  const s = String(item.status || '').toLowerCase().trim();
+  if (s === 'complete payment' || s === 'fully paid' || s === 'settled' || s === 'completed' || s === 'paid') {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Filter Accounts Payable list with carry-forward support:
+ * - Unpaid payables continue to carry forward into subsequent months until and unless paid.
+ * - When filtering by month & year:
+ *   1. Bills invoiced in that exact month & year are always included.
+ *   2. Bills invoiced in ANY prior month continue into this month until and unless paid.
+ *   3. Bills invoiced in future months relative to this target period are excluded.
+ * - When filtering by year only:
+ *   1. Bills invoiced in that year are included.
+ *   2. Bills invoiced in prior years that remain unpaid continue forward.
+ *   3. Bills from future years are excluded.
+ * - When filtering by date range (from_date / to_date):
+ *   1. Bills with invoice date <= to_date that are unpaid continue forward.
+ *   2. Bills within [from_date, to_date] are included.
+ * - Branch and Party filters are applied.
+ */
+function filterPayableList(list, { month, year, branch, from_date, to_date, party }) {
+  let filtered = (list || []).map(it => ({ ...it }));
+
+  // Branch filter
+  if (branch && branch !== 'all') {
+    const bLower = branch.toLowerCase().trim();
+    filtered = filtered.filter(item => !item.branch || item.branch.toLowerCase().trim() === bLower);
+  }
+
+  // Party / Supplier filter
+  if (party && party !== 'all') {
+    const pLow = party.toLowerCase().trim();
+    filtered = filtered.filter(item => {
+      const pName = (item.supplier_name || item.party_name || item.customer_name || '').toLowerCase().trim();
+      return pName === pLow || pName.includes(pLow);
+    });
+  }
+
+  const hasDateRange = Boolean(from_date || to_date);
+  if (hasDateRange) {
+    const fTime = from_date ? parseDateValue(from_date) : null;
+    const tVal = to_date ? parseDateValue(to_date) : null;
+    const tTime = tVal ? (tVal + 24 * 60 * 60 * 1000 - 1) : null;
+
+    filtered = filtered.filter(item => {
+      const d = getItemDateValue(item);
+      const unpaid = isPayableUnpaid(item);
+
+      if (tTime !== null && d !== null && d > tTime) return false;
+
+      if ((fTime === null || (d !== null && d >= fTime)) && (tTime === null || (d !== null && d <= tTime))) {
+        return true;
+      }
+
+      if (fTime !== null && d !== null && d < fTime) {
+        if (unpaid) {
+          item.is_carried_forward = true;
+          item.origin_month = item.month || '';
+          item.origin_year = item.year || '';
+          return true;
+        }
+        return false;
+      }
+
+      return unpaid;
+    });
+    return filtered;
+  }
+
+  const isAllMonths = !month || month === 'all';
+  const isAllYears = !year || year === 'all';
+
+  if (isAllMonths && isAllYears) {
+    return filtered;
+  }
+
+  const tm = (!isAllMonths && MONTH_ORDER_MAP[String(month).trim().toLowerCase()])
+    ? MONTH_ORDER_MAP[String(month).trim().toLowerCase()]
+    : null;
+  const ty = (!isAllYears && !isNaN(parseInt(year, 10)))
+    ? parseInt(year, 10)
+    : null;
+
+  filtered = filtered.filter(item => {
+    const unpaid = isPayableUnpaid(item);
+    const itemPeriod = getItemPeriodKey(item);
+
+    if (tm && ty) {
+      const targetPeriod = ty * 12 + tm;
+      // Future bill: not yet invoiced as of target month
+      if (itemPeriod > targetPeriod) {
+        return false;
+      }
+      // Created in this target month: always show
+      if (itemPeriod === targetPeriod) {
+        item.is_carried_forward = false;
+        return true;
+      }
+      // Created in a prior month: continues until and unless paid!
+      if (unpaid) {
+        item.is_carried_forward = true;
+        item.origin_month = item.month || '';
+        item.origin_year = item.year || '';
+        return true;
+      }
+      return false;
+    } else if (tm && !ty) {
+      const itemMonthNum = (itemPeriod % 12) || 12;
+      if (itemMonthNum === tm) {
+        item.is_carried_forward = false;
+        return true;
+      }
+      if (unpaid) {
+        item.is_carried_forward = true;
+        item.origin_month = item.month || '';
+        item.origin_year = item.year || '';
+        return true;
+      }
+      return false;
+    } else if (!tm && ty) {
+      const itemYear = Math.floor((itemPeriod - 1) / 12);
+      if (itemYear === ty) {
+        return true;
+      }
+      if (itemYear < ty && unpaid) {
+        item.is_carried_forward = true;
+        item.origin_month = item.month || '';
+        item.origin_year = item.year || '';
+        return true;
+      }
+      return false;
+    }
+
+    return true;
+  });
+
+  return filtered;
+}
+
 // ═════════════════════════════════════════════════════════════════════════════
 // 1. BILLING DATA ROUTES
 // ═════════════════════════════════════════════════════════════════════════════
@@ -839,7 +993,7 @@ router.get('/payable-data', auth, (req, res) => {
   try {
     checkAndGeneratePayableDueNotifications();
     const { month, year, branch, from_date, to_date } = req.query;
-    let list = filterAccountsList(getPayableData(), { month, year, branch, from_date, to_date });
+    let list = filterPayableList(getPayableData(), { month, year, branch, from_date, to_date, party: req.query.party });
 
     const totalPayable = list.reduce((sum, item) => {
       const p = (item.pending_amount !== undefined && item.pending_amount !== null && !isNaN(item.pending_amount))
@@ -1583,7 +1737,7 @@ router.get('/download-report', auth, (req, res) => {
       res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
       return res.send(buffer);
     } else if (type === 'payable' || type === 'ap') {
-      let list = filterAccountsList(getPayableData(), { month, year, branch, from_date, to_date, party });
+      let list = filterPayableList(getPayableData(), { month, year, branch, from_date, to_date, party });
 
       const prefix = hasDateRange ? dateLabel : (month || 'All');
       fileName = `${prefix}_Payable_Statement.xlsx`;
@@ -1624,7 +1778,7 @@ router.get('/download-report', auth, (req, res) => {
         'Status': r.status || 'Pending'
       }));
     } else if (type === 'paid') {
-      let payableList = filterAccountsList(getPayableData(), { month, year, branch, from_date, to_date, party });
+      let payableList = filterPayableList(getPayableData(), { month, year, branch, from_date, to_date, party });
       let paidList = filterAccountsList(getPaidData(), { month, year, branch, from_date, to_date, party });
 
       const prefix = hasDateRange ? dateLabel : (month || 'All');
