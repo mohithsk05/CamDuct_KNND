@@ -809,13 +809,14 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
       if (match && match[1]) fileName = match[1];
     }
 
+    const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
+    link.href = objectUrl;
     link.download = fileName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(link.href);
+    setTimeout(() => { try { URL.revokeObjectURL(objectUrl); } catch(e){} }, 60000);
 
     showToast(`✅ ${fileName} downloaded successfully!`, 'success');
   } catch (err) {
