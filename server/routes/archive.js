@@ -7,6 +7,7 @@ const auth = require('../middleware/auth');
 const db = require('../db');
 const { getFinancialYear, getFinancialYearRange, isDateInFY, getAvailableFinancialYears } = require('../utils/financialYear');
 const { createZipBuffer } = require('../utils/zipUtil');
+const { generateOutstandingStatementWorkbook } = require('../utils/outstandingStatementGenerator');
 
 const uploadsDir = path.join(__dirname, '..', 'uploads');
 
@@ -341,6 +342,22 @@ router.get('/download-fy-zip', auth, (req, res) => {
           diskPath: fullDiskPath
         });
       }
+    });
+
+    // Add Outstanding Statement (Tally format) in Accounts
+    const fyPayables = (db.data.accounts_payable || []).filter(p => 
+      isDateInFY(p.date || p.created_at, targetFY)
+    );
+    const [fyStartYear, fyEndYear] = targetFY.split('-');
+    const outstandingWb = generateOutstandingStatementWorkbook({
+      payableList: fyPayables.length > 0 ? fyPayables : (db.data.accounts_payable || []),
+      groupName: 'Suppliers',
+      from_date: `${fyStartYear}-04-01`,
+      to_date: `20${fyEndYear}-03-31`
+    });
+    filesToZip.push({
+      path: `Accounts/Outstanding_Statement_FY_${targetFY}.xlsx`,
+      content: XLSX.write(outstandingWb, { type: 'buffer', bookType: 'xlsx' })
     });
 
     // ── C. Purchase Department (POs and Documents) ──
@@ -763,7 +780,6 @@ router.get('/download-fy-zip', auth, (req, res) => {
     });
 
     const scrapWb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(scrapWb, createStyledSheet(scrapLogRows), 'Scrap_and_Consumption_Log');
     XLSX.utils.book_append_sheet(scrapWb, createStyledSheet(scrapSummaryRows), 'Scrap_Summary_By_Material');
     filesToZip.push({
       path: `Scrap/Scrap_Generation_and_Balance_FY_${targetFY}.xlsx`,
@@ -821,8 +837,8 @@ router.get('/download-fy-zip', auth, (req, res) => {
     );
     XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(activeBalanceRows.length ? activeBalanceRows : [{ 'Info': 'No other stock items' }]), 'Stock_Material_Balances');
 
-    // Sheet 7: Scrap & Consumption
-    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(scrapLogRows), 'Scrap_and_Consumption');
+    // Sheet 7: Scrap Summary By Material
+    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(scrapSummaryRows), 'Scrap_Summary_By_Material');
 
     // Sheet 8: Dispatches
     const fyDispatches = (db.data.dispatches || []).filter(d => isDateInFY(d.dispatch_date || d.created_at, targetFY));

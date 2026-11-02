@@ -589,6 +589,13 @@ function setupAllSubtabHandlers() {
   // Balance view toggles
   const togglePaid = document.getElementById('balance-toggle-paid');
   const toggleReceived = document.getElementById('balance-toggle-received');
+    const downloadOutstandingBtn = document.getElementById('download-outstanding-btn');
+  if (downloadOutstandingBtn) {
+    downloadOutstandingBtn.addEventListener('click', () => {
+      downloadReportFile('outstanding', null, downloadOutstandingBtn);
+    });
+  }
+
   const downloadBalanceBtn = document.getElementById('download-balance-btn');
 
   if (downloadBalanceBtn) {
@@ -634,6 +641,7 @@ const subtabDataCounts = { ap: 0, ar: 0, billing: 0, paid: 0, received: 0, balan
 
 function hasSubtabData(downloadType) {
   const map = {
+    'outstanding': 'ap',
     'payable': 'ap',
     'ap': 'ap',
     'receivable': 'ar',
@@ -702,6 +710,7 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
 
   try {
     const subtabPrefixMap = {
+      'outstanding': 'ap',
       'payable': 'ap',
       'ap': 'ap',
       'receivable': 'ar',
@@ -757,7 +766,9 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
     let fileName = `${m || 'All'}_${capitalize(downloadType)}_Report.xlsx`;
     if (fromDate || toDate) {
       const dateLabel = (fromDate && toDate) ? `${fromDate}_to_${toDate}` : (fromDate ? `from_${fromDate}` : `upto_${toDate}`);
-      if (downloadType === 'payable' && currentAPSubtab) {
+      if (downloadType === 'outstanding') {
+        fileName = `${dateLabel}_Outstanding_Statement.xlsx`;
+      } else if (downloadType === 'payable' && currentAPSubtab) {
         if (currentAPSubtab === 'overdue') {
           fileName = `${dateLabel}_Overdue_Payables_Report.xlsx`;
         } else if (currentAPSubtab === 'advanced') {
@@ -769,7 +780,9 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
         fileName = `${dateLabel}_${capitalize(downloadType)}_Report.xlsx`;
       }
     } else {
-      if (downloadType === 'payable' && currentAPSubtab) {
+      if (downloadType === 'outstanding') {
+        fileName = `${m || 'All'}_Outstanding_Statement.xlsx`;
+      } else if (downloadType === 'payable' && currentAPSubtab) {
         if (currentAPSubtab === 'overdue') {
           fileName = `${m || 'All'}_Overdue_Payables_Report.xlsx`;
         } else if (currentAPSubtab === 'advanced') {

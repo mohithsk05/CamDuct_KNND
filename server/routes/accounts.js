@@ -7,6 +7,7 @@ const XLSX = require('xlsx');
 const db = require('../db');
 const auth = require('../middleware/auth');
 const { generatePayableStatementWorkbook } = require('../utils/payableStatementGenerator');
+const { generateOutstandingStatementWorkbook } = require('../utils/outstandingStatementGenerator');
 const {
   parseTallySheet,
   parseTallyPayable,
@@ -1535,6 +1536,28 @@ router.get('/download-report', auth, (req, res) => {
         'Price': r.price || 0,
         'Total': r.total || 0
       }));
+    } else if (type === 'outstanding' || type === 'outstanding_statement') {
+      let list = filterAccountsList(getPayableData(), { month, year, branch, from_date, to_date, party });
+
+      const prefix = hasDateRange ? dateLabel : (month || 'All');
+      fileName = `${prefix}_Outstanding_Statement.xlsx`;
+
+      if (!list || list.length === 0) {
+        return res.status(400).json({ error: 'no entry download not possible', no_data: true });
+      }
+
+      const wb = generateOutstandingStatementWorkbook({
+        payableList: list,
+        groupName: party && party !== 'all' ? party : 'Suppliers',
+        from_date,
+        to_date,
+        branch
+      });
+
+      const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      return res.send(buffer);
     } else if (type === 'payable' || type === 'ap') {
       let list = filterAccountsList(getPayableData(), { month, year, branch, from_date, to_date, party });
 
