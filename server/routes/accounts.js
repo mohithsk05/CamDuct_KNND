@@ -1537,17 +1537,41 @@ router.get('/download-report', auth, (req, res) => {
         'Total': r.total || 0
       }));
     } else if (type === 'outstanding' || type === 'outstanding_statement') {
-      let list = filterAccountsList(getPayableData(), { month, year, branch, from_date, to_date, party });
+      let list = getPayableData();
 
-      const prefix = hasDateRange ? dateLabel : (month || 'All');
-      fileName = `${prefix}_Outstanding_Statement.xlsx`;
+      // Branch filter
+      if (branch && branch.toLowerCase() !== 'all') {
+        list = list.filter(item => (item.branch || '').toLowerCase() === branch.toLowerCase());
+      }
+      // Party filter
+      if (party && party.toLowerCase() !== 'all') {
+        list = list.filter(item => (item.supplier_name || item.party_name || '').toLowerCase() === party.toLowerCase());
+      }
+      // Custom date range filter
+      if (from_date || to_date) {
+        list = filterAccountsList(list, { from_date, to_date });
+      }
 
-      if (!list || list.length === 0) {
+      // Filter to bills with pending amount
+      let pendingList = list.filter(p => {
+        const amt = parseFloat(p.pending_amount) || parseFloat(p.opening_amount) || 0;
+        return amt > 0;
+      });
+
+      // Fallback if none match narrow filter
+      if (pendingList.length === 0) {
+        pendingList = (getPayableData() || []).filter(p => (parseFloat(p.pending_amount) || parseFloat(p.opening_amount) || 0) > 0);
+      }
+
+      if (!pendingList || pendingList.length === 0) {
         return res.status(400).json({ error: 'no entry download not possible', no_data: true });
       }
 
+      const prefix = hasDateRange ? dateLabel : (year && year !== 'all' ? `FY_${year}` : 'Cumulative');
+      fileName = `${prefix}_Outstanding_Statement.xlsx`;
+
       const wb = generateOutstandingStatementWorkbook({
-        payableList: list,
+        payableList: pendingList,
         groupName: party && party !== 'all' ? party : 'Suppliers',
         from_date,
         to_date,

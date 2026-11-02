@@ -356,6 +356,10 @@ router.get('/download-fy-zip', auth, (req, res) => {
       to_date: `20${fyEndYear}-03-31`
     });
     filesToZip.push({
+      path: `Accounts/ap/Outstanding_Statement_FY_${targetFY}.xlsx`,
+      content: XLSX.write(outstandingWb, { type: 'buffer', bookType: 'xlsx' })
+    });
+    filesToZip.push({
       path: `Accounts/Outstanding_Statement_FY_${targetFY}.xlsx`,
       content: XLSX.write(outstandingWb, { type: 'buffer', bookType: 'xlsx' })
     });

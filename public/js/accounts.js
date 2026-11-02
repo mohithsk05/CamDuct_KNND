@@ -589,7 +589,14 @@ function setupAllSubtabHandlers() {
   // Balance view toggles
   const togglePaid = document.getElementById('balance-toggle-paid');
   const toggleReceived = document.getElementById('balance-toggle-received');
-    const downloadOutstandingBtn = document.getElementById('download-outstanding-btn');
+    const headerDownloadOutstandingBtn = document.getElementById('header-download-outstanding-btn');
+  if (headerDownloadOutstandingBtn) {
+    headerDownloadOutstandingBtn.addEventListener('click', () => {
+      downloadReportFile('outstanding', null, headerDownloadOutstandingBtn);
+    });
+  }
+
+  const downloadOutstandingBtn = document.getElementById('download-outstanding-btn');
   if (downloadOutstandingBtn) {
     downloadOutstandingBtn.addEventListener('click', () => {
       downloadReportFile('outstanding', null, downloadOutstandingBtn);
@@ -640,6 +647,7 @@ function setupAllSubtabHandlers() {
 const subtabDataCounts = { ap: 0, ar: 0, billing: 0, paid: 0, received: 0, balance: 0 };
 
 function hasSubtabData(downloadType) {
+  if (downloadType === 'outstanding') return true;
   const map = {
     'outstanding': 'ap',
     'payable': 'ap',
@@ -691,7 +699,7 @@ function hasSubtabData(downloadType) {
 
 async function downloadReportFile(downloadType, balanceType = null, btnElement = null) {
   // Check if there is data present for the selected month/year
-  if (!hasSubtabData(downloadType)) {
+  if (downloadType !== 'outstanding' && !hasSubtabData(downloadType)) {
     showToast('no entry download not possible', 'error');
     return;
   }
