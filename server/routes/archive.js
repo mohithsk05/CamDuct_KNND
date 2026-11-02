@@ -559,6 +559,8 @@ router.get('/download-fy-zip', auth, (req, res) => {
 
       const branchPOs = fyPOs.filter(p => (p.branch || '').toLowerCase() === branch);
       const branchIGRs = fyIGRs.filter(i => (i.branch || '').toLowerCase() === branch);
+      const branchCons = (db.data.consumption_entries || [])
+        .filter(c => isDateInFY(c.date || c.created_at, targetFY) && (c.branch || '').toLowerCase() === branch);
 
       function calculateMatStats(mat, catName) {
         const unit = mat.displayed_unit || mat.purchased_unit || mat.uom || 'NOS';
@@ -585,6 +587,17 @@ router.get('/download-fy-zip', auth, (req, res) => {
           });
         });
 
+        let consumedQty = 0;
+        let scrapGenQty = 0;
+        let scrapReusedQty = 0;
+        branchCons.forEach(c => {
+          if (matchMaterialName(mat.name, c.raw_material)) {
+            consumedQty += parseFloat(c.consumption) || 0;
+            scrapGenQty += parseFloat(c.scrap_kg) || 0;
+            scrapReusedQty += parseFloat(c.used_scr_kg) || 0;
+          }
+        });
+
         const pendingInward = Math.max(0, orderedQty - inwardQty);
         const isKg = unit.toLowerCase().includes('kg');
         const balanceMT = isKg ? (stockQty / 1000) : stockQty;
@@ -595,19 +608,23 @@ router.get('/download-fy-zip', auth, (req, res) => {
           isLow = (stockQty <= 0);
         }
 
+        const isRaw = (catName === 'Raw Materials');
         const row = {
           'SI NO': 0,
           'Branch': bBranch,
-          'Item ID': mat.id,
-          'Material / Item Name': mat.name,
+          'Material ID': mat.id,
+          [isRaw ? 'Raw Material Name' : 'Material / Item Name']: mat.name,
           'Make': mat.make || '',
           'Unit / UOM': unit,
-          'Current Balance (In-Stock)': parseFloat(stockQty.toFixed(2)),
-          'Min Stock Threshold': minQty,
-          'Stock Alert Status': isLow ? '⚠️ LOW STOCK' : '✅ HEALTHY',
-          'Ordered in FY (PO)': parseFloat(orderedQty.toFixed(2)),
-          'Inward in FY (IGR)': parseFloat(inwardQty.toFixed(2)),
+          'Total Ordered in FY (PO)': parseFloat(orderedQty.toFixed(2)),
+          'Total Inward in FY (IGR)': parseFloat(inwardQty.toFixed(2)),
           'Pending Inward (Yet to Arrive)': parseFloat(pendingInward.toFixed(2)),
+          'Total Consumed in FY (Production)': parseFloat(consumedQty.toFixed(2)),
+          'Scrap Generated in FY (Kg)': parseFloat(scrapGenQty.toFixed(2)),
+          'Reused Scrap in FY (Kg)': parseFloat(scrapReusedQty.toFixed(2)),
+          'Balance Remaining (Stock in Hand)': parseFloat(stockQty.toFixed(2)),
+          'Min Stock Threshold': minQty,
+          'Stock Status': isLow ? '⚠️ LOW STOCK ALERT' : '✅ HEALTHY',
           'Last Updated Date': mat.updated_at ? mat.updated_at.split('T')[0] : '',
           'Last Updated By': mat.updated_by || ''
         };
@@ -620,11 +637,11 @@ router.get('/download-fy-zip', auth, (req, res) => {
             'Material / Item Name': mat.name,
             'Make': mat.make || '',
             'Unit': unit,
-            'Current Balance': parseFloat(stockQty.toFixed(2)),
+            'Total Ordered in FY (PO)': parseFloat(orderedQty.toFixed(2)),
+            'Total Inward in FY (IGR)': parseFloat(inwardQty.toFixed(2)),
+            'Total Consumed in FY (Production)': parseFloat(consumedQty.toFixed(2)),
+            'Balance Remaining (Stock in Hand)': parseFloat(stockQty.toFixed(2)),
             'Min Threshold': minQty,
-            'Ordered Qty (PO)': parseFloat(orderedQty.toFixed(2)),
-            'Inward Qty (IGR)': parseFloat(inwardQty.toFixed(2)),
-            'Pending Inward': parseFloat(pendingInward.toFixed(2)),
             'Status': 'CRITICAL / LOW STOCK'
           });
         }
@@ -775,7 +792,16 @@ router.get('/download-fy-zip', auth, (req, res) => {
     }));
     XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(projectRows), 'Projects');
 
-    // Sheet 2: Accounts Billing
+    // Sheet 2: Raw Materials Balance (Ordered in FY, Inward in FY, Consumed in FY, Scrap Gen, Balance Remaining)
+    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(rawRows), 'Raw_Materials_Balance');
+
+    // Sheet 3: Purchase POs
+    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(poRegisterRows), 'Purchase_POs');
+
+    // Sheet 4: Inward Goods Receipts (IGR)
+    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(igrRegisterRows), 'Inward_Goods_Receipts_IGR');
+
+    // Sheet 5: Accounts Billing
     const fyBilling = (db.data.accounts_billing || []).filter(b => isDateInFY(b.date || b.created_at, targetFY));
     const billingRows = fyBilling.map((b, idx) => ({
       'SI NO': idx + 1,
@@ -789,22 +815,16 @@ router.get('/download-fy-zip', auth, (req, res) => {
     }));
     XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(billingRows), 'Accounts_Billing');
 
-    // Sheet 3: Purchase POs
-    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(poRegisterRows), 'Purchase_POs');
-
-    // Sheet 4: Inward Goods Receipts (IGR)
-    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(igrRegisterRows), 'Inward_Goods_Receipts_IGR');
-
-    // Sheet 5: Stock & Material Balances
-    const activeBalanceRows = [...rawRows, ...consRows, ...elecRows, ...toolRows].filter(r => 
-      r['Current Balance (In-Stock)'] > 0 || r['Min Stock Threshold'] > 0 || r['Ordered in FY (PO)'] > 0
+    // Sheet 6: Stock & Material Balances (Consumables, Electrical, Tools, Low Stock)
+    const activeBalanceRows = [...consRows, ...elecRows, ...toolRows, ...lowStockRows].filter(r => 
+      r['Balance Remaining (Stock in Hand)'] > 0 || r['Min Stock Threshold'] > 0 || r['Total Ordered in FY (PO)'] > 0
     );
-    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(activeBalanceRows), 'Stock_Material_Balances');
+    XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(activeBalanceRows.length ? activeBalanceRows : [{ 'Info': 'No other stock items' }]), 'Stock_Material_Balances');
 
-    // Sheet 6: Scrap & Consumption
+    // Sheet 7: Scrap & Consumption
     XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(scrapLogRows), 'Scrap_and_Consumption');
 
-    // Sheet 7: Dispatches
+    // Sheet 8: Dispatches
     const fyDispatches = (db.data.dispatches || []).filter(d => isDateInFY(d.dispatch_date || d.created_at, targetFY));
     const dispatchRows = fyDispatches.map((d, idx) => ({
       'SI NO': idx + 1,
