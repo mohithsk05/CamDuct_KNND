@@ -738,7 +738,11 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
     const partyVal = partyEl ? partyEl.value : '';
 
     let url = `/accounts/download-report?type=${encodeURIComponent(downloadType)}&branch=${encodeURIComponent(currentBranch)}`;
-    if (fromDate || toDate) {
+    if (downloadType === 'outstanding') {
+      url += `&month=all&year=all`;
+      if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+      if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    } else if (fromDate || toDate) {
       url += `&month=all&year=all`;
       if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
       if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
