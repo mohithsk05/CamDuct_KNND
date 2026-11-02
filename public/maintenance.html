@@ -113,11 +113,11 @@
       </div>
       <div class="maint-kpi-card kpi-claims">
         <div class="maint-kpi-label">
-          <span>Pending Staff Claims</span>
-          <span>⏳</span>
+          <span>Staff Welfare Spent</span>
+          <span>🍵</span>
         </div>
         <div class="maint-kpi-value" id="kpi-claims-val">₹ 0.00</div>
-        <div class="maint-kpi-sub" id="kpi-claims-count">0 claims pending approval</div>
+        <div class="maint-kpi-sub" id="kpi-claims-count">Pantry, meals, safety &amp; welfare</div>
       </div>
       <div class="maint-kpi-card kpi-machine">
         <div class="maint-kpi-label">
@@ -226,7 +226,7 @@
             <thead>
               <tr>
                 <th>Date</th><th>Expense / Item</th><th>Vendor / Payee</th><th>Allocation</th>
-                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
+                <th>Mode</th><th>Amount</th><th>Proof</th><th>Voucher Ref</th><th style="text-align:right;">Actions</th>
               </tr>
             </thead>
             <tbody id="tbody-staff-tea_coffee_snacks"></tbody>
@@ -264,7 +264,7 @@
             <thead>
               <tr>
                 <th>Date</th><th>Expense / Item</th><th>Vendor / Payee</th><th>Allocation</th>
-                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
+                <th>Mode</th><th>Amount</th><th>Proof</th><th>Voucher Ref</th><th style="text-align:right;">Actions</th>
               </tr>
             </thead>
             <tbody id="tbody-staff-meals"></tbody>
@@ -302,7 +302,7 @@
             <thead>
               <tr>
                 <th>Date</th><th>Expense / Item</th><th>Vendor / Payee</th><th>Allocation</th>
-                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
+                <th>Mode</th><th>Amount</th><th>Proof</th><th>Voucher Ref</th><th style="text-align:right;">Actions</th>
               </tr>
             </thead>
             <tbody id="tbody-staff-drinking_water"></tbody>
@@ -346,7 +346,7 @@
             <thead>
               <tr>
                 <th>Date</th><th>Expense / Item</th><th>Vendor / Payee</th><th>Allocation</th>
-                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
+                <th>Mode</th><th>Amount</th><th>Proof</th><th>Voucher Ref</th><th style="text-align:right;">Actions</th>
               </tr>
             </thead>
             <tbody id="tbody-staff-safety_gears"></tbody>
@@ -387,7 +387,7 @@
             <thead>
               <tr>
                 <th>Date</th><th>Expense / Item</th><th>Vendor / Payee</th><th>Allocation</th>
-                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
+                <th>Mode</th><th>Amount</th><th>Proof</th><th>Voucher Ref</th><th style="text-align:right;">Actions</th>
               </tr>
             </thead>
             <tbody id="tbody-staff-first_aid"></tbody>
@@ -425,7 +425,7 @@
             <thead>
               <tr>
                 <th>Date</th><th>Expense / Lease</th><th>Landlord / Payee</th><th>Premises / Allocation</th>
-                <th>Mode</th><th>Amount</th><th>Proof</th><th>Status</th><th style="text-align:right;">Actions</th>
+                <th>Mode</th><th>Amount</th><th>Proof</th><th>Voucher Ref</th><th style="text-align:right;">Actions</th>
               </tr>
             </thead>
             <tbody id="tbody-staff-rents"></tbody>
@@ -508,7 +508,7 @@
                 <th>Mode</th>
                 <th>Cost</th>
                 <th>Proof</th>
-                <th>Status</th>
+                <th>Voucher Ref</th>
                 <th style="text-align:right;">Actions</th>
               </tr>
             </thead>
@@ -529,8 +529,7 @@
             <h4 style="margin:0; font-size:0.88rem; color:#166534;">Duplicate Invoice Sentinel &amp; Digital Sign-Off
               Active</h4>
             <p style="margin:2px 0 0 0; font-size:0.75rem; color:#15803d;">
-              Prevents double reimbursement claims. Direct approval workflow: Submitted ➔ Approved by Manager ➔ Settled
-              by Accounts.
+              Prevents double reimbursement claims. All out-of-pocket vouchers, conveyance and spot purchases are logged directly with attached receipts.
             </p>
           </div>
         </div>
@@ -551,7 +550,7 @@
               <th>Mode</th>
               <th>Claimed Amount</th>
               <th>Receipt</th>
-              <th>Status</th>
+              <th>Voucher Ref</th>
               <th style="text-align:right;">Actions</th>
             </tr>
           </thead>
@@ -595,7 +594,7 @@
               <th>Mode</th>
               <th>Bill Amount</th>
               <th>Receipt</th>
-              <th>Status</th>
+              <th>Voucher Ref</th>
               <th style="text-align:right;">Actions</th>
             </tr>
           </thead>
@@ -630,7 +629,7 @@
               <th>Mode</th>
               <th>Freight Amount</th>
               <th>Waybill</th>
-              <th>Status</th>
+              <th>Voucher Ref</th>
               <th style="text-align:right;">Actions</th>
             </tr>
           </thead>
@@ -923,7 +922,7 @@
       </div>
       <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:16px;">
         Set your branch's exact agreed vendor rates. Every tap multiplies by these rates and is recorded as an
-        <strong>unsettled payable</strong>.
+        <strong>operational expense</strong>.
       </p>
       <form id="rates-form" onsubmit="submitRatesUpdate(event)">
         <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:20px;">

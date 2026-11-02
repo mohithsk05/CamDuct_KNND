@@ -691,8 +691,8 @@ function renderTableRows(tbody, filtered, label) {
   }
 
   tbody.innerHTML = filtered.map(r => {
-    const isPending = r.status === 'Pending' || r.status === 'Submitted';
-    const canApprove = (currentUser.role === 'admin' || currentUser.role === 'manager' || currentUser.role === 'accounts') && isPending;
+    const isCash = (r.payment_mode || '').toLowerCase().includes('cash');
+    const modeBadge = `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:4px; background:${isCash ? '#f0fdf4' : '#eff6ff'}; color:${isCash ? '#15803d' : '#1e40af'}; font-size:0.78rem; font-weight:700;">${isCash ? '💵 Cash' : '🏦 ' + escapeHTML(r.payment_mode || 'Bank')}</span>`;
 
     return `
       <tr>
@@ -707,7 +707,7 @@ function renderTableRows(tbody, filtered, label) {
           ${r.machine_name ? `<br><span style="font-size:0.72rem; color:#6b7280;">⚙️ ${escapeHTML(r.machine_name)}</span>` : ''}
           ${r.cost_per_hour ? `<br><span style="font-size:0.72rem; color:#d97706; font-weight:700;">⚡ ₹${r.cost_per_hour}/hr (${r.dg_run_hours} hrs)</span>` : ''}
         </td>
-        <td style="font-weight:600; color:#475569;">${escapeHTML(r.payment_mode)}</td>
+        <td>${modeBadge}</td>
         <td style="font-weight:800; color:var(--text-primary); font-size:0.92rem; white-space:nowrap;">
           ${formatCurrency(r.amount)}
         </td>
@@ -719,16 +719,12 @@ function renderTableRows(tbody, filtered, label) {
           ` : '<span style="color:#cbd5e1; font-size:0.75rem;">—</span>'}
         </td>
         <td>
-          <span class="status-pill status-${(r.status || 'pending').toLowerCase()}">
-            ${r.status || 'Pending'}
+          <span style="display:inline-flex; align-items:center; font-size:0.76rem; font-weight:700; color:#475569; background:#f8fafc; border:1px solid #e2e8f0; padding:2px 8px; border-radius:6px; letter-spacing:0.3px;">
+            ${escapeHTML(r.voucher_ref || ('VCH-' + r.id))}
           </span>
         </td>
         <td style="white-space:nowrap; text-align:right;">
-          ${canApprove ? `
-            <button class="btn btn-primary btn-xs" onclick="updateRecordStatus(${r.id}, 'Approved')" style="padding:2px 8px; font-size:0.72rem; background:#16a34a; border-color:#16a34a;">Approve</button>
-            <button class="btn btn-outline btn-xs" onclick="updateRecordStatus(${r.id}, 'Settled')" style="padding:2px 8px; font-size:0.72rem; color:#2563eb; border-color:#2563eb;">Settle</button>
-          ` : ''}
-          <button class="btn btn-outline btn-xs" onclick="deleteRecord(${r.id})" style="padding:2px 6px; font-size:0.72rem; color:#ef4444; border-color:#fca5a5;" title="Delete Record">✕</button>
+          <button class="btn btn-outline btn-xs" onclick="deleteRecord(${r.id})" style="padding:3px 8px; font-size:0.72rem; color:#ef4444; border-color:#fca5a5; font-weight:600;" title="Delete Record">✕ Delete</button>
         </td>
       </tr>
     `;

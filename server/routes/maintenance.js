@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const db = require('../db');
 const auth = require('../middleware/auth');
+const XLSX = require('xlsx');
 
 // Upload directory setup for receipts/proofs
 const uploadsDir = path.join(__dirname, '..', 'uploads');
@@ -38,6 +39,11 @@ const MONTH_NAMES = [
 
 function initMaintenanceDB() {
   if (!db.data.maintenance_records) db.data.maintenance_records = [];
+  if (db.data.maintenance_records && db.data.maintenance_records.length > 0) {
+    db.data.maintenance_records.forEach(r => {
+      if (r.status === 'Pending' || r.status === 'Submitted') r.status = 'Logged';
+    });
+  }
   if (!db.data.maintenance_machines) db.data.maintenance_machines = [];
   if (!db.data.maintenance_drawer_logs) db.data.maintenance_drawer_logs = [];
   if (!db.data.maintenance_tally_tap) db.data.maintenance_tally_tap = [];
@@ -456,7 +462,7 @@ router.post('/records', auth, upload.single('proof'), (req, res) => {
         ? parseFloat((amount / parseFloat(req.body.dg_run_hours)).toFixed(2))
         : null,
       voucher_ref: voucher_ref || `VCH-${year}-${String(db.data.autoInc.maintenance_records).padStart(3, '0')}`,
-      status: req.body.status || 'Pending', // ALWAYS Pending by default - requires manual review/settlement
+      status: req.body.status || 'Logged', // Directly logged expense
       created_by: user.full_name || user.username || 'Staff',
       created_at: new Date().toISOString(),
       proof_file,
@@ -550,9 +556,9 @@ router.post('/tally-tap', auth, (req, res) => {
       title: `Daily Tally: ${target.name} (x${qty})`,
       payee: 'Pantry / Local Tea Vendor',
       amount: totalAmount,
-      payment_mode: 'Pending Settlement',
+      payment_mode: req.body.payment_mode || 'Cash',
       job_tag: 'Factory General Overhead',
-      status: 'Pending', // Accrues as an unsettled payable!
+      status: 'Logged',
       created_by: user.full_name || user.username || 'Pantry Tally',
       created_at: new Date().toISOString(),
       proof_file: null,
@@ -782,16 +788,9 @@ router.get('/stats', auth, (req, res) => {
       logistics_site: 0
     };
 
-    let pendingClaimsCount = 0;
-    let pendingClaimsAmt = 0;
-
     records.forEach(r => {
       if (bySubtab[r.subtab] !== undefined) {
         bySubtab[r.subtab] += (r.amount || 0);
-      }
-      if (r.subtab === 'petty_vouchers' && (r.status === 'Pending' || r.status === 'Submitted')) {
-        pendingClaimsCount++;
-        pendingClaimsAmt += (r.amount || 0);
       }
     });
 
@@ -800,11 +799,270 @@ router.get('/stats', auth, (req, res) => {
       branch,
       total_overheads: totalOverheads,
       by_subtab: bySubtab,
-      pending_claims: { count: pendingClaimsCount, amount: pendingClaimsAmt },
-      machines_count: db.data.maintenance_machines.filter(m => m.branch === branch).length
+      staff_welfare: bySubtab.staff_welfare,
+      machines_count: (db.data.maintenance_machines || []).filter(m => !m.branch || m.branch === branch || m.branch === 'all').length
     });
   } catch (err) {
     console.error('Error generating maintenance stats:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── GET /api/maintenance/summary (Dedicated Accounts Summary) ─────────────
+router.get('/summary', auth, (req, res) => {
+  try {
+    initMaintenanceDB();
+    const branch = (req.query.branch || 'maalur').toLowerCase();
+    const month = req.query.month;
+    const year = req.query.year;
+
+    let records = db.data.maintenance_records.filter(r => r.branch === branch);
+    if (month && month !== 'all') records = records.filter(r => r.month.toLowerCase() === month.toLowerCase());
+    if (year && year !== 'all') records = records.filter(r => String(r.year) === String(year));
+
+    // Sort descending by date & ID
+    records.sort((a, b) => new Date(b.date) - new Date(a.date) || b.id - a.id);
+
+    const totalOverheads = records.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+    let totalCashSpent = 0;
+    let totalBankSpent = 0;
+
+    records.forEach(r => {
+      const mode = (r.payment_mode || '').toLowerCase();
+      const amt = parseFloat(r.amount) || 0;
+      if (mode.includes('cash')) {
+        totalCashSpent += amt;
+      } else {
+        totalBankSpent += amt;
+      }
+    });
+
+    const subtabConfigs = [
+      {
+        key: 'staff_welfare',
+        name: 'Staff & Workers Welfare',
+        icon: '🍵',
+        description: 'Pantry tea, coffee, snacks, OT dinners, lunches, drinking water cans, safety PPE & rents'
+      },
+      {
+        key: 'machine_upkeep',
+        name: 'Machine & Tooling Upkeep',
+        icon: '⚙️',
+        description: 'Plasma nozzles, consumables, shearing blade sharpening, hydraulic oils, greasing & repairs'
+      },
+      {
+        key: 'petty_vouchers',
+        name: 'Petty Vouchers & Reimbursements',
+        icon: '🧾',
+        description: 'Local auto conveyance, emergency hardware, site incidentals & courier / printing'
+      },
+      {
+        key: 'facility_utilities',
+        name: 'Facility, Utilities & Power',
+        icon: '🏢',
+        description: 'BESCOM factory electricity, DG generator backup diesel fuel, lease rent & broadband'
+      },
+      {
+        key: 'logistics_site',
+        name: 'Logistics & Site Running Costs',
+        icon: '🚚',
+        description: 'Urgent Porter deliveries, truck maintenance, FASTags & site installation team transit'
+      },
+      {
+        key: 'petty_cash_drawer',
+        name: 'Petty Cash Drawer & Disbursals',
+        icon: '💰',
+        description: 'Branch cash float management, physical cash drawer balancing & routine small cash payouts'
+      }
+    ];
+
+    // Compute drawer balance for this branch
+    const floatAmount = 15000;
+    const allCashRecords = db.data.maintenance_records.filter(r => r.branch === branch && (r.payment_mode || '').toLowerCase().includes('cash'));
+    const totalHistoricalCashOut = allCashRecords.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+    const expectedDrawerBalance = Math.max(0, floatAmount - (totalHistoricalCashOut % floatAmount));
+    const branchLogs = db.data.maintenance_drawer_logs.filter(l => l.branch === branch);
+    const lastReconcile = branchLogs.length > 0 ? branchLogs[branchLogs.length - 1] : null;
+
+    const subtabsSummary = subtabConfigs.map(cfg => {
+      if (cfg.key === 'petty_cash_drawer') {
+        const drawerCashSpent = totalCashSpent;
+        const pct = totalOverheads > 0 ? ((drawerCashSpent / totalOverheads) * 100).toFixed(1) : '0.0';
+        return {
+          key: cfg.key,
+          name: cfg.name,
+          icon: cfg.icon,
+          description: cfg.description,
+          count: branchLogs.length || 1,
+          categories: ['Opening Float: ₹15,000', 'Expected Balance: ₹' + expectedDrawerBalance.toLocaleString('en-IN')],
+          cash_amount: drawerCashSpent,
+          bank_amount: 0,
+          total_amount: drawerCashSpent,
+          share_pct: pct
+        };
+      }
+
+      const matching = records.filter(r => r.subtab === cfg.key);
+      let cashAmt = 0;
+      let bankAmt = 0;
+      const catSet = new Set();
+
+      matching.forEach(r => {
+        const amt = parseFloat(r.amount) || 0;
+        const mode = (r.payment_mode || '').toLowerCase();
+        if (mode.includes('cash')) {
+          cashAmt += amt;
+        } else {
+          bankAmt += amt;
+        }
+        if (r.category) catSet.add(r.category);
+      });
+
+      const totalAmt = cashAmt + bankAmt;
+      const pct = totalOverheads > 0 ? ((totalAmt / totalOverheads) * 100).toFixed(1) : '0.0';
+
+      return {
+        key: cfg.key,
+        name: cfg.name,
+        icon: cfg.icon,
+        description: cfg.description,
+        count: matching.length,
+        categories: Array.from(catSet).slice(0, 4),
+        cash_amount: cashAmt,
+        bank_amount: bankAmt,
+        total_amount: totalAmt,
+        share_pct: pct
+      };
+    });
+
+    res.json({
+      success: true,
+      branch,
+      month: month || 'all',
+      year: year || 'all',
+      kpis: {
+        total_spent: totalOverheads,
+        cash_spent: totalCashSpent,
+        bank_spent: totalBankSpent,
+        total_vouchers: records.length
+      },
+      subtabs_summary: subtabsSummary,
+      drawer_status: {
+        opening_float: floatAmount,
+        expected_balance: expectedDrawerBalance,
+        last_reconcile: lastReconcile ? {
+          date: lastReconcile.date,
+          cashier: lastReconcile.cashier,
+          difference: lastReconcile.difference
+        } : null
+      },
+      records: records
+    });
+  } catch (err) {
+    console.error('Error generating maintenance summary:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── GET /api/maintenance/export-summary ───────────────────────────────────
+router.get('/export-summary', auth, (req, res) => {
+  try {
+    initMaintenanceDB();
+    const branch = (req.query.branch || 'maalur').toLowerCase();
+    const month = req.query.month;
+    const year = req.query.year;
+
+    let records = db.data.maintenance_records.filter(r => r.branch === branch);
+    if (month && month !== 'all') records = records.filter(r => r.month.toLowerCase() === month.toLowerCase());
+    if (year && year !== 'all') records = records.filter(r => String(r.year) === String(year));
+
+    records.sort((a, b) => new Date(b.date) - new Date(a.date) || b.id - a.id);
+
+    const subtabs = [
+      { key: 'staff_welfare', label: '1. Staff & Workers Welfare' },
+      { key: 'machine_upkeep', label: '2. Machine & Tooling Upkeep' },
+      { key: 'petty_vouchers', label: '3. Petty Vouchers & Reimbursements' },
+      { key: 'facility_utilities', label: '4. Facility, Utilities & Power' },
+      { key: 'logistics_site', label: '5. Logistics & Site Running Costs' }
+    ];
+
+    const totalOverheads = records.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+    let grandCash = 0;
+    let grandBank = 0;
+
+    const summaryRows = subtabs.map((s, idx) => {
+      const recs = records.filter(r => r.subtab === s.key);
+      let cash = 0;
+      let bank = 0;
+      const cats = new Set();
+      recs.forEach(r => {
+        const amt = parseFloat(r.amount) || 0;
+        if ((r.payment_mode || '').toLowerCase().includes('cash')) cash += amt;
+        else bank += amt;
+        if (r.category) cats.add(r.category);
+      });
+      grandCash += cash;
+      grandBank += bank;
+      const tot = cash + bank;
+      return {
+        'Sl No': idx + 1,
+        'Maintenance Subtab / Module': s.label,
+        'Entries Logged': recs.length,
+        'Key Categories': Array.from(cats).join(', ') || 'General',
+        'Cash Outflow (₹)': cash,
+        'Bank / UPI Outflow (₹)': bank,
+        'Total Spent (₹)': tot,
+        '% Share': totalOverheads > 0 ? `${((tot / totalOverheads) * 100).toFixed(1)}%` : '0%'
+      };
+    });
+
+    summaryRows.push({
+      'Sl No': '',
+      'Maintenance Subtab / Module': 'GRAND TOTAL CONSOLIDATED OVERHEADS',
+      'Entries Logged': records.length,
+      'Key Categories': 'All Modules',
+      'Cash Outflow (₹)': grandCash,
+      'Bank / UPI Outflow (₹)': grandBank,
+      'Total Spent (₹)': totalOverheads,
+      '% Share': '100.0%'
+    });
+
+    const registerRows = records.map((r, i) => ({
+      'Sl No': i + 1,
+      'Voucher Ref #': r.voucher_ref || `VCH-${r.id}`,
+      'Date': r.date,
+      'Subtab / Hub': (r.subtab || '').replace(/_/g, ' ').toUpperCase(),
+      'Category': r.category || 'General',
+      'Expense Title / Description': r.title,
+      'Payee / Vendor': r.payee || '-',
+      'Job / Allocation': r.job_tag || 'General Overhead',
+      'Payment Mode': r.payment_mode || 'Cash',
+      'Amount (₹)': parseFloat(r.amount) || 0,
+      'Recorded By': r.created_by || 'Staff',
+      'Notes': r.notes || ''
+    }));
+
+    const wb = XLSX.utils.book_new();
+    const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+    wsSummary['!cols'] = [
+      { wch: 8 }, { wch: 36 }, { wch: 15 }, { wch: 40 }, { wch: 18 }, { wch: 22 }, { wch: 20 }, { wch: 12 }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'Subtab_Summary');
+
+    const wsRegister = XLSX.utils.json_to_sheet(registerRows);
+    wsRegister['!cols'] = [
+      { wch: 8 }, { wch: 18 }, { wch: 14 }, { wch: 26 }, { wch: 24 }, { wch: 42 }, { wch: 26 }, { wch: 24 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 30 }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsRegister, 'Expense_Register');
+
+    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    const fileLabel = `${branch.toUpperCase()}_Maintenance_Summary_${month || 'All'}_${year || '2026'}.xlsx`;
+
+    res.setHeader('Content-Disposition', `attachment; filename="${fileLabel}"`);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.send(buf);
+  } catch (err) {
+    console.error('Error exporting maintenance summary excel:', err);
     res.status(500).json({ error: err.message });
   }
 });

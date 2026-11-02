@@ -192,6 +192,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupPlanningRequests();
   checkPlanningRequests();
   setupExportFilters();
+  setupMaintenanceSummaryHandlers();
 
   // Restore active tab and subtab from URL or storage
   const initialTab = urlParams.get('tab') || sessionStorage.getItem('accounts_active_tab') || localStorage.getItem('accounts_active_tab');
@@ -358,6 +359,19 @@ function switchMainTab(tab, options = {}) {
     ledgerSubtabsBar.classList.toggle('hidden', tab !== 'ledger');
   }
 
+  const panelLedger = document.getElementById('panel-ledger');
+  const panelMaintenance = document.getElementById('panel-maintenance');
+  if (panelLedger && panelMaintenance) {
+    if (tab === 'maintenance') {
+      panelLedger.classList.add('hidden');
+      panelMaintenance.classList.remove('hidden');
+      loadMaintenanceSummary();
+    } else {
+      panelLedger.classList.remove('hidden');
+      panelMaintenance.classList.add('hidden');
+    }
+  }
+
   syncFiltersWithActiveSubtab();
   syncAccountsURLState({ pushHistory: pushHistory && changed });
 }
@@ -413,7 +427,12 @@ function syncFiltersWithActiveSubtab() {
 }
 
 function refreshActiveSubtabData() {
-  if (activeMainTab !== 'ledger') return;
+  if (activeMainTab !== 'ledger') {
+    if (activeMainTab === 'maintenance') {
+      loadMaintenanceSummary();
+    }
+    return;
+  }
 
   switch (activeSubTab) {
     case 'ap':

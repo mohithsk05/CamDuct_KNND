@@ -167,7 +167,7 @@
         <button class="accounts-tab-btn active" data-tab="ledger" id="tab-btn-ledger">
           <span>📒 Ledger</span>
         </button>
-        <button class="accounts-tab-btn" data-tab="maintenance" id="tab-btn-maintenance" onclick="window.location.href='/maintenance.html?branch=' + (currentBranch || 'maalur')">
+        <button class="accounts-tab-btn" data-tab="maintenance" id="tab-btn-maintenance">
           <span>🛠️ Maintenance &amp; Overheads Hub</span>
         </button>
       </div>
@@ -948,6 +948,174 @@
         </div>
       </div>
 
+    </div>
+
+
+    <!-- ─── 2. Maintenance & Overheads Summary Panel (Accounts View) ─────── -->
+    <div class="accounts-content-panel hidden" id="panel-maintenance">
+      <div class="accounts-card" style="padding:24px;">
+        <div class="accounts-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+          <div class="accounts-card-title" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+            <div class="accounts-card-icon" style="background:#eff6ff; color:#1d4ed8; font-size:1.5rem; width:46px; height:46px; border-radius:10px; display:flex; align-items:center; justify-content:center; border:1px solid #bfdbfe;">🛠️</div>
+            <div>
+              <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                <h3 style="margin:0; font-size:1.15rem; color:#0f172a;">Maintenance &amp; Operational Overheads Summary</h3>
+                <span id="acc-maint-period-pill" style="font-size:0.75rem; font-weight:700; background:#f1f5f9; color:#475569; padding:3px 10px; border-radius:12px; border:1px solid #cbd5e1;">All Months 2026</span>
+              </div>
+              <p style="margin:4px 0 0 0; color:#64748b; font-size:0.82rem;">
+                Consolidated financial summary of plant maintenance, staff welfare, machine upkeep, utilities, logistics &amp; petty cash logged by Maintenance.
+              </p>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" id="acc-maint-portal-btn" type="button"
+              style="display:inline-flex; align-items:center; gap:6px; font-weight:700; font-size:0.82rem; padding:8px 14px; border-radius:8px; border-color:#94a3b8; color:#1e293b; background:#ffffff; cursor:pointer;" title="Open full Maintenance Hub">
+              <span>🔗 Full Maintenance Hub ↗</span>
+            </button>
+            <button class="btn btn-primary btn-sm" id="acc-maint-export-btn" type="button"
+              style="display:inline-flex; align-items:center; gap:6px; font-weight:700; font-size:0.82rem; padding:8px 16px; border-radius:8px; background:linear-gradient(135deg, #15803d, #16a34a); color:#ffffff; border:1px solid #15803d; box-shadow:0 2px 4px rgba(22,163,74,0.25); cursor:pointer;">
+              <span>📥 Download Excel Summary (.xlsx)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Metrics Ribbon for Accounts -->
+        <div class="acc-maint-kpi-grid">
+          <div class="acc-maint-kpi-card acc-kpi-total">
+            <div class="acc-maint-kpi-label">
+              <span>Total Overheads Logged</span>
+              <span>💳</span>
+            </div>
+            <div class="acc-maint-kpi-val" id="acc-maint-total-val">₹ 0.00</div>
+            <div class="acc-maint-kpi-sub">Total operational expenses incurred</div>
+          </div>
+          <div class="acc-maint-kpi-card acc-kpi-cash">
+            <div class="acc-maint-kpi-label">
+              <span>Cash Outflow (Drawer)</span>
+              <span>💵</span>
+            </div>
+            <div class="acc-maint-kpi-val" id="acc-maint-cash-val">₹ 0.00</div>
+            <div class="acc-maint-kpi-sub" id="acc-maint-cash-sub">Disbursed via physical petty cash</div>
+          </div>
+          <div class="acc-maint-kpi-card acc-kpi-bank">
+            <div class="acc-maint-kpi-label">
+              <span>Bank / UPI Outflow</span>
+              <span>🏦</span>
+            </div>
+            <div class="acc-maint-kpi-val" id="acc-maint-bank-val">₹ 0.00</div>
+            <div class="acc-maint-kpi-sub">Vendor RTGS / NEFT / UPI &amp; cheques</div>
+          </div>
+          <div class="acc-maint-kpi-card acc-kpi-vouchers">
+            <div class="acc-maint-kpi-label">
+              <span>Total Logged Vouchers</span>
+              <span>🧾</span>
+            </div>
+            <div class="acc-maint-kpi-val" id="acc-maint-vouchers-val">0</div>
+            <div class="acc-maint-kpi-sub" id="acc-maint-vouchers-sub">Logged across 6 maintenance heads</div>
+          </div>
+        </div>
+
+        <!-- Subtabs Financial Summary Section -->
+        <div style="margin-top:24px; margin-bottom:28px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h4 style="margin:0; font-size:1.02rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:8px;">
+                <span>📋</span> Breakdown by Maintenance Subtab / Module
+              </h4>
+              <p style="margin:2px 0 0 0; font-size:0.78rem; color:#64748b;">
+                Consolidated overview of all 6 operational overhead divisions present in Maintenance
+              </p>
+            </div>
+          </div>
+
+          <div class="acc-maint-table-wrap">
+            <table class="acc-maint-summary-table">
+              <thead>
+                <tr>
+                  <th style="width:50px; text-align:center;">#</th>
+                  <th>Maintenance Subtab / Module</th>
+                  <th style="width:130px; text-align:center;">Entries Logged</th>
+                  <th>Major Expense Categories</th>
+                  <th style="width:160px; text-align:right;">Cash Outflow (₹)</th>
+                  <th style="width:170px; text-align:right;">Bank / Online (₹)</th>
+                  <th style="width:170px; text-align:right;">Total Spent (₹)</th>
+                  <th style="width:110px; text-align:center;">% Share</th>
+                </tr>
+              </thead>
+              <tbody id="acc-maint-summary-tbody">
+                <tr>
+                  <td colspan="8" style="text-align:center; padding:30px; color:#94a3b8;">
+                    Loading Maintenance Subtabs Summary...
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot id="acc-maint-summary-tfoot"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- Detailed Itemized Expense Register -->
+        <div style="margin-top:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h4 style="margin:0; font-size:1.02rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:8px;">
+                <span>📖</span> Itemized Maintenance Expense Register
+              </h4>
+              <p style="margin:2px 0 0 0; font-size:0.78rem; color:#64748b;">
+                Line-item records of all operational expenses logged with voucher references and receipt proofs
+              </p>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <input type="text" id="acc-maint-search" placeholder="🔍 Search description, vendor, job, voucher..."
+                style="font-size:0.82rem; padding:6px 12px; border:1px solid #cbd5e1; border-radius:6px; min-width:240px; outline:none;">
+              <select id="acc-maint-subtab-filter" style="font-size:0.82rem; font-weight:600; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer;">
+                <option value="all">All 6 Subtabs</option>
+                <option value="staff_welfare">🍵 Staff &amp; Workers Welfare</option>
+                <option value="machine_upkeep">⚙️ Machine &amp; Tooling</option>
+                <option value="petty_vouchers">🧾 Petty Vouchers</option>
+                <option value="facility_utilities">🏢 Facility &amp; Utilities</option>
+                <option value="logistics_site">🚚 Logistics &amp; Transport</option>
+              </select>
+              <select id="acc-maint-mode-filter" style="font-size:0.82rem; font-weight:600; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer;">
+                <option value="all">All Payment Modes</option>
+                <option value="Cash">Cash</option>
+                <option value="UPI">UPI</option>
+                <option value="Bank Transfer">Bank Transfer / NEFT</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="acc-maint-table-wrap">
+            <table class="acc-maint-summary-table">
+              <thead>
+                <tr>
+                  <th style="width:105px;">Date</th>
+                  <th style="width:150px;">Subtab</th>
+                  <th>Expense Item / Description</th>
+                  <th>Category</th>
+                  <th>Payee / Vendor</th>
+                  <th>Job / Allocation</th>
+                  <th style="width:110px;">Mode</th>
+                  <th style="width:130px; text-align:right;">Amount (₹)</th>
+                  <th style="width:130px; text-align:center;">Voucher Ref #</th>
+                  <th style="width:80px; text-align:center;">Proof</th>
+                </tr>
+              </thead>
+              <tbody id="acc-maint-register-tbody">
+                <tr>
+                  <td colspan="10" style="text-align:center; padding:30px; color:#94a3b8;">
+                    Loading Expense Register...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="acc-maint-register-count" style="margin-top:10px; font-size:0.8rem; color:#64748b; font-weight:600; text-align:right;">
+            Showing 0 expense records
+          </div>
+        </div>
+
+      </div>
     </div>
 
   </main>
