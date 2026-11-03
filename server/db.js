@@ -238,6 +238,9 @@ if (data.projects) {
 }
 
 function saveData() {
+  if (Array.isArray(data.notifications) && data.notifications.length > 300) {
+    data.notifications = data.notifications.slice(-300);
+  }
   fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
 }
 
