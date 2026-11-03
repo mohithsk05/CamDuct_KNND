@@ -543,6 +543,9 @@ function toggleConsumptionActionsCol(e) {
     } else {
       table.classList.add('actions-col-closed');
     }
+    if (typeof window.initAllTopScrollbars === 'function') {
+      setTimeout(window.initAllTopScrollbars, 50);
+    }
   }
 }
 window.toggleConsumptionActionsCol = toggleConsumptionActionsCol;
@@ -753,6 +756,7 @@ function renderConsumptionTable(resetPage = false) {
       </div>
     </div>
 
+    <div class="top-scrollbar-wrap"><div class="top-scrollbar-inner"></div></div>
     <div class="consumption-table-responsive">
       <table class="consumption-table ${isConsumptionActionsOpen ? '' : 'actions-col-closed'}">
         <thead>
@@ -904,6 +908,7 @@ function renderConsumptionTable(resetPage = false) {
   `;
   listContainer.innerHTML = tableHtml;
 
+  if (typeof window.initAllTopScrollbars === "function") { window.initAllTopScrollbars(); }
   renderConsumptionPagination(totalItems);
 
   // Attach Actions event listeners

@@ -180,6 +180,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   currentMonth = MONTH_NAMES[now.getMonth()];
   currentYear = String(now.getFullYear());
 
+  setupLogout();
+  setupNotifications();
   setupUI();
   setupEventListeners();
   await loadRates();

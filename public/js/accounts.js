@@ -294,6 +294,7 @@ function setupUI() {
       balanceCurrentPage = 1;
       showToast(`Filtered by ${selectedMonth === 'all' ? 'All Months' : selectedMonth}`, 'info');
       refreshActiveSubtabData();
+  if (typeof window.initAllTopScrollbars === "function") setTimeout(window.initAllTopScrollbars, 50); /* subtab top scrollbar */
 
       const tallyModal = document.getElementById('uploaded-tally-modal');
       if (tallyModal && !tallyModal.classList.contains('hidden')) {
@@ -374,6 +375,7 @@ function switchMainTab(tab, options = {}) {
 
   syncFiltersWithActiveSubtab();
   syncAccountsURLState({ pushHistory: pushHistory && changed });
+  if (typeof window.initAllTopScrollbars === "function") setTimeout(window.initAllTopScrollbars, 50); /* maintab top scrollbar */
 }
 
 function switchSubTab(subtab, options = {}) {
@@ -1357,6 +1359,7 @@ function renderAPTable() {
       `;
     }).join('');
   }
+  if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars(); /* renderAPTable top scrollbar */
 }
 
 async function loadPayableData() {
@@ -1624,6 +1627,7 @@ function renderARTable() {
       </tr>
     `).join('');
   }
+  if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars(); /* renderARTable top scrollbar */
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1751,6 +1755,7 @@ function renderBillingTable() {
       </tr>
     `).join('');
   }
+  if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars(); /* renderBillingTable top scrollbar */
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1870,6 +1875,7 @@ function renderPaidTable() {
       </tr>
     `).join('');
   }
+  if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars(); /* renderPaidTable top scrollbar */
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1989,6 +1995,7 @@ function renderReceivedTable() {
       </tr>
     `).join('');
   }
+  if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars(); /* renderReceivedTable top scrollbar */
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -2151,6 +2158,7 @@ function renderBalanceTable() {
       `;
     }).join('');
   }
+  if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars(); /* renderBalanceTable top scrollbar */
 }
 
 function setupExportFilters() {

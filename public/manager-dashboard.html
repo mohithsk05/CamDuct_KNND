@@ -96,6 +96,7 @@
 
       <!-- 3×3 Grid (no Power buttons for manager) -->
       <div class="dept-grid" id="dept-grid">
+        <!-- Row 1: Overview, Planning, Purchase -->
         <div class="dept-tile tile-overview" data-dept="overview">
           <div class="dept-tile-icon">📊</div>
           <div>
@@ -117,6 +118,8 @@
             <p>PO &amp; raw materials</p>
           </div>
         </div>
+
+        <!-- Row 2: Consumption, Accounts, Dispatch -->
         <div class="dept-tile tile-consumption" data-dept="consumption">
           <div class="dept-tile-icon">🔧</div>
           <div>
@@ -138,6 +141,8 @@
             <p>Shipment &amp; delivery</p>
           </div>
         </div>
+
+        <!-- Row 3: Balance, Scrap, Operation and Administration -->
         <div class="dept-tile tile-balance" data-dept="balance">
           <div class="dept-tile-icon">⚖️</div>
           <div>
@@ -152,18 +157,27 @@
             <p>Scrap management</p>
           </div>
         </div>
-        <div class="dept-tile tile-maintainance" data-dept="maintainance" id="tile-maintainance">
-          <div class="dept-tile-icon">🛠️</div>
+        <div class="dept-tile tile-operation-admin" data-dept="operation_admin" id="tile-operation-admin">
+          <div class="dept-tile-icon">🏢</div>
           <div>
-            <h4>Maintainance</h4>
-            <p>Equipment &amp; facilities</p>
+            <h4>Operation and Administration</h4>
+            <p>Operational overheads &amp; admin</p>
           </div>
         </div>
+
+        <!-- Row 4: Security, Maintainance, Users -->
         <div class="dept-tile tile-security" data-dept="security" id="tile-security">
           <div class="dept-tile-icon">🛡️</div>
           <div>
             <h4>Security</h4>
             <p>Gate &amp; premise security</p>
+          </div>
+        </div>
+        <div class="dept-tile tile-maintenance" data-dept="maintenance" id="tile-maintenance">
+          <div class="dept-tile-icon">🛠️</div>
+          <div>
+            <h4>Maintainance</h4>
+            <p>Equipment &amp; facilities</p>
           </div>
         </div>
         <div class="dept-tile tile-users" data-dept="users" id="tile-users">

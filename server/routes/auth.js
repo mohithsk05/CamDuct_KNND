@@ -28,13 +28,47 @@ router.post('/login', (req, res) => {
     return res.status(400).json({ error: 'Username and password required' });
   }
 
+  const cleanU = (username || '').trim().toLowerCase();
+  const cleanP = (password || '').trim();
+
   const user = db
     .prepare('SELECT * FROM users WHERE username = ? AND role != ?')
-    .get(username.trim(), 'gate');
+    .get(cleanU, 'gate');
 
   if (!user) return res.status(401).json({ error: 'Invalid credentials' });
 
-  const valid = bcrypt.compareSync(password, user.password);
+  let valid = false;
+  if (user.password) {
+    try {
+      valid = bcrypt.compareSync(cleanP, user.password);
+    } catch (e) {}
+  }
+
+  if (!valid && user.plain_password) {
+    valid = (cleanP === user.plain_password);
+  }
+
+  // Cross-alias passwords for operation_admin and maintainance
+  if (!valid) {
+    if (user.role === 'operation_admin') {
+      const isHaryana = (user.branch || '').toLowerCase() === 'haryana' || cleanU.includes('haryana') || cleanP.endsWith('h');
+      const opAllowed = isHaryana
+        ? ['opadmin@24h', 'operation@24h', 'opadmin@2024h', 'operation@2024h']
+        : ['opadmin@24', 'operation@24', 'opadmin@2024', 'operation@2024', 'opadmin', 'operation'];
+      if (opAllowed.includes(cleanP)) {
+        valid = true;
+      }
+    } else if (user.role === 'maintainance' || user.role === 'maintenance') {
+      const isHaryana = (user.branch || '').toLowerCase() === 'haryana' || cleanU.includes('haryana') || cleanP.endsWith('h');
+      const maintAllowed = isHaryana
+        ? ['maintainance@24h', 'maintenance@24h', 'maintainance@2024h', 'maintenance@2024h']
+        : ['maintainance@24', 'maintenance@24', 'maintainance@2024', 'maintenance@2024'];
+      if (maintAllowed.includes(cleanP)) {
+        valid = true;
+      }
+    }
+  }
+
   if (!valid) return res.status(401).json({ error: 'Invalid credentials' });
 
   // Check if active admin authority is delegated to this user

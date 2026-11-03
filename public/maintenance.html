@@ -14,16 +14,49 @@
   <!-- ─── Topbar ─────────────────────────────────────────────────────────── -->
   <header class="topbar">
     <div class="topbar-logo">
-      <div class="topbar-logo-icon">🛠️</div>
+      <div class="topbar-logo-icon">C</div>
       <div>
         <div class="topbar-title">CamDuct KNND</div>
-        <div class="topbar-subtitle">Maintenance &amp; Overheads Hub</div>
+        <div class="topbar-subtitle">Operation and Administration Department</div>
       </div>
     </div>
     <div class="topbar-right">
+      <div style="position:relative;">
+        <button class="notif-btn" id="notif-btn" title="Notifications">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+          </svg>
+          <span class="notif-badge hidden" id="notif-badge">0</span>
+        </button>
+        <div class="notif-panel hidden" id="notif-panel">
+          <div class="notif-panel-header">
+            <h4 style="font-size:0.82rem;">Alerts &amp; Notifications</h4>
+            <div class="notif-header-actions">
+              <button class="mark-all-read-box-btn" id="mark-all-read" type="button"><span>✓</span> Mark All Read</button>
+              <button class="notif-resize-btn" id="notif-resize-btn" type="button" title="Maximize">
+                <svg class="notif-resize-icon-max" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+                </svg>
+                <svg class="notif-resize-icon-min hidden" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>
+                </svg>
+              </button>
+              <button class="notif-close-btn" id="notif-close-btn" type="button" title="Cancel / Close">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="notif-list" id="notif-list">
+            <div class="empty-state" style="padding:24px 16px;"><div class="empty-state-icon" style="font-size:1.5rem;">🔔</div><p>No alerts</p></div>
+          </div>
+        </div>
+      </div>
       <div class="user-chip">
-        <div class="user-avatar" id="user-avatar">M</div>
-        <span class="user-chip-name" id="user-name">Maintenance</span>
+        <div class="user-avatar" id="user-avatar">O</div>
+        <span class="user-chip-name" id="user-name">Operation &amp; Administration</span>
       </div>
       <button class="btn btn-outline btn-sm" id="back-btn">Back</button>
       <button class="btn btn-outline btn-sm" id="refresh-btn" title="Refresh Page">🔄 Refresh</button>

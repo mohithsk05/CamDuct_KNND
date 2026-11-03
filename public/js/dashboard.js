@@ -10,6 +10,8 @@ const DEPT_LABELS = {
   dispatch: { label: 'Dispatch', icon: '🚚', desc: 'Shipment & delivery' },
   balance: { label: 'Balance', icon: '⚖️', desc: 'Financial overview' },
   scrap: { label: 'Scrap', icon: '♻️', desc: 'Scrap management' },
+  operation_admin: { label: 'Operation and Administration', icon: '🏢', desc: 'Operational overheads & admin' },
+  maintenance: { label: 'Maintainance', icon: '🛠️', desc: 'Equipment & facilities' },
   maintainance: { label: 'Maintainance', icon: '🛠️', desc: 'Equipment & facilities' },
   maintenance: { label: 'Maintainance', icon: '🛠️', desc: 'Equipment & facilities' },
   security: { label: 'Security', icon: '🛡️', desc: 'Gate & security logs' },
@@ -19,7 +21,7 @@ const DEPT_LABELS = {
 };
 
 // Departments that can be power-granted
-const GRANTABLE_DEPTS = ['planning', 'purchase', 'consumption', 'accounts', 'dispatch', 'balance', 'scrap', 'maintainance', 'security'];
+const GRANTABLE_DEPTS = ['planning', 'purchase', 'consumption', 'accounts', 'dispatch', 'balance', 'scrap', 'operation_admin', 'maintenance', 'maintainance', 'security'];
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -85,7 +87,7 @@ async function initDashboard(role) {
     }
   } else {
     // dept-dashboard.html
-    const deptRoles = ['planning', 'purchase', 'consumption', 'accounts', 'dispatch', 'scrap', 'maintainance', 'maintenance', 'security'];
+    const deptRoles = ['planning', 'purchase', 'consumption', 'accounts', 'dispatch', 'scrap', 'maintainance', 'maintenance', 'operation_admin', 'security'];
     if (!deptRoles.includes(user.role)) {
       window.location.href = '/portal.html';
       return;
@@ -285,7 +287,7 @@ async function initDashboard(role) {
 
   // Restore dept panel if present in URL on load
   const initialDept = new URLSearchParams(window.location.search).get('dept');
-  if (initialDept && ['overview', 'users', 'dispatch', 'balance', 'scrap', 'maintainance', 'maintenance', 'security', 'archive'].includes(initialDept)) {
+  if (initialDept && ['overview', 'users', 'dispatch', 'balance', 'scrap', 'operation_admin', 'maintainance', 'maintenance', 'security', 'archive'].includes(initialDept)) {
     openDeptPanel(initialDept, role, user, { pushHistory: false });
   }
 
@@ -306,7 +308,7 @@ async function initDashboard(role) {
       }
     }
 
-    if (deptParam && ['overview', 'users', 'dispatch', 'balance', 'scrap', 'maintainance', 'maintenance', 'security', 'archive'].includes(deptParam)) {
+    if (deptParam && ['overview', 'users', 'dispatch', 'balance', 'scrap', 'operation_admin', 'maintainance', 'maintenance', 'security', 'archive'].includes(deptParam)) {
       if (deptParam !== activePanelDept) {
         openDeptPanel(deptParam, role, user, { pushHistory: false });
       }
@@ -381,6 +383,12 @@ function setupDeptTiles(user) {
     if (ownRole === 'consumption' && dept === 'balance') {
       isAccessible = true;
     }
+    if ((ownRole === 'maintainance' || ownRole === 'maintenance') && (dept === 'maintenance' || dept === 'maintainance')) {
+      isAccessible = true;
+    }
+    if (ownRole === 'operation_admin' && dept === 'operation_admin') {
+      isAccessible = true;
+    }
 
     if (isAccessible) {
       tile.classList.remove('locked');
@@ -431,7 +439,7 @@ function openDeptPanel(dept, role, user, options = {}) {
 
   if (!panel || !contentEl) return;
 
-  const inPageDepts = ['overview', 'users', 'dispatch', 'balance', 'scrap', 'maintainance', 'maintenance', 'security', 'archive'];
+  const inPageDepts = ['overview', 'users', 'dispatch', 'balance', 'scrap', 'operation_admin', 'maintainance', 'maintenance', 'security', 'archive'];
   if (inPageDepts.includes(dept)) {
     try {
       const url = new URL(window.location.href);
@@ -530,9 +538,12 @@ function openDeptPanel(dept, role, user, options = {}) {
     case 'archive':
       renderArchivePanel(contentEl, role, user);
       break;
-    case 'maintainance':
-    case 'maintenance':
+    case 'operation_admin':
       renderMaintainancePanel(contentEl, role, user);
+      break;
+    case 'maintenance':
+    case 'maintainance':
+      renderNewMaintenancePanel(contentEl, role, user);
       break;
     case 'security':
       renderSecurityPanel(contentEl, role, user);
@@ -923,7 +934,8 @@ async function renderOverviewPanel(container, role, user) {
       <button class="btn btn-sm overview-tab-btn" data-overview-dept="dispatch" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">🚚 Dispatch</button>
       <button class="btn btn-sm overview-tab-btn" data-overview-dept="balance" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">⚖️ Balance</button>
       <button class="btn btn-sm overview-tab-btn" data-overview-dept="scrap" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">♻️ Scrap</button>
-      <button class="btn btn-sm overview-tab-btn" data-overview-dept="maintainance" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">🛠️ Maintainance</button>
+      <button class="btn btn-sm overview-tab-btn" data-overview-dept="operation_admin" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">🏢 Operation and Administration</button>
+      <button class="btn btn-sm overview-tab-btn" data-overview-dept="maintenance" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">🛠️ Maintainance</button>
       <button class="btn btn-sm overview-tab-btn" data-overview-dept="security" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">🛡️ Security</button>
     </div>
 
@@ -5609,7 +5621,7 @@ function renderPowerModalList(targetDept) {
       </div>
     `;
   } else {
-    const otherDepts = GRANTABLE_DEPTS.filter(d => d !== targetDept);
+    const otherDepts = GRANTABLE_DEPTS.filter(d => d !== targetDept && d !== 'maintainance');
     listEl.innerHTML = otherDepts.map(dept => {
       const existing = existingGrants.find(g =>
         (g.granted_to_role || '').toLowerCase() === (targetDept || '').toLowerCase() &&
@@ -7100,4 +7112,11 @@ function openConsumptionModal(materials, branch, planningProjects = []) {
   document.getElementById('cons-date').dispatchEvent(ev);
 
   modal.style.display = 'flex';
+}
+
+
+// ─── New Maintenance Department Panel ─────────────────────────
+function renderNewMaintenancePanel(container, role, user) {
+  const scopedBranch = (currentBranch || (user && user.branch) || 'maalur').toLowerCase();
+  window.location.href = `/machine-maintenance.html?branch=${scopedBranch}`;
 }

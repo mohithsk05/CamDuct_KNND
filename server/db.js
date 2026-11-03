@@ -32,7 +32,14 @@ const DEFAULT_PASSWORDS = {
   'accounts_maalur': 'accounts@24',
   'maintainance_maalur': 'maintainance@24',
   'maintenance_maalur': 'maintainance@24',
+  'maintainance': 'maintainance@24',
+  'maintenance': 'maintainance@24',
   'security_maalur': 'security@24',
+  'opadmin_maalur': 'opadmin@24',
+  'operation_maalur': 'operation@24',
+  'opadmin': 'opadmin@24',
+  'operation': 'operation@24',
+  'operation_admin': 'opadmin@24',
   'plan_haryana': 'plan@24h',
   'purchase_haryana': 'purchase@24h',
   'consume_haryana': 'consume@24h',
@@ -40,7 +47,9 @@ const DEFAULT_PASSWORDS = {
   'accounts_haryana': 'accounts@24h',
   'maintainance_haryana': 'maintainance@24h',
   'maintenance_haryana': 'maintainance@24h',
-  'security_haryana': 'security@24h'
+  'security_haryana': 'security@24h',
+  'opadmin_haryana': 'opadmin@24h',
+  'operation_haryana': 'operation@24h'
 };
 
 // Load data if exists
@@ -99,6 +108,42 @@ if (fs.existsSync(DATA_FILE)) {
           plain_password: 'maintainance@24h',
           created_at: new Date().toISOString()
         });
+      }
+
+      // Ensure Operation and Administration accounts and aliases exist
+      const opUsers = [
+        { username: 'opadmin_maalur', password: 'opadmin@24', role: 'operation_admin', branch: 'maalur', full_name: 'Operation & Administration - Maalur' },
+        { username: 'operation_maalur', password: 'operation@24', role: 'operation_admin', branch: 'maalur', full_name: 'Operation & Administration - Maalur' },
+        { username: 'opadmin', password: 'opadmin@24', role: 'operation_admin', branch: 'maalur', full_name: 'Operation & Administration - Maalur' },
+        { username: 'operation', password: 'operation@24', role: 'operation_admin', branch: 'maalur', full_name: 'Operation & Administration - Maalur' },
+        { username: 'operation_admin', password: 'opadmin@24', role: 'operation_admin', branch: 'maalur', full_name: 'Operation & Administration - Maalur' },
+        { username: 'opadmin_haryana', password: 'opadmin@24h', role: 'operation_admin', branch: 'haryana', full_name: 'Operation & Administration - Haryana' },
+        { username: 'operation_haryana', password: 'operation@24h', role: 'operation_admin', branch: 'haryana', full_name: 'Operation & Administration - Haryana' },
+        { username: 'maintenance_maalur', password: 'maintainance@24', role: 'maintainance', branch: 'maalur', full_name: 'Maintainance - Maalur' },
+        { username: 'maintenance_haryana', password: 'maintainance@24h', role: 'maintainance', branch: 'haryana', full_name: 'Maintainance - Haryana' },
+        { username: 'maintainance', password: 'maintainance@24', role: 'maintainance', branch: 'maalur', full_name: 'Maintainance - Maalur' },
+        { username: 'maintenance', password: 'maintainance@24', role: 'maintainance', branch: 'maalur', full_name: 'Maintainance - Maalur' },
+      ];
+
+      let anyNew = false;
+      for (const op of opUsers) {
+        if (!data.users.some(u => u.username.toLowerCase() === op.username.toLowerCase())) {
+          const id = data.autoInc.users++;
+          data.users.push({
+            id,
+            username: op.username,
+            password: bcrypt.hashSync(op.password, 10),
+            role: op.role,
+            branch: op.branch,
+            full_name: op.full_name,
+            plain_password: op.password,
+            created_at: new Date().toISOString()
+          });
+          anyNew = true;
+        }
+      }
+      if (anyNew) {
+        fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
       }
     }
 
@@ -261,8 +306,26 @@ setInterval(autoCleanupNotifications, 60000).unref();
 function executeQuery(sql, args) {
   // Users queries
   if (sql.includes('FROM users WHERE username = ? AND role != ?')) {
-    const [username, role] = args;
-    return data.users.filter(u => u.username === username && u.role !== role);
+    const [rawUsername, role] = args;
+    const cleanU = (rawUsername || '').trim().toLowerCase();
+
+    // 1. Direct or case-insensitive match
+    let match = data.users.find(u => (u.username || '').toLowerCase() === cleanU && u.role !== role);
+    if (match) return [match];
+
+    // 2. OpAdmin aliases
+    if (['opadmin', 'operation', 'operation_admin', 'op_admin', 'operationadmin', 'operation and administration'].includes(cleanU)) {
+      match = data.users.find(u => u.username === 'opadmin_maalur' || u.username === 'opadmin');
+      if (match) return [match];
+    }
+
+    // 3. Maintenance aliases
+    if (['maintainance', 'maintenance', 'maint', 'machine_maintenance'].includes(cleanU)) {
+      match = data.users.find(u => u.username === 'maintainance_maalur' || u.username === 'maintainance');
+      if (match) return [match];
+    }
+
+    return [];
   }
   if (sql.includes('FROM users WHERE id = ?')) {
     const [id] = args;

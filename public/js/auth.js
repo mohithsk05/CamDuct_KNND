@@ -1155,3 +1155,154 @@ async function setupAuthorityFeature() {
     } catch (e) {}
   }
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Synchronized Top Horizontal Scrollbar (Dual Scrollbar) Manager
+// ═════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Attaches a synchronized top horizontal scrollbar to a table container.
+ * @param {HTMLElement|string} target - The scrollable table container or selector
+ */
+function initTopScrollbar(target) {
+  const container = typeof target === 'string' ? document.querySelector(target) : target;
+  if (!container || !(container instanceof HTMLElement)) return null;
+
+  // If already initialized on this container, trigger an update
+  if (container.dataset.topScrollbarInit === 'true') {
+    if (typeof container._updateTopScrollbar === 'function') {
+      container._updateTopScrollbar();
+    }
+    return container._updateTopScrollbar;
+  }
+
+  // Find or create top scrollbar wrapper immediately preceding container
+  let prevEl = container.previousElementSibling;
+  let topWrap = null;
+  if (prevEl && prevEl.classList.contains('top-scrollbar-wrap')) {
+    topWrap = prevEl;
+  } else {
+    topWrap = document.createElement('div');
+    topWrap.className = 'top-scrollbar-wrap';
+    topWrap.innerHTML = '<div class="top-scrollbar-inner"></div>';
+    container.parentNode.insertBefore(topWrap, container);
+  }
+
+  const topInner = topWrap.querySelector('.top-scrollbar-inner');
+  if (!topInner) return null;
+
+  let isSyncingTop = false;
+  let isSyncingBottom = false;
+
+  topWrap.addEventListener('scroll', () => {
+    if (!isSyncingTop) {
+      isSyncingBottom = true;
+      container.scrollLeft = topWrap.scrollLeft;
+    }
+    isSyncingTop = false;
+  }, { passive: true });
+
+  container.addEventListener('scroll', () => {
+    if (!isSyncingBottom) {
+      isSyncingTop = true;
+      topWrap.scrollLeft = container.scrollLeft;
+    }
+    isSyncingBottom = false;
+  }, { passive: true });
+
+  const update = () => {
+    if (!container.isConnected) return;
+    const table = container.querySelector('table');
+    const scrollWidth = table ? Math.max(table.scrollWidth, table.offsetWidth, container.scrollWidth) : container.scrollWidth;
+    const clientWidth = container.clientWidth;
+
+    if (scrollWidth > clientWidth && clientWidth > 0) {
+      topWrap.style.display = 'block';
+      topInner.style.width = scrollWidth + 'px';
+      topWrap.scrollLeft = container.scrollLeft;
+    } else {
+      topWrap.style.display = 'none';
+    }
+  };
+
+  container._updateTopScrollbar = update;
+  container.dataset.topScrollbarInit = 'true';
+
+  update();
+  setTimeout(update, 50);
+  setTimeout(update, 200);
+  setTimeout(update, 600);
+
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => {
+      update();
+    });
+    ro.observe(container);
+    const table = container.querySelector('table');
+    if (table) ro.observe(table);
+  }
+
+  if (window.MutationObserver) {
+    const mo = new MutationObserver(() => {
+      update();
+    });
+    mo.observe(container, { childList: true, subtree: true });
+  }
+
+  window.addEventListener('resize', update);
+
+  return update;
+}
+
+/**
+ * Scans page and initializes top scrollbars on table containers across
+ * Purchase (PO, WO, IGR, BPR), Consumption, and Accounts.
+ */
+function initAllTopScrollbars() {
+  const selectors = [
+    '.table-responsive',
+    '.consumption-table-responsive',
+    '.acc-maint-table-wrap',
+    '#uploaded-tally-table-wrapper',
+    '#planning-requests-table-wrapper',
+    'div[style*="overflow-x:auto"]',
+    'div[style*="overflow-x: auto"]'
+  ];
+
+  const containers = document.querySelectorAll(selectors.join(', '));
+
+  containers.forEach(c => {
+    if (
+      c.classList.contains('top-scrollbar-wrap') ||
+      c.classList.contains('topbar') ||
+      c.closest('#notif-panel') ||
+      c.closest('.notif-list') ||
+      c.closest('.toolbar-job-dropdown')
+    ) {
+      return;
+    }
+    if (c.querySelector('table')) {
+      initTopScrollbar(c);
+    }
+  });
+}
+
+window.initTopScrollbar = initTopScrollbar;
+window.initAllTopScrollbars = initAllTopScrollbars;
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => {
+    initAllTopScrollbars();
+    setTimeout(initAllTopScrollbars, 300);
+    setTimeout(initAllTopScrollbars, 1000);
+  });
+} else {
+  initAllTopScrollbars();
+  setTimeout(initAllTopScrollbars, 300);
+  setTimeout(initAllTopScrollbars, 1000);
+}
+
+// Periodic check to capture dynamically rendered tables or tab changes
+setInterval(() => {
+  initAllTopScrollbars();
+}, 1500);

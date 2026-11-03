@@ -828,3 +828,153 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
 }
 
 
+
+
+/* ─── Top & Bottom Synchronized Horizontal Scrollbars (Exact Image Match) ── */
+.top-scrollbar-wrap,
+.table-responsive,
+.consumption-table-responsive,
+.acc-maint-table-wrap,
+#uploaded-tally-table-wrapper,
+#planning-requests-table-wrapper,
+div[style*="overflow-x:auto"],
+div[style*="overflow-x: auto"] {
+  /* No scrollbar-width to allow webkit-scrollbar custom styling with stepper buttons */
+}
+
+.top-scrollbar-wrap {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: 12px;
+  min-height: 12px;
+  background: #fcfcfc;
+  border: none;
+  border-bottom: 1px solid #e2e8f0;
+  box-sizing: border-box;
+  margin: 0 0 2px 0;
+  padding: 0;
+  display: block;
+}
+
+.top-scrollbar-inner {
+  height: 1px;
+  pointer-events: none;
+}
+
+/* Scrollbar Track & Size */
+.top-scrollbar-wrap::-webkit-scrollbar,
+.table-responsive::-webkit-scrollbar,
+.consumption-table-responsive::-webkit-scrollbar,
+.acc-maint-table-wrap::-webkit-scrollbar,
+#uploaded-tally-table-wrapper::-webkit-scrollbar,
+#planning-requests-table-wrapper::-webkit-scrollbar,
+#reg-top-scroller-wrap::-webkit-scrollbar,
+#reg-table-container::-webkit-scrollbar,
+div[style*="overflow-x:auto"]::-webkit-scrollbar,
+div[style*="overflow-x: auto"]::-webkit-scrollbar {
+  height: 11px;
+  background: #fcfcfc;
+}
+
+.top-scrollbar-wrap::-webkit-scrollbar-track,
+.table-responsive::-webkit-scrollbar-track,
+.consumption-table-responsive::-webkit-scrollbar-track,
+.acc-maint-table-wrap::-webkit-scrollbar-track,
+#uploaded-tally-table-wrapper::-webkit-scrollbar-track,
+#planning-requests-table-wrapper::-webkit-scrollbar-track,
+#reg-top-scroller-wrap::-webkit-scrollbar-track,
+#reg-table-container::-webkit-scrollbar-track,
+div[style*="overflow-x:auto"]::-webkit-scrollbar-track,
+div[style*="overflow-x: auto"]::-webkit-scrollbar-track {
+  background: #fcfcfc;
+}
+
+/* Scrollbar Pill Thumb */
+.top-scrollbar-wrap::-webkit-scrollbar-thumb,
+.table-responsive::-webkit-scrollbar-thumb,
+.consumption-table-responsive::-webkit-scrollbar-thumb,
+.acc-maint-table-wrap::-webkit-scrollbar-thumb,
+#uploaded-tally-table-wrapper::-webkit-scrollbar-thumb,
+#planning-requests-table-wrapper::-webkit-scrollbar-thumb,
+#reg-top-scroller-wrap::-webkit-scrollbar-thumb,
+#reg-table-container::-webkit-scrollbar-thumb,
+div[style*="overflow-x:auto"]::-webkit-scrollbar-thumb,
+div[style*="overflow-x: auto"]::-webkit-scrollbar-thumb {
+  background-color: #8b8b8b;
+  border-radius: 999px;
+  border: 2px solid #fcfcfc;
+  background-clip: padding-box;
+}
+
+.top-scrollbar-wrap::-webkit-scrollbar-thumb:hover,
+.table-responsive::-webkit-scrollbar-thumb:hover,
+.consumption-table-responsive::-webkit-scrollbar-thumb:hover,
+.acc-maint-table-wrap::-webkit-scrollbar-thumb:hover,
+#uploaded-tally-table-wrapper::-webkit-scrollbar-thumb:hover,
+#planning-requests-table-wrapper::-webkit-scrollbar-thumb:hover,
+#reg-top-scroller-wrap::-webkit-scrollbar-thumb:hover,
+#reg-table-container::-webkit-scrollbar-thumb:hover,
+div[style*="overflow-x:auto"]::-webkit-scrollbar-thumb:hover,
+div[style*="overflow-x: auto"]::-webkit-scrollbar-thumb:hover {
+  background-color: #64748b;
+}
+
+/* Scrollbar Stepper Arrow Buttons: ◀ and ▶ matching the image */
+.top-scrollbar-wrap::-webkit-scrollbar-button,
+.table-responsive::-webkit-scrollbar-button,
+.consumption-table-responsive::-webkit-scrollbar-button,
+.acc-maint-table-wrap::-webkit-scrollbar-button,
+#uploaded-tally-table-wrapper::-webkit-scrollbar-button,
+#planning-requests-table-wrapper::-webkit-scrollbar-button,
+#reg-top-scroller-wrap::-webkit-scrollbar-button,
+#reg-table-container::-webkit-scrollbar-button,
+div[style*="overflow-x:auto"]::-webkit-scrollbar-button,
+div[style*="overflow-x: auto"]::-webkit-scrollbar-button {
+  display: block;
+  height: 11px;
+  width: 14px;
+  background-color: #fcfcfc;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 5px 6px;
+}
+
+.top-scrollbar-wrap::-webkit-scrollbar-button:single-button:horizontal:decrement,
+.table-responsive::-webkit-scrollbar-button:single-button:horizontal:decrement,
+.consumption-table-responsive::-webkit-scrollbar-button:single-button:horizontal:decrement,
+.acc-maint-table-wrap::-webkit-scrollbar-button:single-button:horizontal:decrement,
+#uploaded-tally-table-wrapper::-webkit-scrollbar-button:single-button:horizontal:decrement,
+#planning-requests-table-wrapper::-webkit-scrollbar-button:single-button:horizontal:decrement,
+#reg-top-scroller-wrap::-webkit-scrollbar-button:single-button:horizontal:decrement,
+#reg-table-container::-webkit-scrollbar-button:single-button:horizontal:decrement,
+div[style*="overflow-x:auto"]::-webkit-scrollbar-button:single-button:horizontal:decrement,
+div[style*="overflow-x: auto"]::-webkit-scrollbar-button:single-button:horizontal:decrement {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 6'%3E%3Cpath fill='%238b8b8b' d='M4.5 0.5L0.5 3L4.5 5.5z'/%3E%3C/svg%3E");
+}
+
+.top-scrollbar-wrap::-webkit-scrollbar-button:single-button:horizontal:increment,
+.table-responsive::-webkit-scrollbar-button:single-button:horizontal:increment,
+.consumption-table-responsive::-webkit-scrollbar-button:single-button:horizontal:increment,
+.acc-maint-table-wrap::-webkit-scrollbar-button:single-button:horizontal:increment,
+#uploaded-tally-table-wrapper::-webkit-scrollbar-button:single-button:horizontal:increment,
+#planning-requests-table-wrapper::-webkit-scrollbar-button:single-button:horizontal:increment,
+#reg-top-scroller-wrap::-webkit-scrollbar-button:single-button:horizontal:increment,
+#reg-table-container::-webkit-scrollbar-button:single-button:horizontal:increment,
+div[style*="overflow-x:auto"]::-webkit-scrollbar-button:single-button:horizontal:increment,
+div[style*="overflow-x: auto"]::-webkit-scrollbar-button:single-button:horizontal:increment {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 6'%3E%3Cpath fill='%238b8b8b' d='M0.5 0.5L4.5 3L0.5 5.5z'/%3E%3C/svg%3E");
+}
+
+.top-scrollbar-wrap::-webkit-scrollbar-button:hover,
+.table-responsive::-webkit-scrollbar-button:hover,
+.consumption-table-responsive::-webkit-scrollbar-button:hover,
+.acc-maint-table-wrap::-webkit-scrollbar-button:hover,
+#uploaded-tally-table-wrapper::-webkit-scrollbar-button:hover,
+#planning-requests-table-wrapper::-webkit-scrollbar-button:hover,
+#reg-top-scroller-wrap::-webkit-scrollbar-button:hover,
+#reg-table-container::-webkit-scrollbar-button:hover,
+div[style*="overflow-x:auto"]::-webkit-scrollbar-button:hover,
+div[style*="overflow-x: auto"]::-webkit-scrollbar-button:hover {
+  background-color: #f1f5f9;
+}

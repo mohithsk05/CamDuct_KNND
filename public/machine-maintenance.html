@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <title>CamDuct KNND — Maintainance Department</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/purchase.css">
+  <link rel="stylesheet" href="/css/machine-maintenance.css">
+</head>
+
+<body>
+
+  <!-- ─── Topbar ─────────────────────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar-logo">
+      <div class="topbar-logo-icon">C</div>
+      <div>
+        <div class="topbar-title">CamDuct KNND</div>
+        <div class="topbar-subtitle">Maintainance Department</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div style="position:relative;">
+        <button class="notif-btn" id="notif-btn" title="Alerts &amp; Notifications">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span class="notif-badge hidden" id="notif-badge">0</span>
+        </button>
+        <div class="notif-panel hidden" id="notif-panel">
+          <div class="notif-panel-header">
+            <h4 style="font-size:0.82rem;">🔔 Alerts &amp; Notifications</h4>
+            <div class="notif-header-actions">
+              <button class="mark-all-read-box-btn" id="mark-all-read" type="button"><span>✓</span> Mark All Read</button>
+              <button class="notif-resize-btn" id="notif-resize-btn" type="button" title="Maximize">
+                <svg class="notif-resize-icon-max" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+                </svg>
+                <svg class="notif-resize-icon-min hidden" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>
+                </svg>
+              </button>
+              <button class="notif-close-btn" id="notif-close-btn" type="button" title="Cancel / Close">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="notif-list" id="notif-list">
+            <div class="empty-state" style="padding:24px 16px;">
+              <div class="empty-state-icon" style="font-size:1.5rem;">🔔</div>
+              <p>No alerts</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="user-chip">
+        <div class="user-avatar" id="user-avatar">M</div>
+        <span class="user-chip-name" id="user-name">Maintainance</span>
+      </div>
+
+      <button class="btn btn-outline btn-sm" id="back-btn">Back</button>
+      <button class="btn btn-outline btn-sm" id="refresh-btn" title="Refresh Page">
+        <span class="refresh-icon" style="display:inline-block; transition:transform 0.5s ease-in-out;">🔄</span>
+        Refresh
+      </button>
+      <button class="btn btn-outline btn-sm" id="logout-btn">Logout</button>
+    </div>
+  </header>
+
+  <!-- ─── Main Content ────────────────────────────────────────────────────── -->
+  <main class="purchase-page maint-page">
+
+    <div class="purchase-header maint-header">
+      <div class="purchase-header-top maint-header-top"
+        style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+        <div>
+          <div class="dept-grid-branch-pill" id="branch-pill" style="margin-bottom:8px;">
+            <svg width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+              <circle cx="12" cy="12" r="5" />
+            </svg>
+            <span id="branch-pill-text">—</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+            <h2 style="margin:0;">🛠️ Maintainance Department</h2>
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div id="admin-branch-switcher" class="hidden" style="display:flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--border); border-radius:8px; padding:4px 10px;">
+            <label style="font-size:0.82rem; font-weight:700; color:#475569;">Branch:</label>
+            <select id="maint-branch-select" class="form-select" style="padding:2px 8px; font-size:0.82rem; font-weight:600; border:none; background:transparent;">
+              <option value="maalur">Maalur</option>
+              <option value="haryana">Haryana</option>
+              <option value="all">All Branches</option>
+            </select>
+          </div>
+          <button class="btn btn-sm btn-outline" id="btn-export-excel">📥 Export Excel</button>
+          <button class="btn btn-sm btn-outline" style="color:#b91c1c; border-color:#fca5a5; background:#fef2f2; font-weight:700;" id="btn-report-breakdown-top">
+            🚨 Report Breakdown
+          </button>
+          <button class="btn btn-sm btn-primary" id="btn-execute-insp-top">
+            📋 Execute Inspection
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Sub-tabs matching other departments -->
+      <div class="purchase-nav-tabs" style="margin-top:18px;">
+        <button class="purchase-nav-btn maint-tab-btn active" data-tab="dashboard">
+          <span>📊</span> Dashboard
+        </button>
+        <button class="purchase-nav-btn maint-tab-btn" data-tab="register">
+          <span>🚜</span> Machine Register <span class="badge" id="badge-total-machines">65</span>
+        </button>
+        <button class="purchase-nav-btn maint-tab-btn" data-tab="inspection">
+          <span>📋</span> Inspection Checklist
+        </button>
+        <button class="purchase-nav-btn maint-tab-btn" data-tab="checklist-config">
+          <span>⚙️</span> Checklist Config
+        </button>
+        <button class="purchase-nav-btn maint-tab-btn" data-tab="schedule">
+          <span>📅</span> Maintenance Schedule <span class="badge" id="badge-due-schedules">0</span>
+        </button>
+        <button class="purchase-nav-btn maint-tab-btn" data-tab="work-orders">
+          <span>🚨</span> Breakdowns &amp; Work Orders <span class="badge" style="background:#fee2e2; color:#dc2626;" id="badge-open-wo">0</span>
+        </button>
+        <button class="purchase-nav-btn maint-tab-btn" data-tab="spare-parts">
+          <span>📦</span> Spare Parts &amp; History
+        </button>
+      </div>
+    </div>
+
+    <!-- Role Permission Notice Banner -->
+    <div id="maint-role-notice-banner" class="hidden" style="margin:12px 0 16px 0; padding:10px 16px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; font-size:0.83rem; color:#1e40af; display:flex; align-items:center; gap:8px;">
+    </div>
+
+    <!-- ─── TAB 1: DASHBOARD VIEW ──────────────────────────────────────────── -->
+    <section class="maint-tab-content" id="tab-content-dashboard">
+      <!-- Live Metrics Grid -->
+      <div class="maint-metrics-grid">
+        <div class="maint-metric-card primary">
+          <div class="maint-metric-title">Total Machines <span>🚜</span></div>
+          <div class="maint-metric-value" id="stat-total-machines">65</div>
+          <div class="maint-metric-sub">Registered across plant</div>
+        </div>
+        <div class="maint-metric-card operational">
+          <div class="maint-metric-title">Operational <span>🟢</span></div>
+          <div class="maint-metric-value" id="stat-operational-machines" style="color:#059669;">64</div>
+          <div class="maint-metric-sub">Ready for production</div>
+        </div>
+        <div class="maint-metric-card under-maint">
+          <div class="maint-metric-title">Under Maintenance <span>🟡</span></div>
+          <div class="maint-metric-value" id="stat-under-maint-machines" style="color:#d97706;">0</div>
+          <div class="maint-metric-sub">Inspection or repair active</div>
+        </div>
+        <div class="maint-metric-card out-service">
+          <div class="maint-metric-title">Out of Service <span>🔴</span></div>
+          <div class="maint-metric-value" id="stat-out-service-machines" style="color:#dc2626;">0</div>
+          <div class="maint-metric-sub">Critical safety lockout</div>
+        </div>
+        <div class="maint-metric-card not-in-use">
+          <div class="maint-metric-title">Not in Use <span>⚪</span></div>
+          <div class="maint-metric-value" id="stat-not-in-use-machines" style="color:#64748b;">1</div>
+          <div class="maint-metric-sub">Preserved historical record</div>
+        </div>
+        <div class="maint-metric-card">
+          <div class="maint-metric-title">Open Work Orders <span>🛠️</span></div>
+          <div class="maint-metric-value" id="stat-open-work-orders" style="color:#2563eb;">0</div>
+          <div class="maint-metric-sub"><span id="stat-pending-approval">0</span> pending manager sign-off</div>
+        </div>
+        <div class="maint-metric-card">
+          <div class="maint-metric-title">Overdue Maintenance <span>⏰</span></div>
+          <div class="maint-metric-value" id="stat-overdue-schedules" style="color:#b91c1c;">0</div>
+          <div class="maint-metric-sub">Requires immediate inspection</div>
+        </div>
+        <div class="maint-metric-card">
+          <div class="maint-metric-title">Maint. Spent (YTD) <span>₹</span></div>
+          <div class="maint-metric-value" id="stat-total-spent">₹0</div>
+          <div class="maint-metric-sub">Spares + Labour costs</div>
+        </div>
+      </div>
+
+      <!-- Quick Action Panels & Live Category Health -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:20px; margin-bottom:24px;">
+        <!-- Inspection Category Breakdown -->
+        <div class="card" style="padding:20px;">
+          <h4 style="margin:0 0 14px 0; color:#0f172a; display:flex; align-items:center; gap:8px;">
+            <span>🛡️</span> Inspection Domains Health
+          </h4>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <strong style="color:#0f172a; font-size:0.9rem;">01. Mechanical Domain</strong>
+                <div style="font-size:0.78rem; color:#64748b;">General (12) • Pneumatic (4) • Hydraulics (5)</div>
+              </div>
+              <span class="status-pill operational">Healthy (100%)</span>
+            </div>
+            <div style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <strong style="color:#0f172a; font-size:0.9rem;">02. Electrical Domain</strong>
+                <div style="font-size:0.78rem; color:#64748b;">Motors, Relays, Transformers, Contactors, Voltage, Current</div>
+              </div>
+              <span class="status-pill operational">Healthy (100%)</span>
+            </div>
+            <div style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <strong style="color:#0f172a; font-size:0.9rem;">03. Electronics Domain</strong>
+                <div style="font-size:0.78rem; color:#64748b;">Servo Motors, VFDs, HMI Displays, Sensors, Encoders</div>
+              </div>
+              <span class="status-pill operational">Healthy (100%)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Activities & Alerts -->
+        <div class="card" style="padding:20px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <h4 style="margin:0; color:#0f172a; display:flex; align-items:center; gap:8px;">
+              <span>🚨</span> Urgent Breakdowns &amp; Overdue Work
+            </h4>
+            <button class="btn btn-sm btn-outline" onclick="switchMaintTab('work-orders')">View All</button>
+          </div>
+          <div id="dash-urgent-list" style="display:flex; flex-direction:column; gap:10px;">
+            <div style="text-align:center; padding:32px 16px; color:#64748b;">
+              <span style="font-size:2rem;">🎉</span>
+              <p style="margin:8px 0 0; font-size:0.85rem;">All systems operational. No active critical breakdowns.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── TAB 2: MACHINE REGISTER ────────────────────────────────────────── -->
+    <section class="maint-tab-content hidden" id="tab-content-register">
+      <!-- Filter Bar -->
+      <div class="maint-action-bar">
+        <div class="maint-filters-group">
+          <input type="text" id="reg-search-input" class="form-input" placeholder="🔍 Search tag, machine name, make..." style="width:260px; font-size:0.84rem;">
+          
+          <select id="reg-filter-status" class="form-select" style="font-size:0.84rem;">
+            <option value="all">All Statuses</option>
+            <option value="Operational">Operational</option>
+            <option value="Under Maintenance">Under Maintenance</option>
+            <option value="Out of Service">Out of Service</option>
+            <option value="Not in Use">Not in Use</option>
+          </select>
+
+          <select id="reg-filter-make" class="form-select" style="font-size:0.84rem;">
+            <option value="all">All Makes / Manufacturers</option>
+            <option value="FORMTEK">FORMTEK</option>
+            <option value="LOCKFORMER">LOCKFORMER</option>
+            <option value="CAMDUCT">CAMDUCT</option>
+            <option value="SIMTEK">SIMTEK</option>
+            <option value="HP">HP</option>
+          </select>
+        </div>
+
+        <div style="display:flex; gap:10px;">
+          <button class="btn btn-primary btn-sm" id="btn-add-machine">
+            ➕ Add New Machine
+          </button>
+        </div>
+      </div>
+
+      <!-- Synchronized Top Scroller -->
+      <div class="maint-top-scroller-wrap" id="reg-top-scroller-wrap">
+        <div class="maint-top-scroller-inner" id="reg-top-scroller-inner"></div>
+      </div>
+
+      <!-- Main Table Container -->
+      <div class="maint-table-container" id="reg-table-container">
+        <table class="maint-table" id="machine-register-table">
+          <thead>
+            <tr>
+              <th style="width:50px; text-align:center;">Sl. No</th>
+              <th style="width:110px;">Tag Number</th>
+              <th style="min-width:240px;">Machine Name</th>
+              <th style="width:120px;">Make</th>
+              <th style="width:70px; text-align:center;">Qty</th>
+              <th style="width:110px;">Department</th>
+              <th style="width:150px;">Location</th>
+              <th style="width:110px;">Install Date</th>
+              <th style="width:130px;">Serial No</th>
+              <th style="width:140px;">Responsible Person</th>
+              <th style="width:130px; text-align:center;">Status</th>
+              <th style="width:110px; text-align:right;">Maint. Spent</th>
+              <th style="width:110px;">Last Maint.</th>
+              <th style="width:110px;">Next Maint.</th>
+              <th style="width:160px; text-align:center;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="machine-register-tbody">
+            <tr>
+              <td colspan="15" style="text-align:center; padding:32px;"><span class="spinner"></span> Loading 65 Machines...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Scroller note -->
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:0.78rem; color:#64748b;">
+        <span>Showing <strong id="reg-count-display">0</strong> machines in register</span>
+        <span>💡 Use Shift + Scroll or both top/bottom scrollbars to view all columns</span>
+      </div>
+    </section>
+
+    <!-- ─── TAB 3: INSPECTION CHECKLIST (EXECUTION) ────────────────────────── -->
+    <section class="maint-tab-content hidden" id="tab-content-inspection">
+      <div class="maint-inspect-box">
+        <div style="border-bottom:2px solid #e2e8f0; padding-bottom:16px; margin-bottom:20px;">
+          <h3 style="margin:0 0 6px 0; color:#0f172a;">📝 Machine Inspection Execution</h3>
+          <p style="margin:0; font-size:0.85rem; color:#64748b;">
+            Comprehensive multi-point mechanical, electrical, and electronics inspection checklist.
+          </p>
+        </div>
+
+        <!-- Inspection Header Config -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px; margin-bottom:24px;">
+          <div>
+            <label class="form-label" style="font-weight:700;">Select Machine *</label>
+            <select id="insp-select-machine" class="form-select" style="font-weight:600; width:100%;">
+              <option value="">-- Choose Machine --</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" style="font-weight:700;">Inspection Frequency</label>
+            <select id="insp-select-freq" class="form-select" style="font-weight:600; width:100%;">
+              <option value="Weekly">Weekly Preventive</option>
+              <option value="Monthly" selected>Monthly Comprehensive</option>
+              <option value="Yearly">Yearly Annual Overhaul</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" style="font-weight:700;">Inspector Name</label>
+            <input type="text" id="insp-inspector-name" class="form-input" style="font-weight:600;" value="Maintenance Inspector">
+          </div>
+          <div>
+            <label class="form-label" style="font-weight:700;">Inspection Date</label>
+            <input type="date" id="insp-date" class="form-input" style="font-weight:600;">
+          </div>
+        </div>
+
+        <div id="inspection-form-container">
+          <div style="text-align:center; padding:48px 16px; color:#64748b;">
+            <span style="font-size:2.5rem;">🚜</span>
+            <p style="margin-top:8px; font-weight:600;">Please select a machine above to load its applicable inspection checklist.</p>
+          </div>
+        </div>
+
+        <!-- Submit Button Bar -->
+        <div id="insp-submit-bar" class="hidden" style="margin-top:24px; padding-top:16px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <div style="font-size:0.84rem; color:#475569;">
+            Summary: <span id="insp-summary-pass" style="color:#059669; font-weight:700;">0 Passed</span> • 
+            <span id="insp-summary-fail" style="color:#dc2626; font-weight:700;">0 Failed</span> • 
+            <span id="insp-summary-na" style="color:#64748b; font-weight:700;">0 N/A</span>
+          </div>
+          <div style="display:flex; gap:10px;">
+            <button type="button" class="btn btn-outline" onclick="resetInspectionForm()">Reset Form</button>
+            <button type="button" class="btn btn-primary" id="btn-submit-inspection" style="padding:8px 24px; font-weight:700;">
+              ✓ Complete &amp; Save Inspection
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── TAB 4: CHECKLIST CONFIGURATION ─────────────────────────────────── -->
+    <section class="maint-tab-content hidden" id="tab-content-checklist-config">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; flex-wrap:wrap;">
+        <!-- Global Templates -->
+        <div class="card" style="padding:22px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <div>
+              <h4 style="margin:0; color:#0f172a;">Global Master Checklist Template</h4>
+              <p style="margin:3px 0 0; font-size:0.8rem; color:#64748b;">Standard checklist points available across the department</p>
+            </div>
+            <button class="btn btn-sm btn-primary" id="btn-add-custom-check">
+              ➕ Add Custom Check
+            </button>
+          </div>
+          <div id="global-template-list" style="max-height:650px; overflow-y:auto; padding-right:6px;">
+            <div style="text-align:center; padding:32px;"><span class="spinner"></span></div>
+          </div>
+        </div>
+
+        <!-- Machine-Specific Customization -->
+        <div class="card" style="padding:22px;">
+          <div style="margin-bottom:14px;">
+            <h4 style="margin:0; color:#0f172a;">Machine-Specific Checklist Assignment</h4>
+            <p style="margin:3px 0 0; font-size:0.8rem; color:#64748b;">
+              Customize applicable points per machine (e.g. Plasma checks only for CNC plasma, hydraulics only for hydraulic benders).
+            </p>
+          </div>
+          <div style="margin-bottom:16px;">
+            <label class="form-label" style="font-weight:700;">Select Machine to Configure:</label>
+            <select id="config-select-machine" class="form-select" style="width:100%; font-weight:600;">
+              <option value="">-- Choose Machine --</option>
+            </select>
+          </div>
+          <div id="machine-custom-checklist-view">
+            <div style="text-align:center; padding:48px 16px; color:#64748b;">
+              <span style="font-size:2rem;">⚙️</span>
+              <p style="margin-top:8px;">Select a machine above to customize its applicable inspection checklist points.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─── TAB 5: MAINTENANCE SCHEDULE & CALENDAR ─────────────────────────── -->
+    <section class="maint-tab-content hidden" id="tab-content-schedule">
+      <div class="maint-action-bar">
+        <div class="maint-filters-group">
+          <select id="sch-filter-freq" class="form-select" style="font-size:0.84rem;">
+            <option value="all">All Frequencies</option>
+            <option value="Weekly">Weekly</option>
+            <option value="Monthly">Monthly</option>
+            <option value="Yearly">Yearly</option>
+          </select>
+          <select id="sch-filter-status" class="form-select" style="font-size:0.84rem;">
+            <option value="all">All Schedule Statuses</option>
+            <option value="Scheduled">Scheduled</option>
+            <option value="Due Soon">Due Soon / Today</option>
+            <option value="Overdue">Overdue</option>
+            <option value="Completed">Completed</option>
+          </select>
+        </div>
+        <div>
+          <button class="btn btn-primary btn-sm" id="btn-create-schedule">
+            📅 Create Maintenance Schedule
+          </button>
+        </div>
+      </div>
+
+      <!-- Schedule Table -->
+      <div class="maint-table-container">
+        <table class="maint-table">
+          <thead>
+            <tr>
+              <th style="width:110px;">Schedule Code</th>
+              <th style="width:120px;">Machine Tag</th>
+              <th style="min-width:220px;">Machine Name</th>
+              <th style="width:120px;">Category</th>
+              <th style="width:100px;">Frequency</th>
+              <th style="width:120px;">Scheduled Date</th>
+              <th style="width:160px;">Assigned Tech</th>
+              <th style="width:120px; text-align:center;">Status</th>
+              <th style="min-width:180px;">Notes / Remarks</th>
+              <th style="width:140px; text-align:center;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="schedules-tbody">
+            <tr>
+              <td colspan="10" style="text-align:center; padding:32px;"><span class="spinner"></span> Loading schedules...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ─── TAB 6: BREAKDOWNS & WORK ORDERS ───────────────────────────────── -->
+    <section class="maint-tab-content hidden" id="tab-content-work-orders">
+      <div class="maint-action-bar">
+        <div class="maint-filters-group">
+          <select id="wo-filter-status" class="form-select" style="font-size:0.84rem;">
+            <option value="all">All Work Order Statuses</option>
+            <option value="Reported">Reported (Unassigned)</option>
+            <option value="In Progress">In Progress (Repairing)</option>
+            <option value="Pending Approval">Pending Approval</option>
+            <option value="Approved">Approved (Operational)</option>
+          </select>
+          <select id="wo-filter-severity" class="form-select" style="font-size:0.84rem;">
+            <option value="all">All Severities</option>
+            <option value="Critical">Critical (Out of Service)</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+        <div>
+          <button class="btn btn-sm" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; font-weight:700;" id="btn-report-breakdown-main">
+            🚨 Report Breakdown
+          </button>
+        </div>
+      </div>
+
+      <!-- Work Orders Table -->
+      <div class="maint-table-container">
+        <table class="maint-table">
+          <thead>
+            <tr>
+              <th style="width:120px;">WO Number</th>
+              <th style="width:110px;">Date</th>
+              <th style="width:110px;">Machine Tag</th>
+              <th style="min-width:200px;">Machine Name</th>
+              <th style="width:130px;">Source</th>
+              <th style="min-width:220px;">Issue Description</th>
+              <th style="width:100px; text-align:center;">Severity</th>
+              <th style="width:140px;">Assigned Tech</th>
+              <th style="width:80px; text-align:right;">Downtime</th>
+              <th style="width:100px; text-align:right;">Parts Cost</th>
+              <th style="width:100px; text-align:right;">Total Cost</th>
+              <th style="width:130px; text-align:center;">Status</th>
+              <th style="width:150px; text-align:center;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="work-orders-tbody">
+            <tr>
+              <td colspan="13" style="text-align:center; padding:32px;"><span class="spinner"></span> Loading work orders...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ─── TAB 7: SPARE PARTS & HISTORY ──────────────────────────────────── -->
+    <section class="maint-tab-content hidden" id="tab-content-spare-parts">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:24px;">
+        <!-- Common Spares Catalog -->
+        <div class="card" style="padding:20px;">
+          <h4 style="margin:0 0 12px 0; color:#0f172a;">📦 Standard Spare Parts Catalog</h4>
+          <div class="maint-table-container" style="max-height:380px;">
+            <table class="maint-table">
+              <thead>
+                <tr>
+                  <th>Part Code</th>
+                  <th>Part Name</th>
+                  <th>Category</th>
+                  <th>Unit</th>
+                  <th style="text-align:right;">Rate (₹)</th>
+                  <th style="text-align:right;">Stock</th>
+                </tr>
+              </thead>
+              <tbody id="spare-parts-catalog-tbody">
+                <tr><td colspan="6" style="text-align:center; padding:16px;">Loading catalog...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Spare Parts Consumed in Repairs -->
+        <div class="card" style="padding:20px;">
+          <h4 style="margin:0 0 12px 0; color:#0f172a;">🛠️ Spare Parts Consumption History</h4>
+          <div class="maint-table-container" style="max-height:380px;">
+            <table class="maint-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>WO No</th>
+                  <th>Machine Tag</th>
+                  <th>Part Name</th>
+                  <th style="text-align:center;">Qty</th>
+                  <th style="text-align:right;">Total Cost</th>
+                </tr>
+              </thead>
+              <tbody id="spare-parts-usage-tbody">
+                <tr><td colspan="6" style="text-align:center; padding:16px;">No parts logged yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Past Inspections Log Table -->
+      <div class="card" style="padding:20px;">
+        <h4 style="margin:0 0 14px 0; color:#0f172a;">📜 Complete Inspection History Log</h4>
+        <div class="maint-table-container">
+          <table class="maint-table">
+            <thead>
+              <tr>
+                <th>Inspection Code</th>
+                <th>Date</th>
+                <th>Machine Tag</th>
+                <th>Machine Name</th>
+                <th>Frequency</th>
+                <th>Inspector</th>
+                <th style="text-align:center;">Pass / Fail / NA</th>
+                <th style="text-align:center;">Overall Status</th>
+                <th>Remarks</th>
+                <th style="text-align:center;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="inspection-history-tbody">
+              <tr><td colspan="10" style="text-align:center; padding:24px;">Loading inspection history...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ─── MODALS ──────────────────────────────────────────────────────────── -->
+
+  <!-- Modal: Add / Edit Machine -->
+  <div class="maint-modal" id="modal-machine">
+    <div class="maint-modal-content">
+      <div class="maint-modal-header">
+        <h3 id="modal-machine-title" style="margin:0; font-size:1.1rem; color:#0f172a;">Add New Machine</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-machine')">✕</button>
+      </div>
+      <form id="form-machine">
+        <div class="maint-modal-body">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px;">
+            <div class="form-group">
+              <label class="form-label">Tag Number *</label>
+              <input type="text" id="mch-tag" class="form-input" placeholder="e.g. SLM-03" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Make / Manufacturer *</label>
+              <input type="text" id="mch-make" class="form-input" placeholder="e.g. FORMTEK" required>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label">Machine Name *</label>
+            <input type="text" id="mch-name" class="form-input" placeholder="e.g. STARTER LINE MACHINE-3" required>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin-bottom:12px;">
+            <div class="form-group">
+              <label class="form-label">Quantity</label>
+              <input type="number" id="mch-qty" class="form-input" value="1" min="1">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Department</label>
+              <input type="text" id="mch-dept" class="form-input" value="Production">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Location / Bay</label>
+              <input type="text" id="mch-loc" class="form-input" placeholder="e.g. Bay 2" value="Shop Floor - Bay 1">
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px;">
+            <div class="form-group">
+              <label class="form-label">Installation Date</label>
+              <input type="date" id="mch-install-date" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Serial Number</label>
+              <input type="text" id="mch-serial" class="form-input" placeholder="e.g. FT-2024-8819">
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px;">
+            <div class="form-group">
+              <label class="form-label">Responsible Person</label>
+              <input type="text" id="mch-supervisor" class="form-input" placeholder="e.g. Lead Tech" value="Maintenance Team">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Initial Machine Status</label>
+              <select id="mch-status" class="form-select">
+                <option value="Operational">Operational</option>
+                <option value="Under Maintenance">Under Maintenance</option>
+                <option value="Out of Service">Out of Service</option>
+                <option value="Not in Use">Not in Use</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Notes &amp; Historical Details</label>
+            <textarea id="mch-notes" class="form-input" rows="2" placeholder="Optional notes..."></textarea>
+          </div>
+        </div>
+        <div class="maint-modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-machine')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-machine">Save Machine</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Report Breakdown -->
+  <div class="maint-modal" id="modal-breakdown">
+    <div class="maint-modal-content">
+      <div class="maint-modal-header">
+        <h3 style="margin:0; font-size:1.1rem; color:#dc2626;">🚨 Report Machine Breakdown</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-breakdown')">✕</button>
+      </div>
+      <form id="form-breakdown">
+        <div class="maint-modal-body">
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label">Affected Machine *</label>
+            <select id="brk-machine-id" class="form-select" required style="font-weight:600; width:100%;">
+              <option value="">-- Choose Machine --</option>
+            </select>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px;">
+            <div class="form-group">
+              <label class="form-label">Severity Level *</label>
+              <select id="brk-severity" class="form-select" required style="font-weight:700;">
+                <option value="Medium">Medium (Partial disruption)</option>
+                <option value="High">High (Subsystem stopped)</option>
+                <option value="Critical">Critical (Complete Stop / Safety Hazard)</option>
+                <option value="Low">Low (Minor anomaly)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Breakdown Occurred At</label>
+              <input type="datetime-local" id="brk-time" class="form-input">
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label">Issue Description / Symptoms *</label>
+            <textarea id="brk-desc" class="form-input" rows="3" placeholder="Describe abnormal noise, hydraulic drop, sensor fault code, motor trip..." required></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Reported By</label>
+            <input type="text" id="brk-reporter" class="form-input" value="Machine Operator">
+          </div>
+        </div>
+        <div class="maint-modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-breakdown')">Cancel</button>
+          <button type="submit" class="btn btn-primary" style="background:#dc2626; border-color:#dc2626; font-weight:700;">
+            Generate Work Order
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Assign Work Order -->
+  <div class="maint-modal" id="modal-assign-wo">
+    <div class="maint-modal-content">
+      <div class="maint-modal-header">
+        <h3 style="margin:0; font-size:1.1rem; color:#0f172a;">Assign Technician &amp; Priority</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-assign-wo')">✕</button>
+      </div>
+      <form id="form-assign-wo">
+        <input type="hidden" id="assign-wo-id">
+        <div class="maint-modal-body">
+          <div style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:14px;">
+            <div id="assign-wo-summary" style="font-size:0.86rem; color:#1e293b; font-weight:600;"></div>
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label">Assign Technician / Team *</label>
+            <input type="text" id="assign-wo-tech" class="form-input" placeholder="e.g. Naveen Kumar (Mechanical Lead)" required>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+            <div class="form-group">
+              <label class="form-label">Priority</label>
+              <select id="assign-wo-priority" class="form-select">
+                <option value="P1 - Critical">P1 - Critical</option>
+                <option value="P2 - High">P2 - High</option>
+                <option value="P3 - Medium" selected>P3 - Medium</option>
+                <option value="P4 - Low">P4 - Low</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Estimated Completion Date</label>
+              <input type="date" id="assign-wo-date" class="form-input">
+            </div>
+          </div>
+        </div>
+        <div class="maint-modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-assign-wo')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save &amp; Start Work</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Log Repair Details -->
+  <div class="maint-modal" id="modal-repair-wo">
+    <div class="maint-modal-content wide">
+      <div class="maint-modal-header">
+        <h3 style="margin:0; font-size:1.1rem; color:#0f172a;">🛠️ Log Repair, Downtime &amp; Spare Parts</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-repair-wo')">✕</button>
+      </div>
+      <form id="form-repair-wo">
+        <input type="hidden" id="repair-wo-id">
+        <div class="maint-modal-body">
+          <div style="background:#f8fafc; padding:12px 14px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:16px;">
+            <div id="repair-wo-info" style="font-size:0.88rem; font-weight:600; color:#0f172a;"></div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
+            <div class="form-group">
+              <label class="form-label">Diagnosis Findings</label>
+              <textarea id="repair-diagnosis" class="form-input" rows="2" placeholder="Root cause diagnosis..."></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Action Taken / Repair Executed *</label>
+              <textarea id="repair-action" class="form-input" rows="2" placeholder="Replaced cylinder seals, flushed fluid, calibrated sensor..." required></textarea>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; margin-bottom:16px;">
+            <div class="form-group">
+              <label class="form-label">Repair Start Time</label>
+              <input type="datetime-local" id="repair-start" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Repair End Time</label>
+              <input type="datetime-local" id="repair-end" class="form-input">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Labour / External Cost (₹)</label>
+              <input type="number" id="repair-labour-cost" class="form-input" value="0" min="0" step="10">
+            </div>
+          </div>
+
+          <!-- Spare Parts Used Grid -->
+          <div style="border:1px solid #e2e8f0; border-radius:8px; padding:14px; background:#fafafa; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <strong style="font-size:0.86rem; color:#0f172a;">📦 Spare Parts Consumed in Repair</strong>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-add-part-row">➕ Add Part</button>
+            </div>
+            <table class="spare-parts-entry-table" id="repair-parts-table">
+              <thead>
+                <tr>
+                  <th style="min-width:200px;">Part Name / Code</th>
+                  <th style="width:90px; text-align:center;">Qty</th>
+                  <th style="width:90px; text-align:center;">Unit</th>
+                  <th style="width:110px; text-align:right;">Unit Rate (₹)</th>
+                  <th style="width:110px; text-align:right;">Total (₹)</th>
+                  <th style="width:40px;"></th>
+                </tr>
+              </thead>
+              <tbody id="repair-parts-tbody">
+                <!-- Dynamically added rows -->
+              </tbody>
+            </table>
+          </div>
+
+        </div>
+        <div class="maint-modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-repair-wo')">Cancel</button>
+          <button type="submit" class="btn btn-primary" style="font-weight:700;">
+            Submit for Supervisor Approval
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Supervisor / Manager Approval -->
+  <div class="maint-modal" id="modal-approve-wo">
+    <div class="maint-modal-content">
+      <div class="maint-modal-header">
+        <h3 style="margin:0; font-size:1.1rem; color:#0f766e;">✅ Supervisor / Manager Work Order Review</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-approve-wo')">✕</button>
+      </div>
+      <form id="form-approve-wo">
+        <input type="hidden" id="appr-wo-id">
+        <div class="maint-modal-body">
+          <div id="appr-wo-details" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin-bottom:16px; font-size:0.86rem; line-height:1.6;">
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label">Supervisor Sign-off Remarks</label>
+            <textarea id="appr-remarks" class="form-input" rows="2" placeholder="Visual inspection verified, test run executed with zero vibration..."></textarea>
+          </div>
+        </div>
+        <div class="maint-modal-footer">
+          <button type="button" class="btn btn-outline" id="btn-reject-wo" style="color:#dc2626;">Reject for Further Work</button>
+          <button type="submit" class="btn btn-primary" style="background:#059669; border-color:#059669; font-weight:700;">
+            ✓ Approve &amp; Return Machine to Service
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Create Schedule -->
+  <div class="maint-modal" id="modal-schedule">
+    <div class="maint-modal-content">
+      <div class="maint-modal-header">
+        <h3 style="margin:0; font-size:1.1rem; color:#0f172a;">📅 Create Maintenance Schedule</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-schedule')">✕</button>
+      </div>
+      <form id="form-schedule">
+        <div class="maint-modal-body">
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label">Select Machine *</label>
+            <select id="sch-machine-id" class="form-select" required style="font-weight:600; width:100%;">
+              <option value="">-- Choose Machine --</option>
+            </select>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px;">
+            <div class="form-group">
+              <label class="form-label">Category</label>
+              <select id="sch-category" class="form-select">
+                <option value="All">All Domains (Mech + Elec + Elx)</option>
+                <option value="Mechanical">Mechanical Only</option>
+                <option value="Electrical">Electrical Only</option>
+                <option value="Electronics">Electronics Only</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Frequency</label>
+              <select id="sch-frequency" class="form-select">
+                <option value="Weekly">Weekly</option>
+                <option value="Monthly" selected>Monthly</option>
+                <option value="Yearly">Yearly</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px;">
+            <div class="form-group">
+              <label class="form-label">Scheduled Date *</label>
+              <input type="date" id="sch-date" class="form-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Assigned Technician</label>
+              <input type="text" id="sch-assigned" class="form-input" placeholder="e.g. Lead Tech" value="Maintenance Team">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Schedule Scope / Notes</label>
+            <textarea id="sch-notes" class="form-input" rows="2" placeholder="e.g. Preventive oil change and roller greasing..."></textarea>
+          </div>
+        </div>
+        <div class="maint-modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-schedule')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Schedule</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add Custom Check to Global Template -->
+  <div class="maint-modal" id="modal-custom-check">
+    <div class="maint-modal-content">
+      <div class="maint-modal-header">
+        <h3 style="margin:0; font-size:1.1rem; color:#0f172a;">➕ Add Custom Inspection Point</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-custom-check')">✕</button>
+      </div>
+      <form id="form-custom-check">
+        <div class="maint-modal-body">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px;">
+            <div class="form-group">
+              <label class="form-label">Main Category *</label>
+              <select id="chk-category" class="form-select" required>
+                <option value="mechanical">01. Mechanical</option>
+                <option value="electrical">02. Electrical</option>
+                <option value="electronics">03. Electronics</option>
+              </select>
+            </div>
+            <div class="form-group" id="grp-chk-subcat">
+              <label class="form-label">Subcategory (Mechanical)</label>
+              <select id="chk-subcategory" class="form-select">
+                <option value="general">A1. General Maintenance</option>
+                <option value="pneumatics">A2. Pneumatics</option>
+                <option value="hydraulics">A3. Hydraulics</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label class="form-label">Inspection Point Name *</label>
+            <input type="text" id="chk-name" class="form-input" placeholder="e.g. Lubrication Pump Flow Rate" required>
+          </div>
+          <div style="display:grid; grid-template-columns:2fr 1fr; gap:14px;">
+            <div class="form-group">
+              <label class="form-label">Expected Normal Condition</label>
+              <input type="text" id="chk-expected" class="form-input" placeholder="e.g. Stable flow, no air bubbles">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Measurement Unit</label>
+              <input type="text" id="chk-unit" class="form-input" placeholder="e.g. L/min, bar, °C">
+            </div>
+          </div>
+        </div>
+        <div class="maint-modal-footer">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-custom-check')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Inspection Check</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: View Inspection Details -->
+  <div class="maint-modal" id="modal-view-inspection">
+    <div class="maint-modal-content" style="max-width:920px; max-height:92vh; display:flex; flex-direction:column;">
+      <div class="maint-modal-header" style="border-bottom:1px solid #e2e8f0; padding:14px 20px;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; color:#0f766e;" id="view-insp-title">📋 Inspection Details</h3>
+          <p style="margin:3px 0 0 0; font-size:0.8rem; color:#64748b;" id="view-insp-subtitle"></p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-view-inspection')">✕</button>
+      </div>
+      <div class="maint-modal-body" style="overflow-y:auto; flex:1; padding:20px;" id="view-insp-body">
+      </div>
+      <div class="maint-modal-footer" style="border-top:1px solid #e2e8f0; padding:12px 20px;">
+        <button type="button" class="btn btn-primary" onclick="closeModal('modal-view-inspection')" style="background:#0f766e; border-color:#0f766e;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- Core Scripts -->
+  <script src="/js/auth.js"></script>
+  <script src="/vendor/xlsx/xlsx.full.min.js"></script>
+  <script src="/js/machine-maintenance.js"></script>
+</body>
+
+</html>

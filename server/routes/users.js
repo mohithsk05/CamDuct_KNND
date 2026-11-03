@@ -257,6 +257,13 @@ function matchesDept(n, targetDept) {
     return false;
   }
 
+  // Operation and Administration Department
+  if (deptLower === 'operation_admin' || deptLower === 'operations') {
+    if (n.role === 'operation_admin' || n.type === 'operation_admin' || n.entry_type === 'operation_admin') return true;
+    if (n.message && (n.message.toLowerCase().includes('operation') || n.message.toLowerCase().includes('administration') || n.message.toLowerCase().includes('overheads') || n.message.toLowerCase().includes('overhead'))) return true;
+    return false;
+  }
+
   // Maintainance / Maintenance Department
   if (deptLower === 'maintainance' || deptLower === 'maintenance') {
     if (n.role === 'maintainance' || n.role === 'maintenance' || n.type === 'maintainance' || n.type === 'maintenance' || n.entry_type === 'maintainance' || n.entry_type === 'maintenance') return true;

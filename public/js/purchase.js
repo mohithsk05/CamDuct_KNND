@@ -3609,7 +3609,7 @@ async function loadPOEntries(silent = false) {
     if (filteredEntries.length === 0) {
       tbody.innerHTML = `<tr><td colspan="21" style="text-align:center; padding:24px; color:var(--text-muted);">No ${getCategoryDisplayName(activePOSubTab)} PO entries found for ${capitalize(currentBranch)} (${selectedMonth})</td></tr>`;
       // Still fix offsets so the header sticky columns are properly positioned
-      requestAnimationFrame(() => setTimeout(() => fixStickyRightOffsets(tbody), 0));
+      requestAnimationFrame(() => setTimeout(() => { fixStickyRightOffsets(tbody); if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars(); }, 0)); /* po top scrollbar */
       return;
     }
 
@@ -3643,7 +3643,7 @@ async function loadPOEntries(silent = false) {
     `).join('');
 
     // After layout: measure actual MODERATION width → set ASSET right offset
-    requestAnimationFrame(() => setTimeout(() => fixStickyRightOffsets(tbody), 0));
+    requestAnimationFrame(() => setTimeout(() => { fixStickyRightOffsets(tbody); if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars(); }, 0)); /* wo top scrollbar */
 
   } catch (err) {
     if (!silent) showToast(`Error loading PO: ${err.message}`, 'error');
@@ -5466,6 +5466,7 @@ async function loadIGREntries(silent = false) {
         ${showActions ? `<td>${renderIGRActionsHtml(item)}</td>` : ''}
       </tr>
     `).join('');
+    if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars(); /* igr top scrollbar */
   } catch (err) {
     if (!silent) showToast(`Error loading IGR: ${err.message}`, 'error');
   }
@@ -5789,6 +5790,7 @@ async function loadBPREntries(silent = false) {
         ${showActions ? `<td>${renderBPRActionsHtml(item)}</td>` : ''}
       </tr>
     `).join('');
+    if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars(); /* bpr top scrollbar */
   } catch (err) {
     if (!silent) showToast(`Error loading BPR: ${err.message}`, 'error');
   }

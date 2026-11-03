@@ -275,8 +275,10 @@
 .tile-scrap       .dept-tile-icon { background: #fef9c3; }
 .tile-users       .dept-tile-icon { background: var(--accent-light); }
 .tile-overview    .dept-tile-icon { background: #f8fafc; }
+.tile-operation-admin .dept-tile-icon { background: #f5f3ff; }
 .tile-maintainance .dept-tile-icon,
-.tile-maintenance  .dept-tile-icon { background: #f5f3ff; }
+.tile-maintenance  .dept-tile-icon { background: #f0fdfa; }
+.tile-archive     .dept-tile-icon { background: #fef3c7; }
 .tile-security    .dept-tile-icon { background: #fef2f2; }
 
 /* Power button on each tile (admin only) */
