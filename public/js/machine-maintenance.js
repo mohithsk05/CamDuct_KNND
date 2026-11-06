@@ -14,6 +14,7 @@ let globalTemplates = null;
 let currentMachineChecklist = null;
 let selectedMachineForInsp = null;
 let currentSparePartsCatalog = [];
+let currentSparePos = [];
 
 let regFilterMakeDropdown = null;
 let inspMachineDropdown = null;
@@ -1467,7 +1468,7 @@ async function loadWorkOrdersList() {
           actionBtn = `<span style="color:#64748b; font-size:0.78rem;">Awaiting Admin Assignment</span>`;
         }
       } else if (wo.status === 'In Progress') {
-        if (isMaintainance) {
+        if (isMaintainance || isAdmin) {
           actionBtn = `<button class="btn btn-sm btn-primary" style="padding:4px 10px; font-size:0.78rem; font-weight:700; background:#059669; border-color:#059669; display:inline-flex; align-items:center; gap:4px;" onclick="openRepairModal(${wo.id})">🔧 Fixed</button>`;
         } else {
           actionBtn = `<span style="color:#0284c7; font-weight:600; font-size:0.78rem;">In Progress (${escapeHtml(wo.assigned_technician)})</span>`;
@@ -1638,6 +1639,62 @@ async function loadSparePartsTab() {
       currentSparePartsCatalog = catalog;
 
       const isMaintainance = currentUser && (currentUser.role === 'maintainance' || currentUser.role === 'maintenance');
+
+      // Order PO button only visible to Maintenance Dept
+      const topOrderPoBtn = document.getElementById('btn-spare-po-entry');
+      if (topOrderPoBtn) {
+        topOrderPoBtn.style.display = isMaintainance ? 'inline-flex' : 'none';
+      }
+
+      // Render Spare Parts & Tools POs table
+      const poOrders = data.po_orders || [];
+      currentSparePos = poOrders;
+      const poTbody = document.getElementById('spare-parts-po-tbody');
+      const poCountBadge = document.getElementById('spare-po-count-badge');
+      if (poCountBadge) poCountBadge.textContent = `${poOrders.length} POs`;
+
+      if (poTbody) {
+        if (poOrders.length === 0) {
+          poTbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:24px; color:#64748b;">No Spare Tools POs recorded yet.</td></tr>';
+        } else {
+          poTbody.innerHTML = poOrders.map(po => {
+            const modStatus = (po.moderation_status || 'pending').toLowerCase();
+            let statusBadge = '';
+            if (modStatus === 'approved') {
+              statusBadge = '<span class="badge" style="background:#ecfdf5; color:#047857; font-weight:700; padding:4px 8px; border-radius:6px; border:1px solid #a7f3d0;">✓ Approved</span>';
+            } else if (modStatus === 'rejected') {
+              statusBadge = '<span class="badge" style="background:#fef2f2; color:#b91c1c; font-weight:700; padding:4px 8px; border-radius:6px; border:1px solid #fecaca;">✕ Rejected</span>';
+            } else if (modStatus === 'revise' || modStatus === 'needs_revision') {
+              statusBadge = '<span class="badge" style="background:#eff6ff; color:#1d4ed8; font-weight:700; padding:4px 8px; border-radius:6px; border:1px solid #bfdbfe;">🔁 Needs Revision</span>';
+            } else {
+              statusBadge = '<span class="badge" style="background:#fef3c7; color:#b45309; font-weight:700; padding:4px 8px; border-radius:6px; border:1px solid #fde68a;">⏳ Pending Admin Approval</span>';
+            }
+
+            const itemDesc = escapeHtml(po.raw_material || (po.items && po.items[0] && po.items[0].raw_material) || po.item_description || 'Spare Tool / Part');
+            const cat = escapeHtml(po.po_category === 'spare_parts' ? 'Spare Tools' : (po.category || 'Maintenance Spares'));
+            const qtyStr = `${po.qty || (po.items && po.items[0] && po.items[0].qty) || 1} ${escapeHtml(po.unit || (po.items && po.items[0] && po.items[0].unit) || 'NOS')}`;
+            const rateStr = `₹${(po.rate || (po.items && po.items[0] && po.items[0].rate) || 0).toLocaleString('en-IN')}`;
+            const totalStr = `₹${(po.total || 0).toLocaleString('en-IN')}`;
+
+            return `
+              <tr>
+                <td style="font-weight:700; font-family:monospace; color:#0f766e;">${escapeHtml(po.po_no || 'PO-' + po.id)}</td>
+                <td style="font-size:0.8rem; color:#64748b;">${po.po_date || po.date || '—'}</td>
+                <td style="font-weight:600;">${itemDesc}</td>
+                <td><span style="font-size:0.75rem; background:#f1f5f9; padding:2px 6px; border-radius:4px;">${cat}</span></td>
+                <td style="text-align:center; font-weight:600;">${qtyStr}</td>
+                <td style="text-align:right;">${rateStr}</td>
+                <td style="text-align:right; font-weight:700; color:#0f766e;">${totalStr}</td>
+                <td style="font-size:0.82rem; color:#475569;">${escapeHtml(po.supplier || '—')}</td>
+                <td style="text-align:center;">${statusBadge}</td>
+                <td style="text-align:center;">
+                  <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px; font-size:0.74rem;" onclick="viewSparePoDetails(${po.id})">👁️ View</button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
 
       if (catTbody) {
         if (catalog.length === 0) {
@@ -2504,3 +2561,80 @@ window.viewMachineDetails = viewMachineDetails;
 window.viewScheduleDetails = viewScheduleDetails;
 window.addSparePartRow = addSparePartRow;
 window.saveMachineSpecificChecklistConfig = saveMachineSpecificChecklistConfig;
+
+window.viewSparePoDetails = function(poId) {
+  const po = (currentSparePos || []).find(p => p.id === poId);
+  if (!po) return;
+  const modStatus = (po.moderation_status || 'pending').toLowerCase();
+  
+  let wmHtml = '';
+  if (modStatus === 'pending') {
+    wmHtml = '<div style="position:absolute; top:35%; left:12%; transform:rotate(-28deg); font-size:2.8rem; font-weight:900; color:rgba(217,119,6,0.18); border:4px dashed rgba(217,119,6,0.35); padding:6px 20px; border-radius:10px; pointer-events:none; z-index:10; text-transform:uppercase;">DRAFT - PENDING APPROVAL</div>';
+  } else if (modStatus === 'rejected') {
+    wmHtml = '<div style="position:absolute; top:35%; left:18%; transform:rotate(-28deg); font-size:3.2rem; font-weight:900; color:rgba(220,38,38,0.22); border:4px solid rgba(220,38,38,0.38); padding:6px 24px; border-radius:10px; pointer-events:none; z-index:10; text-transform:uppercase;">NOT APPROVED</div>';
+  } else if (modStatus === 'revise' || modStatus === 'needs_revision') {
+    wmHtml = '<div style="position:absolute; top:35%; left:12%; transform:rotate(-28deg); font-size:2.8rem; font-weight:900; color:rgba(37,99,235,0.18); border:4px dashed rgba(37,99,235,0.35); padding:6px 20px; border-radius:10px; pointer-events:none; z-index:10; text-transform:uppercase;">NEEDS REVISION</div>';
+  }
+
+  const statusLabel = modStatus === 'approved' 
+    ? '<span style="color:#059669; font-weight:800;">✓ OFFICIAL APPROVED PO</span>' 
+    : (modStatus === 'rejected' ? '<span style="color:#dc2626; font-weight:800;">✕ REJECTED BY ADMIN</span>' : '<span style="color:#d97706; font-weight:800;">⏳ PENDING ADMIN APPROVAL</span>');
+
+  const titleEl = document.getElementById('view-spare-po-title');
+  const subEl = document.getElementById('view-spare-po-subtitle');
+  const bodyEl = document.getElementById('view-spare-po-body');
+  const footEl = document.getElementById('view-spare-po-footer-status');
+
+  if (titleEl) titleEl.textContent = `Purchase Order #${po.po_no || po.id}`;
+  if (subEl) subEl.textContent = `Date: ${po.po_date || po.date} | Supplier: ${po.supplier || '—'}`;
+  if (footEl) footEl.innerHTML = `Status: ${statusLabel}`;
+
+  if (bodyEl) {
+    const basicVal = po.basic || (po.qty * po.rate) || 0;
+    const taxVal = ((po.cgst || 0) + (po.sgst || 0) + (po.igst || 0)) || +(basicVal * 0.18).toFixed(2);
+    const totVal = po.total || (basicVal + taxVal);
+
+    bodyEl.innerHTML = `
+      ${wmHtml}
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; font-size:0.86rem; background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #e2e8f0;">
+        <div>
+          <div>Supplier: <strong>${escapeHtml(po.supplier || '—')}</strong></div>
+          <div style="margin-top:4px;">Address: <span style="color:#64748b;">${escapeHtml(po.supplier_address || '—')}</span></div>
+          <div style="margin-top:4px;">Payment Terms: <span>${escapeHtml(po.payment_terms || 'Standard 30 Days')}</span></div>
+        </div>
+        <div>
+          <div>Branch: <strong style="text-transform:capitalize;">${escapeHtml(po.branch || 'Maalur')}</strong></div>
+          <div style="margin-top:4px;">Department: <strong>Maintenance (Spares & Tools)</strong></div>
+          <div style="margin-top:4px;">Delivery Date: <span>${escapeHtml(po.delivery_date || '—')}</span></div>
+        </div>
+      </div>
+      <table class="maint-table" style="margin-bottom:16px;">
+        <thead>
+          <tr>
+            <th>Item / Description</th>
+            <th style="text-align:center;">Qty</th>
+            <th style="text-align:right;">Rate (₹)</th>
+            <th style="text-align:right;">Basic (₹)</th>
+            <th style="text-align:right;">GST (18%)</th>
+            <th style="text-align:right;">Total (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="font-weight:600;">${escapeHtml(po.raw_material || po.item_description || 'Spare Part')}</td>
+            <td style="text-align:center;">${po.qty || 1} ${escapeHtml(po.unit || 'NOS')}</td>
+            <td style="text-align:right;">₹${(po.rate || 0).toLocaleString('en-IN')}</td>
+            <td style="text-align:right;">₹${basicVal.toLocaleString('en-IN')}</td>
+            <td style="text-align:right;">₹${taxVal.toLocaleString('en-IN')}</td>
+            <td style="text-align:right; font-weight:800; color:#0f766e;">₹${totVal.toLocaleString('en-IN')}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="font-size:0.82rem; color:#64748b; background:#f1f5f9; padding:10px 14px; border-radius:6px;">
+        <strong>Remarks / Machine Justification:</strong> ${escapeHtml(po.remarks || 'No additional remarks provided.')}
+      </div>
+    `;
+  }
+
+  openModal('modal-view-spare-po');
+};

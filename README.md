@@ -289,7 +289,13 @@ graph TD
 
 6. **Spare Parts Catalog & Purchase Department Integration**:
    - **➕ Add Spare Part**: Direct catalog registration modal for new mechanical parts, electrical components, hydraulic valves, fluids, tools, and hardware with custom code, category, unit, unit rate, and minimum stock threshold.
-   - **📦 Order Spares (PO Entry)**: Allows the Maintenance Department to generate official Purchase Orders for spare parts, tools, and lubricants connected directly to the Purchase Department (`purchase_po` in database). Updates maintenance catalog stock and routes PO to procurement automatically.
+   - **📦 Order Spares (PO Entry) & Admin Approval Workflow**: Maintenance Department generates official PO entries for spare parts, tools, and consumables.
+     - **Status Flow**: When generated, the PO is initially saved with status `⏳ Pending Admin Approval` (`moderation_status: 'pending'`).
+     - **Purchase Department Integration**: Real-time display under the **⚙️ Spare Tools** PO subtab in Purchase Department. Non-admin purchase staff can view all PO details in real time but do not perform approval/rejection tasks.
+     - **Admin Moderation**: Admin reviews the PO under Purchase Dept -> PO -> Spare Tools subtab with `✅ Approve`, `❌ Reject`, or `🔁 Revise` actions.
+     - **Automated Stock Increment**: Upon Admin approval, the ordered spare parts stock in the Maintenance Catalog is automatically credited and updated, and a notification is dispatched back to Maintenance.
+     - **Watermark Compliance**: Pending and revision POs bear the official `DRAFT` watermark; rejected POs bear `NOT APPROVED`; and approved POs produce clean, official purchase orders.
+   - **Spare Parts & Tools Purchase Orders Table**: Real-time tracking table in Maintenance Department under *Spare Parts & History* showing PO Number, Date, Part Name, Category, Quantity, Unit Rate, Total Cost, Supplier, and Live Admin Approval Status with full PO details view.
    - **Full Inspection Details Modal**: Clicking **"View"** in history displays the complete inspection record, checkpoint statuses, measurements, observations, and technician notes.
 
 ---

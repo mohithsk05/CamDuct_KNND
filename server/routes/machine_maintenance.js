@@ -1434,10 +1434,29 @@ router.get('/spare-parts', auth, (req, res) => {
       usageLog = usageLog.filter(u => matchesMonthYear(u.date, month, year));
     }
 
+    // Fetch all spare parts / tools POs
+    const allPos = db.data.purchase_po || [];
+    let sparePos = allPos.filter(p => {
+      const cat = String(p.po_category || '').toLowerCase();
+      const isSpare = cat.includes('spare') || cat.includes('tool') || cat.includes('maintenance') || (p.po_no && /^PO-SP-/i.test(p.po_no)) || (p.item_description && /\[maintenance spare\]/i.test(p.item_description));
+      return isSpare;
+    });
+
+    if (branch && branch !== 'all') {
+      sparePos = sparePos.filter(p => (p.branch || 'maalur').toLowerCase() === branch.toLowerCase());
+    }
+
+    if (month || year) {
+      sparePos = sparePos.filter(p => matchesMonthYear(p.date || p.po_date, month, year));
+    }
+
+    sparePos.sort((a, b) => new Date(b.created_at || b.date) - new Date(a.created_at || a.date));
+
     res.json({
       success: true,
       catalog,
-      usage_log: usageLog
+      usage_log: usageLog,
+      po_orders: sparePos
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1592,62 +1611,40 @@ router.post('/spare-parts/order-po', auth, requireMaintenanceEntry, (req, res) =
       created_by: req.user.username || 'Maintenance Team',
       created_at: new Date().toISOString(),
       is_unlocked: false,
-      moderation_status: 'approved',
-      status: 'Ordered'
+      moderation_status: 'pending',
+      status: 'Pending Admin Approval'
     };
 
     db.data.purchase_po.push(newPurchasePo);
 
-    // Automatically update or record stock in Maintenance Spare Parts Catalog
-    const catalog = db.data.maintenance_spare_parts_catalog || [];
-    let matchedPart = null;
+    // Send Alert Notification to Admin for approval
+    if (!db.data.notifications) db.data.notifications = [];
+    if (!db.data.autoInc) db.data.autoInc = {};
+    if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
+    db.data.notifications.push({
+      id: db.data.autoInc.notifications++,
+      sender_id: req.user.id || null,
+      sender_name: req.user.full_name || req.user.username || 'Maintenance Dept',
+      target_user_id: null,
+      target_user_name: 'Admin',
+      role: 'admin',
+      dept: 'admin',
+      branch: targetBranch,
+      type: 'po_approval_required',
+      entry_type: 'po',
+      entry_id: newPoId,
+      message: `🔔 New Spare Tools PO #${generatedPoNo} (${part_name.trim()} x ${orderQty}) submitted by Maintenance. Pending Admin Approval.`,
+      is_read: 0,
+      created_at: new Date().toISOString()
+    });
 
-    if (part_code) {
-      matchedPart = catalog.find(p => p.code && p.code.toUpperCase() === part_code.trim().toUpperCase());
-    }
-    if (!matchedPart && part_name) {
-      matchedPart = catalog.find(p => p.name && p.name.toLowerCase() === part_name.trim().toLowerCase());
-    }
-
-    if (matchedPart) {
-      // Increment stock and update latest unit rate
-      matchedPart.stock_qty = +(matchedPart.stock_qty || 0) + orderQty;
-      if (orderRate > 0) matchedPart.unit_cost = orderRate;
-      matchedPart.last_restocked = entryDate;
-    } else {
-      // Add as new entry to catalog
-      const newCatalogItem = {
-        id: `SP-${String(catalog.length + 1).padStart(2, '0')}`,
-        code: (part_code && part_code.trim()) ? part_code.trim().toUpperCase() : `SP-${String(catalog.length + 1).padStart(3, '0')}`,
-        name: part_name.trim(),
-        category: category || 'Maintenance & Consumables',
-        unit: (unit || 'NOS').toUpperCase(),
-        unit_cost: orderRate,
-        stock_qty: orderQty,
-        min_threshold: 5,
-        last_restocked: entryDate,
-        created_at: new Date().toISOString()
-      };
-      catalog.push(newCatalogItem);
-    }
-
-    db.data.maintenance_spare_parts_catalog = catalog;
     db.saveData();
-
-    // Alert both Maintenance and Purchase Dept
-    createMaintenanceAlert(
-      targetBranch,
-      'purchase_po_created',
-      `📦 Spare parts PO ${generatedPoNo} created for ${orderQty} ${(unit || 'NOS')} of ${part_name.trim()} (₹${totalAmount.toLocaleString('en-IN')}). Routed to Purchase Department!`,
-      { po_no: generatedPoNo, supplier, total: totalAmount }
-    );
 
     res.status(201).json({
       success: true,
-      message: `PO ${generatedPoNo} created and routed to Purchase Department! Inventory updated.`,
+      message: `PO ${generatedPoNo} submitted to Admin for approval! Status is Pending.`,
       po_no: generatedPoNo,
-      purchase_po: newPurchasePo,
-      catalog
+      purchase_po: newPurchasePo
     });
   } catch (err) {
     console.error('Error creating spare parts PO:', err);

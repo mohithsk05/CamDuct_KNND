@@ -776,7 +776,7 @@ function getPOCategory(item) {
 
 function getCategoryDisplayName(cat) {
   switch (cat) {
-    case 'spare_parts': return 'Spare Parts';
+    case 'spare_parts': return 'Spare Tools';
     case 'consumable_items': return 'Consumable Items';
     case 'electric_materials': return 'Electric Materials';
     case 'tools': return 'Tools';
@@ -798,7 +798,7 @@ function getCategoryIcon(cat) {
 
 function getCategoryFieldLabel(cat) {
   switch (cat) {
-    case 'spare_parts': return 'Spare Part / Item Description *';
+    case 'spare_parts': return 'Spare Tool / Part Description *';
     case 'consumable_items': return 'Consumable Item Category *';
     case 'electric_materials': return 'Electric Material Category *';
     case 'tools': return 'Tool Category *';
@@ -809,7 +809,7 @@ function getCategoryFieldLabel(cat) {
 
 function getCategoryFieldPlaceholder(cat) {
   switch (cat) {
-    case 'spare_parts': return 'Search or select Spare Part...';
+    case 'spare_parts': return 'Search or select Spare Tool / Part...';
     case 'consumable_items': return 'Search or select Consumable Item...';
     case 'electric_materials': return 'Search or select Electric Material...';
     case 'tools': return 'Search or select Tool...';

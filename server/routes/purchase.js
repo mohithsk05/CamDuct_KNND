@@ -2129,6 +2129,7 @@ router.patch('/po/:id/moderate', auth, (req, res) => {
     }
 
     entry.moderation_status = status;
+    entry.status = status === 'approved' ? 'Approved' : (status === 'rejected' ? 'Rejected' : 'Needs Revision');
     entry.moderated_by = req.user.full_name || req.user.username;
     entry.moderated_at = new Date().toISOString();
 
@@ -2136,6 +2137,53 @@ router.patch('/po/:id/moderate', auth, (req, res) => {
     if (status === 'revise') {
       entry.is_unlocked = true;
       entry.edit_requested = false;
+    }
+
+    // Handle Spare Parts / Spare Tools PO approval: update catalog stock
+    const isSpareParts = entry.po_category === 'spare_parts' || 
+      entry.po_category === 'spare_tools' || 
+      (entry.po_no && /^PO-SP-/i.test(entry.po_no)) || 
+      (entry.raw_material && /maintenance spare/i.test(entry.raw_material)) || 
+      (entry.item_description && /\[maintenance spare\]/i.test(entry.item_description));
+
+    if (isSpareParts && status === 'approved' && !entry.stock_credited) {
+      if (!db.data.maintenance_spare_parts_catalog) {
+        db.data.maintenance_spare_parts_catalog = [];
+      }
+      const partName = (entry.raw_material || (entry.items && entry.items[0] && entry.items[0].raw_material) || '').trim().toLowerCase();
+      const partCode = (entry.make || (entry.items && entry.items[0] && entry.items[0].make) || '').trim().toLowerCase();
+      
+      let foundItem = db.data.maintenance_spare_parts_catalog.find(p => 
+        (partCode && p.code && p.code.toLowerCase() === partCode) ||
+        (partCode && p.part_code && p.part_code.toLowerCase() === partCode) ||
+        (partName && p.name && (p.name.toLowerCase() === partName || partName.includes(p.name.toLowerCase()) || p.name.toLowerCase().includes(partName))) ||
+        (partName && p.part_name && (p.part_name.toLowerCase() === partName || partName.includes(p.part_name.toLowerCase()) || p.part_name.toLowerCase().includes(partName)))
+      );
+
+      const addedQty = parseFloat(entry.qty || (entry.items && entry.items[0] && entry.items[0].qty) || 0) || 0;
+      const unitCost = parseFloat(entry.rate || (entry.items && entry.items[0] && entry.items[0].rate) || 0) || 0;
+
+      if (foundItem) {
+        foundItem.stock_qty = (foundItem.stock_qty || 0) + addedQty;
+        if (unitCost > 0) foundItem.unit_cost = unitCost;
+        foundItem.last_restocked = new Date().toISOString().split('T')[0];
+      } else if (partName) {
+        const newPartCode = partCode && partCode !== 'maintenance spare' ? partCode.toUpperCase() : ('SP-' + Date.now().toString().slice(-4));
+        db.data.maintenance_spare_parts_catalog.push({
+          code: newPartCode,
+          part_code: newPartCode,
+          name: entry.raw_material || 'New Spare Part',
+          part_name: entry.raw_material || 'New Spare Part',
+          category: 'Spares & Tools',
+          unit: (entry.unit || 'NOS').toUpperCase(),
+          unit_cost: unitCost,
+          stock_qty: addedQty,
+          min_threshold: 2,
+          location: 'Central Spares Shelf',
+          last_restocked: new Date().toISOString().split('T')[0]
+        });
+      }
+      entry.stock_credited = true;
     }
 
     // Send notification to purchase department
