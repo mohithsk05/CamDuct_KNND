@@ -13,6 +13,7 @@ let allWorkOrders = [];
 let globalTemplates = null;
 let currentMachineChecklist = null;
 let selectedMachineForInsp = null;
+let currentSparePartsCatalog = [];
 
 let regFilterMakeDropdown = null;
 let inspMachineDropdown = null;
@@ -175,7 +176,9 @@ function applyRolePermissions() {
     'btn-report-breakdown-main',
     'btn-create-schedule',
     'btn-add-custom-check',
-    'btn-submit-inspection'
+    'btn-submit-inspection',
+    'btn-add-spare-part',
+    'btn-spare-po-entry'
   ];
 
   entryBtnIds.forEach(id => {
@@ -1184,8 +1187,8 @@ async function loadWorkOrdersList() {
           actionBtn = `<span style="color:#64748b; font-size:0.78rem;">Awaiting Admin Assignment</span>`;
         }
       } else if (wo.status === 'In Progress') {
-        if (isMaintainance) {
-          actionBtn = `<button class="btn btn-sm btn-outline" style="padding:3px 8px; font-size:0.76rem; font-weight:700;" onclick="openRepairModal(${wo.id})">Log Repair</button>`;
+        if (isMaintainance || isAdmin) {
+          actionBtn = `<button class="btn btn-sm btn-primary" style="padding:4px 10px; font-size:0.78rem; font-weight:700; background:#059669; border-color:#059669; display:inline-flex; align-items:center; gap:4px;" onclick="openRepairModal(${wo.id})">🔧 Fixed</button>`;
         } else {
           actionBtn = `<span style="color:#0284c7; font-weight:600; font-size:0.78rem;">In Progress (${escapeHtml(wo.assigned_technician)})</span>`;
         }
@@ -1195,8 +1198,8 @@ async function loadWorkOrdersList() {
         } else {
           actionBtn = `<span style="color:#f59e0b; font-weight:600; font-size:0.78rem;">Pending Approval</span>`;
         }
-      } else if (wo.status === 'Approved') {
-        actionBtn = `<span style="color:#059669; font-weight:700; font-size:0.78rem;">✓ Closed</span>`;
+      } else if (wo.status === 'Fixed' || wo.status === 'Approved') {
+        actionBtn = `<span style="color:#059669; font-weight:700; font-size:0.78rem;">✓ Fixed (Operational)</span>`;
       }
 
       return `
@@ -1352,18 +1355,39 @@ async function loadSparePartsTab() {
       const data = await res.json();
       const catalog = data.catalog || [];
       const usage = data.usage_log || [];
+      currentSparePartsCatalog = catalog;
+
+      const isMaintainance = currentUser && (currentUser.role === 'maintainance' || currentUser.role === 'maintenance' || currentUser.role === 'admin');
 
       if (catTbody) {
-        catTbody.innerHTML = catalog.map(p => `
-          <tr>
-            <td style="font-weight:700; font-family:monospace;">${escapeHtml(p.code)}</td>
-            <td style="font-weight:600;">${escapeHtml(p.name)}</td>
-            <td>${escapeHtml(p.category)}</td>
-            <td>${escapeHtml(p.unit)}</td>
-            <td style="text-align:right; font-weight:700;">₹${p.unit_cost.toLocaleString('en-IN')}</td>
-            <td style="text-align:right; font-weight:700; color:#0f766e;">${p.stock_qty}</td>
-          </tr>
-        `).join('');
+        if (catalog.length === 0) {
+          catTbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:16px; color:#64748b;">No spare parts registered yet. Click "Add Spare Part" to add.</td></tr>';
+        } else {
+          catTbody.innerHTML = catalog.map(p => {
+            const minThresh = p.min_threshold || 5;
+            const isLow = (p.stock_qty || 0) <= minThresh;
+            const stockColor = isLow ? '#dc2626' : '#0f766e';
+            const stockBadge = isLow
+              ? `<span style="background:#fee2e2; color:#b91c1c; padding:2px 6px; border-radius:4px; font-size:0.75rem; font-weight:700;">${p.stock_qty} (Low)</span>`
+              : `<span style="font-weight:700; color:#0f766e;">${p.stock_qty}</span>`;
+
+            const orderBtn = isMaintainance
+              ? `<button class="btn btn-sm btn-outline" style="padding:2px 8px; font-size:0.74rem; font-weight:600; border-color:#0f766e; color:#0f766e;" onclick="openSparePoModalWithPart('${escapeHtml(p.code || '')}')">📦 Order</button>`
+              : '—';
+
+            return `
+              <tr>
+                <td style="font-weight:700; font-family:monospace; color:#0f766e;">${escapeHtml(p.code)}</td>
+                <td style="font-weight:600;">${escapeHtml(p.name)}</td>
+                <td><span style="font-size:0.78rem; background:#f1f5f9; padding:2px 6px; border-radius:4px;">${escapeHtml(p.category)}</span></td>
+                <td>${escapeHtml(p.unit)}</td>
+                <td style="text-align:right; font-weight:700;">₹${(p.unit_cost || 0).toLocaleString('en-IN')}</td>
+                <td style="text-align:right;">${stockBadge}</td>
+                <td style="text-align:center;">${orderBtn}</td>
+              </tr>
+            `;
+          }).join('');
+        }
       }
 
       if (useTbody) {
@@ -1727,11 +1751,16 @@ function setupEventHandlers() {
         })
       });
 
-      if (!res || !res.ok) throw new Error('Failed to log repair');
-      showToast('Repair logged! Submitted for Supervisor Approval.', 'success');
+      if (!res || !res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Failed to complete repair');
+      }
+      showToast('🎉 Machine marked FIXED and returned to OPERATIONAL service!', 'success');
       closeModal('modal-repair-wo');
       loadWorkOrdersList();
+      loadMachinesList();
       loadDashboardStats();
+      loadSparePartsTab();
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -1848,6 +1877,173 @@ function setupEventHandlers() {
       showToast('Custom check added to global template', 'success');
       closeModal('modal-custom-check');
       loadChecklistConfigTab();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  // ─── ADD SPARE PART MODAL ───
+  document.getElementById('btn-add-spare-part')?.addEventListener('click', () => {
+    const f = document.getElementById('form-add-spare-part');
+    if (f) f.reset();
+    document.getElementById('add-part-stock').value = 0;
+    document.getElementById('add-part-threshold').value = 5;
+    openModal('modal-add-spare-part');
+  });
+
+  document.getElementById('form-add-spare-part')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = document.getElementById('add-part-code').value.trim();
+    const name = document.getElementById('add-part-name').value.trim();
+    const category = document.getElementById('add-part-category').value;
+    const unit = document.getElementById('add-part-unit').value;
+    const cost = parseFloat(document.getElementById('add-part-cost').value) || 0;
+    const stock = parseFloat(document.getElementById('add-part-stock').value) || 0;
+    const threshold = parseFloat(document.getElementById('add-part-threshold').value) || 5;
+    const location = document.getElementById('add-part-location').value.trim();
+    const notes = document.getElementById('add-part-notes').value.trim();
+
+    try {
+      const res = await apiFetch('/api/machine-maintenance/spare-parts', {
+        method: 'POST',
+        body: JSON.stringify({ code, name, category, unit, unit_cost: cost, stock_qty: stock, min_threshold: threshold, location, notes })
+      });
+
+      if (!res || !res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to add spare part');
+      }
+
+      showToast(`🎉 Spare part "${name}" added to catalog!`, 'success');
+      closeModal('modal-add-spare-part');
+      loadSparePartsTab();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  // ─── SPARE PARTS PO ENTRY (PURCHASE DEPT CONNECTION) ───
+  function initSparePoModal(prefillCode = '') {
+    const f = document.getElementById('form-spare-po-entry');
+    if (f) f.reset();
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('spare-po-date').value = today;
+    const randPo = `PO-SP-2026-${String(Math.floor(1000 + Math.random() * 9000))}`;
+    document.getElementById('spare-po-no').value = randPo;
+    document.getElementById('disp-spare-po-no').textContent = randPo;
+    document.getElementById('spare-po-qty').value = 1;
+    document.getElementById('spare-po-rate').value = 0;
+    document.getElementById('spare-po-basic').value = '₹0';
+    document.getElementById('spare-po-total').value = '₹0';
+
+    // Populate catalog dropdown
+    const sel = document.getElementById('spare-po-catalog-select');
+    if (sel) {
+      sel.innerHTML = '<option value="">-- Choose from Spare Parts Catalog (or fill manually below) --</option>';
+      (currentSparePartsCatalog || []).forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.code || p.name;
+        opt.textContent = `[${p.code || 'SP'}] ${p.name} (Stock: ${p.stock_qty || 0} ${p.unit}) — ₹${(p.unit_cost || 0).toLocaleString('en-IN')}`;
+        opt.dataset.part = JSON.stringify(p);
+        if (prefillCode && (p.code === prefillCode || p.name === prefillCode)) {
+          opt.selected = true;
+        }
+        sel.appendChild(opt);
+      });
+    }
+
+    if (prefillCode) {
+      const match = (currentSparePartsCatalog || []).find(p => p.code === prefillCode || p.name === prefillCode);
+      if (match) {
+        document.getElementById('spare-po-code').value = match.code || '';
+        document.getElementById('spare-po-name').value = match.name || '';
+        document.getElementById('spare-po-category').value = match.category || 'Mechanical';
+        document.getElementById('spare-po-unit').value = match.unit || 'NOS';
+        document.getElementById('spare-po-rate').value = match.unit_cost || 0;
+      }
+    }
+
+    calcSparePoTotals();
+    openModal('modal-spare-po-entry');
+  }
+
+  window.openSparePoModalWithPart = function(partCode) {
+    initSparePoModal(partCode);
+  };
+
+  document.getElementById('btn-spare-po-entry')?.addEventListener('click', () => {
+    initSparePoModal();
+  });
+
+  document.getElementById('spare-po-catalog-select')?.addEventListener('change', (e) => {
+    const selOpt = e.target.options[e.target.selectedIndex];
+    if (selOpt && selOpt.dataset.part) {
+      const p = JSON.parse(selOpt.dataset.part);
+      document.getElementById('spare-po-code').value = p.code || '';
+      document.getElementById('spare-po-name').value = p.name || '';
+      document.getElementById('spare-po-category').value = p.category || 'Mechanical';
+      document.getElementById('spare-po-unit').value = p.unit || 'NOS';
+      document.getElementById('spare-po-rate').value = p.unit_cost || 0;
+      calcSparePoTotals();
+    }
+  });
+
+  function calcSparePoTotals() {
+    const q = parseFloat(document.getElementById('spare-po-qty')?.value) || 0;
+    const r = parseFloat(document.getElementById('spare-po-rate')?.value) || 0;
+    const basic = +(q * r).toFixed(2);
+    const total = +(basic * 1.18).toFixed(2);
+    const basicEl = document.getElementById('spare-po-basic');
+    const totEl = document.getElementById('spare-po-total');
+    if (basicEl) basicEl.value = `₹${basic.toLocaleString('en-IN')}`;
+    if (totEl) totEl.value = `₹${total.toLocaleString('en-IN')}`;
+  }
+
+  document.getElementById('spare-po-qty')?.addEventListener('input', calcSparePoTotals);
+  document.getElementById('spare-po-rate')?.addEventListener('input', calcSparePoTotals);
+
+  document.getElementById('form-spare-po-entry')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const poNo = document.getElementById('spare-po-no').value;
+    const poDate = document.getElementById('spare-po-date').value;
+    const supplier = document.getElementById('spare-po-supplier').value.trim();
+    const partCode = document.getElementById('spare-po-code').value.trim();
+    const partName = document.getElementById('spare-po-name').value.trim();
+    const category = document.getElementById('spare-po-category').value;
+    const unit = document.getElementById('spare-po-unit').value;
+    const qty = parseFloat(document.getElementById('spare-po-qty').value) || 0;
+    const rate = parseFloat(document.getElementById('spare-po-rate').value) || 0;
+    const delivery = document.getElementById('spare-po-delivery').value;
+    const remarks = document.getElementById('spare-po-remarks').value.trim();
+
+    try {
+      const res = await apiFetch('/api/machine-maintenance/spare-parts/order-po', {
+        method: 'POST',
+        body: JSON.stringify({
+          po_no: poNo,
+          po_date: poDate,
+          supplier,
+          part_code: partCode,
+          part_name: partName,
+          category,
+          unit,
+          qty,
+          rate,
+          delivery_date: delivery,
+          remarks,
+          branch: currentBranch
+        })
+      });
+
+      if (!res || !res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to create spare parts PO');
+      }
+
+      const resData = await res.json();
+      showToast(`🚀 PO ${resData.po_no || poNo} generated & routed to Purchase Dept! Inventory updated.`, 'success');
+      closeModal('modal-spare-po-entry');
+      loadSparePartsTab();
     } catch (err) {
       showToast(err.message, 'error');
     }

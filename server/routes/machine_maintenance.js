@@ -1224,22 +1224,46 @@ router.put('/work-orders/:id/repair', auth, requireMaintenanceEntry, (req, res) 
 
     wo.total_parts_cost = +partsTotal.toFixed(2);
     wo.total_maintenance_cost = +(partsTotal + labCost).toFixed(2);
-    wo.status = 'Pending Approval';
+    wo.status = 'Fixed';
     wo.repaired_at = new Date().toISOString();
+    wo.fixed_at = new Date().toISOString();
+    wo.closed_at = new Date().toISOString();
+
+    // Deduct consumed spare parts from inventory catalog
+    if (wo.spare_parts_used && Array.isArray(wo.spare_parts_used)) {
+      wo.spare_parts_used.forEach(p => {
+        const catItem = (db.data.maintenance_spare_parts_catalog || []).find(c => 
+          (c.code && p.part_code && c.code.toLowerCase() === p.part_code.toLowerCase()) ||
+          (c.name && p.part_name && c.name.toLowerCase() === p.part_name.toLowerCase())
+        );
+        if (catItem) {
+          catItem.stock_qty = Math.max(0, (catItem.stock_qty || 0) - (p.qty || 1));
+        }
+      });
+    }
+
+    // Immediately return machine to Operational service across entire system
+    const machine = (db.data.machine_registry || []).find(m => m.id === wo.machine_id || m.tag_number === wo.machine_tag);
+    if (machine) {
+      machine.status = 'Operational';
+      machine.maintenance_spent = +(machine.maintenance_spent || 0) + (wo.total_maintenance_cost || 0);
+      machine.last_maintenance = new Date().toISOString().split('T')[0];
+    }
 
     db.saveData();
 
     createMaintenanceAlert(
       wo.branch,
-      'repair_completed_pending_approval',
-      `Repair completed for ${wo.machine_tag} (${wo.work_order_no}). Pending Supervisor/Manager sign-off.`,
+      'machine_fixed',
+      `🔧 Machine ${wo.machine_tag} (${wo.machine_name}) has been FIXED and returned to OPERATIONAL service. Work Order ${wo.work_order_no} closed.`,
       { machine_tag: wo.machine_tag, work_order_no: wo.work_order_no }
     );
 
     res.json({
       success: true,
-      message: 'Repair logged successfully. Work Order is now Pending Supervisor Approval.',
-      work_order: wo
+      message: `Machine ${wo.machine_tag} marked FIXED and returned to OPERATIONAL service!`,
+      work_order: wo,
+      machine
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1341,6 +1365,201 @@ router.get('/spare-parts', auth, (req, res) => {
   }
 });
 
+// POST /api/machine-maintenance/spare-parts (Add new spare part to catalog)
+router.post('/spare-parts', auth, requireMaintenanceEntry, (req, res) => {
+  try {
+    initMachineMaintenanceDB();
+    const { code, name, category, unit, unit_cost, stock_qty, min_threshold, location, notes } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ error: 'Part Name is required' });
+    }
+
+    const catalog = db.data.maintenance_spare_parts_catalog || [];
+    const partCode = (code && code.trim()) ? code.trim().toUpperCase() : `SP-${String(catalog.length + 1).padStart(3, '0')}`;
+
+    // Check if part code already exists
+    const existing = catalog.find(p => p.code && p.code.toUpperCase() === partCode);
+    if (existing) {
+      return res.status(400).json({ error: `Spare part with code "${partCode}" already exists` });
+    }
+
+    const newPart = {
+      id: `SP-${String(catalog.length + 1).padStart(2, '0')}`,
+      code: partCode,
+      name: name.trim(),
+      category: category || 'General Mechanical',
+      unit: (unit || 'NOS').toUpperCase(),
+      unit_cost: parseFloat(unit_cost) || 0,
+      stock_qty: parseFloat(stock_qty) || 0,
+      min_threshold: parseFloat(min_threshold) || 5,
+      location: location || 'Maintenance Spares Bay',
+      notes: notes || '',
+      created_at: new Date().toISOString()
+    };
+
+    catalog.push(newPart);
+    db.data.maintenance_spare_parts_catalog = catalog;
+    db.saveData();
+
+    createMaintenanceAlert(
+      req.user.branch || 'maalur',
+      'spare_part_added',
+      `➕ New spare part added to catalog: [${newPart.code}] ${newPart.name} (${newPart.stock_qty} ${newPart.unit})`,
+      { code: newPart.code, name: newPart.name }
+    );
+
+    res.status(201).json({
+      success: true,
+      message: `Spare part "${newPart.name}" added successfully!`,
+      part: newPart
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/machine-maintenance/spare-parts/order-po (Create PO connected directly to Purchase Dept)
+router.post('/spare-parts/order-po', auth, requireMaintenanceEntry, (req, res) => {
+  try {
+    initMachineMaintenanceDB();
+    const {
+      po_no,
+      po_date,
+      supplier,
+      supplier_address,
+      part_code,
+      part_name,
+      category,
+      unit,
+      qty,
+      rate,
+      delivery_date,
+      remarks,
+      branch
+    } = req.body;
+
+    if (!part_name || !part_name.trim()) {
+      return res.status(400).json({ error: 'Spare Part / Item description is required' });
+    }
+
+    const orderQty = parseFloat(qty);
+    if (isNaN(orderQty) || orderQty <= 0) {
+      return res.status(400).json({ error: 'Valid Order Quantity greater than 0 is required' });
+    }
+
+    const orderRate = parseFloat(rate) || 0;
+    const basicAmount = +(orderQty * orderRate).toFixed(2);
+    const cgst = +(basicAmount * 0.09).toFixed(2);
+    const sgst = +(basicAmount * 0.09).toFixed(2);
+    const totalAmount = +(basicAmount + cgst + sgst).toFixed(2);
+
+    const targetBranch = (branch || req.user.branch || 'maalur').toLowerCase();
+    const entryDate = po_date || new Date().toISOString().split('T')[0];
+
+    // Ensure purchase_po collection exists
+    if (!db.data.purchase_po) db.data.purchase_po = [];
+    if (!db.data.autoInc) db.data.autoInc = {};
+    if (!db.data.autoInc.purchase_po) db.data.autoInc.purchase_po = 1;
+
+    const newPoId = db.data.autoInc.purchase_po++;
+    const generatedPoNo = po_no && po_no.trim() ? po_no.trim() : `PO-SP-2026-${String(newPoId).padStart(4, '0')}`;
+
+    // Create official Purchase Department PO entry
+    const newPurchasePo = {
+      id: newPoId,
+      branch: targetBranch,
+      month: new Date(entryDate).toLocaleString('default', { month: 'long' }),
+      date: entryDate,
+      po_no: generatedPoNo,
+      po_date: entryDate,
+      supplier: supplier || 'Approved Industrial Vendor',
+      supplier_address: supplier_address || 'Industrial Area / Malur',
+      payment_terms: '30 to 45 days after delivery and quality verification',
+      warehouse: 'Camduct Central Maintenance Crib',
+      kind_attn: 'Maintenance Spares In-Charge',
+      raw_material: `Maintenance - ${part_name.trim()}`,
+      item_description: `[Maintenance Spare] ${part_name.trim()}${part_code ? ` (Code: ${part_code.trim()})` : ''} - Category: ${category || 'Maintenance'}. ${remarks || ''}`.trim(),
+      hsn_code: '8483 / 8484',
+      unit: (unit || 'NOS').toUpperCase(),
+      qty: orderQty,
+      rate: orderRate,
+      basic: basicAmount,
+      tax_rate: '18_intra',
+      cgst,
+      sgst,
+      igst: 0,
+      round_off: 0,
+      total: totalAmount,
+      po_category: 'Spare Parts / Maintenance',
+      delivery_date: delivery_date || entryDate,
+      remarks: remarks || `Ordered from Maintenance Department by ${req.user.full_name || req.user.username}`,
+      created_by: req.user.username || 'Maintenance Team',
+      created_at: new Date().toISOString(),
+      is_unlocked: false,
+      moderation_status: 'approved',
+      status: 'Ordered'
+    };
+
+    db.data.purchase_po.push(newPurchasePo);
+
+    // Automatically update or record stock in Maintenance Spare Parts Catalog
+    const catalog = db.data.maintenance_spare_parts_catalog || [];
+    let matchedPart = null;
+
+    if (part_code) {
+      matchedPart = catalog.find(p => p.code && p.code.toUpperCase() === part_code.trim().toUpperCase());
+    }
+    if (!matchedPart && part_name) {
+      matchedPart = catalog.find(p => p.name && p.name.toLowerCase() === part_name.trim().toLowerCase());
+    }
+
+    if (matchedPart) {
+      // Increment stock and update latest unit rate
+      matchedPart.stock_qty = +(matchedPart.stock_qty || 0) + orderQty;
+      if (orderRate > 0) matchedPart.unit_cost = orderRate;
+      matchedPart.last_restocked = entryDate;
+    } else {
+      // Add as new entry to catalog
+      const newCatalogItem = {
+        id: `SP-${String(catalog.length + 1).padStart(2, '0')}`,
+        code: (part_code && part_code.trim()) ? part_code.trim().toUpperCase() : `SP-${String(catalog.length + 1).padStart(3, '0')}`,
+        name: part_name.trim(),
+        category: category || 'Maintenance & Consumables',
+        unit: (unit || 'NOS').toUpperCase(),
+        unit_cost: orderRate,
+        stock_qty: orderQty,
+        min_threshold: 5,
+        last_restocked: entryDate,
+        created_at: new Date().toISOString()
+      };
+      catalog.push(newCatalogItem);
+    }
+
+    db.data.maintenance_spare_parts_catalog = catalog;
+    db.saveData();
+
+    // Alert both Maintenance and Purchase Dept
+    createMaintenanceAlert(
+      targetBranch,
+      'purchase_po_created',
+      `📦 Spare parts PO ${generatedPoNo} created for ${orderQty} ${(unit || 'NOS')} of ${part_name.trim()} (₹${totalAmount.toLocaleString('en-IN')}). Routed to Purchase Department!`,
+      { po_no: generatedPoNo, supplier, total: totalAmount }
+    );
+
+    res.status(201).json({
+      success: true,
+      message: `PO ${generatedPoNo} created and routed to Purchase Department! Inventory updated.`,
+      po_no: generatedPoNo,
+      purchase_po: newPurchasePo,
+      catalog
+    });
+  } catch (err) {
+    console.error('Error creating spare parts PO:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // GET /api/machine-maintenance/dashboard-stats
 router.get('/dashboard-stats', auth, (req, res) => {
   try {
@@ -1377,13 +1596,13 @@ router.get('/dashboard-stats', auth, (req, res) => {
       under_maintenance: machines.filter(m => m.status === 'Under Maintenance').length,
       out_of_service: machines.filter(m => m.status === 'Out of Service').length,
       not_in_use: machines.filter(m => m.status === 'Not in Use').length,
-      open_work_orders: workOrders.filter(w => w.status !== 'Approved').length,
+      open_work_orders: workOrders.filter(w => w.status !== 'Approved' && w.status !== 'Fixed').length,
       pending_approval: workOrders.filter(w => w.status === 'Pending Approval').length,
       overdue_schedules: schedules.filter(s => s.status !== 'Completed' && s.scheduled_date < today).length,
       scheduled_this_week: schedules.filter(s => s.status !== 'Completed').length,
       total_inspections_count: inspections.length,
       total_maintenance_spent: workOrders
-        .filter(w => w.status === 'Approved')
+        .filter(w => w.status === 'Approved' || w.status === 'Fixed')
         .reduce((sum, w) => sum + (w.total_maintenance_cost || 0), 0)
     };
 

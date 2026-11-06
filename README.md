@@ -284,11 +284,12 @@ graph TD
 
 5. **Breakdown Work Orders & Strict Role Governance**:
    - **Admin Only**: Authorized to assign reported work orders to technicians (`Assign Tech` modal). Manager and Maintenance Department cannot assign.
-   - **Maintenance Department**: Reports breakdowns, logs repair details (spare parts consumed, repair hours, technician costs, resolution notes), and registers machines. Admin and Manager cannot perform data entry.
-   - **Manager**: View-only monitoring across all work orders and machine logs.
+   - **Maintenance Department ("🔧 Fixed" Action & Machine Restoration)**: Once Admin assigns the technician, the action changes to a green **"🔧 Fixed"** button for the Maintenance Department. Clicking and submitting repair details immediately marks the work order `Fixed`, restores the machine status back to `Operational` in the register, updates total maintenance expenditure, and removes it from active breakdown and critical lists across all dashboards.
+   - **Manager**: View-only monitoring across all work orders and machine logs. Admin and Manager do not perform maintenance data entry.
 
-6. **Spare Parts & History Modal**:
-   - Inward spare parts inventory tracking.
+6. **Spare Parts Catalog & Purchase Department Integration**:
+   - **➕ Add Spare Part**: Direct catalog registration modal for new mechanical parts, electrical components, hydraulic valves, fluids, tools, and hardware with custom code, category, unit, unit rate, and minimum stock threshold.
+   - **📦 Order Spares (PO Entry)**: Allows the Maintenance Department to generate official Purchase Orders for spare parts, tools, and lubricants connected directly to the Purchase Department (`purchase_po` in database). Updates maintenance catalog stock and routes PO to procurement automatically.
    - **Full Inspection Details Modal**: Clicking **"View"** in history displays the complete inspection record, checkpoint statuses, measurements, observations, and technician notes.
 
 ---
