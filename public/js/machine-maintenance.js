@@ -1688,7 +1688,7 @@ async function loadSparePartsTab() {
                 <td style="font-size:0.82rem; color:#475569;">${escapeHtml(po.supplier || '—')}</td>
                 <td style="text-align:center;">${statusBadge}</td>
                 <td style="text-align:center;">
-                  <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px; font-size:0.74rem;" onclick="viewSparePoDetails(${po.id})">👁️ View</button>
+                  <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px; font-size:0.74rem;" onclick="viewSparePoDetails('${po.id}')">👁️ View</button>
                 </td>
               </tr>
             `;
@@ -2562,9 +2562,24 @@ window.viewScheduleDetails = viewScheduleDetails;
 window.addSparePartRow = addSparePartRow;
 window.saveMachineSpecificChecklistConfig = saveMachineSpecificChecklistConfig;
 
-window.viewSparePoDetails = function(poId) {
-  const po = (currentSparePos || []).find(p => p.id === poId);
-  if (!po) return;
+window.viewSparePoDetails = async function(poId) {
+  let po = (currentSparePos || []).find(p => String(p.id) === String(poId) || p.po_no === String(poId));
+  if (!po) {
+    try {
+      const res = await apiFetch(`/api/machine-maintenance/spare-parts?branch=${currentBranch}`);
+      if (res && res.ok) {
+        const d = await res.json();
+        currentSparePos = d.po_orders || [];
+        po = (currentSparePos || []).find(p => String(p.id) === String(poId) || p.po_no === String(poId));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
+  if (!po) {
+    showToast('PO details not found', 'error');
+    return;
+  }
   const modStatus = (po.moderation_status || 'pending').toLowerCase();
   
   let wmHtml = '';
