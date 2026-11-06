@@ -759,13 +759,13 @@ async function viewMachineDetails(tagNumber) {
               </thead>
               <tbody>
                 ${domainItems.map((it, idx) => {
-                  let badge = '<span style="background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:999px; font-weight:700; font-size:0.75rem;">PASS</span>';
-                  if (it.result === 'fail') {
-                    badge = '<span style="background:#fee2e2; color:#b91c1c; padding:2px 8px; border-radius:999px; font-weight:700; font-size:0.75rem;">FAIL</span>';
-                  } else if (it.result === 'na') {
-                    badge = '<span style="background:#f1f5f9; color:#64748b; padding:2px 8px; border-radius:999px; font-weight:600; font-size:0.75rem;">N/A</span>';
-                  }
-                  return `
+          let badge = '<span style="background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:999px; font-weight:700; font-size:0.75rem;">PASS</span>';
+          if (it.result === 'fail') {
+            badge = '<span style="background:#fee2e2; color:#b91c1c; padding:2px 8px; border-radius:999px; font-weight:700; font-size:0.75rem;">FAIL</span>';
+          } else if (it.result === 'na') {
+            badge = '<span style="background:#f1f5f9; color:#64748b; padding:2px 8px; border-radius:999px; font-weight:600; font-size:0.75rem;">N/A</span>';
+          }
+          return `
                     <tr style="border-bottom:1px solid #f1f5f9;">
                       <td style="padding:8px 12px; color:#64748b; text-align:center;">${idx + 1}</td>
                       <td style="padding:8px 12px; font-weight:600; color:#1e293b;">${escapeHtml(it.name || it.id)}</td>
@@ -774,7 +774,7 @@ async function viewMachineDetails(tagNumber) {
                       <td style="padding:8px 12px; color:#64748b;">${escapeHtml(it.observation || '—')}</td>
                     </tr>
                   `;
-                }).join('')}
+        }).join('')}
               </tbody>
             </table>
             ${remarks ? `<div style="padding:8px 16px; background:#fafafa; border-top:1px solid #e2e8f0; font-size:0.8rem; color:#475569;"><strong>Domain Remarks:</strong> ${escapeHtml(remarks)}</div>` : ''}
@@ -1100,9 +1100,15 @@ async function submitInspectionForm() {
 
 async function loadChecklistConfigTab() {
   const container = document.getElementById('global-template-list');
+  const configSel = document.getElementById('config-select-machine');
+  const currentTag = configSel ? (configSel.value || 'global') : 'global';
+  
+  // Also load the machine-specific checklist preview
+  loadMachineSpecificChecklistConfig(currentTag);
+
   if (!container) return;
 
-  container.innerHTML = `<div style="text-align:center; padding:32px;"><span class="spinner"></span></div>`;
+  container.innerHTML = `<div style="text-align:center; padding:32px;"><span class="spinner"></span> Loading master templates...</div>`;
 
   try {
     const res = await apiFetch('/api/machine-maintenance/templates');
@@ -1186,25 +1192,31 @@ async function loadMachineSpecificChecklistConfig(machineTag) {
   const view = document.getElementById('machine-custom-checklist-view');
   if (!view) return;
 
-  if (!machineTag) {
-    view.innerHTML = `
-      <div style="text-align:center; padding:48px 16px; color:#64748b;">
-        <span style="font-size:2rem;">⚙️</span>
-        <p style="margin-top:8px;">Select a machine above to view or customize its applicable inspection checklist points.</p>
-      </div>
-    `;
-    return;
-  }
+  const isGlobal = !machineTag || machineTag === 'global';
 
-  view.innerHTML = `<div style="text-align:center; padding:32px;"><span class="spinner"></span> Loading machine configuration...</div>`;
+  view.innerHTML = `<div style="text-align:center; padding:32px;"><span class="spinner"></span> Loading ${isGlobal ? 'Global Master Checklist' : escapeHtml(machineTag)} configuration...</div>`;
 
   try {
-    const res = await apiFetch(`/api/machine-maintenance/machines/${encodeURIComponent(machineTag)}/checklist`);
+    const url = isGlobal
+      ? '/api/machine-maintenance/machines/global/checklist'
+      : `/api/machine-maintenance/machines/${encodeURIComponent(machineTag)}/checklist`;
+
+    const res = await apiFetch(url);
     if (!res || !res.ok) throw new Error('Failed to load checklist configuration');
     const data = await res.json();
     const tmpl = data.templates;
 
     let html = `
+      <div style="padding:10px 14px; background:#f0fdfa; border:1px solid #ccfbf1; border-radius:8px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <strong style="color:#0f766e; font-size:0.9rem;">
+            ${isGlobal ? '🌐 Global Master Checklist Template' : `🚜 Configuration for: ${escapeHtml(data.machine_tag || machineTag)} — ${escapeHtml(data.machine_name || '')}`}
+          </strong>
+          <div style="font-size:0.78rem; color:#64748b; margin-top:2px;">
+            ${isGlobal ? 'Standard multi-domain checkpoints applicable across plant. Points are active by default.' : 'Customize applicable checkpoints specifically for this machine.'}
+          </div>
+        </div>
+      </div>
       <div style="max-height:500px; overflow-y:auto; padding-right:8px; margin-bottom:14px;">
     `;
 
@@ -1247,8 +1259,8 @@ async function loadMachineSpecificChecklistConfig(machineTag) {
     if (isMaintainance) {
       html += `
         <div style="display:flex; justify-content:flex-end;">
-          <button class="btn btn-primary btn-sm" id="btn-save-machine-config" onclick="saveMachineSpecificChecklistConfig('${escapeHtml(machineTag)}')">
-            ✓ Save Machine Checklist
+          <button class="btn btn-primary btn-sm" id="btn-save-machine-config" onclick="saveMachineSpecificChecklistConfig('${isGlobal ? 'global' : escapeHtml(machineTag)}')">
+            ✓ Save ${isGlobal ? 'Global' : 'Machine'} Checklist
           </button>
         </div>
       `;
@@ -1268,14 +1280,16 @@ async function saveMachineSpecificChecklistConfig(machineTag) {
     if (!t.checked) disabledChecks.push(t.dataset.checkId);
   });
 
+  const tagToSave = (!machineTag || machineTag === 'global') ? 'global' : machineTag;
+
   try {
-    const res = await apiFetch(`/api/machine-maintenance/machines/${encodeURIComponent(machineTag)}/checklist`, {
+    const res = await apiFetch(`/api/machine-maintenance/machines/${encodeURIComponent(tagToSave)}/checklist`, {
       method: 'PUT',
       body: JSON.stringify({ disabled_checks: disabledChecks })
     });
 
     if (!res || !res.ok) throw new Error('Failed to save configuration');
-    showToast(`Checklist settings saved for ${machineTag}`, 'success');
+    showToast(tagToSave === 'global' ? 'Global master checklist preferences saved!' : `Checklist settings saved for ${tagToSave}`, 'success');
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -1774,13 +1788,13 @@ async function viewInspectionDetails(inspId) {
             </thead>
             <tbody>
               ${catItems.map((it, idx) => {
-                let badge = '<span style="background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:999px; font-weight:700; font-size:0.75rem;">PASS</span>';
-                if (it.result === 'fail') {
-                  badge = '<span style="background:#fee2e2; color:#b91c1c; padding:2px 8px; border-radius:999px; font-weight:700; font-size:0.75rem;">FAIL</span>';
-                } else if (it.result === 'na') {
-                  badge = '<span style="background:#f1f5f9; color:#64748b; padding:2px 8px; border-radius:999px; font-weight:600; font-size:0.75rem;">N/A</span>';
-                }
-                return `
+        let badge = '<span style="background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:999px; font-weight:700; font-size:0.75rem;">PASS</span>';
+        if (it.result === 'fail') {
+          badge = '<span style="background:#fee2e2; color:#b91c1c; padding:2px 8px; border-radius:999px; font-weight:700; font-size:0.75rem;">FAIL</span>';
+        } else if (it.result === 'na') {
+          badge = '<span style="background:#f1f5f9; color:#64748b; padding:2px 8px; border-radius:999px; font-weight:600; font-size:0.75rem;">N/A</span>';
+        }
+        return `
                   <tr style="border-bottom:1px solid #f1f5f9;">
                     <td style="padding:8px 12px; color:#64748b; text-align:center;">${idx + 1}</td>
                     <td style="padding:8px 12px; font-weight:600; color:#1e293b;">${escapeHtml(it.name || it.id)}</td>
@@ -1789,7 +1803,7 @@ async function viewInspectionDetails(inspId) {
                     <td style="padding:8px 12px; color:#64748b;">${escapeHtml(it.observation || '—')}</td>
                   </tr>
                 `;
-              }).join('')}
+      }).join('')}
             </tbody>
           </table>
           ${remarks ? `<div style="padding:8px 16px; background:#fafafa; border-top:1px solid #e2e8f0; font-size:0.8rem; color:#475569;"><strong>Domain Remarks:</strong> ${escapeHtml(remarks)}</div>` : ''}
@@ -2241,7 +2255,7 @@ function setupEventHandlers() {
     openModal('modal-spare-po-entry');
   }
 
-  window.openSparePoModalWithPart = function(partCode) {
+  window.openSparePoModalWithPart = function (partCode) {
     initSparePoModal(partCode);
   };
 

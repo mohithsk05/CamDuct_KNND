@@ -602,11 +602,33 @@ router.delete('/templates/check/:id', auth, (req, res) => {
   }
 });
 
-// GET /api/machine-maintenance/machines/:id/checklist (Get checklist for a specific machine)
+// GET /api/machine-maintenance/machines/:id/checklist (Get checklist for a specific machine or global master)
 router.get('/machines/:id/checklist', auth, (req, res) => {
   try {
     initMachineMaintenanceDB();
     const cleanId = (req.params.id || '').replace(/\s+/g, '').toUpperCase();
+
+    if (cleanId === 'GLOBAL' || cleanId === 'ALL' || !cleanId) {
+      const customConfig = (db.data.machine_custom_checklists && db.data.machine_custom_checklists['GLOBAL']) || null;
+      const templates = JSON.parse(JSON.stringify(db.data.maintenance_templates));
+
+      if (customConfig && Array.isArray(customConfig.disabled_checks)) {
+        const disabledSet = new Set(customConfig.disabled_checks);
+        Object.values(templates.mechanical.subcategories).forEach(sub => {
+          sub.checks.forEach(c => { c.active = !disabledSet.has(c.id); });
+        });
+        templates.electrical.checks.forEach(c => { c.active = !disabledSet.has(c.id); });
+        templates.electronics.checks.forEach(c => { c.active = !disabledSet.has(c.id); });
+      }
+
+      return res.json({
+        success: true,
+        machine_tag: 'GLOBAL',
+        machine_name: 'Global Master Checklist Template',
+        templates
+      });
+    }
+
     const machine = db.data.machine_registry.find(m =>
       (m.id || '').replace(/\s+/g, '').toUpperCase() === cleanId ||
       (m.tag_number || '').replace(/\s+/g, '').toUpperCase() === cleanId
@@ -666,6 +688,19 @@ router.put('/machines/:id/checklist', auth, (req, res) => {
   try {
     initMachineMaintenanceDB();
     const cleanId = (req.params.id || '').replace(/\s+/g, '').toUpperCase();
+    const { disabled_checks } = req.body;
+
+    if (cleanId === 'GLOBAL' || cleanId === 'ALL') {
+      if (!db.data.machine_custom_checklists) db.data.machine_custom_checklists = {};
+      db.data.machine_custom_checklists['GLOBAL'] = {
+        disabled_checks: Array.isArray(disabled_checks) ? disabled_checks : [],
+        updated_by: req.user.full_name,
+        updated_at: new Date().toISOString()
+      };
+      db.saveData();
+      return res.json({ success: true, message: 'Global master checklist preferences saved' });
+    }
+
     const machine = db.data.machine_registry.find(m =>
       (m.id || '').replace(/\s+/g, '').toUpperCase() === cleanId ||
       (m.tag_number || '').replace(/\s+/g, '').toUpperCase() === cleanId
@@ -675,7 +710,6 @@ router.put('/machines/:id/checklist', auth, (req, res) => {
       return res.status(404).json({ error: 'Machine not found' });
     }
 
-    const { disabled_checks } = req.body;
     db.data.machine_custom_checklists[machine.tag_number] = {
       disabled_checks: Array.isArray(disabled_checks) ? disabled_checks : [],
       updated_by: req.user.full_name,
