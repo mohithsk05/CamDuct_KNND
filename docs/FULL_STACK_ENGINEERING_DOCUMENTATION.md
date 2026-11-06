@@ -797,6 +797,7 @@ Located in `server/routes/archive.js`:
 | `maintainance`| ✅ | ❌ | ❌ | ❌ | ❌ | ✅ / ✅ | ❌ | ❌ |
 | `operation_admin`| ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | `security` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| `ehs` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 ---
 

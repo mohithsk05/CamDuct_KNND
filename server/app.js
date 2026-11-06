@@ -25,6 +25,7 @@ app.use('/api/accounts',    require('./routes/accounts'));
 app.use('/api/maintenance', require('./routes/maintenance'));
 app.use('/api/machine-maintenance', require('./routes/machine_maintenance'));
 app.use('/api/dispatch',    require('./routes/dispatch'));
+app.use('/api/ehs',         require('./routes/ehs'));
 app.use('/api/archive',     require('./routes/archive'));
 
 // ─── SPA Fallback ─────────────────────────────────────────────────────────

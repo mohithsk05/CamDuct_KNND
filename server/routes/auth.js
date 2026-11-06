@@ -66,6 +66,14 @@ router.post('/login', (req, res) => {
       if (maintAllowed.includes(cleanP)) {
         valid = true;
       }
+    } else if (user.role === 'ehs') {
+      const isHaryana = (user.branch || '').toLowerCase() === 'haryana' || cleanU.includes('haryana') || cleanP.endsWith('h');
+      const ehsAllowed = isHaryana
+        ? ['EHS@24h', 'ehs@24h', 'EHS@2024h', 'ehs@2024h', 'EHS@24', 'ehs@24']
+        : ['EHS@24', 'ehs@24', 'EHS@2024', 'ehs@2024'];
+      if (ehsAllowed.includes(cleanP)) {
+        valid = true;
+      }
     }
   }
 

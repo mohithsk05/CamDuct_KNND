@@ -289,6 +289,36 @@
       "full_name": "Maintainance - Maalur",
       "plain_password": "maintainance@24",
       "created_at": "2026-11-03T08:54:21.436Z"
+    },
+    {
+      "id": 30,
+      "username": "EHS",
+      "password": "$2a$10$h0XxJdPIXvzPTL/FW1O87.UGq6o/UZRercqqMjCSjXrJjuGrANwWa",
+      "role": "ehs",
+      "branch": "maalur",
+      "full_name": "Environment, Health & Safety (EH&S)",
+      "plain_password": "EHS@24",
+      "created_at": "2026-11-06T11:39:37.169Z"
+    },
+    {
+      "id": 31,
+      "username": "ehs_maalur",
+      "password": "$2a$10$igvZANSLv5HDBNpaTrqBU.2xM4Rd5puG/LMFM6sxd9REdnwmhnpke",
+      "role": "ehs",
+      "branch": "maalur",
+      "full_name": "EH&S - Maalur",
+      "plain_password": "EHS@24",
+      "created_at": "2026-11-06T11:39:37.300Z"
+    },
+    {
+      "id": 32,
+      "username": "ehs_haryana",
+      "password": "$2a$10$5INBKmoDEzHUureH4sE3FuGWjyNNzmhsdWMZaKcAA3ls77zvPkw5e",
+      "role": "ehs",
+      "branch": "haryana",
+      "full_name": "EH&S - Haryana",
+      "plain_password": "EHS@24h",
+      "created_at": "2026-11-06T11:39:37.488Z"
     }
   ],
   "projects": [
@@ -16149,7 +16179,7 @@
     }
   },
   "autoInc": {
-    "users": 30,
+    "users": 33,
     "projects": 4,
     "notifications": 126646,
     "power_grants": 11,
@@ -16167,7 +16197,11 @@
     "machine_inspections": 4,
     "machine_schedules": 4,
     "machine_work_orders": 6,
-    "machine_registry": 1
+    "machine_registry": 1,
+    "ehs_incidents": 3,
+    "ehs_audits": 2,
+    "ehs_waste": 2,
+    "ehs_trainings": 2
   },
   "custom_suppliers": [
     "Meenakshi Steel Corporation",
@@ -33283,6 +33317,145 @@
       "next_maintenance": "2026-11-15",
       "notes": "In active production service",
       "created_at": "2026-11-03T09:18:15.886Z"
+    }
+  ],
+  "ehs_incidents": [
+    {
+      "id": 1,
+      "incident_no": "EHS-INC-2024-0001",
+      "incident_date": "2024-10-14",
+      "incident_time": "11:30 AM",
+      "location": "Ground Floor - CNC Plasma Cutting Table 1",
+      "type": "Near Miss",
+      "severity": "Low",
+      "person_involved": "Plasma Machine Operator",
+      "description": "Flash shield latch was loose; operator immediately shut off torch and retightened safety shield clamp before cutting resumed.",
+      "immediate_action": "Secured safety latch and inspected all plasma cutting table interlocks.",
+      "capa": "Added secondary lock washer on torch shield fasteners and reviewed in daily toolbox talk.",
+      "status": "Closed",
+      "branch": "maalur",
+      "reported_by": "Safety Officer",
+      "created_at": "2024-10-14T11:35:00.000Z"
+    },
+    {
+      "id": 2,
+      "incident_no": "EHS-INC-2024-0002",
+      "incident_date": "2024-10-22",
+      "incident_time": "03:15 PM",
+      "location": "1st Floor - Lockformer Flanging & Bending Zone",
+      "type": "First Aid",
+      "severity": "Low",
+      "person_involved": "Fabrication Technician",
+      "description": "Minor superficial skin scratch on forearm while handling 1.2mm GI duct sheet edge.",
+      "immediate_action": "First aid treatment administered with antiseptic and sterile bandaging. No lost time.",
+      "capa": "Level 5 cut-resistant arm sleeves mandated for all flanging and bending operators.",
+      "status": "Closed",
+      "branch": "maalur",
+      "reported_by": "Shop Floor Lead",
+      "created_at": "2024-10-22T15:20:00.000Z"
+    }
+  ],
+  "ehs_audits": [
+    {
+      "id": 1,
+      "audit_no": "EHS-AUD-2024-0001",
+      "audit_date": "2024-11-01",
+      "auditor_name": "Suresh R. (EH&S Inspector)",
+      "shift": "General Shift",
+      "area_inspected": "Complete Factory Floor (Ground & 1st Floor)",
+      "total_checkpoints": 10,
+      "passed_checkpoints": 10,
+      "score_percent": 100,
+      "status": "Passed",
+      "general_remarks": "All emergency stops, PPE adherence, and aisle clearances verified compliant.",
+      "items": [
+        {
+          "checkpoint": "PPE Compliance: Eye goggles, cut-resistant gloves & safety shoes worn by all operators",
+          "pass": true,
+          "remarks": "100% compliant"
+        },
+        {
+          "checkpoint": "Machine Emergency Stops & Interlocks tested functional on all 65 machines",
+          "pass": true,
+          "remarks": "All cables and buttons operational"
+        },
+        {
+          "checkpoint": "Fire Extinguishers accessible with valid inspection seal and unobstructed egress",
+          "pass": true,
+          "remarks": "Extinguishers inspected and tagged"
+        },
+        {
+          "checkpoint": "Overhead Crane Rigging & Hoists inspected for sling wear or distortion",
+          "pass": true,
+          "remarks": "Slings in good condition"
+        },
+        {
+          "checkpoint": "Electrical Panels closed, locked and free from dangling cables",
+          "pass": true,
+          "remarks": "Main breaker doors secure"
+        },
+        {
+          "checkpoint": "Fume Extraction Hoods on Plasma cutting tables operating at rated airflow",
+          "pass": true,
+          "remarks": "Exhaust filters clean"
+        },
+        {
+          "checkpoint": "Chemical & Sealant Storage cabinets labeled and spill trays empty",
+          "pass": true,
+          "remarks": "Duct sealants properly segregated"
+        },
+        {
+          "checkpoint": "Aisles & Walkways free of sheet metal scrap or trip hazards",
+          "pass": true,
+          "remarks": "Scrap bins placed and utilized"
+        },
+        {
+          "checkpoint": "First Aid Station fully stocked with bandages and eye-wash solution",
+          "pass": true,
+          "remarks": "Kits audited and sealed"
+        },
+        {
+          "checkpoint": "Caution & Safety Warning Signs illuminated and visible",
+          "pass": true,
+          "remarks": "Signage intact across both floors"
+        }
+      ],
+      "branch": "maalur",
+      "created_by": "EHS",
+      "created_at": "2024-11-01T10:00:00.000Z"
+    }
+  ],
+  "ehs_waste": [
+    {
+      "id": 1,
+      "disposal_no": "EHS-ENV-2024-0001",
+      "disposal_date": "2024-10-28",
+      "category": "Metal Scrap",
+      "material_name": "GI Sheet Metal Cut-Piece Scrap",
+      "quantity": 1450,
+      "unit": "Kg",
+      "recycling_vendor": "Karnataka Metal Recyclers Corp",
+      "manifest_no": "KMR-DSP-8821",
+      "remarks": "Baled and dispatched for certified re-melting.",
+      "branch": "maalur",
+      "logged_by": "EHS",
+      "created_at": "2024-10-28T14:30:00.000Z"
+    }
+  ],
+  "ehs_trainings": [
+    {
+      "id": 1,
+      "training_no": "EHS-TRN-2024-0001",
+      "training_date": "2024-11-04",
+      "topic": "Safe Handling of Galvanized Iron Sheet Coils & Pinch-Point Hazard Prevention",
+      "trainer": "Ramesh Kumar (EH&S Lead)",
+      "shift": "Morning Shift",
+      "attendees_count": 22,
+      "summary": "Trained operators on glove ratings, sheet edge handling, and crane sling balancing.",
+      "action_points": "Mandatory glove spot checks implemented at the start of each production shift.",
+      "branch": "maalur",
+      "logged_by": "EHS",
+      "created_at": "2024-11-04T09:00:00.000Z"
     }
   ]
 }

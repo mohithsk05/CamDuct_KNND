@@ -35,6 +35,10 @@ const DEFAULT_PASSWORDS = {
   'maintainance': 'maintainance@24',
   'maintenance': 'maintainance@24',
   'security_maalur': 'security@24',
+  'ehs': 'EHS@24',
+  'EHS': 'EHS@24',
+  'ehs_maalur': 'EHS@24',
+  'ehs_haryana': 'EHS@24h',
   'opadmin_maalur': 'opadmin@24',
   'operation_maalur': 'operation@24',
   'opadmin': 'opadmin@24',
@@ -73,6 +77,14 @@ if (fs.existsSync(DATA_FILE)) {
     if (!data.dispatches) data.dispatches = [];
     if (!data.archived_projects) data.archived_projects = [];
     if (!data.autoInc.dispatches) data.autoInc.dispatches = 1;
+    if (!data.ehs_incidents) data.ehs_incidents = [];
+    if (!data.ehs_audits) data.ehs_audits = [];
+    if (!data.ehs_waste) data.ehs_waste = [];
+    if (!data.ehs_trainings) data.ehs_trainings = [];
+    if (!data.autoInc.ehs_incidents) data.autoInc.ehs_incidents = 1;
+    if (!data.autoInc.ehs_audits) data.autoInc.ehs_audits = 1;
+    if (!data.autoInc.ehs_waste) data.autoInc.ehs_waste = 1;
+    if (!data.autoInc.ehs_trainings) data.autoInc.ehs_trainings = 1;
     
     // Ensure plain_password field exists for existing users
     if (Array.isArray(data.users)) {
@@ -125,6 +137,14 @@ if (fs.existsSync(DATA_FILE)) {
         { username: 'maintenance', password: 'maintainance@24', role: 'maintainance', branch: 'maalur', full_name: 'Maintainance - Maalur' },
       ];
 
+      // Ensure EH&S users exist
+      const ehsUsers = [
+        { username: 'EHS', password: 'EHS@24', role: 'ehs', branch: 'maalur', full_name: 'Environment, Health & Safety (EH&S)' },
+        { username: 'ehs', password: 'EHS@24', role: 'ehs', branch: 'maalur', full_name: 'Environment, Health & Safety (EH&S)' },
+        { username: 'ehs_maalur', password: 'EHS@24', role: 'ehs', branch: 'maalur', full_name: 'EH&S - Maalur' },
+        { username: 'ehs_haryana', password: 'EHS@24h', role: 'ehs', branch: 'haryana', full_name: 'EH&S - Haryana' },
+      ];
+
       let anyNew = false;
       for (const op of opUsers) {
         if (!data.users.some(u => u.username.toLowerCase() === op.username.toLowerCase())) {
@@ -137,6 +157,23 @@ if (fs.existsSync(DATA_FILE)) {
             branch: op.branch,
             full_name: op.full_name,
             plain_password: op.password,
+            created_at: new Date().toISOString()
+          });
+          anyNew = true;
+        }
+      }
+
+      for (const eu of ehsUsers) {
+        if (!data.users.some(u => u.username.toLowerCase() === eu.username.toLowerCase())) {
+          const id = data.autoInc.users++;
+          data.users.push({
+            id,
+            username: eu.username,
+            password: bcrypt.hashSync(eu.password, 10),
+            role: eu.role,
+            branch: eu.branch,
+            full_name: eu.full_name,
+            plain_password: eu.password,
             created_at: new Date().toISOString()
           });
           anyNew = true;
@@ -208,6 +245,122 @@ if (fs.existsSync(DATA_FILE)) {
     }
     if (!data.purchase_materials.haryana || !data.purchase_materials.haryana.raw_materials) {
       data.purchase_materials.haryana = makeFreshBranch(seedData);
+    }
+
+    // Seed initial EHS operational data if empty
+    if (!data.ehs_incidents || data.ehs_incidents.length === 0) {
+      data.ehs_incidents = [
+        {
+          id: 1,
+          incident_no: 'EHS-INC-2024-0001',
+          incident_date: '2024-10-14',
+          incident_time: '11:30 AM',
+          location: 'Ground Floor - CNC Plasma Cutting Table 1',
+          type: 'Near Miss',
+          severity: 'Low',
+          person_involved: 'Plasma Machine Operator',
+          description: 'Flash shield latch was loose; operator immediately shut off torch and retightened safety shield clamp before cutting resumed.',
+          immediate_action: 'Secured safety latch and inspected all plasma cutting table interlocks.',
+          capa: 'Added secondary lock washer on torch shield fasteners and reviewed in daily toolbox talk.',
+          status: 'Closed',
+          branch: 'maalur',
+          reported_by: 'Safety Officer',
+          created_at: '2024-10-14T11:35:00.000Z'
+        },
+        {
+          id: 2,
+          incident_no: 'EHS-INC-2024-0002',
+          incident_date: '2024-10-22',
+          incident_time: '03:15 PM',
+          location: '1st Floor - Lockformer Flanging & Bending Zone',
+          type: 'First Aid',
+          severity: 'Low',
+          person_involved: 'Fabrication Technician',
+          description: 'Minor superficial skin scratch on forearm while handling 1.2mm GI duct sheet edge.',
+          immediate_action: 'First aid treatment administered with antiseptic and sterile bandaging. No lost time.',
+          capa: 'Level 5 cut-resistant arm sleeves mandated for all flanging and bending operators.',
+          status: 'Closed',
+          branch: 'maalur',
+          reported_by: 'Shop Floor Lead',
+          created_at: '2024-10-22T15:20:00.000Z'
+        }
+      ];
+      data.autoInc.ehs_incidents = 3;
+    }
+
+    if (!data.ehs_audits || data.ehs_audits.length === 0) {
+      data.ehs_audits = [
+        {
+          id: 1,
+          audit_no: 'EHS-AUD-2024-0001',
+          audit_date: '2024-11-01',
+          auditor_name: 'Suresh R. (EH&S Inspector)',
+          shift: 'General Shift',
+          area_inspected: 'Complete Factory Floor (Ground & 1st Floor)',
+          total_checkpoints: 10,
+          passed_checkpoints: 10,
+          score_percent: 100,
+          status: 'Passed',
+          general_remarks: 'All emergency stops, PPE adherence, and aisle clearances verified compliant.',
+          items: [
+            { checkpoint: 'PPE Compliance: Eye goggles, cut-resistant gloves & safety shoes worn by all operators', pass: true, remarks: '100% compliant' },
+            { checkpoint: 'Machine Emergency Stops & Interlocks tested functional on all 65 machines', pass: true, remarks: 'All cables and buttons operational' },
+            { checkpoint: 'Fire Extinguishers accessible with valid inspection seal and unobstructed egress', pass: true, remarks: 'Extinguishers inspected and tagged' },
+            { checkpoint: 'Overhead Crane Rigging & Hoists inspected for sling wear or distortion', pass: true, remarks: 'Slings in good condition' },
+            { checkpoint: 'Electrical Panels closed, locked and free from dangling cables', pass: true, remarks: 'Main breaker doors secure' },
+            { checkpoint: 'Fume Extraction Hoods on Plasma cutting tables operating at rated airflow', pass: true, remarks: 'Exhaust filters clean' },
+            { checkpoint: 'Chemical & Sealant Storage cabinets labeled and spill trays empty', pass: true, remarks: 'Duct sealants properly segregated' },
+            { checkpoint: 'Aisles & Walkways free of sheet metal scrap or trip hazards', pass: true, remarks: 'Scrap bins placed and utilized' },
+            { checkpoint: 'First Aid Station fully stocked with bandages and eye-wash solution', pass: true, remarks: 'Kits audited and sealed' },
+            { checkpoint: 'Caution & Safety Warning Signs illuminated and visible', pass: true, remarks: 'Signage intact across both floors' }
+          ],
+          branch: 'maalur',
+          created_by: 'EHS',
+          created_at: '2024-11-01T10:00:00.000Z'
+        }
+      ];
+      data.autoInc.ehs_audits = 2;
+    }
+
+    if (!data.ehs_waste || data.ehs_waste.length === 0) {
+      data.ehs_waste = [
+        {
+          id: 1,
+          disposal_no: 'EHS-ENV-2024-0001',
+          disposal_date: '2024-10-28',
+          category: 'Metal Scrap',
+          material_name: 'GI Sheet Metal Cut-Piece Scrap',
+          quantity: 1450,
+          unit: 'Kg',
+          recycling_vendor: 'Karnataka Metal Recyclers Corp',
+          manifest_no: 'KMR-DSP-8821',
+          remarks: 'Baled and dispatched for certified re-melting.',
+          branch: 'maalur',
+          logged_by: 'EHS',
+          created_at: '2024-10-28T14:30:00.000Z'
+        }
+      ];
+      data.autoInc.ehs_waste = 2;
+    }
+
+    if (!data.ehs_trainings || data.ehs_trainings.length === 0) {
+      data.ehs_trainings = [
+        {
+          id: 1,
+          training_no: 'EHS-TRN-2024-0001',
+          training_date: '2024-11-04',
+          topic: 'Safe Handling of Galvanized Iron Sheet Coils & Pinch-Point Hazard Prevention',
+          trainer: 'Ramesh Kumar (EH&S Lead)',
+          shift: 'Morning Shift',
+          attendees_count: 22,
+          summary: 'Trained operators on glove ratings, sheet edge handling, and crane sling balancing.',
+          action_points: 'Mandatory glove spot checks implemented at the start of each production shift.',
+          branch: 'maalur',
+          logged_by: 'EHS',
+          created_at: '2024-11-04T09:00:00.000Z'
+        }
+      ];
+      data.autoInc.ehs_trainings = 2;
     }
 
     // Always clear admin_authority on server start — must be granted fresh each session
@@ -328,6 +481,12 @@ function executeQuery(sql, args) {
       if (match) return [match];
     }
 
+    // 4. EH&S aliases
+    if (['ehs', 'eh&s', 'eh_s', 'safety'].includes(cleanU)) {
+      match = data.users.find(u => (u.username || '').toLowerCase() === 'ehs' || (u.username || '').toLowerCase() === 'ehs_maalur');
+      if (match) return [match];
+    }
+
     return [];
   }
   if (sql.includes('FROM users WHERE id = ?')) {
@@ -341,7 +500,7 @@ function executeQuery(sql, args) {
   if (sql.includes('FROM users WHERE role != \'gate\' AND branch = ?')) {
     const [branch] = args;
     const branchLower = (branch || '').toLowerCase();
-    const ROLE_ORDER = ['manager', 'planning', 'purchase', 'consumption', 'dispatch', 'accounts', 'maintainance', 'maintenance', 'security'];
+    const ROLE_ORDER = ['manager', 'planning', 'purchase', 'consumption', 'dispatch', 'accounts', 'maintainance', 'maintenance', 'security', 'ehs'];
     return data.users
       .filter(u => u.role !== 'gate' && (u.branch || '').toLowerCase() === branchLower)
       .map(u => ({ ...u, plain_password: u.plain_password || DEFAULT_PASSWORDS[u.username] || '' }))
@@ -848,6 +1007,7 @@ function seedUsers() {
     { username: 'accounts_maalur',  password: 'accounts@24',    role: 'accounts',           branch: 'maalur',  full_name: 'Accounts - Maalur' },
     { username: 'maintainance_maalur', password: 'maintainance@24', role: 'maintainance', branch: 'maalur', full_name: 'Maintainance - Maalur' },
     { username: 'security_maalur',  password: 'security@24',    role: 'security',           branch: 'maalur',  full_name: 'Security - Maalur' },
+    { username: 'EHS',              password: 'EHS@24',          role: 'ehs',                branch: 'maalur',  full_name: 'Environment, Health & Safety (EH&S)' },
     { username: 'plan_haryana',     password: 'plan@24h',       role: 'planning',           branch: 'haryana', full_name: 'Planning - Haryana' },
     { username: 'purchase_haryana', password: 'purchase@24h',   role: 'purchase',           branch: 'haryana', full_name: 'Purchase - Haryana' },
     { username: 'consume_haryana',  password: 'consume@24h',    role: 'consumption',        branch: 'haryana', full_name: 'Consumption - Haryana' },
@@ -855,6 +1015,7 @@ function seedUsers() {
     { username: 'accounts_haryana', password: 'accounts@24h',   role: 'accounts',           branch: 'haryana', full_name: 'Accounts - Haryana' },
     { username: 'maintainance_haryana', password: 'maintainance@24h', role: 'maintainance', branch: 'haryana', full_name: 'Maintainance - Haryana' },
     { username: 'security_haryana', password: 'security@24h',   role: 'security',           branch: 'haryana', full_name: 'Security - Haryana' },
+    { username: 'ehs_haryana',      password: 'EHS@24h',         role: 'ehs',                branch: 'haryana', full_name: 'EH&S - Haryana' },
   ];
 
   for (const u of defaultUsers) {

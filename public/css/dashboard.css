@@ -280,6 +280,7 @@
 .tile-maintenance  .dept-tile-icon { background: #f0fdfa; }
 .tile-archive     .dept-tile-icon { background: #fef3c7; }
 .tile-security    .dept-tile-icon { background: #fef2f2; }
+.tile-ehs         .dept-tile-icon { background: #ecfdf5; color: #059669; }
 
 /* Power button on each tile (admin only) */
 .tile-power-btn {
@@ -510,3 +511,99 @@
   border-color: #2563eb;
   box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
 }
+
+/* ─── EH&S Department Styles ─────────────────────────────────────────── */
+.ehs-nav-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 2px solid #e2e8f0;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.ehs-tab-btn {
+  background: none;
+  border: none;
+  padding: 10px 18px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ehs-tab-btn:hover {
+  color: #059669;
+}
+.ehs-tab-btn.active {
+  color: #059669;
+  border-bottom-color: #059669;
+}
+.ehs-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.ehs-badge-low {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+.ehs-badge-medium {
+  background: #fef9c3;
+  color: #a16207;
+  border: 1px solid #fde047;
+}
+.ehs-badge-high {
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1px solid #fdba74;
+}
+.ehs-badge-critical {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+.ehs-badge-open {
+  background: #fee2e2;
+  color: #dc2626;
+  border: 1px solid #f87171;
+}
+.ehs-badge-investigating {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #7dd3fc;
+}
+.ehs-badge-resolved {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+.ehs-badge-closed {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+.ehs-checklist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  gap: 12px;
+}
+.ehs-checklist-row:hover {
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
