@@ -19,6 +19,10 @@ let regFilterMakeDropdown = null;
 let inspMachineDropdown = null;
 let configMachineDropdown = null;
 
+let tabHistory = ['dashboard'];
+let selectedFilterMonth = 'November';
+let selectedFilterYear = '2026';
+
 // ─── REUSABLE SEARCHABLE DROPDOWN COMPONENT ──────────────────────────────
 
 function initSearchableDropdown(selectElementOrId, options = {}) {
@@ -178,7 +182,8 @@ function applyRolePermissions() {
     'btn-add-custom-check',
     'btn-submit-inspection',
     'btn-add-spare-part',
-    'btn-spare-po-entry'
+    'btn-spare-po-entry',
+    'tab-btn-inspection' // Admin & Manager do not have Inspection Checklist tab
   ];
 
   entryBtnIds.forEach(id => {
@@ -192,6 +197,11 @@ function applyRolePermissions() {
     }
   });
 
+  // If active tab is inspection and user is admin or manager, redirect to register
+  if ((isAdmin || isManager) && currentTab === 'inspection') {
+    switchMaintTab('register', false);
+  }
+
   // Role info banner
   const banner = document.getElementById('maint-role-notice-banner');
   if (banner) {
@@ -200,7 +210,7 @@ function applyRolePermissions() {
       banner.innerHTML = `<span>👑</span> <div><strong>Admin View:</strong> System-wide monitoring and Work Order Assignment authority. Data entry is handled by the Maintenance Department.</div>`;
     } else if (isManager) {
       banner.classList.remove('hidden');
-      banner.innerHTML = `<span>👁️</span> <div><strong>Manager View:</strong> View-only monitoring. All maintenance data entry is handled by the Maintenance Department.</div>`;
+      banner.innerHTML = `<span>👁️</span> <div><strong>Manager View:</strong> View-only real-time monitoring. Maintenance tasks are performed by the Maintenance Department.</div>`;
     } else {
       banner.classList.add('hidden');
     }
@@ -240,17 +250,44 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   updateBranchPill();
+
+  // Real-Time Month & Year filters (Requirement 7)
+  const monthEl = document.getElementById('maint-filter-month');
+  const yearEl = document.getElementById('maint-filter-year');
+  if (monthEl) {
+    monthEl.value = 'November';
+    selectedFilterMonth = monthEl.value;
+    monthEl.addEventListener('change', () => {
+      selectedFilterMonth = monthEl.value;
+      loadActiveTabData();
+    });
+  }
+  if (yearEl) {
+    yearEl.value = '2026';
+    selectedFilterYear = yearEl.value;
+    yearEl.addEventListener('change', () => {
+      selectedFilterYear = yearEl.value;
+      loadActiveTabData();
+    });
+  }
+
   setupNavTabs();
   setupSynchronizedScrollers();
   setupEventHandlers();
 
-  // Back button routing
+  // Back button routing with sub-tab history (Requirement 1)
   const backBtn = document.getElementById('back-btn');
   if (backBtn) {
     backBtn.addEventListener('click', () => {
-      if (currentUser.role === 'admin') window.location.href = `/admin-dashboard.html?branch=${currentBranch}`;
-      else if (currentUser.role === 'manager') window.location.href = '/manager-dashboard.html';
-      else window.location.href = '/dept-dashboard.html';
+      if (tabHistory.length > 1) {
+        tabHistory.pop(); // remove current tab
+        const prevTab = tabHistory[tabHistory.length - 1];
+        switchMaintTab(prevTab, false);
+      } else {
+        if (currentUser.role === 'admin') window.location.href = `/admin-dashboard.html?branch=${currentBranch}`;
+        else if (currentUser.role === 'manager') window.location.href = '/manager-dashboard.html';
+        else window.location.href = '/dept-dashboard.html';
+      }
     });
   }
 
@@ -325,12 +362,17 @@ function setupNavTabs() {
   tabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       const tab = btn.dataset.tab;
-      switchMaintTab(tab);
+      switchMaintTab(tab, true);
     });
   });
 }
 
-function switchMaintTab(tabName) {
+function switchMaintTab(tabName, pushToHistory = true) {
+  if (pushToHistory) {
+    if (tabHistory[tabHistory.length - 1] !== tabName) {
+      tabHistory.push(tabName);
+    }
+  }
   currentTab = tabName;
   document.querySelectorAll('.maint-tab-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === tabName);
@@ -366,7 +408,7 @@ function loadActiveTabData() {
 
 async function loadDashboardStats() {
   try {
-    const res = await apiFetch(`/api/machine-maintenance/dashboard-stats?branch=${currentBranch}`);
+    const res = await apiFetch(`/api/machine-maintenance/dashboard-stats?branch=${currentBranch}&month=${encodeURIComponent(selectedFilterMonth)}&year=${encodeURIComponent(selectedFilterYear)}`);
     if (!res || !res.ok) return;
     const data = await res.json();
     const s = data.stats || {};
@@ -403,7 +445,7 @@ async function loadUrgentDashboardList() {
   if (!container) return;
 
   try {
-    const res = await apiFetch(`/api/machine-maintenance/work-orders?branch=${currentBranch}&status=Reported`);
+    const res = await apiFetch(`/api/machine-maintenance/work-orders?branch=${currentBranch}&status=Reported&month=${encodeURIComponent(selectedFilterMonth)}&year=${encodeURIComponent(selectedFilterYear)}`);
     if (!res || !res.ok) return;
     const data = await res.json();
     const list = data.work_orders || [];
@@ -418,18 +460,22 @@ async function loadUrgentDashboardList() {
       return;
     }
 
+    const isAdmin = currentUser && currentUser.role === 'admin';
+
     container.innerHTML = list.slice(0, 5).map(wo => `
       <div style="padding:12px 14px; background:#fff1f2; border:1px solid #fecaca; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
         <div>
           <div style="display:flex; align-items:center; gap:8px;">
-            <strong style="color:#b91c1c; font-size:0.88rem;">${escapeHtml(wo.machine_tag)}</strong>
+            <strong style="color:#b91c1c; font-size:0.88rem; cursor:pointer;" onclick="viewMachineDetails('${escapeHtml(wo.machine_tag)}')">${escapeHtml(wo.machine_tag)}</strong>
             <span class="wo-severity-badge ${wo.severity.toLowerCase()}">${wo.severity}</span>
           </div>
           <div style="font-size:0.8rem; color:#475569; margin-top:2px;">${escapeHtml(wo.issue_description)}</div>
         </div>
-        <button class="btn btn-sm btn-primary" style="background:#0f766e; border-color:#0f766e;" onclick="openAssignModal(${wo.id})">
-          Assign
-        </button>
+        ${isAdmin ? `
+          <button class="btn btn-sm btn-primary" style="background:#0f766e; border-color:#0f766e;" onclick="openAssignModal(${wo.id})">
+            Assign Tech
+          </button>
+        ` : '<span style="font-size:0.8rem; color:#64748b; font-weight:600;">Reported</span>'}
       </div>
     `).join('');
   } catch (e) {
@@ -486,6 +532,9 @@ async function loadMachinesList() {
       const rowClass = m.status === 'Out of Service' ? 'row-out-of-service' : m.status === 'Under Maintenance' ? 'row-under-maint' : '';
 
       const actionsHTML = isMaintainance ? `
+        <button class="btn btn-sm btn-outline" style="padding:3px 8px; font-size:0.76rem;" title="View Machine Details" onclick="viewMachineDetails('${escapeHtml(m.tag_number)}')">
+          👁️
+        </button>
         <button class="btn btn-sm btn-outline" style="padding:3px 8px; font-size:0.76rem;" title="Execute Inspection" onclick="openMachineInspect('${escapeHtml(m.tag_number)}')">
           📋
         </button>
@@ -496,8 +545,8 @@ async function loadMachinesList() {
           ✏️
         </button>
       ` : `
-        <button class="btn btn-sm btn-outline" style="padding:3px 8px; font-size:0.76rem;" title="View Inspection Checklist" onclick="openMachineInspect('${escapeHtml(m.tag_number)}')">
-          📋 View
+        <button class="btn btn-sm btn-outline" style="padding:3px 8px; font-size:0.76rem;" title="View Machine Details" onclick="viewMachineDetails('${escapeHtml(m.tag_number)}')">
+          👁️ View
         </button>
       `;
 
@@ -505,7 +554,7 @@ async function loadMachinesList() {
         <tr class="${rowClass}">
           <td style="text-align:center; font-weight:600; color:#64748b;">${m.sl_no || (idx + 1)}</td>
           <td>
-            <span class="machine-tag-link" onclick="openMachineInspect('${escapeHtml(m.tag_number)}')">
+            <span class="machine-tag-link" onclick="viewMachineDetails('${escapeHtml(m.tag_number)}')">
               ${escapeHtml(m.tag_number)}
             </span>
           </td>
@@ -617,6 +666,146 @@ function populateMachineDropdowns(machines) {
     `).join('');
     if (currentVal) sel.value = currentVal;
   });
+}
+
+// ─── MACHINE DETAILS & REAL-TIME TECHNICAL READINGS MODAL (Requirement 2) ───
+
+async function viewMachineDetails(tagNumber) {
+  try {
+    const list = masterMachinesList.length > 0 ? masterMachinesList : allMachines;
+    const m = list.find(item => item.tag_number === tagNumber) || {};
+
+    const titleEl = document.getElementById('view-mch-title');
+    const subEl = document.getElementById('view-mch-subtitle');
+    const bodyEl = document.getElementById('view-mch-body');
+    if (!bodyEl) return;
+
+    if (titleEl) titleEl.textContent = `📋 Machine Technical Record: ${tagNumber}`;
+    if (subEl) subEl.textContent = `${m.name || tagNumber} | Make: ${m.make || '—'} | Location: ${m.location || 'Bay 1'}`;
+
+    bodyEl.innerHTML = `<div style="text-align:center; padding:32px;"><span class="spinner"></span> Loading real-time machine readings...</div>`;
+    openModal('modal-view-machine-details');
+
+    // Fetch latest inspection for this machine
+    const res = await apiFetch(`/api/machine-maintenance/inspections?branch=${currentBranch}&machine_id=${encodeURIComponent(tagNumber)}`);
+    let inspections = [];
+    if (res && res.ok) {
+      const data = await res.json();
+      inspections = data.inspections || [];
+    }
+    const latestInsp = inspections[0] || null;
+
+    // Status styling
+    const status = m.status || 'Operational';
+    let statusBg = '#dcfce7';
+    let statusColor = '#15803d';
+    if (status === 'Under Maintenance') { statusBg = '#fef3c7'; statusColor = '#b45309'; }
+    else if (status === 'Out of Service') { statusBg = '#fee2e2'; statusColor = '#b91c1c'; }
+    else if (status === 'Not in Use') { statusBg = '#f1f5f9'; statusColor = '#64748b'; }
+
+    let overviewHTML = `
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:20px;">
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px;">
+          <div style="font-size:0.75rem; color:#64748b; font-weight:600; text-transform:uppercase;">Real-Time Status</div>
+          <div style="font-size:1.05rem; font-weight:800; color:${statusColor}; margin-top:4px;">
+            <span style="background:${statusBg}; padding:3px 10px; border-radius:999px; display:inline-block;">${escapeHtml(status)}</span>
+          </div>
+        </div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px;">
+          <div style="font-size:0.75rem; color:#64748b; font-weight:600; text-transform:uppercase;">Maintenance Spent (YTD)</div>
+          <div style="font-size:1.1rem; font-weight:800; color:#0f766e; margin-top:4px;">
+            ₹${(m.maintenance_spent || 0).toLocaleString('en-IN')}
+          </div>
+        </div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px;">
+          <div style="font-size:0.75rem; color:#64748b; font-weight:600; text-transform:uppercase;">Installation / Serial</div>
+          <div style="font-size:0.88rem; font-weight:700; color:#334155; margin-top:4px;">
+            ${escapeHtml(m.serial_number || '—')} (${m.installation_date || '—'})
+          </div>
+        </div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px;">
+          <div style="font-size:0.75rem; color:#64748b; font-weight:600; text-transform:uppercase;">Next Scheduled Maint.</div>
+          <div style="font-size:0.95rem; font-weight:700; color:#2563eb; margin-top:4px;">
+            ${m.next_maintenance || '—'}
+          </div>
+        </div>
+      </div>
+    `;
+
+    let inspectionHTML = '';
+    if (latestInsp && latestInsp.items && latestInsp.items.length > 0) {
+      const items = latestInsp.items || [];
+      const mechItems = items.filter(it => it.category === 'mechanical');
+      const elecItems = items.filter(it => it.category === 'electrical');
+      const elxItems = items.filter(it => it.category === 'electronics');
+
+      const renderDomainTable = (title, domainItems, remarks) => {
+        if (domainItems.length === 0) return '';
+        return `
+          <div style="margin-bottom:18px; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden;">
+            <div style="background:#f8fafc; padding:10px 16px; font-weight:700; color:#0f766e; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+              <span>${escapeHtml(title)}</span>
+              <span style="font-size:0.78rem; color:#64748b; font-weight:600;">${domainItems.length} Checklist Points</span>
+            </div>
+            <table style="width:100%; border-collapse:collapse; font-size:0.83rem;">
+              <thead>
+                <tr style="background:#f1f5f9; color:#475569; text-align:left; border-bottom:1px solid #e2e8f0;">
+                  <th style="padding:8px 12px; width:40px;">#</th>
+                  <th style="padding:8px 12px;">Inspection Checkpoint</th>
+                  <th style="padding:8px 12px; text-align:center; width:90px;">Status</th>
+                  <th style="padding:8px 12px; width:130px;">Live Reading</th>
+                  <th style="padding:8px 12px;">Observations / Remarks</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${domainItems.map((it, idx) => {
+                  let badge = '<span style="background:#dcfce7; color:#15803d; padding:2px 8px; border-radius:999px; font-weight:700; font-size:0.75rem;">PASS</span>';
+                  if (it.result === 'fail') {
+                    badge = '<span style="background:#fee2e2; color:#b91c1c; padding:2px 8px; border-radius:999px; font-weight:700; font-size:0.75rem;">FAIL</span>';
+                  } else if (it.result === 'na') {
+                    badge = '<span style="background:#f1f5f9; color:#64748b; padding:2px 8px; border-radius:999px; font-weight:600; font-size:0.75rem;">N/A</span>';
+                  }
+                  return `
+                    <tr style="border-bottom:1px solid #f1f5f9;">
+                      <td style="padding:8px 12px; color:#64748b; text-align:center;">${idx + 1}</td>
+                      <td style="padding:8px 12px; font-weight:600; color:#1e293b;">${escapeHtml(it.name || it.id)}</td>
+                      <td style="padding:8px 12px; text-align:center;">${badge}</td>
+                      <td style="padding:8px 12px; color:#475569;">${escapeHtml(it.reading || '—')}</td>
+                      <td style="padding:8px 12px; color:#64748b;">${escapeHtml(it.observation || '—')}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+            ${remarks ? `<div style="padding:8px 16px; background:#fafafa; border-top:1px solid #e2e8f0; font-size:0.8rem; color:#475569;"><strong>Domain Remarks:</strong> ${escapeHtml(remarks)}</div>` : ''}
+          </div>
+        `;
+      };
+
+      inspectionHTML = `
+        <div style="margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+          <h4 style="margin:0; font-size:0.95rem; color:#0f172a;">📊 Latest Technical Inspection Log (${latestInsp.inspection_code})</h4>
+          <span style="font-size:0.78rem; color:#64748b;">Conducted on ${latestInsp.date} by ${escapeHtml(latestInsp.inspector_name)}</span>
+        </div>
+        ${renderDomainTable('01. Mechanical Domain Readings', mechItems, latestInsp.mechanical_remarks)}
+        ${renderDomainTable('02. Electrical Domain Readings', elecItems, latestInsp.electrical_remarks)}
+        ${renderDomainTable('03. Electronics Domain Readings', elxItems, latestInsp.electronics_remarks)}
+      `;
+    } else {
+      inspectionHTML = `
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:24px; text-align:center; color:#64748b; margin-bottom:16px;">
+          <span style="font-size:2rem;">📋</span>
+          <p style="margin:8px 0 0 0; font-weight:600;">No past multi-point inspection log recorded yet for this machine.</p>
+          <p style="margin:4px 0 0 0; font-size:0.8rem;">Initial factory parameters and standard operating specifications are active.</p>
+        </div>
+      `;
+    }
+
+    bodyEl.innerHTML = overviewHTML + inspectionHTML;
+
+  } catch (err) {
+    showToast('Failed to load machine details: ' + err.message, 'error');
+  }
 }
 
 // ─── 3. INSPECTION EXECUTION ──────────────────────────────────────────────
@@ -963,6 +1152,7 @@ async function loadChecklistConfigTab() {
 
 function renderConfigCheckItemHTML(c) {
   const isCustom = c.is_custom;
+  const isMaintainance = currentUser && (currentUser.role === 'maintainance' || currentUser.role === 'maintenance');
   return `
     <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:6px; font-size:0.82rem;">
       <div>
@@ -970,7 +1160,7 @@ function renderConfigCheckItemHTML(c) {
         <span style="color:#64748b; font-size:0.75rem;"> — ${escapeHtml(c.expected || '')} ${c.unit ? `(${c.unit})` : ''}</span>
         ${isCustom ? '<span style="background:#e0f2fe; color:#0369a1; padding:1px 6px; border-radius:4px; font-size:0.7rem; font-weight:700; margin-left:4px;">Custom</span>' : ''}
       </div>
-      ${currentUser.role === 'admin' ? `
+      ${isMaintainance ? `
         <button class="btn btn-sm btn-outline" style="padding:2px 6px; font-size:0.7rem; color:#dc2626;" onclick="deleteTemplateCheck('${escapeHtml(c.id)}')">
           ✕
         </button>
@@ -1000,7 +1190,7 @@ async function loadMachineSpecificChecklistConfig(machineTag) {
     view.innerHTML = `
       <div style="text-align:center; padding:48px 16px; color:#64748b;">
         <span style="font-size:2rem;">⚙️</span>
-        <p style="margin-top:8px;">Select a machine above to customize its applicable inspection checklist points.</p>
+        <p style="margin-top:8px;">Select a machine above to view or customize its applicable inspection checklist points.</p>
       </div>
     `;
     return;
@@ -1031,27 +1221,38 @@ async function loadMachineSpecificChecklistConfig(machineTag) {
       tmpl.electronics.checks.forEach(c => allChecks.push({ ...c, domain: 'Electronics' }));
     }
 
+    const isMaintainance = currentUser && (currentUser.role === 'maintainance' || currentUser.role === 'maintenance');
+
     allChecks.forEach(c => {
       const isChecked = c.active !== false;
       html += `
-        <label style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:6px; font-size:0.84rem; cursor:pointer;">
+        <label style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:6px; font-size:0.84rem; ${isMaintainance ? 'cursor:pointer;' : ''}">
           <div>
             <strong>${escapeHtml(c.name)}</strong>
             <span style="font-size:0.75rem; color:#64748b; margin-left:6px;">[${escapeHtml(c.domain)}]</span>
+            <span style="font-size:0.75rem; color:#64748b; margin-left:6px;">— ${escapeHtml(c.expected || '')}</span>
           </div>
-          <input type="checkbox" class="machine-check-toggle" data-check-id="${escapeHtml(c.id)}" ${isChecked ? 'checked' : ''} style="width:18px; height:18px; cursor:pointer;">
+          ${isMaintainance ? `
+            <input type="checkbox" class="machine-check-toggle" data-check-id="${escapeHtml(c.id)}" ${isChecked ? 'checked' : ''} style="width:18px; height:18px; cursor:pointer;">
+          ` : `
+            <span style="background:${isChecked ? '#dcfce7' : '#f1f5f9'}; color:${isChecked ? '#15803d' : '#64748b'}; padding:2px 8px; border-radius:4px; font-size:0.75rem; font-weight:700;">
+              ${isChecked ? '✓ Active' : 'Excluded'}
+            </span>
+          `}
         </label>
       `;
     });
 
-    html += `
-      </div>
-      <div style="display:flex; justify-content:flex-end;">
-        <button class="btn btn-primary btn-sm" id="btn-save-machine-config" onclick="saveMachineSpecificChecklistConfig('${escapeHtml(machineTag)}')">
-          ✓ Save Machine Checklist
-        </button>
-      </div>
-    `;
+    html += `</div>`;
+    if (isMaintainance) {
+      html += `
+        <div style="display:flex; justify-content:flex-end;">
+          <button class="btn btn-primary btn-sm" id="btn-save-machine-config" onclick="saveMachineSpecificChecklistConfig('${escapeHtml(machineTag)}')">
+            ✓ Save Machine Checklist
+          </button>
+        </div>
+      `;
+    }
 
     view.innerHTML = html;
 
@@ -1090,7 +1291,7 @@ async function loadSchedulesList() {
     const freqVal = document.getElementById('sch-filter-freq')?.value || 'all';
     const statusVal = document.getElementById('sch-filter-status')?.value || 'all';
 
-    let url = `/api/machine-maintenance/schedules?branch=${currentBranch}`;
+    let url = `/api/machine-maintenance/schedules?branch=${currentBranch}&month=${encodeURIComponent(selectedFilterMonth)}&year=${encodeURIComponent(selectedFilterYear)}`;
     if (freqVal !== 'all') url += `&frequency=${encodeURIComponent(freqVal)}`;
     if (statusVal !== 'all') url += `&status=${encodeURIComponent(statusVal)}`;
 
@@ -1099,22 +1300,45 @@ async function loadSchedulesList() {
     const data = await res.json();
     allSchedules = data.schedules || [];
 
-    if (allSchedules.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:32px; color:#64748b;">No maintenance schedules found.</td></tr>`;
+    // Client-side exact filtering
+    let filtered = allSchedules;
+    if (freqVal !== 'all') {
+      filtered = filtered.filter(s => (s.frequency || '').toLowerCase() === freqVal.toLowerCase());
+    }
+    if (statusVal !== 'all') {
+      filtered = filtered.filter(s => (s.status || '').toLowerCase() === statusVal.toLowerCase());
+    }
+
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:32px; color:#64748b;">No maintenance schedules found matching filters.</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = allSchedules.map(s => {
+    const isMaintainance = currentUser && (currentUser.role === 'maintainance' || currentUser.role === 'maintenance');
+
+    tbody.innerHTML = filtered.map(s => {
       let statusBadge = '<span class="status-pill operational">Scheduled</span>';
       if (s.status === 'Overdue') statusBadge = '<span class="status-pill out-of-service">Overdue</span>';
       else if (s.status === 'Due Soon') statusBadge = '<span class="status-pill under-maintenance">Due Soon</span>';
       else if (s.status === 'Completed') statusBadge = '<span class="status-pill operational" style="background:#f1f5f9; color:#475569;">Completed</span>';
 
+      const actionBtn = isMaintainance ? (
+        s.status !== 'Completed' ? `
+          <button class="btn btn-sm btn-primary" style="background:#0f766e; border-color:#0f766e; padding:3px 10px; font-size:0.78rem;" onclick="startInspectionFromSchedule('${escapeHtml(s.machine_tag)}', ${s.id})">
+            Start Inspection
+          </button>
+        ` : '<span style="color:#059669; font-weight:700;">✓ Done</span>'
+      ) : `
+        <button class="btn btn-sm btn-outline" style="padding:3px 10px; font-size:0.78rem;" onclick="viewScheduleDetails(${s.id})">
+          👁️ View
+        </button>
+      `;
+
       return `
         <tr>
           <td style="font-weight:700; font-family:monospace; color:#0f766e;">${escapeHtml(s.schedule_code)}</td>
           <td>
-            <span class="machine-tag-link" onclick="openMachineInspect('${escapeHtml(s.machine_tag)}')">
+            <span class="machine-tag-link" onclick="viewMachineDetails('${escapeHtml(s.machine_tag)}')">
               ${escapeHtml(s.machine_tag)}
             </span>
           </td>
@@ -1126,11 +1350,7 @@ async function loadSchedulesList() {
           <td style="text-align:center;">${statusBadge}</td>
           <td style="font-size:0.8rem; color:#64748b;">${escapeHtml(s.notes || '—')}</td>
           <td style="text-align:center;">
-            ${s.status !== 'Completed' ? `
-              <button class="btn btn-sm btn-primary" style="background:#0f766e; border-color:#0f766e; padding:3px 10px; font-size:0.78rem;" onclick="startInspectionFromSchedule('${escapeHtml(s.machine_tag)}', ${s.id})">
-                Start Inspection
-              </button>
-            ` : '<span style="color:#059669; font-weight:700;">✓ Done</span>'}
+            ${actionBtn}
           </td>
         </tr>
       `;
@@ -1139,6 +1359,51 @@ async function loadSchedulesList() {
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:32px; color:#dc2626;">Error: ${escapeHtml(err.message)}</td></tr>`;
   }
+}
+
+function viewScheduleDetails(scheduleId) {
+  const s = allSchedules.find(item => item.id === scheduleId);
+  if (!s) {
+    showToast('Schedule record not found', 'error');
+    return;
+  }
+
+  const titleEl = document.getElementById('view-sch-title');
+  const subEl = document.getElementById('view-sch-subtitle');
+  const bodyEl = document.getElementById('view-sch-body');
+  if (!bodyEl) return;
+
+  if (titleEl) titleEl.textContent = `📅 Schedule: ${s.schedule_code}`;
+  if (subEl) subEl.textContent = `${s.machine_tag} — ${s.machine_name} | Scheduled: ${s.scheduled_date}`;
+
+  bodyEl.innerHTML = `
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:16px;">
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px;">
+        <div style="font-size:0.75rem; color:#64748b; font-weight:600;">STATUS</div>
+        <div style="font-size:1rem; font-weight:800; margin-top:4px; color:${s.status === 'Overdue' ? '#dc2626' : s.status === 'Completed' ? '#059669' : '#0f766e'};">
+          ${escapeHtml(s.status)}
+        </div>
+      </div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px;">
+        <div style="font-size:0.75rem; color:#64748b; font-weight:600;">FREQUENCY</div>
+        <div style="font-size:1rem; font-weight:800; color:#334155; margin-top:4px;">${escapeHtml(s.frequency)} (${escapeHtml(s.category)})</div>
+      </div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px;">
+        <div style="font-size:0.75rem; color:#64748b; font-weight:600;">ASSIGNED TECHNICIAN</div>
+        <div style="font-size:0.95rem; font-weight:700; color:#0f172a; margin-top:4px;">${escapeHtml(s.assigned_to || 'Maintenance Team')}</div>
+      </div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px;">
+        <div style="font-size:0.75rem; color:#64748b; font-weight:600;">SCHEDULED DATE</div>
+        <div style="font-size:0.95rem; font-weight:700; color:#0f172a; margin-top:4px;">${s.scheduled_date}</div>
+      </div>
+    </div>
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px;">
+      <strong style="font-size:0.85rem; color:#475569;">Maintenance Notes &amp; Scope:</strong>
+      <p style="margin:6px 0 0 0; font-size:0.88rem; color:#1e293b; line-height:1.5;">${escapeHtml(s.notes || 'Routine preventive maintenance inspection and service.')}</p>
+    </div>
+  `;
+
+  openModal('modal-view-schedule');
 }
 
 function startInspectionFromSchedule(machineTag, scheduleId) {
@@ -1155,7 +1420,7 @@ async function loadWorkOrdersList() {
     const statusVal = document.getElementById('wo-filter-status')?.value || 'all';
     const sevVal = document.getElementById('wo-filter-severity')?.value || 'all';
 
-    let url = `/api/machine-maintenance/work-orders?branch=${currentBranch}`;
+    let url = `/api/machine-maintenance/work-orders?branch=${currentBranch}&month=${encodeURIComponent(selectedFilterMonth)}&year=${encodeURIComponent(selectedFilterYear)}`;
     if (statusVal !== 'all') url += `&status=${encodeURIComponent(statusVal)}`;
     if (sevVal !== 'all') url += `&severity=${encodeURIComponent(sevVal)}`;
 
@@ -1165,20 +1430,21 @@ async function loadWorkOrdersList() {
     allWorkOrders = data.work_orders || [];
 
     if (allWorkOrders.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:32px; color:#64748b;">No breakdown work orders found.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:32px; color:#64748b;">No breakdown work orders found matching filters.</td></tr>`;
       return;
     }
+
+    const isAdmin = currentUser && currentUser.role === 'admin';
+    const isMaintainance = currentUser && (currentUser.role === 'maintainance' || currentUser.role === 'maintenance');
 
     tbody.innerHTML = allWorkOrders.map(wo => {
       const sevClass = (wo.severity || 'medium').toLowerCase();
       const statusClass = (wo.status || 'Reported').toLowerCase().replace(/\s+/g, '-');
 
-      // Actions based on role and status
-      // USER RULE: Admin ONLY can assign (Manager and Maintainance cannot assign)
-      // USER RULE: Admin and Manager do not perform data entry tasks (Maintainance logs repair)
+      // Actions strictly enforcing user rules:
+      // Admin ONLY can assign (Manager and Maintainance cannot assign)
+      // Manager is strictly view-only (no buttons)
       let actionBtn = '—';
-      const isAdmin = currentUser.role === 'admin';
-      const isMaintainance = currentUser.role === 'maintainance' || currentUser.role === 'maintenance';
 
       if (wo.status === 'Reported') {
         if (isAdmin) {
@@ -1187,7 +1453,7 @@ async function loadWorkOrdersList() {
           actionBtn = `<span style="color:#64748b; font-size:0.78rem;">Awaiting Admin Assignment</span>`;
         }
       } else if (wo.status === 'In Progress') {
-        if (isMaintainance || isAdmin) {
+        if (isMaintainance) {
           actionBtn = `<button class="btn btn-sm btn-primary" style="padding:4px 10px; font-size:0.78rem; font-weight:700; background:#059669; border-color:#059669; display:inline-flex; align-items:center; gap:4px;" onclick="openRepairModal(${wo.id})">🔧 Fixed</button>`;
         } else {
           actionBtn = `<span style="color:#0284c7; font-weight:600; font-size:0.78rem;">In Progress (${escapeHtml(wo.assigned_technician)})</span>`;
@@ -1207,7 +1473,7 @@ async function loadWorkOrdersList() {
           <td style="font-weight:700; font-family:monospace; color:#0f766e;">${escapeHtml(wo.work_order_no)}</td>
           <td style="font-size:0.78rem; color:#64748b;">${(wo.created_at || '').split('T')[0]}</td>
           <td>
-            <span class="machine-tag-link" onclick="openMachineInspect('${escapeHtml(wo.machine_tag)}')">
+            <span class="machine-tag-link" onclick="viewMachineDetails('${escapeHtml(wo.machine_tag)}')">
               ${escapeHtml(wo.machine_tag)}
             </span>
           </td>
@@ -1357,11 +1623,11 @@ async function loadSparePartsTab() {
       const usage = data.usage_log || [];
       currentSparePartsCatalog = catalog;
 
-      const isMaintainance = currentUser && (currentUser.role === 'maintainance' || currentUser.role === 'maintenance' || currentUser.role === 'admin');
+      const isMaintainance = currentUser && (currentUser.role === 'maintainance' || currentUser.role === 'maintenance');
 
       if (catTbody) {
         if (catalog.length === 0) {
-          catTbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:16px; color:#64748b;">No spare parts registered yet. Click "Add Spare Part" to add.</td></tr>';
+          catTbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:16px; color:#64748b;">No spare parts registered yet.</td></tr>';
         } else {
           catTbody.innerHTML = catalog.map(p => {
             const minThresh = p.min_threshold || 5;
@@ -1398,7 +1664,11 @@ async function loadSparePartsTab() {
             <tr>
               <td>${u.date}</td>
               <td style="font-family:monospace; font-weight:700;">${escapeHtml(u.work_order_no)}</td>
-              <td><strong>${escapeHtml(u.machine_tag)}</strong></td>
+              <td>
+                <span class="machine-tag-link" onclick="viewMachineDetails('${escapeHtml(u.machine_tag)}')">
+                  ${escapeHtml(u.machine_tag)}
+                </span>
+              </td>
               <td>${escapeHtml(u.part_name)}</td>
               <td style="text-align:center;">${u.qty}</td>
               <td style="text-align:right; font-weight:700; color:#0f766e;">₹${(u.total_cost || 0).toLocaleString('en-IN')}</td>
@@ -1408,8 +1678,8 @@ async function loadSparePartsTab() {
       }
     }
 
-    // Load inspection history
-    const inspRes = await apiFetch(`/api/machine-maintenance/inspections?branch=${currentBranch}`);
+    // Load inspection history with active month & year filtering
+    const inspRes = await apiFetch(`/api/machine-maintenance/inspections?branch=${currentBranch}&month=${encodeURIComponent(selectedFilterMonth)}&year=${encodeURIComponent(selectedFilterYear)}`);
     if (inspRes && inspRes.ok) {
       const inspData = await inspRes.json();
       const list = inspData.inspections || [];
@@ -1422,7 +1692,11 @@ async function loadSparePartsTab() {
             <tr>
               <td style="font-family:monospace; font-weight:700; color:#0f766e;">${escapeHtml(i.inspection_code)}</td>
               <td>${i.date}</td>
-              <td><strong>${escapeHtml(i.machine_tag)}</strong></td>
+              <td>
+                <span class="machine-tag-link" onclick="viewMachineDetails('${escapeHtml(i.machine_tag)}')">
+                  ${escapeHtml(i.machine_tag)}
+                </span>
+              </td>
               <td style="font-weight:600;">${escapeHtml(i.machine_name)}</td>
               <td>${escapeHtml(i.frequency)}</td>
               <td>${escapeHtml(i.inspector_name)}</td>
@@ -1461,7 +1735,7 @@ async function viewInspectionDetails(inspId) {
     if (!res || !res.ok) throw new Error('Failed to load inspection details');
     const data = await res.json();
     const list = data.inspections || [];
-    const insp = list.find(i => i.id === inspId);
+    const insp = list.find(i => String(i.id) === String(inspId));
     if (!insp) {
       showToast('Inspection record not found', 'error');
       return;
@@ -2203,5 +2477,7 @@ window.startInspectionFromSchedule = startInspectionFromSchedule;
 window.deleteTemplateCheck = deleteTemplateCheck;
 window.resetInspectionForm = resetInspectionForm;
 window.viewInspectionDetails = viewInspectionDetails;
+window.viewMachineDetails = viewMachineDetails;
+window.viewScheduleDetails = viewScheduleDetails;
 window.addSparePartRow = addSparePartRow;
 window.saveMachineSpecificChecklistConfig = saveMachineSpecificChecklistConfig;

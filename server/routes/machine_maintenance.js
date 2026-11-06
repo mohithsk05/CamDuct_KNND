@@ -335,6 +335,23 @@ router.get('/machines', auth, (req, res) => {
   }
 });
 
+// Helper: filter records by real-time month and year
+function matchesMonthYear(dateStr, month, year) {
+  if (!dateStr) return true;
+  if ((!month || month === 'all') && (!year || year === 'all')) return true;
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return true;
+  if (month && month !== 'all') {
+    const mName = d.toLocaleString('en-US', { month: 'long' });
+    if (mName.toLowerCase() !== month.toLowerCase()) return false;
+  }
+  if (year && year !== 'all') {
+    const yStr = String(d.getFullYear());
+    if (yStr !== String(year)) return false;
+  }
+  return true;
+}
+
 // Helper to enforce Maintenance Department data-entry role
 function requireMaintenanceEntry(req, res, next) {
   const role = req.user && req.user.role;
@@ -488,8 +505,9 @@ router.get('/templates', auth, (req, res) => {
 router.post('/templates/check', auth, (req, res) => {
   try {
     initMachineMaintenanceDB();
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Only Admin can modify master checklist templates' });
+    const allowed = ['maintainance', 'maintenance', 'admin'];
+    if (!allowed.includes(req.user.role)) {
+      return res.status(403).json({ error: 'Unauthorized to modify master checklist templates' });
     }
 
     const { category, subcategory, name, expected, unit, required } = req.body;
@@ -537,8 +555,9 @@ router.post('/templates/check', auth, (req, res) => {
 router.delete('/templates/check/:id', auth, (req, res) => {
   try {
     initMachineMaintenanceDB();
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({ error: 'Only Admin can modify checklist templates' });
+    const allowed = ['maintainance', 'maintenance', 'admin'];
+    if (!allowed.includes(req.user.role)) {
+      return res.status(403).json({ error: 'Unauthorized to modify checklist templates' });
     }
 
     const checkId = req.params.id;
@@ -588,8 +607,8 @@ router.get('/machines/:id/checklist', auth, (req, res) => {
   try {
     initMachineMaintenanceDB();
     const cleanId = (req.params.id || '').replace(/\s+/g, '').toUpperCase();
-    const machine = db.data.machine_registry.find(m => 
-      (m.id || '').replace(/\s+/g, '').toUpperCase() === cleanId || 
+    const machine = db.data.machine_registry.find(m =>
+      (m.id || '').replace(/\s+/g, '').toUpperCase() === cleanId ||
       (m.tag_number || '').replace(/\s+/g, '').toUpperCase() === cleanId
     );
 
@@ -647,8 +666,8 @@ router.put('/machines/:id/checklist', auth, (req, res) => {
   try {
     initMachineMaintenanceDB();
     const cleanId = (req.params.id || '').replace(/\s+/g, '').toUpperCase();
-    const machine = db.data.machine_registry.find(m => 
-      (m.id || '').replace(/\s+/g, '').toUpperCase() === cleanId || 
+    const machine = db.data.machine_registry.find(m =>
+      (m.id || '').replace(/\s+/g, '').toUpperCase() === cleanId ||
       (m.tag_number || '').replace(/\s+/g, '').toUpperCase() === cleanId
     );
 
@@ -676,7 +695,7 @@ router.put('/machines/:id/checklist', auth, (req, res) => {
 router.get('/inspections', auth, (req, res) => {
   try {
     initMachineMaintenanceDB();
-    const { branch, machine_id, from, to } = req.query;
+    const { branch, machine_id, from, to, month, year } = req.query;
     let list = db.data.maintenance_inspections || [];
 
     const userRole = req.user.role;
@@ -692,6 +711,10 @@ router.get('/inspections', auth, (req, res) => {
 
     if (machine_id && machine_id !== 'all') {
       list = list.filter(ins => ins.machine_id === machine_id || ins.machine_tag === machine_id);
+    }
+
+    if (month || year) {
+      list = list.filter(ins => matchesMonthYear(ins.date || ins.created_at, month, year));
     }
 
     if (from) list = list.filter(ins => ins.date >= from);
@@ -731,8 +754,8 @@ router.post('/inspections', auth, requireMaintenanceEntry, (req, res) => {
     }
 
     const cleanMid = (machine_id || '').replace(/\s+/g, '').toUpperCase();
-    const machine = db.data.machine_registry.find(m => 
-      (m.id || '').replace(/\s+/g, '').toUpperCase() === cleanMid || 
+    const machine = db.data.machine_registry.find(m =>
+      (m.id || '').replace(/\s+/g, '').toUpperCase() === cleanMid ||
       (m.tag_number || '').replace(/\s+/g, '').toUpperCase() === cleanMid
     );
     if (!machine) {
@@ -884,7 +907,7 @@ router.post('/inspections', auth, requireMaintenanceEntry, (req, res) => {
 router.get('/schedules', auth, (req, res) => {
   try {
     initMachineMaintenanceDB();
-    const { branch, frequency, status } = req.query;
+    const { branch, frequency, status, month, year } = req.query;
     let list = db.data.maintenance_schedules || [];
 
     const userRole = req.user.role;
@@ -900,6 +923,10 @@ router.get('/schedules', auth, (req, res) => {
 
     if (frequency && frequency !== 'all') {
       list = list.filter(s => s.frequency.toLowerCase() === frequency.toLowerCase());
+    }
+
+    if (month || year) {
+      list = list.filter(s => matchesMonthYear(s.scheduled_date, month, year));
     }
 
     const today = new Date().toISOString().split('T')[0];
@@ -943,8 +970,8 @@ router.post('/schedules', auth, requireMaintenanceEntry, (req, res) => {
     }
 
     const cleanMid = (machine_id || '').replace(/\s+/g, '').toUpperCase();
-    const machine = db.data.machine_registry.find(m => 
-      (m.id || '').replace(/\s+/g, '').toUpperCase() === cleanMid || 
+    const machine = db.data.machine_registry.find(m =>
+      (m.id || '').replace(/\s+/g, '').toUpperCase() === cleanMid ||
       (m.tag_number || '').replace(/\s+/g, '').toUpperCase() === cleanMid
     );
     if (!machine) {
@@ -1009,7 +1036,7 @@ router.put('/schedules/:id', auth, requireMaintenanceEntry, (req, res) => {
 router.get('/work-orders', auth, (req, res) => {
   try {
     initMachineMaintenanceDB();
-    const { branch, status, severity, machine_id } = req.query;
+    const { branch, status, severity, machine_id, month, year } = req.query;
     let list = db.data.maintenance_work_orders || [];
 
     const userRole = req.user.role;
@@ -1033,6 +1060,10 @@ router.get('/work-orders', auth, (req, res) => {
 
     if (machine_id && machine_id !== 'all') {
       list = list.filter(w => w.machine_id === machine_id || w.machine_tag === machine_id);
+    }
+
+    if (month || year) {
+      list = list.filter(w => matchesMonthYear(w.created_at, month, year));
     }
 
     // Latest first
@@ -1059,8 +1090,8 @@ router.post('/work-orders', auth, requireMaintenanceEntry, (req, res) => {
     }
 
     const cleanMid = (machine_id || '').replace(/\s+/g, '').toUpperCase();
-    const machine = db.data.machine_registry.find(m => 
-      (m.id || '').replace(/\s+/g, '').toUpperCase() === cleanMid || 
+    const machine = db.data.machine_registry.find(m =>
+      (m.id || '').replace(/\s+/g, '').toUpperCase() === cleanMid ||
       (m.tag_number || '').replace(/\s+/g, '').toUpperCase() === cleanMid
     );
     if (!machine) {
@@ -1232,7 +1263,7 @@ router.put('/work-orders/:id/repair', auth, requireMaintenanceEntry, (req, res) 
     // Deduct consumed spare parts from inventory catalog
     if (wo.spare_parts_used && Array.isArray(wo.spare_parts_used)) {
       wo.spare_parts_used.forEach(p => {
-        const catItem = (db.data.maintenance_spare_parts_catalog || []).find(c => 
+        const catItem = (db.data.maintenance_spare_parts_catalog || []).find(c =>
           (c.code && p.part_code && c.code.toLowerCase() === p.part_code.toLowerCase()) ||
           (c.name && p.part_name && c.name.toLowerCase() === p.part_name.toLowerCase())
         );
@@ -1336,24 +1367,29 @@ router.get('/spare-parts', auth, (req, res) => {
     const catalog = db.data.maintenance_spare_parts_catalog || [];
 
     // Aggregate consumed parts across all work orders
-    const branch = req.query.branch;
+    const { branch, month, year } = req.query;
     let workOrders = db.data.maintenance_work_orders || [];
     if (branch && branch !== 'all') {
       workOrders = workOrders.filter(w => (w.branch || 'maalur').toLowerCase() === branch.toLowerCase());
     }
 
-    const usageLog = [];
+    let usageLog = [];
     workOrders.forEach(w => {
       (w.spare_parts_used || []).forEach(p => {
+        const dStr = w.repaired_at ? w.repaired_at.split('T')[0] : (w.created_at ? w.created_at.split('T')[0] : '—');
         usageLog.push({
           work_order_no: w.work_order_no,
           machine_tag: w.machine_tag,
           machine_name: w.machine_name,
-          date: w.repaired_at ? w.repaired_at.split('T')[0] : (w.created_at ? w.created_at.split('T')[0] : '—'),
+          date: dStr,
           ...p
         });
       });
     });
+
+    if (month || year) {
+      usageLog = usageLog.filter(u => matchesMonthYear(u.date, month, year));
+    }
 
     res.json({
       success: true,
@@ -1564,7 +1600,7 @@ router.post('/spare-parts/order-po', auth, requireMaintenanceEntry, (req, res) =
 router.get('/dashboard-stats', auth, (req, res) => {
   try {
     initMachineMaintenanceDB();
-    const branch = req.query.branch;
+    const { branch, month, year } = req.query;
     const userRole = req.user.role;
     const userBranch = (req.user.branch || 'maalur').toLowerCase();
 
@@ -1586,6 +1622,12 @@ router.get('/dashboard-stats', auth, (req, res) => {
       workOrders = workOrders.filter(w => (w.branch || 'maalur').toLowerCase() === userBranch);
       schedules = schedules.filter(s => (s.branch || 'maalur').toLowerCase() === userBranch);
       inspections = inspections.filter(i => (i.branch || 'maalur').toLowerCase() === userBranch);
+    }
+
+    if (month || year) {
+      workOrders = workOrders.filter(w => matchesMonthYear(w.created_at, month, year));
+      schedules = schedules.filter(s => matchesMonthYear(s.scheduled_date, month, year));
+      inspections = inspections.filter(i => matchesMonthYear(i.date || i.created_at, month, year));
     }
 
     const today = new Date().toISOString().split('T')[0];

@@ -94,6 +94,40 @@
         </div>
 
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <!-- Real-Time Month & Year Controls (Image 2) -->
+          <div class="maint-realtime-filters" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:6px; background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:4px 10px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+              <span style="font-size:0.9rem;">📅</span>
+              <label for="maint-filter-month" style="font-size:0.82rem; font-weight:700; color:#0f172a; margin:0;">Month:</label>
+              <select id="maint-filter-month" class="form-select" style="padding:2px 8px; font-size:0.82rem; font-weight:700; border:none; background:transparent; color:#0f172a; cursor:pointer;">
+                <option value="all">All Months</option>
+                <option value="January">January</option>
+                <option value="February">February</option>
+                <option value="March">March</option>
+                <option value="April">April</option>
+                <option value="May">May</option>
+                <option value="June">June</option>
+                <option value="July">July</option>
+                <option value="August">August</option>
+                <option value="September">September</option>
+                <option value="October">October</option>
+                <option value="November">November</option>
+                <option value="December">December</option>
+              </select>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:4px 10px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+              <span style="font-size:0.9rem;">📅</span>
+              <label for="maint-filter-year" style="font-size:0.82rem; font-weight:700; color:#0f172a; margin:0;">Year:</label>
+              <select id="maint-filter-year" class="form-select" style="padding:2px 8px; font-size:0.82rem; font-weight:700; border:none; background:transparent; color:#0f172a; cursor:pointer;">
+                <option value="all">All Years</option>
+                <option value="2024">2024</option>
+                <option value="2025">2025</option>
+                <option value="2026">2026</option>
+                <option value="2027">2027</option>
+              </select>
+            </div>
+          </div>
+
           <div id="admin-branch-switcher" class="hidden" style="display:flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--border); border-radius:8px; padding:4px 10px;">
             <label style="font-size:0.82rem; font-weight:700; color:#475569;">Branch:</label>
             <select id="maint-branch-select" class="form-select" style="padding:2px 8px; font-size:0.82rem; font-weight:600; border:none; background:transparent;">
@@ -120,7 +154,7 @@
         <button class="purchase-nav-btn maint-tab-btn" data-tab="register">
           <span>🚜</span> Machine Register <span class="badge" id="badge-total-machines">65</span>
         </button>
-        <button class="purchase-nav-btn maint-tab-btn" data-tab="inspection">
+        <button class="purchase-nav-btn maint-tab-btn" data-tab="inspection" id="tab-btn-inspection">
           <span>📋</span> Inspection Checklist
         </button>
         <button class="purchase-nav-btn maint-tab-btn" data-tab="checklist-config">
@@ -374,42 +408,43 @@
 
     <!-- ─── TAB 4: CHECKLIST CONFIGURATION ─────────────────────────────────── -->
     <section class="maint-tab-content hidden" id="tab-content-checklist-config">
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; flex-wrap:wrap;">
-        <!-- Global Templates -->
+      <div style="display:flex; flex-direction:column; gap:24px;">
+        <!-- Machine-Specific Checklist Assignment (Image 1 - Positioned Above Global Template) -->
         <div class="card" style="padding:22px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+          <div style="margin-bottom:14px;">
+            <h4 style="margin:0; color:#0f172a;">Machine-Specific Checklist Assignment</h4>
+            <p style="margin:3px 0 0; font-size:0.82rem; color:#64748b;">
+              Customize applicable points per machine (e.g. Plasma checks only for CNC plasma, hydraulics only for hydraulic benders).
+            </p>
+          </div>
+          <div style="margin-bottom:16px;">
+            <label class="form-label" style="font-weight:700; text-transform:uppercase; font-size:0.78rem; letter-spacing:0.5px; color:#475569;">
+              SELECT MACHINE TO CONFIGURE:
+            </label>
+            <select id="config-select-machine" class="form-select" style="width:100%; font-weight:600;">
+              <option value="">Global Master Checklist Template</option>
+            </select>
+          </div>
+          <div id="machine-custom-checklist-view">
+            <div style="text-align:center; padding:32px 16px; color:#64748b;">
+              <span class="spinner"></span> Loading checklist template...
+            </div>
+          </div>
+        </div>
+
+        <!-- Global Master Checklist Template Reference (Below Machine Assignment) -->
+        <div class="card" id="card-global-checklist-template" style="padding:22px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
             <div>
               <h4 style="margin:0; color:#0f172a;">Global Master Checklist Template</h4>
-              <p style="margin:3px 0 0; font-size:0.8rem; color:#64748b;">Standard checklist points available across the department</p>
+              <p style="margin:3px 0 0; font-size:0.8rem; color:#64748b;">Standard multi-domain checklist points available across the department</p>
             </div>
             <button class="btn btn-sm btn-primary" id="btn-add-custom-check">
               ➕ Add Custom Check
             </button>
           </div>
-          <div id="global-template-list" style="max-height:650px; overflow-y:auto; padding-right:6px;">
+          <div id="global-template-list" style="max-height:520px; overflow-y:auto; padding-right:6px;">
             <div style="text-align:center; padding:32px;"><span class="spinner"></span></div>
-          </div>
-        </div>
-
-        <!-- Machine-Specific Customization -->
-        <div class="card" style="padding:22px;">
-          <div style="margin-bottom:14px;">
-            <h4 style="margin:0; color:#0f172a;">Machine-Specific Checklist Assignment</h4>
-            <p style="margin:3px 0 0; font-size:0.8rem; color:#64748b;">
-              Customize applicable points per machine (e.g. Plasma checks only for CNC plasma, hydraulics only for hydraulic benders).
-            </p>
-          </div>
-          <div style="margin-bottom:16px;">
-            <label class="form-label" style="font-weight:700;">Select Machine to Configure:</label>
-            <select id="config-select-machine" class="form-select" style="width:100%; font-weight:600;">
-              <option value="">-- Choose Machine --</option>
-            </select>
-          </div>
-          <div id="machine-custom-checklist-view">
-            <div style="text-align:center; padding:48px 16px; color:#64748b;">
-              <span style="font-size:2rem;">⚙️</span>
-              <p style="margin-top:8px;">Select a machine above to customize its applicable inspection checklist points.</p>
-            </div>
           </div>
         </div>
       </div>
@@ -523,9 +558,9 @@
 
     <!-- ─── TAB 7: SPARE PARTS & HISTORY ──────────────────────────────────── -->
     <section class="maint-tab-content hidden" id="tab-content-spare-parts">
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:24px;">
+      <div style="display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:20px; margin-bottom:24px; width:100%; box-sizing:border-box;">
         <!-- Common Spares Catalog -->
-        <div class="card" style="padding:20px;">
+        <div class="card" style="padding:20px; min-width:0; overflow:hidden;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
             <h4 style="margin:0; color:#0f172a;">📦 Standard Spare Parts Catalog</h4>
             <div style="display:flex; gap:8px; align-items:center;" id="spare-parts-actions-wrap">
@@ -537,7 +572,7 @@
               </button>
             </div>
           </div>
-          <div class="maint-table-container" style="max-height:380px;">
+          <div class="maint-table-container" style="max-height:380px; overflow-y:auto; overflow-x:auto;">
             <table class="maint-table">
               <thead>
                 <tr>
@@ -558,9 +593,11 @@
         </div>
 
         <!-- Spare Parts Consumed in Repairs -->
-        <div class="card" style="padding:20px;">
-          <h4 style="margin:0 0 12px 0; color:#0f172a;">🛠️ Spare Parts Consumption History</h4>
-          <div class="maint-table-container" style="max-height:380px;">
+        <div class="card" style="padding:20px; min-width:0; overflow:hidden;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; min-height:34px;">
+            <h4 style="margin:0; color:#0f172a;">🛠️ Spare Parts Consumption History</h4>
+          </div>
+          <div class="maint-table-container" style="max-height:380px; overflow-y:auto; overflow-x:auto;">
             <table class="maint-table">
               <thead>
                 <tr>
@@ -1001,6 +1038,42 @@
       </div>
       <div class="maint-modal-footer" style="border-top:1px solid #e2e8f0; padding:12px 20px;">
         <button type="button" class="btn btn-primary" onclick="closeModal('modal-view-inspection')" style="background:#0f766e; border-color:#0f766e;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: View Machine Details & Real-Time Technical Readings (Requirement 2) -->
+  <div class="maint-modal" id="modal-view-machine-details">
+    <div class="maint-modal-content" style="max-width:960px; max-height:92vh; display:flex; flex-direction:column;">
+      <div class="maint-modal-header" style="border-bottom:1px solid #e2e8f0; padding:14px 20px;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; color:#0f766e;" id="view-mch-title">📋 Machine Technical Record</h3>
+          <p style="margin:3px 0 0 0; font-size:0.8rem; color:#64748b;" id="view-mch-subtitle"></p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-view-machine-details')">✕</button>
+      </div>
+      <div class="maint-modal-body" style="overflow-y:auto; flex:1; padding:20px;" id="view-mch-body">
+      </div>
+      <div class="maint-modal-footer" style="border-top:1px solid #e2e8f0; padding:12px 20px;">
+        <button type="button" class="btn btn-primary" onclick="closeModal('modal-view-machine-details')" style="background:#0f766e; border-color:#0f766e;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: View Schedule Details (Requirement 5 for Admin & Manager) -->
+  <div class="maint-modal" id="modal-view-schedule">
+    <div class="maint-modal-content" style="max-width:680px; max-height:90vh; display:flex; flex-direction:column;">
+      <div class="maint-modal-header" style="border-bottom:1px solid #e2e8f0; padding:14px 20px;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; color:#0f766e;" id="view-sch-title">📅 Maintenance Schedule Details</h3>
+          <p style="margin:3px 0 0 0; font-size:0.8rem; color:#64748b;" id="view-sch-subtitle"></p>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-view-schedule')">✕</button>
+      </div>
+      <div class="maint-modal-body" style="overflow-y:auto; flex:1; padding:20px;" id="view-sch-body">
+      </div>
+      <div class="maint-modal-footer" style="border-top:1px solid #e2e8f0; padding:12px 20px;">
+        <button type="button" class="btn btn-primary" onclick="closeModal('modal-view-schedule')" style="background:#0f766e; border-color:#0f766e;">Close</button>
       </div>
     </div>
   </div>
