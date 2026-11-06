@@ -524,21 +524,30 @@ router.post('/templates/check', auth, (req, res) => {
       unit: unit ? unit.trim() : '',
       required: !!required,
       is_custom: true,
-      created_by: req.user.full_name,
+      created_by: req.user.full_name || req.user.username || 'Maintenance Eng',
       created_at: new Date().toISOString()
     };
 
     const templates = db.data.maintenance_templates;
+    if (!templates.mechanical) templates.mechanical = { id: 'mechanical', title: '01. Mechanical Inspection', subcategories: {} };
+    if (!templates.mechanical.subcategories) templates.mechanical.subcategories = {};
 
     if (category === 'mechanical') {
       const sub = subcategory || 'general';
       if (!templates.mechanical.subcategories[sub]) {
         templates.mechanical.subcategories[sub] = { id: sub, title: sub, checks: [] };
       }
+      if (!Array.isArray(templates.mechanical.subcategories[sub].checks)) {
+        templates.mechanical.subcategories[sub].checks = [];
+      }
       templates.mechanical.subcategories[sub].checks.push(newCheck);
     } else if (category === 'electrical') {
+      if (!templates.electrical) templates.electrical = { id: 'electrical', title: '02. Electrical Inspection', checks: [] };
+      if (!Array.isArray(templates.electrical.checks)) templates.electrical.checks = [];
       templates.electrical.checks.push(newCheck);
     } else if (category === 'electronics') {
+      if (!templates.electronics) templates.electronics = { id: 'electronics', title: '03. Electronics Inspection', checks: [] };
+      if (!Array.isArray(templates.electronics.checks)) templates.electronics.checks = [];
       templates.electronics.checks.push(newCheck);
     } else {
       return res.status(400).json({ error: 'Invalid category. Choose mechanical, electrical, or electronics' });
@@ -1548,7 +1557,8 @@ router.post('/spare-parts/order-po', auth, requireMaintenanceEntry, (req, res) =
       payment_terms: '30 to 45 days after delivery and quality verification',
       warehouse: 'Camduct Central Maintenance Crib',
       kind_attn: 'Maintenance Spares In-Charge',
-      raw_material: `Maintenance - ${part_name.trim()}`,
+      make: (part_code && part_code.trim()) ? part_code.trim().toUpperCase() : 'Maintenance Spare',
+      raw_material: part_name.trim(),
       item_description: `[Maintenance Spare] ${part_name.trim()}${part_code ? ` (Code: ${part_code.trim()})` : ''} - Category: ${category || 'Maintenance'}. ${remarks || ''}`.trim(),
       hsn_code: '8483 / 8484',
       unit: (unit || 'NOS').toUpperCase(),
@@ -1561,9 +1571,24 @@ router.post('/spare-parts/order-po', auth, requireMaintenanceEntry, (req, res) =
       igst: 0,
       round_off: 0,
       total: totalAmount,
-      po_category: 'Spare Parts / Maintenance',
+      po_category: 'spare_parts',
       delivery_date: delivery_date || entryDate,
       remarks: remarks || `Ordered from Maintenance Department by ${req.user.full_name || req.user.username}`,
+      items: [{
+        make: (part_code && part_code.trim()) ? part_code.trim().toUpperCase() : 'Maintenance Spare',
+        raw_material: part_name.trim(),
+        item_description: `[Maintenance Spare] ${part_name.trim()}${part_code ? ` (Code: ${part_code.trim()})` : ''}`,
+        hsn_code: '8483 / 8484',
+        qty: orderQty,
+        unit: (unit || 'NOS').toUpperCase(),
+        rate: orderRate,
+        basic: basicAmount,
+        cgst,
+        sgst,
+        igst: 0,
+        trans_as_invoice: 0,
+        total: totalAmount
+      }],
       created_by: req.user.username || 'Maintenance Team',
       created_at: new Date().toISOString(),
       is_unlocked: false,

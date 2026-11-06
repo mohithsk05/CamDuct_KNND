@@ -2161,9 +2161,18 @@ function setupEventHandlers() {
         body: JSON.stringify({ category, subcategory, name, expected, unit, required: true })
       });
 
-      if (!res || !res.ok) throw new Error('Failed to add custom check');
+      if (!res || !res.ok) {
+        const errJson = res ? await res.json().catch(() => ({})) : {};
+        throw new Error(errJson.error || 'Failed to add custom check');
+      }
       showToast('Custom check added to global template', 'success');
       closeModal('modal-custom-check');
+      const nameEl = document.getElementById('chk-name');
+      if (nameEl) nameEl.value = '';
+      const expEl = document.getElementById('chk-expected');
+      if (expEl) expEl.value = '';
+      const unitEl = document.getElementById('chk-unit');
+      if (unitEl) unitEl.value = '';
       loadChecklistConfigTab();
     } catch (err) {
       showToast(err.message, 'error');

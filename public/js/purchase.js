@@ -613,7 +613,7 @@ const PREDEFINED_SUPPLIERS = [
 let customMakes = JSON.parse(localStorage.getItem('custom_makes_list') || '[]');
 let customRawMaterials = JSON.parse(localStorage.getItem('custom_raw_materials_list') || '[]');
 let customSuppliers = JSON.parse(localStorage.getItem('custom_suppliers_list') || '[]');
-let materialsData = { raw_materials: [], consumable_items: [], electric_materials: [], tools: [] };
+let materialsData = { raw_materials: [], consumable_items: [], electric_materials: [], tools: [], spare_parts: [] };
 
 function saveCustomMake(name, syncServer = true) {
   if (!name || !name.trim()) return;
@@ -707,7 +707,18 @@ function normalizePOUnit(u) {
 
 function getPOCategory(item) {
   if (!item) return 'raw_materials';
-  if (item.po_category) return item.po_category;
+  if (item.po_category) {
+    const pc = String(item.po_category).toLowerCase().trim();
+    if (pc === 'spare_parts' || pc === 'spare parts' || pc.includes('spare') || pc.includes('maintenance')) return 'spare_parts';
+    if (pc === 'consumable_items' || pc === 'consumables' || pc.includes('consumable')) return 'consumable_items';
+    if (pc === 'electric_materials' || pc === 'electric' || pc.includes('electric')) return 'electric_materials';
+    if (pc === 'tools' || pc.includes('tool')) return 'tools';
+    if (pc === 'raw_materials' || pc.includes('raw')) return 'raw_materials';
+    return item.po_category;
+  }
+
+  // Check PO number prefix
+  if (item.po_no && /^PO-SP-/i.test(item.po_no)) return 'spare_parts';
 
   const candidateNames = [];
   if (Array.isArray(item.items) && item.items.length > 0) {
@@ -719,8 +730,24 @@ function getPOCategory(item) {
   if (item.raw_material) {
     item.raw_material.split(',').forEach(s => candidateNames.push(s.trim().toLowerCase()));
   }
+  if (item.item_description) {
+    candidateNames.push(item.item_description.trim().toLowerCase());
+  }
+
+  for (const name of candidateNames) {
+    if (name.includes('maintenance spare') || name.includes('maintenance -') || name.startsWith('[maintenance') || name.includes('spare part')) {
+      return 'spare_parts';
+    }
+  }
 
   if (materialsData && typeof materialsData === 'object') {
+    if (Array.isArray(materialsData.spare_parts)) {
+      for (const name of candidateNames) {
+        if (materialsData.spare_parts.some(m => m.name && (m.name.toLowerCase() === name || name.includes(m.name.toLowerCase())))) {
+          return 'spare_parts';
+        }
+      }
+    }
     if (Array.isArray(materialsData.consumable_items)) {
       for (const name of candidateNames) {
         if (materialsData.consumable_items.some(m => m.name && (m.name.toLowerCase() === name || name.includes(m.name.toLowerCase())))) {
@@ -749,6 +776,7 @@ function getPOCategory(item) {
 
 function getCategoryDisplayName(cat) {
   switch (cat) {
+    case 'spare_parts': return 'Spare Parts';
     case 'consumable_items': return 'Consumable Items';
     case 'electric_materials': return 'Electric Materials';
     case 'tools': return 'Tools';
@@ -759,6 +787,7 @@ function getCategoryDisplayName(cat) {
 
 function getCategoryIcon(cat) {
   switch (cat) {
+    case 'spare_parts': return '⚙️';
     case 'consumable_items': return '🧰';
     case 'electric_materials': return '⚡';
     case 'tools': return '🛠️';
@@ -769,6 +798,7 @@ function getCategoryIcon(cat) {
 
 function getCategoryFieldLabel(cat) {
   switch (cat) {
+    case 'spare_parts': return 'Spare Part / Item Description *';
     case 'consumable_items': return 'Consumable Item Category *';
     case 'electric_materials': return 'Electric Material Category *';
     case 'tools': return 'Tool Category *';
@@ -779,6 +809,7 @@ function getCategoryFieldLabel(cat) {
 
 function getCategoryFieldPlaceholder(cat) {
   switch (cat) {
+    case 'spare_parts': return 'Search or select Spare Part...';
     case 'consumable_items': return 'Search or select Consumable Item...';
     case 'electric_materials': return 'Search or select Electric Material...';
     case 'tools': return 'Search or select Tool...';
@@ -791,6 +822,13 @@ function getUnitForCategoryItem(itemName, category) {
   if (!itemName) return (category === 'raw_materials' ? 'Kgs' : 'NOS');
   const cat = category || currentAddPOCategory || 'raw_materials';
   const cleanName = itemName.toString().trim().toLowerCase();
+
+  if (cat === 'spare_parts') {
+    if (/oil|coolant|fluid|grease|pail/i.test(cleanName)) return 'Can';
+    if (/kit|set/i.test(cleanName)) return 'Set';
+    if (/meter|wire|cable/i.test(cleanName)) return 'Meter';
+    return 'NOS';
+  }
 
   if (materialsData && Array.isArray(materialsData[cat])) {
     const found = materialsData[cat].find(m => m && m.name && m.name.trim().toLowerCase() === cleanName);
@@ -899,6 +937,38 @@ function getMaterialsListByCategory(category) {
     if (Array.isArray(currentPOEntries)) {
       currentPOEntries.forEach(item => {
         if (getPOCategory(item) === 'tools') {
+          if (item.raw_material && item.raw_material.trim() && item.raw_material !== '—') {
+            item.raw_material.split(',').forEach(s => itemSet.add(s.trim()));
+          }
+          if (Array.isArray(item.items)) {
+            item.items.forEach(it => {
+              if (it.raw_material && it.raw_material.trim() && it.raw_material !== '—') {
+                itemSet.add(it.raw_material.trim());
+              }
+            });
+          }
+        }
+      });
+    }
+  } else if (cat === 'spare_parts') {
+    if (materialsData && Array.isArray(materialsData.spare_parts)) {
+      materialsData.spare_parts.forEach(m => {
+        if (m && m.name && m.name.trim()) itemSet.add(m.name.trim());
+      });
+    }
+    const defaultSpares = [
+      'Pneumatic Cylinder Seal Kit 63mm',
+      'Hydraulic Oil ISO VG 68 (20L Pail)',
+      '3-Phase AC Contactor 32A 415V',
+      'Industrial Relay 24V DC 8-Pin w/ Base',
+      'Inductive Proximity Sensor M18 PNP NO',
+      'Timing Drive Belt HTD-8M 1200mm',
+      'Plasma Cutting Nozzle & Electrode Pack'
+    ];
+    defaultSpares.forEach(s => itemSet.add(s));
+    if (Array.isArray(currentPOEntries)) {
+      currentPOEntries.forEach(item => {
+        if (getPOCategory(item) === 'spare_parts') {
           if (item.raw_material && item.raw_material.trim() && item.raw_material !== '—') {
             item.raw_material.split(',').forEach(s => itemSet.add(s.trim()));
           }
@@ -6828,8 +6898,28 @@ async function loadMaterialsData(silent = false) {
           raw_materials: data.raw_materials || [],
           consumable_items: data.consumable_items || [],
           electric_materials: data.electric_materials || [],
-          tools: data.tools || []
+          tools: data.tools || [],
+          spare_parts: []
         };
+        try {
+          const spRes = await apiFetch(`/api/machine-maintenance/spare-parts?branch=${currentBranch}`);
+          if (spRes && spRes.ok) {
+            const spData = await spRes.json();
+            if (spData && Array.isArray(spData.catalog)) {
+              materialsData.spare_parts = spData.catalog.map(p => ({
+                id: p.id,
+                name: p.name,
+                code: p.code,
+                category: p.category,
+                unit: p.unit,
+                uom: p.unit,
+                unit_cost: p.unit_cost,
+                rate: p.unit_cost,
+                qty: p.stock_qty || 0
+              }));
+            }
+          }
+        } catch (_) {}
 
         // Guarantee all Haryana quantities are 0 unless explicitly updated
         if (currentBranch === 'haryana') {
