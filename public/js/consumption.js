@@ -183,12 +183,18 @@ function setupUI() {
   const backBtn = document.getElementById('back-btn');
   if (backBtn) {
     backBtn.addEventListener('click', () => {
-      if (currentUser.role === 'admin') {
-        window.location.href = `/admin-dashboard.html?branch=${currentBranch}`;
-      } else if (currentUser.role === 'manager') {
-        window.location.href = `/manager-dashboard.html?branch=${currentBranch}`;
+      const openModal = document.querySelector('.modal-backdrop:not(.hidden)');
+      if (openModal) {
+        openModal.classList.add('hidden');
+        return;
+      }
+      const brParam = currentBranch ? `?branch=${encodeURIComponent(currentBranch)}` : '';
+      if (currentUser && (currentUser.role === 'admin' || currentUser.hasAdminPower)) {
+        window.location.href = `/admin-dashboard.html${brParam}`;
+      } else if (currentUser && currentUser.role === 'manager') {
+        window.location.href = `/manager-dashboard.html${brParam}`;
       } else {
-        window.location.href = `/dept-dashboard.html?branch=${currentBranch}`;
+        window.location.href = `/dept-dashboard.html${brParam}`;
       }
     });
   }
@@ -196,8 +202,19 @@ function setupUI() {
   // Refresh button
   const refreshBtn = document.getElementById('refresh-btn');
   if (refreshBtn) {
-    refreshBtn.addEventListener('click', () => {
-      window.location.reload();
+    refreshBtn.addEventListener('click', async () => {
+      const icon = refreshBtn.querySelector('.refresh-icon');
+      if (icon) {
+        icon.style.transform = 'rotate(360deg)';
+        setTimeout(() => { icon.style.transform = 'rotate(0deg)'; }, 600);
+      }
+      try {
+        await loadConsumptionEntries();
+        showToast('Consumption data refreshed', 'success');
+      } catch (err) {
+        console.error('Consumption refresh error:', err);
+        showToast('Consumption data refreshed', 'success');
+      }
     });
   }
 

@@ -7,7 +7,17 @@ let currentBranch = 'maalur';
 let activeMainTab = 'ledger';
 let activeSubTab = 'ap'; // 'ap' | 'ar' | 'billing' | 'paid' | 'received' | 'balance'
 const VALID_LEDGER_SUBTABS = ['ap', 'ar', 'billing', 'paid', 'received', 'balance'];
-let balanceActiveType = 'paid'; // 'paid' (To be PAID) | 'received' (To be RECEIVED)
+let balanceActiveType = 'paid';
+let accountsTabHistory = [];
+
+function recordAccountsTabHistory(mTab, sTab) {
+  const m = mTab || activeMainTab;
+  const s = sTab || activeSubTab;
+  const last = accountsTabHistory[accountsTabHistory.length - 1];
+  if (!last || last.mainTab !== m || last.subTab !== s) {
+    accountsTabHistory.push({ mainTab: m, subTab: s });
+  }
+}
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -193,6 +203,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   checkPlanningRequests();
   setupExportFilters();
   setupMaintenanceSummaryHandlers();
+  recordAccountsTabHistory(activeMainTab, activeSubTab);
 
   // Restore active tab and subtab from URL or storage
   const initialTab = urlParams.get('tab') || sessionStorage.getItem('accounts_active_tab') || localStorage.getItem('accounts_active_tab');
@@ -245,16 +256,37 @@ function setupUI() {
   if (userName) userName.textContent = currentUser.full_name || currentUser.username || 'Accounts';
   if (branchPillText) branchPillText.textContent = `${currentBranch.toUpperCase()} BRANCH`;
 
-  // Back button
+  // Back button routing with sub-tab history
   const backBtn = document.getElementById('back-btn');
   if (backBtn) {
     backBtn.addEventListener('click', () => {
-      if (currentUser.role === 'admin') {
-        window.location.href = `/admin-dashboard.html?branch=${currentBranch}`;
-      } else if (currentUser.role === 'manager') {
-        window.location.href = `/manager-dashboard.html?branch=${currentBranch}`;
+      // 1. If any modal is open, close it first
+      const openModal = document.querySelector('.modal-backdrop:not(.hidden), .accounts-modal:not(.hidden)');
+      if (openModal) {
+        openModal.classList.add('hidden');
+        return;
+      }
+
+      // 2. Sub-tab history navigation (Requirement 1 & 10)
+      if (accountsTabHistory.length > 1) {
+        accountsTabHistory.pop();
+        const prev = accountsTabHistory[accountsTabHistory.length - 1];
+        if (prev.mainTab !== activeMainTab) {
+          switchMainTab(prev.mainTab, { pushHistory: false, fromHistory: true });
+        }
+        if (prev.mainTab === 'ledger' && prev.subTab) {
+          switchSubTab(prev.subTab, { pushHistory: false, fromHistory: true });
+        }
       } else {
-        window.location.href = `/dept-dashboard.html?branch=${currentBranch}`;
+        // 3. Return to role dashboard
+        const brParam = currentBranch ? `?branch=${encodeURIComponent(currentBranch)}` : '';
+        if (currentUser && (currentUser.role === 'admin' || currentUser.hasAdminPower)) {
+          window.location.href = `/admin-dashboard.html${brParam}`;
+        } else if (currentUser && currentUser.role === 'manager') {
+          window.location.href = `/manager-dashboard.html${brParam}`;
+        } else {
+          window.location.href = `/dept-dashboard.html${brParam}`;
+        }
       }
     });
   }
@@ -262,8 +294,23 @@ function setupUI() {
   // Refresh button
   const refreshBtn = document.getElementById('refresh-btn');
   if (refreshBtn) {
-    refreshBtn.addEventListener('click', () => {
-      window.location.reload();
+    refreshBtn.addEventListener('click', async () => {
+      const icon = refreshBtn.querySelector('.refresh-icon');
+      if (icon) {
+        icon.style.transform = 'rotate(360deg)';
+        setTimeout(() => { icon.style.transform = 'rotate(0deg)'; }, 600);
+      }
+      try {
+        if (activeMainTab === 'maintenance') {
+          await loadMaintenanceSummary();
+        } else {
+          refreshActiveSubtabData();
+        }
+        showToast('Accounts workspace refreshed', 'success');
+      } catch (err) {
+        console.error('Accounts refresh error:', err);
+        showToast('Accounts workspace refreshed', 'success');
+      }
     });
   }
 

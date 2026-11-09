@@ -214,12 +214,58 @@ function setupLogout() {
   }
 }
 
+/** Setup navigation on user chip (Admin / Owner, Manager, or Dept name) to return directly to Dashboard */
+function setupUserChipNavigation(user) {
+  const chips = document.querySelectorAll('.user-chip, #user-chip');
+  if (!chips || chips.length === 0) return;
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const branch = urlParams.get('branch') || sessionStorage.getItem('active_branch') || localStorage.getItem('active_branch') || (user && user.branch) || 'maalur';
+
+  chips.forEach(chip => {
+    chip.style.cursor = 'pointer';
+    chip.setAttribute('title', 'Return to Dashboard');
+
+    if (chip.__dashNavAttached) return;
+    chip.__dashNavAttached = true;
+
+    chip.addEventListener('click', (e) => {
+      e.preventDefault();
+      const u = getUser() || user;
+      const role = u ? (u.role || '').toLowerCase() : '';
+      const isAdminHolder = u && (role === 'admin' || u.hasAdminPower || (u.powerGrants && u.powerGrants.includes('admin')));
+
+      const curPath = window.location.pathname.toLowerCase();
+      if (isAdminHolder) {
+        if (curPath.endsWith('admin-dashboard.html')) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          window.location.href = `/admin-dashboard.html?branch=${encodeURIComponent(branch)}`;
+        }
+      } else if (role === 'manager') {
+        if (curPath.endsWith('manager-dashboard.html')) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          window.location.href = `/manager-dashboard.html?branch=${encodeURIComponent(branch)}`;
+        }
+      } else {
+        if (curPath.endsWith('dept-dashboard.html')) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          window.location.href = `/dept-dashboard.html?branch=${encodeURIComponent(branch)}`;
+        }
+      }
+    });
+  });
+}
+
 /** Populate user info in topbar */
 function populateTopbar(user) {
   const nameEl = document.getElementById('user-name');
   const avatarEl = document.getElementById('user-avatar');
   if (nameEl) nameEl.textContent = user.full_name;
   if (avatarEl) avatarEl.textContent = user.full_name.charAt(0).toUpperCase();
+  setupUserChipNavigation(user);
 }
 
 /** Helper to check if a notification is unread */
@@ -1292,6 +1338,8 @@ window.initAllTopScrollbars = initAllTopScrollbars;
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
+    const curU = getUser();
+    if (curU) setupUserChipNavigation(curU);
     initAllTopScrollbars();
     setTimeout(initAllTopScrollbars, 300);
     setTimeout(initAllTopScrollbars, 1000);

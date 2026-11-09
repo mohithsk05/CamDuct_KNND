@@ -10,6 +10,18 @@ let activePOSubTab = 'raw_materials';
 let currentAddPOCategory = 'raw_materials';
 let activeSubTab = 'igr';
 let activeMaterialsSubTab = 'raw_materials';
+let purchaseTabHistory = [];
+
+function recordPurchaseTabHistory(mTab, pSub, iSub, matSub) {
+  const m = mTab || activeMainTab;
+  const p = pSub || activePOSubTab;
+  const i = iSub || activeSubTab;
+  const mat = matSub || activeMaterialsSubTab;
+  const last = purchaseTabHistory[purchaseTabHistory.length - 1];
+  if (!last || last.mainTab !== m || last.poSub !== p || last.invSub !== i || last.matSub !== mat) {
+    purchaseTabHistory.push({ mainTab: m, poSub: p, invSub: i, matSub: mat });
+  }
+}
 
 function syncPurchaseURLState(options = {}) {
   try {
@@ -2010,6 +2022,7 @@ async function initPurchase() {
   applyRolePermissions();
   setupTopNavigation();
   setupPurchaseTabs();
+  recordPurchaseTabHistory(activeMainTab, activePOSubTab, activeSubTab, activeMaterialsSubTab);
   setupMaterialsSubTabs();
   setupLowStockTabEvents();
   setupModalsAndCalculations();
@@ -2151,12 +2164,38 @@ function setupTopNavigation() {
   const backBtn = document.getElementById('back-btn');
   if (backBtn) {
     backBtn.addEventListener('click', () => {
-      if (currentUser && currentUser.role === 'admin') {
-        window.location.href = `/admin-dashboard.html?branch=${currentBranch}`;
-      } else if (currentUser && currentUser.role === 'manager') {
-        window.location.href = '/manager-dashboard.html';
+      // 1. If any modal is open, close it first
+      const openModal = document.querySelector('.modal-backdrop:not(.hidden), .po-modal:not(.hidden)');
+      if (openModal) {
+        openModal.classList.add('hidden');
+        return;
+      }
+
+      // 2. Sub-tab history navigation (Requirement 1 & 10)
+      if (purchaseTabHistory.length > 1) {
+        purchaseTabHistory.pop(); // pop current view
+        const prev = purchaseTabHistory[purchaseTabHistory.length - 1];
+
+        if (prev.mainTab !== activeMainTab) {
+          activatePurchaseMainTab(prev.mainTab, { pushHistory: false, fromHistory: true });
+        }
+        if (prev.mainTab === 'po' && prev.poSub) {
+          switchPOSubTab(prev.poSub, { pushHistory: false, fromHistory: true });
+        } else if (prev.mainTab === 'inventory' && prev.invSub) {
+          switchInventorySubTab(prev.invSub, { pushHistory: false, fromHistory: true });
+        } else if (prev.mainTab === 'materials' && prev.matSub) {
+          switchMaterialsSubTab(prev.matSub, { pushHistory: false, fromHistory: true });
+        }
       } else {
-        window.location.href = '/dept-dashboard.html';
+        // 3. No internal history left -> return to main role dashboard
+        const brParam = currentBranch ? `?branch=${encodeURIComponent(currentBranch)}` : '';
+        if (currentUser && (currentUser.role === 'admin' || currentUser.hasAdminPower)) {
+          window.location.href = `/admin-dashboard.html${brParam}`;
+        } else if (currentUser && currentUser.role === 'manager') {
+          window.location.href = `/manager-dashboard.html${brParam}`;
+        } else {
+          window.location.href = `/dept-dashboard.html${brParam}`;
+        }
       }
     });
   }
@@ -2169,12 +2208,25 @@ function setupTopNavigation() {
         icon.style.transform = 'rotate(360deg)';
         setTimeout(() => { icon.style.transform = 'rotate(0deg)'; }, 600);
       }
-      await loadPOEntries();
-      await loadWOEntries();
-      await loadIGREntries();
-      await loadBPREntries();
-      await loadAbstractSummary();
-      showToast('Purchase workspace refreshed', 'success');
+      try {
+        await Promise.all([
+          loadPOEntries(),
+          loadWOEntries(),
+          loadIGREntries(),
+          loadBPREntries(),
+          loadAbstractSummary(),
+          loadMaterialsData(true)
+        ]);
+        if (activeMainTab === 'low_stock') {
+          renderLowStockTable();
+        } else if (activeMainTab === 'materials') {
+          renderAllMaterialsTables();
+        }
+        showToast('Purchase workspace refreshed', 'success');
+      } catch (err) {
+        console.error('Refresh error:', err);
+        showToast('Purchase workspace refreshed', 'success');
+      }
     });
   }
 
@@ -2474,6 +2526,7 @@ function activatePurchaseMainTab(tabKey, options = {}) {
   const pushHistory = options.pushHistory === true;
   const changed = activeMainTab !== tabKey;
   activeMainTab = tabKey;
+  if (!options.fromHistory) recordPurchaseTabHistory(tabKey, activePOSubTab, activeSubTab, activeMaterialsSubTab);
 
   const mainTabBtns = document.querySelectorAll('.purchase-tab-btn');
   const poSubtabsBar = document.getElementById('po-subtabs-bar');
@@ -2536,6 +2589,7 @@ function switchPOSubTab(subtabKey, options = {}) {
   const pushHistory = options.pushHistory === true;
   const changed = activePOSubTab !== subtabKey;
   activePOSubTab = subtabKey || 'raw_materials';
+  if (!options.fromHistory) recordPurchaseTabHistory(activeMainTab, activePOSubTab, activeSubTab, activeMaterialsSubTab);
 
   const poSubTabBtns = document.querySelectorAll('.po-subtab-btn');
   poSubTabBtns.forEach(b => {

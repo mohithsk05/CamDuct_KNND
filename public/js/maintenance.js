@@ -6,6 +6,7 @@
 let currentUser = null;
 let currentBranch = 'maalur';
 let activeSubtab = 'staff_welfare';
+let maintSubtabHistory = ['staff_welfare'];
 let activeStaffInnerTab = 'tea_coffee_snacks';
 let activeMachineInnerTab = 'registry';
 
@@ -211,14 +212,27 @@ function setupUI() {
 }
 
 function setupEventListeners() {
-  // Back button
+  // Back button routing with sub-tab history
   const backBtn = document.getElementById('back-btn');
   if (backBtn) {
     backBtn.addEventListener('click', () => {
-      if (currentUser.role === 'admin') window.location.href = `/admin-dashboard.html?branch=${currentBranch}`;
-      else if (currentUser.role === 'manager') window.location.href = `/manager-dashboard.html?branch=${currentBranch}`;
-      else if (currentUser.role === 'accounts') window.location.href = `/accounts.html?branch=${currentBranch}`;
-      else window.location.href = `/dept-dashboard.html?branch=${currentBranch}`;
+      const openModal = document.querySelector('.maint-modal-overlay:not(.hidden), .modal:not(.hidden)');
+      if (openModal) {
+        openModal.classList.add('hidden');
+        return;
+      }
+      if (maintSubtabHistory.length > 1) {
+        maintSubtabHistory.pop();
+        const prev = maintSubtabHistory[maintSubtabHistory.length - 1];
+        const btn = document.querySelector(`.maint-subtab-btn[data-subtab="${prev}"]`);
+        if (btn) btn.click();
+        return;
+      }
+      const brParam = currentBranch ? `?branch=${encodeURIComponent(currentBranch)}` : '';
+      if (currentUser.role === 'admin' || currentUser.hasAdminPower) window.location.href = `/admin-dashboard.html${brParam}`;
+      else if (currentUser.role === 'manager') window.location.href = `/manager-dashboard.html${brParam}`;
+      else if (currentUser.role === 'accounts') window.location.href = `/accounts.html${brParam}`;
+      else window.location.href = `/dept-dashboard.html${brParam}`;
     });
   }
 

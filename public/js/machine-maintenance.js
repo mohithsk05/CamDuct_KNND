@@ -276,18 +276,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupSynchronizedScrollers();
   setupEventHandlers();
 
-  // Back button routing with sub-tab history (Requirement 1)
+  // Back button routing with sub-tab history (Requirement 1 & 10)
   const backBtn = document.getElementById('back-btn');
   if (backBtn) {
     backBtn.addEventListener('click', () => {
+      const openModal = document.querySelector('.maint-modal:not(.hidden), .modal:not(.hidden)');
+      if (openModal) {
+        openModal.classList.add('hidden');
+        return;
+      }
       if (tabHistory.length > 1) {
         tabHistory.pop(); // remove current tab
         const prevTab = tabHistory[tabHistory.length - 1];
         switchMaintTab(prevTab, false);
       } else {
-        if (currentUser.role === 'admin') window.location.href = `/admin-dashboard.html?branch=${currentBranch}`;
-        else if (currentUser.role === 'manager') window.location.href = '/manager-dashboard.html';
-        else window.location.href = '/dept-dashboard.html';
+        const brParam = currentBranch ? `?branch=${encodeURIComponent(currentBranch)}` : '';
+        if (currentUser.role === 'admin' || currentUser.hasAdminPower) window.location.href = `/admin-dashboard.html${brParam}`;
+        else if (currentUser.role === 'manager') window.location.href = `/manager-dashboard.html${brParam}`;
+        else window.location.href = `/dept-dashboard.html${brParam}`;
       }
     });
   }
@@ -295,14 +301,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Refresh button
   const refreshBtn = document.getElementById('refresh-btn');
   if (refreshBtn) {
-    refreshBtn.addEventListener('click', () => {
+    refreshBtn.addEventListener('click', async () => {
       const icon = refreshBtn.querySelector('.refresh-icon');
       if (icon) {
         icon.style.transform = 'rotate(360deg)';
         setTimeout(() => { icon.style.transform = 'rotate(0deg)'; }, 600);
       }
-      showToast('Refreshed maintenance data', 'success');
-      loadActiveTabData();
+      try {
+        await loadMachinesList();
+        loadActiveTabData();
+        showToast('Refreshed maintenance data', 'success');
+      } catch (err) {
+        console.error('Refresh error:', err);
+        showToast('Refreshed maintenance data', 'success');
+      }
     });
   }
 

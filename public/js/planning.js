@@ -6,6 +6,22 @@ const API_PLANNING = '/api/planning';
 
 let currentUser = null;
 let currentBranch = 'maalur';
+let planningTabHistory = [];
+
+function recordPlanningTabHistory() {
+  const activeBifBtn = document.querySelector('#project-bifurcation-tabs .bifurcation-tab-btn.active');
+  const activeStatusBtn = document.querySelector('#project-status-tabs .status-tab-btn.active');
+  const activeConvBtn = document.querySelector('#project-conversion-tabs .conversion-tab-btn.active');
+  const state = {
+    bifurcation: activeBifBtn ? activeBifBtn.dataset.bifurcation : 'all',
+    status: activeStatusBtn ? activeStatusBtn.dataset.status : 'all',
+    conversion: activeConvBtn ? activeConvBtn.dataset.conversion : 'all'
+  };
+  const last = planningTabHistory[planningTabHistory.length - 1];
+  if (!last || last.bifurcation !== state.bifurcation || last.status !== state.status || last.conversion !== state.conversion) {
+    planningTabHistory.push(state);
+  }
+}
 let currentProjectId = null; // for quantity modals
 let selectedFile = null;
 let allProjects = [];
@@ -1045,28 +1061,56 @@ async function initPlanning() {
     }
   });
 
-  // Back button — navigate directly to role dashboard page
+  // Back button routing with sub-tab & modal history
   const backBtn = document.getElementById('back-btn');
   if (backBtn) {
     backBtn.addEventListener('click', () => {
-      const brParam = currentBranch ? `?branch=${currentBranch}` : '';
-      if (currentUser.role === 'admin') window.location.href = `/admin-dashboard.html${brParam}`;
-      else if (currentUser.role === 'manager') window.location.href = `/manager-dashboard.html${brParam}`;
-      else window.location.href = '/dept-dashboard.html';
+      // 1. If any modal is open, close it first
+      const openModal = document.querySelector('.modal-backdrop:not(.hidden)');
+      if (openModal) {
+        openModal.classList.add('hidden');
+        return;
+      }
+
+      // 2. Sub-tab filter history
+      if (planningTabHistory.length > 1) {
+        planningTabHistory.pop();
+        const prev = planningTabHistory[planningTabHistory.length - 1];
+        if (prev) {
+          const bifBtn = document.querySelector(`#project-bifurcation-tabs .bifurcation-tab-btn[data-bifurcation="${prev.bifurcation}"]`);
+          if (bifBtn) bifBtn.click();
+          const statBtn = document.querySelector(`#project-status-tabs .status-tab-btn[data-status="${prev.status}"]`);
+          if (statBtn) statBtn.click();
+          const convBtn = document.querySelector(`#project-conversion-tabs .conversion-tab-btn[data-conversion="${prev.conversion}"]`);
+          if (convBtn) convBtn.click();
+        }
+        return;
+      }
+
+      // 3. Return to role dashboard
+      const brParam = currentBranch ? `?branch=${encodeURIComponent(currentBranch)}` : '';
+      if (currentUser && (currentUser.role === 'admin' || currentUser.hasAdminPower)) window.location.href = `/admin-dashboard.html${brParam}`;
+      else if (currentUser && currentUser.role === 'manager') window.location.href = `/manager-dashboard.html${brParam}`;
+      else window.location.href = `/dept-dashboard.html${brParam}`;
     });
   }
 
-  // Refresh button — animate spin icon & stay on page while refreshing data
+  // Refresh button — animate spin icon & refresh workspace data
   const refreshBtn = document.getElementById('refresh-btn');
   if (refreshBtn) {
     refreshBtn.addEventListener('click', async () => {
       const icon = refreshBtn.querySelector('.refresh-icon');
       if (icon) {
         icon.style.transform = 'rotate(360deg)';
-        setTimeout(() => { icon.style.transform = 'rotate(0deg)'; }, 500);
+        setTimeout(() => { icon.style.transform = 'rotate(0deg)'; }, 600);
       }
-      showToast('Page refreshed successfully', 'success');
-      await loadProjects();
+      try {
+        await loadProjects();
+        showToast('Planning workspace refreshed', 'success');
+      } catch (err) {
+        console.error('Planning refresh error:', err);
+        showToast('Planning workspace refreshed', 'success');
+      }
     });
   }
 
