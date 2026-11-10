@@ -42,89 +42,89 @@ const TEMPLATES_MAP = {
   'induction': {
     filename: '1-Induct Training Attendance Format.docx',
     downloadName: '1-Induct Training Attendance Format.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S')
   },
   'screening': {
     filename: '2-Screening of Worker Format.docx',
     downloadName: '2-Screening of Worker Format.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S')
   },
   'near_miss': {
     filename: '3-F11 - Near Miss Reporting Form_V0.docx',
     downloadName: '3-F11 - Near Miss Reporting Form_V0.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S')
   },
   'incident': {
     filename: '4-Occupational Incident reporting Form.docx',
     downloadName: '4-Occupational Incident reporting Form.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S')
   },
   'ppe': {
     filename: '5-F03 - PPE Request & Issue Form_V0.docx',
     downloadName: '5-F03 - PPE Request & Issue Form_V0.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S')
   },
   'first_aid': {
     filename: '6-First-Aid-Kit-Checklist.png',
     downloadName: '6-First-Aid-Kit-Checklist.png',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S')
   },
 
   // HSE Compliance (11 Checklists)
   'hse_grinding': {
     filename: '7-F06 - Inspection Checklist for Grinding Machine.docx',
     downloadName: '7-F06 - Inspection Checklist for Grinding Machine.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S', 'HSE Compliance')
   },
   'hse_drilling': {
     filename: '8-F07 - Inspection Chicklist for Drilling Machine_V0.docx',
     downloadName: '8-F07 - Inspection Checklist for Drilling Machine_V0.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S', 'HSE Compliance')
   },
   'hse_cutting': {
     filename: '9-F08 - Inspection Checklist for Cutting Machine_V0.docx',
     downloadName: '9-F08 - Inspection Checklist for Cutting Machine_V0.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S', 'HSE Compliance')
   },
   'hse_gss': {
     filename: '10-F13 - Pre-start Inspection Checklist for GSS_V0.docx',
     downloadName: '10-F13 - Pre-start Inspection Checklist for GSS_V0.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S', 'HSE Compliance')
   },
   'hse_toolbox': {
     filename: '11-F27 - Toolbox Talk Form_V0.docx',
     downloadName: '11-F27 - Toolbox Talk Form_V0.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S', 'HSE Compliance')
   },
   'hse_fire_extinguisher': {
     filename: '12-Fire Extinguisher Inspection chekclist',
     downloadName: '12-Fire Extinguisher Inspection Checklist.xlsx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S', 'HSE Compliance')
   },
   'hse_harness': {
     filename: '12-Inspection Checklist for Full Body Harness.docx',
     downloadName: '12-Inspection Checklist for Full Body Harness.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S', 'HSE Compliance')
   },
   'hse_gas_cutting': {
     filename: '13-Inspection Checklist for Gas Cutting Equipment Set.docx',
     downloadName: '13-Inspection Checklist for Gas Cutting Equipment Set.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S', 'HSE Compliance')
   },
   'hse_ladder': {
     filename: '14-Inspection checklist for Ladder.docx',
     downloadName: '14-Inspection checklist for Ladder.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S', 'HSE Compliance')
   },
   'hse_db': {
     filename: '15-DB Inspection Checklist.docx',
     downloadName: '15-DB Inspection Checklist.docx',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S', 'HSE Compliance')
   },
   'hse_chemical': {
     filename: '16-Chemical Storage Inspection Checklist',
     downloadName: '16-Chemical Storage Inspection Checklist.pdf',
-    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+    dir: path.join(__dirname, '..', 'Documents', 'EH&S', 'HSE Compliance')
   }
 };
 
