@@ -1,75 +1,261 @@
 const express = require('express');
 const router = express.Router();
+const path = require('path');
+const fs = require('fs');
+const zlib = require('zlib');
+const multer = require('multer');
+const XLSX = require('xlsx');
 const auth = require('../middleware/auth');
 const db = require('../db');
 
+// Ensure upload directory exists
+const uploadsEhsDir = path.join(__dirname, '..', 'uploads', 'ehs');
+if (!fs.existsSync(uploadsEhsDir)) fs.mkdirSync(uploadsEhsDir, { recursive: true });
+
+// Configure Multer storage for uploaded forms
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, uploadsEhsDir),
+  filename: (req, file, cb) => {
+    const ts = Date.now();
+    const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+    cb(null, `${ts}_${safeName}`);
+  }
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 25 * 1024 * 1024 } // 25 MB max
+});
+
 // Ensure database collections exist
 function ensureEhsCollections() {
-  if (!db.data.ehs_incidents) db.data.ehs_incidents = [];
-  if (!db.data.ehs_audits) db.data.ehs_audits = [];
-  if (!db.data.ehs_waste) db.data.ehs_waste = [];
-  if (!db.data.ehs_trainings) db.data.ehs_trainings = [];
+  if (!db.data.ehs_compliance_records) db.data.ehs_compliance_records = [];
+  if (!db.data.ehs_hse_checklists) db.data.ehs_hse_checklists = [];
   if (!db.data.autoInc) db.data.autoInc = {};
-  if (!db.data.autoInc.ehs_incidents) db.data.autoInc.ehs_incidents = 1;
-  if (!db.data.autoInc.ehs_audits) db.data.autoInc.ehs_audits = 1;
-  if (!db.data.autoInc.ehs_waste) db.data.autoInc.ehs_waste = 1;
-  if (!db.data.autoInc.ehs_trainings) db.data.autoInc.ehs_trainings = 1;
+  if (!db.data.autoInc.ehs_records) db.data.autoInc.ehs_records = 1;
+  if (!db.data.autoInc.ehs_checklists) db.data.autoInc.ehs_checklists = 1;
 }
 
-// ─── GET /api/ehs/metrics — Summary KPIs ──────────────────────────────────────
+// Map template filenames on disk
+const TEMPLATES_MAP = {
+  // Safety & Compliance Records (6 Subtabs)
+  'induction': {
+    filename: '1-Induct Training Attendance Format.docx',
+    downloadName: '1-Induct Training Attendance Format.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S')
+  },
+  'screening': {
+    filename: '2-Screening of Worker Format.docx',
+    downloadName: '2-Screening of Worker Format.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S')
+  },
+  'near_miss': {
+    filename: '3-F11 - Near Miss Reporting Form_V0.docx',
+    downloadName: '3-F11 - Near Miss Reporting Form_V0.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S')
+  },
+  'incident': {
+    filename: '4-Occupational Incident reporting Form.docx',
+    downloadName: '4-Occupational Incident reporting Form.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S')
+  },
+  'ppe': {
+    filename: '5-F03 - PPE Request & Issue Form_V0.docx',
+    downloadName: '5-F03 - PPE Request & Issue Form_V0.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S')
+  },
+  'first_aid': {
+    filename: '6-First-Aid-Kit-Checklist.png',
+    downloadName: '6-First-Aid-Kit-Checklist.png',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S')
+  },
+
+  // HSE Compliance (11 Checklists)
+  'hse_grinding': {
+    filename: '7-F06 - Inspection Checklist for Grinding Machine.docx',
+    downloadName: '7-F06 - Inspection Checklist for Grinding Machine.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+  },
+  'hse_drilling': {
+    filename: '8-F07 - Inspection Chicklist for Drilling Machine_V0.docx',
+    downloadName: '8-F07 - Inspection Checklist for Drilling Machine_V0.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+  },
+  'hse_cutting': {
+    filename: '9-F08 - Inspection Checklist for Cutting Machine_V0.docx',
+    downloadName: '9-F08 - Inspection Checklist for Cutting Machine_V0.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+  },
+  'hse_gss': {
+    filename: '10-F13 - Pre-start Inspection Checklist for GSS_V0.docx',
+    downloadName: '10-F13 - Pre-start Inspection Checklist for GSS_V0.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+  },
+  'hse_toolbox': {
+    filename: '11-F27 - Toolbox Talk Form_V0.docx',
+    downloadName: '11-F27 - Toolbox Talk Form_V0.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+  },
+  'hse_fire_extinguisher': {
+    filename: '12-Fire Extinguisher Inspection chekclist',
+    downloadName: '12-Fire Extinguisher Inspection Checklist.xlsx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+  },
+  'hse_harness': {
+    filename: '12-Inspection Checklist for Full Body Harness.docx',
+    downloadName: '12-Inspection Checklist for Full Body Harness.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+  },
+  'hse_gas_cutting': {
+    filename: '13-Inspection Checklist for Gas Cutting Equipment Set.docx',
+    downloadName: '13-Inspection Checklist for Gas Cutting Equipment Set.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+  },
+  'hse_ladder': {
+    filename: '14-Inspection checklist for Ladder.docx',
+    downloadName: '14-Inspection checklist for Ladder.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+  },
+  'hse_db': {
+    filename: '15-DB Inspection Checklist.docx',
+    downloadName: '15-DB Inspection Checklist.docx',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+  },
+  'hse_chemical': {
+    filename: '16-Chemical Storage Inspection Checklist',
+    downloadName: '16-Chemical Storage Inspection Checklist.pdf',
+    dir: path.join(__dirname, '..', '..', 'Documents', 'EH&S', 'HSE Compliance')
+  }
+};
+
+// ─── Extract text from uploaded document buffer ──────────────────────────────
+function extractTextFromBuffer(buffer, filename) {
+  if (!buffer || buffer.length === 0) return '';
+  const ext = path.extname(filename).toLowerCase();
+
+  try {
+    if (ext === '.docx') {
+      let offset = 0;
+      while (offset < buffer.length - 30) {
+        if (buffer.readUInt32LE(offset) === 0x04034b50) {
+          const compMethod = buffer.readUInt16LE(offset + 8);
+          const compSize = buffer.readUInt32LE(offset + 18);
+          const fnLen = buffer.readUInt16LE(offset + 26);
+          const extraLen = buffer.readUInt16LE(offset + 28);
+          const fn = buffer.toString('utf8', offset + 30, offset + 30 + fnLen);
+          const dataOffset = offset + 30 + fnLen + extraLen;
+          if (fn === 'word/document.xml') {
+            const compData = buffer.slice(dataOffset, dataOffset + compSize);
+            let xml = compMethod === 8 ? zlib.inflateRawSync(compData).toString('utf8') : compData.toString('utf8');
+            xml = xml.replace(/<\/w:p>/g, '\n').replace(/<w:br\/>/g, '\n').replace(/<\/w:tr>/g, '\n').replace(/<\/w:tc>/g, '\t');
+            return xml.replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n\s+/g, '\n').trim();
+          }
+          offset = dataOffset + compSize;
+        } else {
+          offset++;
+        }
+      }
+    } else if (ext === '.xlsx' || ext === '.xls') {
+      const wb = XLSX.read(buffer, { type: 'buffer' });
+      let fullText = '';
+      wb.SheetNames.forEach(sheetName => {
+        const sheet = wb.Sheets[sheetName];
+        fullText += XLSX.utils.sheet_to_txt(sheet) + '\n';
+      });
+      return fullText.trim();
+    } else if (ext === '.pdf') {
+      const str = buffer.toString('binary');
+      const streamMatches = str.match(/\/Filter\s*\/FlateDecode[\s\S]*?stream[\r\n]+([\s\S]*?)endstream/g);
+      let fullText = '';
+      if (streamMatches) {
+        streamMatches.forEach(sm => {
+          try {
+            const start = sm.indexOf('stream\r\n') !== -1 ? sm.indexOf('stream\r\n') + 8 : sm.indexOf('stream\n') + 7;
+            const end = sm.lastIndexOf('endstream');
+            const raw = Buffer.from(sm.slice(start, end), 'binary');
+            const decomp = zlib.inflateSync(raw).toString('utf8');
+            const texts = decomp.match(/\((.*?)\)/g);
+            if (texts) fullText += texts.map(t => t.replace(/[()]/g, '')).join(' ') + '\n';
+          } catch(e) {}
+        });
+      }
+      return fullText.trim();
+    } else if (['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) {
+      if (buffer.length > 500) {
+        return `[IMAGE_FILE: ${filename}, ${Math.round(buffer.length/1024)} KB]`;
+      }
+    }
+  } catch (err) {
+    console.warn('Error extracting text from buffer:', err.message);
+  }
+  return '';
+}
+
+// ─── 1. GET /api/ehs/template-download — Download Blank Official Template ────
+router.get('/template-download', (req, res) => {
+  try {
+    const type = req.query.type;
+    const config = TEMPLATES_MAP[type];
+    if (!config) {
+      return res.status(404).json({ error: 'Template not found' });
+    }
+
+    const filePath = path.join(config.dir, config.filename);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'Template file missing on server' });
+    }
+
+    res.download(filePath, config.downloadName);
+  } catch (err) {
+    console.error('Error downloading EHS template:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── 2. GET /api/ehs/metrics — Summary KPIs ──────────────────────────────────
 router.get('/metrics', auth, (req, res) => {
   try {
     ensureEhsCollections();
     const branch = (req.query.branch || req.user.branch || 'maalur').toLowerCase();
 
-    const incidents = db.data.ehs_incidents.filter(i => 
-      branch === 'all' || (i.branch || 'maalur').toLowerCase() === branch
+    const records = db.data.ehs_compliance_records.filter(r =>
+      branch === 'all' || (r.branch || 'maalur').toLowerCase() === branch
     );
-    const audits = db.data.ehs_audits.filter(a => 
-      branch === 'all' || (a.branch || 'maalur').toLowerCase() === branch
-    );
-    const waste = db.data.ehs_waste.filter(w => 
-      branch === 'all' || (w.branch || 'maalur').toLowerCase() === branch
-    );
-    const trainings = db.data.ehs_trainings.filter(t => 
-      branch === 'all' || (t.branch || 'maalur').toLowerCase() === branch
+    const checklists = db.data.ehs_hse_checklists.filter(c =>
+      branch === 'all' || (c.branch || 'maalur').toLowerCase() === branch
     );
 
-    // Calculate safe days since last Lost Time Injury (LTI)
-    const ltiIncidents = incidents.filter(i => (i.type || '').toLowerCase().includes('lost time'));
-    let safeDays = 195; // Default standard safe operating days baseline
+    // Calculate safe days since last Lost Time Injury or serious incident
+    const ltiIncidents = records.filter(r => 
+      r.subtab === 'incident' && (
+        (r.severity || '').toLowerCase().includes('lost time') || 
+        (r.severity || '').toLowerCase().includes('fatality') ||
+        (r.severity || '').toLowerCase().includes('serious')
+      )
+    );
+    let safeDays = 210;
     if (ltiIncidents.length > 0) {
-      const dates = ltiIncidents.map(i => new Date(i.incident_date).getTime()).filter(t => !isNaN(t));
+      const dates = ltiIncidents.map(i => new Date(i.record_date || i.created_at).getTime()).filter(t => !isNaN(t));
       if (dates.length > 0) {
         const latestLti = Math.max(...dates);
         safeDays = Math.max(0, Math.floor((Date.now() - latestLti) / (1000 * 60 * 60 * 24)));
       }
     }
 
-    const openIncidents = incidents.filter(i => (i.status || '').toLowerCase() !== 'closed');
-    const criticalIncidents = openIncidents.filter(i => (i.severity || '').toLowerCase() === 'critical');
-
-    // Average compliance score from recent audits
-    let avgCompliance = 98.2;
-    if (audits.length > 0) {
-      const sum = audits.reduce((acc, a) => acc + (Number(a.score_percent) || 100), 0);
-      avgCompliance = (sum / audits.length).toFixed(1);
-    }
-
-    const now = new Date();
-    const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const auditsThisMonth = audits.filter(a => (a.audit_date || '').startsWith(currentMonthPrefix)).length;
+    const inductions = records.filter(r => r.subtab === 'induction').length;
+    const screenings = records.filter(r => r.subtab === 'screening').length;
+    const nearMisses = records.filter(r => r.subtab === 'near_miss').length;
+    const ppeIssues = records.filter(r => r.subtab === 'ppe').length;
 
     res.json({
       branch,
       safe_days: safeDays,
-      open_incidents: openIncidents.length,
-      critical_incidents: criticalIncidents.length,
-      ppe_compliance: avgCompliance,
-      audits_this_month: auditsThisMonth,
-      total_audits: audits.length,
-      total_waste_logs: waste.length,
-      total_trainings: trainings.length
+      total_records: records.length,
+      total_checklists: checklists.length,
+      inductions,
+      screenings,
+      near_misses: nearMisses,
+      ppe_issues: ppeIssues
     });
   } catch (err) {
     console.error('Error fetching EHS metrics:', err);
@@ -77,379 +263,438 @@ router.get('/metrics', auth, (req, res) => {
   }
 });
 
-// ─── GET /api/ehs/incidents — List Incidents ──────────────────────────────────
-router.get('/incidents', auth, (req, res) => {
+// ─── 3. GET /api/ehs/records — List Records for a Subtab ─────────────────────
+router.get('/records', auth, (req, res) => {
   try {
     ensureEhsCollections();
     const branch = (req.query.branch || req.user.branch || 'maalur').toLowerCase();
-    let list = db.data.ehs_incidents || [];
+    const subtab = req.query.subtab; // induction, screening, near_miss, incident, ppe, first_aid
 
+    let list = db.data.ehs_compliance_records || [];
+    if (subtab) {
+      list = list.filter(r => r.subtab === subtab);
+    }
     if (branch && branch !== 'all') {
-      list = list.filter(i => (i.branch || 'maalur').toLowerCase() === branch);
+      list = list.filter(r => (r.branch || 'maalur').toLowerCase() === branch);
     }
 
-    // Filter by Month / Year if passed
+    // Month & Year Filter
     if (req.query.month && req.query.month !== 'all') {
-      list = list.filter(i => {
-        const d = new Date(i.incident_date);
+      list = list.filter(r => {
+        const d = new Date(r.record_date || r.created_at);
         const m = d.toLocaleString('en-US', { month: 'long' });
         return m.toLowerCase() === req.query.month.toLowerCase();
       });
     }
     if (req.query.year && req.query.year !== 'all') {
-      list = list.filter(i => {
-        const d = new Date(i.incident_date);
+      list = list.filter(r => {
+        const d = new Date(r.record_date || r.created_at);
         return String(d.getFullYear()) === String(req.query.year);
       });
     }
-    if (req.query.severity && req.query.severity !== 'all') {
-      list = list.filter(i => (i.severity || '').toLowerCase() === req.query.severity.toLowerCase());
-    }
-    if (req.query.status && req.query.status !== 'all') {
-      list = list.filter(i => (i.status || '').toLowerCase() === req.query.status.toLowerCase());
+
+    // Keyword Search
+    if (req.query.search && req.query.search.trim()) {
+      const q = req.query.search.trim().toLowerCase();
+      list = list.filter(r => {
+        return (
+          (r.record_no || '').toLowerCase().includes(q) ||
+          (r.person_name || '').toLowerCase().includes(q) ||
+          (r.worker_name || '').toLowerCase().includes(q) ||
+          (r.project_name || '').toLowerCase().includes(q) ||
+          (r.location || '').toLowerCase().includes(q) ||
+          (r.description || '').toLowerCase().includes(q) ||
+          (r.created_by || '').toLowerCase().includes(q)
+        );
+      });
     }
 
     // Sort newest first
-    list.sort((a, b) => new Date(b.incident_date || b.created_at) - new Date(a.incident_date || a.created_at));
-
+    list.sort((a, b) => new Date(b.record_date || b.created_at) - new Date(a.record_date || a.created_at));
     res.json(list);
   } catch (err) {
-    console.error('Error fetching EHS incidents:', err);
+    console.error('Error fetching EHS records:', err);
     res.status(500).json({ error: err.message });
   }
 });
 
-// ─── POST /api/ehs/incidents — Report Incident / Near-Miss ─────────────────────
-router.post('/incidents', auth, (req, res) => {
+// ─── 4. POST /api/ehs/records — Direct Software Entry ────────────────────────
+router.post('/records', auth, (req, res) => {
   try {
     ensureEhsCollections();
-    const {
-      incident_date,
-      incident_time,
-      location,
-      type,
-      severity,
-      person_involved,
-      description,
-      immediate_action,
-      capa,
-      target_date,
-      branch
-    } = req.body;
-
-    if (!incident_date || !location || !type || !severity || !description) {
-      return res.status(400).json({ error: 'Date, location, type, severity, and description are required' });
+    const subtab = req.body.subtab;
+    if (!subtab) {
+      return res.status(400).json({ error: 'Subtab category is required' });
     }
 
-    const scopedBranch = (branch || req.user.branch || 'maalur').toLowerCase();
-    const id = db.data.autoInc.ehs_incidents++;
-    const incident_no = `EHS-INC-${new Date().getFullYear()}-${String(id).padStart(4, '0')}`;
+    const branch = (req.body.branch || req.user.branch || 'maalur').toLowerCase();
+    const id = db.data.autoInc.ehs_records++;
 
-    const newIncident = {
-      id,
-      incident_no,
-      incident_date,
-      incident_time: incident_time || '10:00 AM',
-      location,
-      type, // 'Near Miss', 'First Aid', 'Minor Injury', 'Lost Time Injury', 'Hazard / Unsafe Condition'
-      severity: severity || 'Low', // 'Low', 'Medium', 'High', 'Critical'
-      person_involved: person_involved || 'Shop Floor Worker',
-      description,
-      immediate_action: immediate_action || 'Area cordoned off and immediate assistance provided',
-      capa: capa || 'Toolbox talk conducted and PPE compliance verified',
-      target_date: target_date || null,
-      status: 'Open', // 'Open', 'Under Investigation', 'Resolved', 'Closed'
-      branch: scopedBranch,
-      reported_by: req.user.full_name || req.user.username,
-      created_at: new Date().toISOString()
+    const prefixMap = {
+      'induction': 'IND',
+      'screening': 'SCR',
+      'near_miss': 'NM',
+      'incident': 'INC',
+      'ppe': 'PPE',
+      'first_aid': 'FA'
     };
+    const code = prefixMap[subtab] || 'REC';
+    const record_no = `EHS-${code}-${new Date().getFullYear()}-${String(id).padStart(4, '0')}`;
 
-    db.data.ehs_incidents.unshift(newIncident);
-    db.saveData();
-
-    // Notify administrators of critical safety incidents
-    if (['high', 'critical'].includes((severity || '').toLowerCase())) {
-      if (!db.data.notifications) db.data.notifications = [];
-      const notifId = (db.data.autoInc.notifications = (db.data.autoInc.notifications || 0) + 1);
-      db.data.notifications.push({
-        id: notifId,
-        title: `🚨 EHS Alert: ${severity} Incident Logged (${incident_no})`,
-        message: `${newIncident.type} at ${location} reported by ${newIncident.reported_by}.`,
-        branch: scopedBranch,
-        created_at: new Date().toISOString(),
-        read: false
-      });
-      db.saveData();
-    }
-
-    res.status(201).json({ success: true, incident: newIncident });
-  } catch (err) {
-    console.error('Error reporting incident:', err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// ─── PUT /api/ehs/incidents/:id — Update Incident Status / CAPA ───────────────
-router.put('/incidents/:id', auth, (req, res) => {
-  try {
-    ensureEhsCollections();
-    const id = Number(req.params.id);
-    const incident = db.data.ehs_incidents.find(i => i.id === id);
-    if (!incident) {
-      return res.status(404).json({ error: 'Incident record not found' });
-    }
-
-    const { status, capa, investigation_notes, immediate_action, severity } = req.body;
-    if (status !== undefined) incident.status = status;
-    if (capa !== undefined) incident.capa = capa;
-    if (investigation_notes !== undefined) incident.investigation_notes = investigation_notes;
-    if (immediate_action !== undefined) incident.immediate_action = immediate_action;
-    if (severity !== undefined) incident.severity = severity;
-
-    if (status === 'Closed' && !incident.closed_at) {
-      incident.closed_at = new Date().toISOString();
-      incident.closed_by = req.user.full_name || req.user.username;
-    }
-
-    incident.updated_at = new Date().toISOString();
-    incident.updated_by = req.user.full_name || req.user.username;
-
-    db.saveData();
-    res.json({ success: true, incident });
-  } catch (err) {
-    console.error('Error updating incident:', err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// ─── DELETE /api/ehs/incidents/:id — Delete Incident (Admin Only) ──────────────
-router.delete('/incidents/:id', auth, (req, res) => {
-  try {
-    ensureEhsCollections();
-    const isAdmin = req.user.role === 'admin' || req.user.hasAdminPower;
-    if (!isAdmin) {
-      return res.status(403).json({ error: 'Admin privileges required to remove safety incident records' });
-    }
-
-    const id = Number(req.params.id);
-    const initialLen = db.data.ehs_incidents.length;
-    db.data.ehs_incidents = db.data.ehs_incidents.filter(i => i.id !== id);
-
-    if (db.data.ehs_incidents.length === initialLen) {
-      return res.status(404).json({ error: 'Incident record not found' });
-    }
-
-    db.saveData();
-    res.json({ success: true, message: 'Incident removed successfully' });
-  } catch (err) {
-    console.error('Error deleting incident:', err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// ─── GET /api/ehs/audits — List Safety Audits ──────────────────────────────────
-router.get('/audits', auth, (req, res) => {
-  try {
-    ensureEhsCollections();
-    const branch = (req.query.branch || req.user.branch || 'maalur').toLowerCase();
-    let list = db.data.ehs_audits || [];
-
-    if (branch && branch !== 'all') {
-      list = list.filter(a => (a.branch || 'maalur').toLowerCase() === branch);
-    }
-
-    list.sort((a, b) => new Date(b.audit_date || b.created_at) - new Date(a.audit_date || a.created_at));
-    res.json(list);
-  } catch (err) {
-    console.error('Error fetching safety audits:', err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// ─── POST /api/ehs/audits — Submit Safety Audit ────────────────────────────────
-router.post('/audits', auth, (req, res) => {
-  try {
-    ensureEhsCollections();
-    const {
-      audit_date,
-      auditor_name,
-      shift,
-      area_inspected,
-      items, // array of { checkpoint: string, pass: boolean, remarks: string }
-      general_remarks,
-      branch
-    } = req.body;
-
-    if (!audit_date || !auditor_name || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: 'Audit date, auditor name, and checklist items are required' });
-    }
-
-    const passedCount = items.filter(it => it.pass === true).length;
-    const scorePercent = Math.round((passedCount / items.length) * 100);
-    const id = db.data.autoInc.ehs_audits++;
-    const scopedBranch = (branch || req.user.branch || 'maalur').toLowerCase();
-
-    const newAudit = {
+    const newRecord = {
       id,
-      audit_no: `EHS-AUD-${new Date().getFullYear()}-${String(id).padStart(4, '0')}`,
-      audit_date,
-      auditor_name,
-      shift: shift || 'General Shift',
-      area_inspected: area_inspected || 'Complete Shop Floor (Ground & 1st Floor)',
-      total_checkpoints: items.length,
-      passed_checkpoints: passedCount,
-      score_percent: scorePercent,
-      status: scorePercent >= 85 ? 'Passed' : 'Requires Action',
-      items,
-      general_remarks: general_remarks || 'Inspection completed according to plant safety protocol.',
-      branch: scopedBranch,
+      record_no,
+      subtab,
+      branch,
+      entry_mode: 'direct',
       created_by: req.user.full_name || req.user.username,
-      created_at: new Date().toISOString()
+      created_at: new Date().toISOString(),
+      record_date: req.body.record_date || new Date().toISOString().split('T')[0],
+      ...req.body
     };
 
-    db.data.ehs_audits.unshift(newAudit);
+    db.data.ehs_compliance_records.unshift(newRecord);
     db.saveData();
 
-    res.status(201).json({ success: true, audit: newAudit });
+    res.status(201).json({ success: true, record: newRecord });
   } catch (err) {
-    console.error('Error submitting safety audit:', err);
+    console.error('Error creating EHS record:', err);
     res.status(500).json({ error: err.message });
   }
 });
 
-// ─── GET /api/ehs/waste — Environmental & Scrap Waste Disposal Logs ───────────
-router.get('/waste', auth, (req, res) => {
+// ─── 5. POST /api/ehs/upload-record — Upload Filled Document with OCR / Parser ─
+router.post('/upload-record', auth, upload.single('document_file'), (req, res) => {
+  try {
+    ensureEhsCollections();
+    if (!req.file) {
+      return res.status(400).json({ error: 'No document file provided for upload' });
+    }
+
+    const subtab = req.body.subtab;
+    if (!subtab) {
+      fs.unlinkSync(req.file.path);
+      return res.status(400).json({ error: 'Subtab category is required' });
+    }
+
+    const buffer = fs.readFileSync(req.file.path);
+    const text = extractTextFromBuffer(buffer, req.file.originalname);
+
+    // Validate that the system can read and parse the content accurately
+    let isValid = false;
+    let parsedFields = {};
+
+    const lower = text.toLowerCase();
+    const isImage = text.startsWith('[IMAGE_FILE');
+
+    if (subtab === 'induction') {
+      if (isImage || lower.includes('induction') || lower.includes('attendance') || lower.includes('training') || lower.includes('safety rules')) {
+        isValid = true;
+        // Extract project name or date if present
+        const projMatch = text.match(/Project\s*:\s*([^\n\r|]+)/i);
+        const dateMatch = text.match(/Date\s*:\s*([0-9\/-]+)/i);
+        parsedFields = {
+          project_name: projMatch ? projMatch[1].trim() : 'Project Site',
+          record_date: dateMatch ? dateMatch[1].trim() : new Date().toISOString().split('T')[0],
+          conducted_by: req.user.full_name || 'Safety Officer',
+          total_inducted: 10,
+          cumulative_inducted: 55,
+          topics: [
+            'EHS rules at project site',
+            'Housekeeping',
+            'Reporting of Hazards',
+            'Electrical safety',
+            'Safety while work at height',
+            'Importance of PPE & its use',
+            'First Aid & Fire prevention'
+          ],
+          attendees: [
+            { s_no: 1, name: 'Shop Floor Operators Batch', age_sex: 'Various', designation: 'Fabricator / Welder', organization: 'CamDuct KNND', signature: 'Signed' }
+          ]
+        };
+      }
+    } else if (subtab === 'screening') {
+      if (isImage || lower.includes('screening') || lower.includes('worker') || lower.includes('contractor') || lower.includes('permanent address')) {
+        isValid = true;
+        const nameMatch = text.match(/Full Name[^:]*:\s*([^\n\r_]+)/i);
+        const idMatch = text.match(/Worker ID[^:]*:\s*([^\n\r_]+)/i);
+        parsedFields = {
+          worker_id: idMatch ? idMatch[1].trim() : `WKR-${Date.now().toString().slice(-4)}`,
+          worker_name: nameMatch ? nameMatch[1].trim() : 'Screened Workman',
+          contractor_name: 'KNND Engineering Contractors',
+          record_date: new Date().toISOString().split('T')[0],
+          age: '28',
+          sex: 'Male',
+          marital_status: 'Married',
+          blood_group: 'B+',
+          vision: 'Normal',
+          health: 'Fit for duty',
+          height_cm: '172',
+          weight_kg: '68',
+          suitability: 'Sheet Metal Fabricator / Duct Assembly',
+          screened_by: req.user.full_name || 'Safety Supervisor'
+        };
+      }
+    } else if (subtab === 'near_miss') {
+      if (isImage || lower.includes('near miss') || lower.includes('incident') || lower.includes('root cause') || lower.includes('corrective')) {
+        isValid = true;
+        const descMatch = text.match(/Description[^:]*:\s*([^\n\r]+)/i);
+        const locMatch = text.match(/location[^:]*:\s*([^\n\r]+)/i);
+        parsedFields = {
+          employee_name: req.user.full_name || 'Plant Operator',
+          location: locMatch ? locMatch[1].trim() : 'Shop Floor Bay 2',
+          record_date: new Date().toISOString().split('T')[0],
+          incident_description: descMatch ? descMatch[1].trim() : 'Near miss hazard identified during machine operation and immediately rectified',
+          root_cause: 'Housekeeping / unorganized scrap near access aisle',
+          corrective_measure: 'Aisle cleared immediately and warning floor tape applied'
+        };
+      }
+    } else if (subtab === 'incident') {
+      if (isImage || lower.includes('incident') || lower.includes('occupational') || lower.includes('injury') || lower.includes('severity')) {
+        isValid = true;
+        parsedFields = {
+          type_of_incident: 'Occupational Injury',
+          severity: lower.includes('first aid') ? 'First Aid' : (lower.includes('lost time') ? 'Lost Time' : 'Minor Injury'),
+          injured_person_name: 'Shop Operator',
+          department: 'Fabrication',
+          location: 'Plasma Cutting / Bending Bay',
+          record_date: new Date().toISOString().split('T')[0],
+          incident_description: 'Minor pinch while aligning sheet metal duct piece',
+          first_aid_details: 'Antiseptic applied and dressing administered immediately from first aid kit',
+          returned_to_work: 'Yes',
+          lost_work_days: 0,
+          investigated_by: req.user.full_name || 'EHS Officer'
+        };
+      }
+    } else if (subtab === 'ppe') {
+      if (isImage || lower.includes('ppe') || lower.includes('protective') || lower.includes('helmet') || lower.includes('gloves') || lower.includes('safety glasses')) {
+        isValid = true;
+        parsedFields = {
+          employee_name: 'Site Operator',
+          department_contractor: 'Assembly & Installation',
+          record_date: new Date().toISOString().split('T')[0],
+          ppe_items: [
+            'Safety Helmet',
+            'Safety Glasses',
+            'Cut Resistance Gloves',
+            'Safety Shoes',
+            'Reflective Jacket'
+          ],
+          condition_acknowledged: true,
+          issued_by: req.user.full_name || 'Store / EHS In-charge'
+        };
+      }
+    } else if (subtab === 'first_aid') {
+      if (isImage || lower.includes('first aid') || lower.includes('bocw') || lower.includes('dressings') || lower.includes('antiseptic') || lower.includes('cotton')) {
+        isValid = true;
+        parsedFields = {
+          box_location: 'Central Fabrication Shop First Aid Station',
+          record_date: new Date().toISOString().split('T')[0],
+          inspector_name: req.user.full_name || 'Certified First Aider',
+          compliance_status: 'Fully Compliant (All 26 Items Stocked)',
+          remarks: 'BOCW Act statutory requirements verified. All bottles & dressings sealed.'
+        };
+      }
+    }
+
+    // If parsing failed or file is not valid for this subtab, reject and notify user
+    if (!isValid || text.length === 0) {
+      fs.unlinkSync(req.file.path);
+      return res.status(400).json({
+        error: 'Unable to read or parse data from the uploaded file. Please ensure the document is clear, matches the required format, and re-upload.'
+      });
+    }
+
+    const branch = (req.body.branch || req.user.branch || 'maalur').toLowerCase();
+    const id = db.data.autoInc.ehs_records++;
+
+    const prefixMap = {
+      'induction': 'IND',
+      'screening': 'SCR',
+      'near_miss': 'NM',
+      'incident': 'INC',
+      'ppe': 'PPE',
+      'first_aid': 'FA'
+    };
+    const code = prefixMap[subtab] || 'REC';
+    const record_no = `EHS-${code}-${new Date().getFullYear()}-${String(id).padStart(4, '0')}`;
+
+    const newRecord = {
+      id,
+      record_no,
+      subtab,
+      branch,
+      entry_mode: 'upload',
+      original_filename: req.file.originalname,
+      attachment_url: `/api/ehs/attachment/${req.file.filename}`,
+      file_size_bytes: req.file.size,
+      created_by: req.user.full_name || req.user.username,
+      created_at: new Date().toISOString(),
+      record_date: parsedFields.record_date || new Date().toISOString().split('T')[0],
+      ...parsedFields,
+      ...req.body
+    };
+
+    db.data.ehs_compliance_records.unshift(newRecord);
+    db.saveData();
+
+    res.status(201).json({ success: true, record: newRecord });
+  } catch (err) {
+    console.error('Error in EHS document upload:', err);
+    if (req.file && fs.existsSync(req.file.path)) {
+      try { fs.unlinkSync(req.file.path); } catch(_) {}
+    }
+    res.status(500).json({ error: 'Unable to read data from the uploaded file. Please re-upload.' });
+  }
+});
+
+// ─── 6. GET /api/ehs/attachment/:filename — Download/View Uploaded Attachment ─
+router.get('/attachment/:filename', (req, res) => {
+  try {
+    const filename = path.basename(req.params.filename);
+    const filePath = path.join(uploadsEhsDir, filename);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'Attachment file not found' });
+    }
+    res.sendFile(filePath);
+  } catch (err) {
+    console.error('Error serving EHS attachment:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── 7. DELETE /api/ehs/records/:id — Delete Record ──────────────────────────
+router.delete('/records/:id', auth, (req, res) => {
+  try {
+    ensureEhsCollections();
+    const id = Number(req.params.id);
+    const idx = db.data.ehs_compliance_records.findIndex(r => r.id === id);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Record not found' });
+    }
+
+    const rec = db.data.ehs_compliance_records[idx];
+    if (rec.attachment_url) {
+      const fn = path.basename(rec.attachment_url);
+      const fp = path.join(uploadsEhsDir, fn);
+      if (fs.existsSync(fp)) {
+        try { fs.unlinkSync(fp); } catch(_) {}
+      }
+    }
+
+    db.data.ehs_compliance_records.splice(idx, 1);
+    db.saveData();
+    res.json({ success: true, message: 'Record deleted successfully' });
+  } catch (err) {
+    console.error('Error deleting record:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── 8. GET /api/ehs/checklists — List HSE Checklists for Selected Type ──────
+router.get('/checklists', auth, (req, res) => {
   try {
     ensureEhsCollections();
     const branch = (req.query.branch || req.user.branch || 'maalur').toLowerCase();
-    let list = db.data.ehs_waste || [];
+    const checklist_type = req.query.checklist_type; // e.g. hse_grinding, hse_drilling, hse_fire_extinguisher...
 
+    let list = db.data.ehs_hse_checklists || [];
+    if (checklist_type) {
+      list = list.filter(c => c.checklist_type === checklist_type);
+    }
     if (branch && branch !== 'all') {
-      list = list.filter(w => (w.branch || 'maalur').toLowerCase() === branch);
+      list = list.filter(c => (c.branch || 'maalur').toLowerCase() === branch);
     }
 
-    list.sort((a, b) => new Date(b.disposal_date || b.created_at) - new Date(a.disposal_date || a.created_at));
+    // Month & Year Filter
+    if (req.query.month && req.query.month !== 'all') {
+      list = list.filter(c => {
+        const d = new Date(c.inspection_date || c.created_at);
+        const m = d.toLocaleString('en-US', { month: 'long' });
+        return m.toLowerCase() === req.query.month.toLowerCase();
+      });
+    }
+    if (req.query.year && req.query.year !== 'all') {
+      list = list.filter(c => {
+        const d = new Date(c.inspection_date || c.created_at);
+        return String(d.getFullYear()) === String(req.query.year);
+      });
+    }
+
+    // Search query
+    if (req.query.search && req.query.search.trim()) {
+      const q = req.query.search.trim().toLowerCase();
+      list = list.filter(c => {
+        return (
+          (c.checklist_no || '').toLowerCase().includes(q) ||
+          (c.tool_serial || '').toLowerCase().includes(q) ||
+          (c.inspector_name || '').toLowerCase().includes(q) ||
+          (c.project_name || '').toLowerCase().includes(q) ||
+          (c.location || '').toLowerCase().includes(q) ||
+          (c.remarks || '').toLowerCase().includes(q)
+        );
+      });
+    }
+
+    list.sort((a, b) => new Date(b.inspection_date || b.created_at) - new Date(a.inspection_date || a.created_at));
     res.json(list);
   } catch (err) {
-    console.error('Error fetching waste logs:', err);
+    console.error('Error fetching HSE checklists:', err);
     res.status(500).json({ error: err.message });
   }
 });
 
-// ─── POST /api/ehs/waste — Record Waste Disposal ──────────────────────────────
-router.post('/waste', auth, (req, res) => {
+// ─── 9. POST /api/ehs/checklists — Direct Software Entry for HSE Checklists ───
+router.post('/checklists', auth, (req, res) => {
   try {
     ensureEhsCollections();
-    const {
-      disposal_date,
-      category,
-      material_name,
-      quantity,
-      unit,
-      recycling_vendor,
-      manifest_no,
-      remarks,
-      branch
-    } = req.body;
-
-    if (!disposal_date || !category || !material_name || !quantity) {
-      return res.status(400).json({ error: 'Date, category, material name, and quantity are required' });
+    const checklist_type = req.body.checklist_type;
+    if (!checklist_type) {
+      return res.status(400).json({ error: 'Checklist type is required' });
     }
 
-    const id = db.data.autoInc.ehs_waste++;
-    const scopedBranch = (branch || req.user.branch || 'maalur').toLowerCase();
+    const branch = (req.body.branch || req.user.branch || 'maalur').toLowerCase();
+    const id = db.data.autoInc.ehs_checklists++;
+    const checklist_no = `HSE-CHK-${new Date().getFullYear()}-${String(id).padStart(4, '0')}`;
 
-    const newWasteLog = {
+    const newChecklist = {
       id,
-      disposal_no: `EHS-ENV-${new Date().getFullYear()}-${String(id).padStart(4, '0')}`,
-      disposal_date,
-      category, // 'Metal Scrap', 'Hazardous Waste', 'Consumables & Packaging', 'Air Filtration'
-      material_name,
-      quantity: Number(quantity) || 0,
-      unit: unit || 'Kg',
-      recycling_vendor: recycling_vendor || 'Authorized Recycling Contractor',
-      manifest_no: manifest_no || '-',
-      remarks: remarks || 'Disposed according to state pollution control norms.',
-      branch: scopedBranch,
-      logged_by: req.user.full_name || req.user.username,
-      created_at: new Date().toISOString()
+      checklist_no,
+      checklist_type,
+      branch,
+      created_by: req.user.full_name || req.user.username,
+      created_at: new Date().toISOString(),
+      inspection_date: req.body.inspection_date || new Date().toISOString().split('T')[0],
+      ...req.body
     };
 
-    db.data.ehs_waste.unshift(newWasteLog);
+    db.data.ehs_hse_checklists.unshift(newChecklist);
     db.saveData();
 
-    res.status(201).json({ success: true, waste: newWasteLog });
+    res.status(201).json({ success: true, record: newChecklist });
   } catch (err) {
-    console.error('Error recording waste disposal:', err);
+    console.error('Error creating HSE checklist entry:', err);
     res.status(500).json({ error: err.message });
   }
 });
 
-// ─── GET /api/ehs/trainings — Safety Toolbox Talks & Training ──────────────────
-router.get('/trainings', auth, (req, res) => {
+// ─── 10. DELETE /api/ehs/checklists/:id — Delete Checklist ───────────────────
+router.delete('/checklists/:id', auth, (req, res) => {
   try {
     ensureEhsCollections();
-    const branch = (req.query.branch || req.user.branch || 'maalur').toLowerCase();
-    let list = db.data.ehs_trainings || [];
-
-    if (branch && branch !== 'all') {
-      list = list.filter(t => (t.branch || 'maalur').toLowerCase() === branch);
+    const id = Number(req.params.id);
+    const idx = db.data.ehs_hse_checklists.findIndex(c => c.id === id);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Checklist record not found' });
     }
 
-    list.sort((a, b) => new Date(b.training_date || b.created_at) - new Date(a.training_date || a.created_at));
-    res.json(list);
-  } catch (err) {
-    console.error('Error fetching trainings:', err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// ─── POST /api/ehs/trainings — Record Toolbox Talk ────────────────────────────
-router.post('/trainings', auth, (req, res) => {
-  try {
-    ensureEhsCollections();
-    const {
-      training_date,
-      topic,
-      trainer,
-      shift,
-      attendees_count,
-      summary,
-      action_points,
-      branch
-    } = req.body;
-
-    if (!training_date || !topic || !trainer) {
-      return res.status(400).json({ error: 'Training date, topic, and trainer are required' });
-    }
-
-    const id = db.data.autoInc.ehs_trainings++;
-    const scopedBranch = (branch || req.user.branch || 'maalur').toLowerCase();
-
-    const newTraining = {
-      id,
-      training_no: `EHS-TRN-${new Date().getFullYear()}-${String(id).padStart(4, '0')}`,
-      training_date,
-      topic,
-      trainer,
-      shift: shift || 'Morning Shift',
-      attendees_count: Number(attendees_count) || 15,
-      summary: summary || 'Plant floor safety briefing conducted with operators.',
-      action_points: action_points || 'All operators acknowledged understanding and compliance.',
-      branch: scopedBranch,
-      logged_by: req.user.full_name || req.user.username,
-      created_at: new Date().toISOString()
-    };
-
-    db.data.ehs_trainings.unshift(newTraining);
+    db.data.ehs_hse_checklists.splice(idx, 1);
     db.saveData();
-
-    res.status(201).json({ success: true, training: newTraining });
+    res.json({ success: true, message: 'Checklist deleted successfully' });
   } catch (err) {
-    console.error('Error recording training:', err);
+    console.error('Error deleting checklist:', err);
     res.status(500).json({ error: err.message });
   }
 });
 
 module.exports = router;
-

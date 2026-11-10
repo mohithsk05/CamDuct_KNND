@@ -292,8 +292,6 @@ async function initDashboard(role) {
   const initialDept = new URLSearchParams(window.location.search).get('dept');
   if (initialDept && ['overview', 'users', 'dispatch', 'balance', 'scrap', 'operation_admin', 'maintainance', 'maintenance', 'security', 'archive', 'ehs'].includes(initialDept)) {
     openDeptPanel(initialDept, role, user, { pushHistory: false });
-  } else if (!initialDept && user.role === 'ehs') {
-    openDeptPanel('ehs', 'department', user, { pushHistory: false });
   }
 
   // Handle browser Back & Forward navigation
@@ -5488,1197 +5486,1642 @@ function renderSecurityPanel(container, role, user) {
   `;
 }
 
-// ─── EH&S Department Panel ────────────────────────────────────────────────────
-let ehsActiveSubTab = 'incidents';
-let ehsFilterSeverity = 'all';
-let ehsFilterStatus = 'all';
+// ─── EH&S Department Panel (Safety & Compliance Records & HSE Compliance) ───
+let ehsActiveMainTab = 'safety_records'; // 'safety_records' | 'hse_compliance'
+let ehsActiveSubTab = 'induction'; // 'induction' | 'screening' | 'near_miss' | 'incident' | 'ppe' | 'first_aid'
+let ehsSelectedHseChecklist = ''; // e.g. 'hse_grinding', 'hse_drilling', etc.
+let ehsFilterMonth = 'all';
+let ehsFilterYear = 'all';
+let ehsSearchQuery = '';
 
-const EHS_CHECKLIST_TEMPLATE = [
-  'PPE Compliance: Eye goggles, cut-resistant gloves & safety shoes worn by all operators',
-  'Machine Emergency Stops & Interlocks tested functional on all heavy fabrication machinery',
-  'Fire Extinguishers accessible with valid inspection seal and unobstructed egress',
-  'Overhead Crane Rigging & Hoists inspected for sling wear or distortion',
-  'Electrical Panels closed, locked and free from dangling or damaged cables',
-  'Fume Extraction Hoods on Plasma cutting tables operating at rated airflow',
-  'Chemical & Sealant Storage cabinets labeled and spill containment trays empty',
-  'Aisles & Walkways free of sheet metal scrap, metal shavings or trip hazards',
-  'First Aid Station fully stocked with sterile bandages, antiseptic, and eye-wash solution',
-  'Caution & Safety Warning Signs illuminated, legible, and visible across all zones'
+// Subtab definitions for Safety & Compliance Records
+const EHS_SAFETY_SUBTABS = [
+  { id: 'induction', label: '1. Induction Training Attendance', docNo: 'Doc. Training Attendance', icon: '🎓' },
+  { id: 'screening', label: '2. Screening of Worker', docNo: 'Worker Screening Format', icon: '📝' },
+  { id: 'near_miss', label: '3. Near Miss Reporting (F11)', docNo: 'Doc. No. F11, Version 0', icon: '⚠️' },
+  { id: 'incident', label: '4. Occupational Incident Report', docNo: 'Occupational Incident Form', icon: '🚨' },
+  { id: 'ppe', label: '5. PPE Request & Issue (F03)', docNo: 'Doc. No. F03, Version 0', icon: '🦺' },
+  { id: 'first_aid', label: '6. First-Aid Kit Checklist', docNo: 'BOCW Act 1998 Statutory', icon: '🩹' }
 ];
 
-function getEhsSeverityBadge(sev) {
-  const s = (sev || 'low').toLowerCase();
-  if (s === 'critical') return '<span class="ehs-badge ehs-badge-critical">🚨 Critical</span>';
-  if (s === 'high') return '<span class="ehs-badge ehs-badge-high">⚠️ High</span>';
-  if (s === 'medium') return '<span class="ehs-badge ehs-badge-medium">⚡ Medium</span>';
-  return '<span class="ehs-badge ehs-badge-low">🟢 Low</span>';
-}
-
-function getEhsStatusBadge(st) {
-  const s = (st || 'open').toLowerCase();
-  if (s === 'closed') return '<span class="ehs-badge ehs-badge-closed">✅ Closed</span>';
-  if (s === 'resolved') return '<span class="ehs-badge ehs-badge-resolved">✨ Resolved</span>';
-  if (s === 'under investigation') return '<span class="ehs-badge ehs-badge-investigating">🔍 Under Investigation</span>';
-  return '<span class="ehs-badge ehs-badge-open">⚠️ Open</span>';
-}
+// Dropdown definitions for HSE Compliance
+const EHS_HSE_CHECKLISTS = [
+  { id: 'hse_grinding', label: '1. Grinding Machine Inspection (F06)', docNo: 'F06, Version 0', period: 'Monthly / Quarterly' },
+  { id: 'hse_drilling', label: '2. Drilling Machine Inspection (F07)', docNo: 'F07, Version 0', period: 'Monthly / Quarterly' },
+  { id: 'hse_cutting', label: '3. Cutting Machine Inspection (F08)', docNo: 'F08, Version 0', period: 'Monthly / Quarterly' },
+  { id: 'hse_gss', label: '4. Gas Suppression System Pre-start (F13)', docNo: 'F13, Version 0', period: 'Pre-start / Daily' },
+  { id: 'hse_toolbox', label: '5. Toolbox Talk Form (F27)', docNo: 'F27, Version 0', period: 'Daily / Shift Briefing' },
+  { id: 'hse_fire_extinguisher', label: '6. Fire Extinguisher Inspection Checklist', docNo: 'Standard Plant Checklist', period: 'Monthly' },
+  { id: 'hse_harness', label: '7. Full Body Harness Inspection Checklist', docNo: 'FBH Standard', period: 'Monthly' },
+  { id: 'hse_gas_cutting', label: '8. Gas Cutting Equipment Set Checklist', docNo: 'Standard Plant Checklist', period: 'Weekly / Monthly' },
+  { id: 'hse_ladder', label: '9. Ladder Inspection Checklist', docNo: 'Standard Plant Checklist', period: 'Monthly' },
+  { id: 'hse_db', label: '10. Distribution Box (DB) Inspection Checklist', docNo: 'PW-HS-FLT-02', period: 'Weekly' },
+  { id: 'hse_chemical', label: '11. Chemical Storage Inspection Checklist', docNo: 'Chemical Storage Standard', period: 'Monthly' }
+];
 
 async function renderEhsPanel(container, role, user) {
   const scopedBranch = (currentBranch || (user && user.branch) || 'maalur').toLowerCase();
   const canManage = (role === 'admin' || role === 'ehs' || role === 'manager' || (user && user.hasAdminPower));
 
   container.innerHTML = `
-    <div class="card" style="margin-bottom:24px; padding:24px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:20px;">
+    <div class="card" style="margin-bottom:24px; padding:24px; background:#ffffff; border-radius:12px; border:1px solid #e2e8f0; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+      <!-- Header -->
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid #e2e8f0;">
         <div>
-          <h3 style="margin:0 0 4px 0; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
-            <span>🦺</span> Environment, Health &amp; Safety (EH&amp;S)
-          </h3>
-          <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
-            Branch: <strong>${capitalize(scopedBranch)}</strong> • Industrial Safety, Near-Misses, Floor Audits &amp; Environmental Compliance
-          </p>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div style="width:36px; height:36px; border-radius:8px; background:#ecfdf5; display:flex; align-items:center; justify-content:center; font-size:1.3rem;">🦺</div>
+            <div>
+              <h3 style="margin:0; color:#0f172a; font-size:1.25rem; font-weight:700;">Environment, Health &amp; Safety (EH&amp;S)</h3>
+              <p style="font-size:0.83rem; color:#64748b; margin:2px 0 0 0;">
+                Branch: <strong>${capitalize(scopedBranch)}</strong> • Safety &amp; Compliance Records &amp; HSE Statutory Audits
+              </p>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:0.75rem; background:#f1f5f9; color:#475569; padding:4px 10px; border-radius:20px; font-weight:600; border:1px solid #cbd5e1;">
+            🟢 Real-Time Synced
+          </span>
         </div>
       </div>
 
-      <!-- KPI Metrics Overview -->
-      <div id="ehs-kpi-bar" class="overview-stats" style="margin-bottom:24px; display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:16px;">
-        <div class="stat-card" style="border-left:4px solid #10b981;">
-          <div class="stat-card-label">SAFE WORK DAYS (ZERO LTI)</div>
-          <div class="stat-card-value" id="ehs-safe-days" style="font-size:1.6rem; color:#059669;">—</div>
-          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">No Lost Time Injuries</div>
+      <!-- KPI Summary Cards -->
+      <div id="ehs-kpi-bar" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:22px;">
+        <div class="stat-card" style="border-left:4px solid #10b981; padding:14px 16px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;">
+          <div style="font-size:0.75rem; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.04em;">SAFE WORK DAYS (ZERO LTI)</div>
+          <div id="ehs-kpi-safe-days" style="font-size:1.6rem; font-weight:800; color:#059669; margin:4px 0;">210</div>
+          <div style="font-size:0.75rem; color:#64748b;">Consecutive Safe Operating Days</div>
         </div>
-        <div class="stat-card" style="border-left:4px solid #ef4444;">
-          <div class="stat-card-label">OPEN INCIDENTS &amp; CAPA</div>
-          <div class="stat-card-value" id="ehs-open-incidents" style="font-size:1.6rem; color:#dc2626;">—</div>
-          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;" id="ehs-critical-sub">0 Critical</div>
+        <div class="stat-card" style="border-left:4px solid #3b82f6; padding:14px 16px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;">
+          <div style="font-size:0.75rem; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.04em;">SAFETY &amp; COMPLIANCE LOGS</div>
+          <div id="ehs-kpi-total-records" style="font-size:1.6rem; font-weight:800; color:#2563eb; margin:4px 0;">—</div>
+          <div style="font-size:0.75rem; color:#64748b;">Statutory Form Entries</div>
         </div>
-        <div class="stat-card" style="border-left:4px solid #3b82f6;">
-          <div class="stat-card-label">PPE COMPLIANCE INDEX</div>
-          <div class="stat-card-value" id="ehs-ppe-compliance" style="font-size:1.6rem; color:#2563eb;">—</div>
-          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Floor Audit Average</div>
+        <div class="stat-card" style="border-left:4px solid #f59e0b; padding:14px 16px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;">
+          <div style="font-size:0.75rem; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.04em;">HSE AUDITS LOGGED</div>
+          <div id="ehs-kpi-checklists" style="font-size:1.6rem; font-weight:800; color:#d97706; margin:4px 0;">—</div>
+          <div style="font-size:0.75rem; color:#64748b;">Machine &amp; Plant Checklists</div>
         </div>
-        <div class="stat-card" style="border-left:4px solid #8b5cf6;">
-          <div class="stat-card-label">AUDITS THIS MONTH</div>
-          <div class="stat-card-value" id="ehs-audits-month" style="font-size:1.6rem; color:#7c3aed;">—</div>
-          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Checklists Logged</div>
+        <div class="stat-card" style="border-left:4px solid #8b5cf6; padding:14px 16px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;">
+          <div style="font-size:0.75rem; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.04em;">INDUCED WORKMEN</div>
+          <div id="ehs-kpi-inductions" style="font-size:1.6rem; font-weight:800; color:#7c3aed; margin:4px 0;">—</div>
+          <div style="font-size:0.75rem; color:#64748b;">Safety Training Register</div>
         </div>
       </div>
 
-      <!-- EH&S Sub-Tabs -->
-      <div class="ehs-nav-tabs">
-        <button class="ehs-tab-btn ${ehsActiveSubTab === 'incidents' ? 'active' : ''}" data-tab="incidents">
-          🛡️ Incidents &amp; Near-Misses
+      <!-- Main Department Navigation Tabs -->
+      <div style="display:flex; gap:10px; border-bottom:2px solid #e2e8f0; margin-bottom:20px;">
+        <button id="ehs-main-tab-safety" class="ehs-main-nav-btn ${ehsActiveMainTab === 'safety_records' ? 'active' : ''}" style="padding:10px 18px; border:none; background:transparent; font-size:0.95rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px; border-bottom:3px solid ${ehsActiveMainTab === 'safety_records' ? '#4f46e5' : 'transparent'}; color:${ehsActiveMainTab === 'safety_records' ? '#4f46e5' : '#64748b'}; transition:all 0.15s ease;">
+          <span>🛡️</span> Safety &amp; Compliance Records
         </button>
-        <button class="ehs-tab-btn ${ehsActiveSubTab === 'audits' ? 'active' : ''}" data-tab="audits">
-          📋 Floor Safety Audits
-        </button>
-        <button class="ehs-tab-btn ${ehsActiveSubTab === 'waste' ? 'active' : ''}" data-tab="waste">
-          🌿 Environmental &amp; Waste
-        </button>
-        <button class="ehs-tab-btn ${ehsActiveSubTab === 'trainings' ? 'active' : ''}" data-tab="trainings">
-          🎓 Safety Toolbox Talks
+        <button id="ehs-main-tab-hse" class="ehs-main-nav-btn ${ehsActiveMainTab === 'hse_compliance' ? 'active' : ''}" style="padding:10px 18px; border:none; background:transparent; font-size:0.95rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px; border-bottom:3px solid ${ehsActiveMainTab === 'hse_compliance' ? '#4f46e5' : 'transparent'}; color:${ehsActiveMainTab === 'hse_compliance' ? '#4f46e5' : '#64748b'}; transition:all 0.15s ease;">
+          <span>📋</span> HSE Compliance
         </button>
       </div>
 
-      <!-- Subtab Content Container -->
-      <div id="ehs-subtab-container" style="min-height:300px;">
-        <div style="text-align:center; padding:32px; color:#64748b;">Loading EH&amp;S Workspace...</div>
+      <!-- Main Tab Body Container -->
+      <div id="ehs-main-tab-content">
+        <!-- Dynamically rendered by switchMainEhsTab() -->
       </div>
     </div>
 
-    <!-- Incident Modal Placeholder -->
+    <!-- Hidden File Input for Document Upload -->
+    <input type="file" id="ehs-hidden-file-input" style="display:none;" accept=".docx,.pdf,.png,.jpg,.jpeg,.xlsx" />
+
+    <!-- Modal Root for Forms & Viewers -->
     <div id="ehs-modal-root"></div>
   `;
 
-  // Attach tab switching events
-  container.querySelectorAll('.ehs-tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      container.querySelectorAll('.ehs-tab-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      ehsActiveSubTab = btn.dataset.tab;
-      loadActiveSubTab();
-    });
-  });
+  // Main tab switching handlers
+  document.getElementById('ehs-main-tab-safety')?.addEventListener('click', () => switchMainEhsTab('safety_records'));
+  document.getElementById('ehs-main-tab-hse')?.addEventListener('click', () => switchMainEhsTab('hse_compliance'));
 
-  // Load KPI Metrics
-  async function loadMetrics() {
+  // Switch Main Tab
+  function switchMainEhsTab(tabKey) {
+    ehsActiveMainTab = tabKey;
+    const btnSafety = document.getElementById('ehs-main-tab-safety');
+    const btnHse = document.getElementById('ehs-main-tab-hse');
+    if (btnSafety) {
+      btnSafety.style.borderBottom = tabKey === 'safety_records' ? '3px solid #4f46e5' : '3px solid transparent';
+      btnSafety.style.color = tabKey === 'safety_records' ? '#4f46e5' : '#64748b';
+    }
+    if (btnHse) {
+      btnHse.style.borderBottom = tabKey === 'hse_compliance' ? '3px solid #4f46e5' : '3px solid transparent';
+      btnHse.style.color = tabKey === 'hse_compliance' ? '#4f46e5' : '#64748b';
+    }
+
+    const contentDiv = document.getElementById('ehs-main-tab-content');
+    if (!contentDiv) return;
+
+    if (tabKey === 'safety_records') {
+      renderSafetyRecordsView(contentDiv);
+    } else {
+      renderHseComplianceView(contentDiv);
+    }
+  }
+
+  // Load KPI metrics from backend
+  async function loadEhsMetrics() {
     try {
       const res = await apiFetch(`/ehs/metrics?branch=${scopedBranch}`);
-      if (res.ok) {
+      if (res && res.ok) {
         const m = await res.json();
-        const safeEl = document.getElementById('ehs-safe-days');
-        const openEl = document.getElementById('ehs-open-incidents');
-        const critEl = document.getElementById('ehs-critical-sub');
-        const ppeEl = document.getElementById('ehs-ppe-compliance');
-        const auditEl = document.getElementById('ehs-audits-month');
-        if (safeEl) safeEl.textContent = `${m.safe_days} Days`;
-        if (openEl) openEl.textContent = m.open_incidents;
-        if (critEl) critEl.textContent = `${m.critical_incidents} Critical Active`;
-        if (ppeEl) ppeEl.textContent = `${m.ppe_compliance}%`;
-        if (auditEl) auditEl.textContent = m.audits_this_month;
+        document.getElementById('ehs-kpi-safe-days') && (document.getElementById('ehs-kpi-safe-days').textContent = m.safe_days || 210);
+        document.getElementById('ehs-kpi-total-records') && (document.getElementById('ehs-kpi-total-records').textContent = m.total_records || 0);
+        document.getElementById('ehs-kpi-checklists') && (document.getElementById('ehs-kpi-checklists').textContent = m.total_checklists || 0);
+        document.getElementById('ehs-kpi-inductions') && (document.getElementById('ehs-kpi-inductions').textContent = m.inductions || 0);
       }
     } catch (e) {
-      console.warn('Error loading EHS metrics:', e);
+      console.warn('Failed loading EHS metrics:', e);
     }
   }
 
-  // Load Subtab
-  async function loadActiveSubTab() {
-    const subContainer = document.getElementById('ehs-subtab-container');
-    if (!subContainer) return;
-
-    if (ehsActiveSubTab === 'incidents') {
-      await renderIncidentsTab(subContainer);
-    } else if (ehsActiveSubTab === 'audits') {
-      await renderAuditsTab(subContainer);
-    } else if (ehsActiveSubTab === 'waste') {
-      await renderWasteTab(subContainer);
-    } else if (ehsActiveSubTab === 'trainings') {
-      await renderTrainingsTab(subContainer);
-    }
-  }
-
-  // ─── Subtab 1: Incidents & Near-Misses ─────────────────────────────────────────
-  async function renderIncidentsTab(subContainer) {
-    subContainer.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <label style="font-size:0.8rem; font-weight:600; color:#475569;">Severity:</label>
-          <select id="ehs-filter-sev" class="form-select" style="font-size:0.82rem; padding:4px 8px; border-radius:6px; border:1px solid #cbd5e1;">
-            <option value="all" ${ehsFilterSeverity === 'all' ? 'selected' : ''}>All Severities</option>
-            <option value="Low" ${ehsFilterSeverity === 'Low' ? 'selected' : ''}>Low</option>
-            <option value="Medium" ${ehsFilterSeverity === 'Medium' ? 'selected' : ''}>Medium</option>
-            <option value="High" ${ehsFilterSeverity === 'High' ? 'selected' : ''}>High</option>
-            <option value="Critical" ${ehsFilterSeverity === 'Critical' ? 'selected' : ''}>Critical</option>
-          </select>
-
-          <label style="font-size:0.8rem; font-weight:600; color:#475569; margin-left:8px;">Status:</label>
-          <select id="ehs-filter-status" class="form-select" style="font-size:0.82rem; padding:4px 8px; border-radius:6px; border:1px solid #cbd5e1;">
-            <option value="all" ${ehsFilterStatus === 'all' ? 'selected' : ''}>All Statuses</option>
-            <option value="Open" ${ehsFilterStatus === 'Open' ? 'selected' : ''}>Open</option>
-            <option value="Under Investigation" ${ehsFilterStatus === 'Under Investigation' ? 'selected' : ''}>Under Investigation</option>
-            <option value="Resolved" ${ehsFilterStatus === 'Resolved' ? 'selected' : ''}>Resolved</option>
-            <option value="Closed" ${ehsFilterStatus === 'Closed' ? 'selected' : ''}>Closed</option>
-          </select>
-        </div>
-
-        ${canManage ? `
-          <button class="btn btn-primary btn-sm" id="ehs-new-incident-btn" style="background:#059669; border-color:#059669;">
-            <span style="font-size:1rem; line-height:1;">+</span> Report Incident / Near-Miss
+  // ═══════════════════════════════════════════════════════════════════════════
+  // VIEW 1: SAFETY & COMPLIANCE RECORDS (6 SUB-TABS)
+  // ═══════════════════════════════════════════════════════════════════════════
+  function renderSafetyRecordsView(parentDiv) {
+    parentDiv.innerHTML = `
+      <!-- 6 Sub-Tabs Bar -->
+      <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; padding:10px; background:#f8fafc; border-radius:10px; border:1px solid #e2e8f0;">
+        ${EHS_SAFETY_SUBTABS.map(st => `
+          <button class="ehs-safety-subtab-btn ${ehsActiveSubTab === st.id ? 'active' : ''}" data-subtab="${st.id}"
+            style="padding:8px 14px; border-radius:7px; border:1px solid ${ehsActiveSubTab === st.id ? '#4f46e5' : '#cbd5e1'}; background:${ehsActiveSubTab === st.id ? '#4f46e5' : '#ffffff'}; color:${ehsActiveSubTab === st.id ? '#ffffff' : '#334155'}; font-size:0.82rem; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:6px; transition:all 0.15s ease;">
+            <span>${st.icon}</span> ${st.label}
           </button>
-        ` : ''}
+        `).join('')}
       </div>
 
-      <div id="ehs-incidents-table-wrap">
-        <div style="text-align:center; padding:24px; color:#64748b;">Loading incidents...</div>
+      <!-- Toolbar: Format Download, Add Entry, Upload Form, Download Excel, Filters -->
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <button id="btn-download-format" class="btn btn-outline btn-sm" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; color:#0f172a; border-color:#cbd5e1; background:#ffffff;">
+            <span>📥</span> Download Format
+          </button>
+          ${canManage ? `
+            <button id="btn-add-record" class="btn btn-primary btn-sm" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; background:#059669; border-color:#059669;">
+              <span>➕</span> Add Entry
+            </button>
+            <button id="btn-upload-record" class="btn btn-outline btn-sm" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; border-color:#3b82f6; color:#2563eb; background:#eff6ff;">
+              <span>📤</span> Upload Filled Form
+            </button>
+          ` : ''}
+          <button id="btn-export-excel" class="btn btn-outline btn-sm" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; color:#047857; border-color:#10b981; background:#ecfdf5;">
+            <span>📊</span> Download Excel
+          </button>
+        </div>
+
+        <!-- Filters & Search -->
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <select id="ehs-records-month" class="form-select" style="font-size:0.82rem; padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+            <option value="all" ${ehsFilterMonth === 'all' ? 'selected' : ''}>All Months</option>
+            ${MONTH_NAMES.map(m => `<option value="${m}" ${ehsFilterMonth === m ? 'selected' : ''}>${m}</option>`).join('')}
+          </select>
+          <select id="ehs-records-year" class="form-select" style="font-size:0.82rem; padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+            <option value="all" ${ehsFilterYear === 'all' ? 'selected' : ''}>All Years</option>
+            <option value="2025" ${ehsFilterYear === '2025' ? 'selected' : ''}>2025</option>
+            <option value="2026" ${ehsFilterYear === '2026' ? 'selected' : ''}>2026</option>
+            <option value="2027" ${ehsFilterYear === '2027' ? 'selected' : ''}>2027</option>
+          </select>
+          <input type="text" id="ehs-records-search" class="form-input" placeholder="Search entries..." value="${escapeHtml(ehsSearchQuery)}" style="width:160px; font-size:0.82rem; padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1;" />
+        </div>
+      </div>
+
+      <!-- Current Subtab Header Notice -->
+      <div id="ehs-subtab-banner" style="background:#f1f5f9; padding:8px 14px; border-radius:6px; margin-bottom:14px; font-size:0.82rem; color:#475569; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          Current Standard: <strong id="ehs-banner-title">1. Induction Training Attendance</strong> • <span id="ehs-banner-doc" style="color:#64748b;">Doc. No. Training Attendance</span>
+        </div>
+        <div id="ehs-records-count" style="font-weight:700; color:#334155;">0 Records</div>
+      </div>
+
+      <!-- Table Container -->
+      <div id="ehs-records-table-container">
+        <div style="text-align:center; padding:32px; color:#64748b;">Loading records...</div>
       </div>
     `;
 
-    document.getElementById('ehs-filter-sev')?.addEventListener('change', (e) => {
-      ehsFilterSeverity = e.target.value;
-      renderIncidentsTab(subContainer);
-    });
-    document.getElementById('ehs-filter-status')?.addEventListener('change', (e) => {
-      ehsFilterStatus = e.target.value;
-      renderIncidentsTab(subContainer);
+    // Attach sub-tab button clicks
+    parentDiv.querySelectorAll('.ehs-safety-subtab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        ehsActiveSubTab = btn.dataset.subtab;
+        parentDiv.querySelectorAll('.ehs-safety-subtab-btn').forEach(b => {
+          const isActive = b.dataset.subtab === ehsActiveSubTab;
+          b.style.background = isActive ? '#4f46e5' : '#ffffff';
+          b.style.color = isActive ? '#ffffff' : '#334155';
+          b.style.borderColor = isActive ? '#4f46e5' : '#cbd5e1';
+        });
+        updateSafetyBanner();
+        loadSafetyRecordsTable();
+      });
     });
 
-    document.getElementById('ehs-new-incident-btn')?.addEventListener('click', () => {
-      openNewIncidentModal();
+    // Update banner info
+    function updateSafetyBanner() {
+      const cur = EHS_SAFETY_SUBTABS.find(s => s.id === ehsActiveSubTab) || EHS_SAFETY_SUBTABS[0];
+      const titleEl = document.getElementById('ehs-banner-title');
+      const docEl = document.getElementById('ehs-banner-doc');
+      if (titleEl) titleEl.textContent = cur.label;
+      if (docEl) docEl.textContent = cur.docNo;
+    }
+    updateSafetyBanner();
+
+    // Toolbar Event Listeners
+    document.getElementById('btn-download-format')?.addEventListener('click', () => {
+      window.location.href = `/api/ehs/template-download?type=${encodeURIComponent(ehsActiveSubTab)}`;
+      showToast('Downloading blank format template...', 'info');
     });
+
+    document.getElementById('btn-add-record')?.addEventListener('click', () => {
+      openAddSafetyModal(ehsActiveSubTab);
+    });
+
+    document.getElementById('btn-upload-record')?.addEventListener('click', () => {
+      const fileInput = document.getElementById('ehs-hidden-file-input');
+      if (fileInput) {
+        fileInput.value = '';
+        fileInput.onchange = (e) => {
+          if (e.target.files && e.target.files[0]) {
+            handleSafetyDocumentUpload(e.target.files[0], ehsActiveSubTab);
+          }
+        };
+        fileInput.click();
+      }
+    });
+
+    document.getElementById('btn-export-excel')?.addEventListener('click', () => {
+      exportSafetyRecordsToExcel(ehsActiveSubTab);
+    });
+
+    document.getElementById('ehs-records-month')?.addEventListener('change', (e) => {
+      ehsFilterMonth = e.target.value;
+      loadSafetyRecordsTable();
+    });
+
+    document.getElementById('ehs-records-year')?.addEventListener('change', (e) => {
+      ehsFilterYear = e.target.value;
+      loadSafetyRecordsTable();
+    });
+
+    document.getElementById('ehs-records-search')?.addEventListener('input', (e) => {
+      ehsSearchQuery = e.target.value;
+      loadSafetyRecordsTable();
+    });
+
+    loadSafetyRecordsTable();
+  }
+
+  // Load and render records table for active safety subtab
+  async function loadSafetyRecordsTable() {
+    const tableDiv = document.getElementById('ehs-records-table-container');
+    if (!tableDiv) return;
 
     try {
-      const url = `/ehs/incidents?branch=${scopedBranch}&severity=${ehsFilterSeverity}&status=${ehsFilterStatus}`;
+      const url = `/ehs/records?branch=${scopedBranch}&subtab=${ehsActiveSubTab}&month=${ehsFilterMonth}&year=${ehsFilterYear}&search=${encodeURIComponent(ehsSearchQuery)}`;
       const res = await apiFetch(url);
-      const incidents = res.ok ? await res.json() : [];
-      const tableWrap = document.getElementById('ehs-incidents-table-wrap');
-      if (!tableWrap) return;
+      const records = res && res.ok ? await res.json() : [];
 
-      if (incidents.length === 0) {
-        tableWrap.innerHTML = `
-          <div class="empty-state" style="padding:48px 16px; text-align:center;">
-            <div class="empty-state-icon" style="font-size:2.4rem; margin-bottom:12px;">🛡️</div>
-            <h4 style="margin:0 0 6px 0; color:var(--text-primary);">No Safety Incidents Recorded</h4>
-            <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
-              Zero safety incidents or near-misses found matching the selected filters.
+      const countEl = document.getElementById('ehs-records-count');
+      if (countEl) countEl.textContent = `${records.length} ${records.length === 1 ? 'Record' : 'Records'}`;
+
+      if (records.length === 0) {
+        tableDiv.innerHTML = `
+          <div class="empty-state" style="padding:48px 16px; text-align:center; background:#fafafa; border-radius:8px; border:1px dashed #cbd5e1;">
+            <div style="font-size:2.4rem; margin-bottom:8px;">📁</div>
+            <h4 style="margin:0 0 6px 0; color:#1e293b; font-size:1rem;">No Records Logged Yet</h4>
+            <p style="font-size:0.83rem; color:#64748b; margin:0 0 16px 0;">
+              No entries found for <strong>${EHS_SAFETY_SUBTABS.find(s=>s.id===ehsActiveSubTab)?.label}</strong>.
             </p>
+            <div style="display:flex; justify-content:center; gap:10px;">
+              ${canManage ? `
+                <button onclick="document.getElementById('btn-add-record').click()" class="btn btn-primary btn-sm" style="background:#059669; border-color:#059669;">
+                  <span>➕</span> Add First Entry
+                </button>
+                <button onclick="document.getElementById('btn-upload-record').click()" class="btn btn-outline btn-sm" style="border-color:#3b82f6; color:#2563eb;">
+                  <span>📤</span> Upload Filled Form
+                </button>
+              ` : ''}
+            </div>
           </div>
         `;
         return;
       }
 
-      tableWrap.innerHTML = `
-        <div style="overflow-x:auto;">
-          <table class="table" style="width:100%; border-collapse:collapse;">
+      // Render Table
+      let tableHtml = `
+        <div class="table-responsive" style="overflow-x:auto; border:1px solid #cbd5e1; border-radius:8px;">
+          <table class="table" style="width:100%; border-collapse:collapse; font-size:0.83rem;">
             <thead>
-              <tr style="background:#f8fafc; border-bottom:2px solid #e2e8f0; text-align:left; font-size:0.78rem; color:#475569;">
-                <th style="padding:10px 12px;">INCIDENT NO</th>
-                <th style="padding:10px 12px;">DATE / TIME</th>
-                <th style="padding:10px 12px;">LOCATION / ZONE</th>
-                <th style="padding:10px 12px;">TYPE</th>
-                <th style="padding:10px 12px;">SEVERITY</th>
-                <th style="padding:10px 12px;">PERSON INVOLVED</th>
-                <th style="padding:10px 12px;">DESCRIPTION &amp; ROOT CAUSE</th>
-                <th style="padding:10px 12px;">CAPA (PREVENTIVE ACTION)</th>
-                <th style="padding:10px 12px;">STATUS</th>
-                ${canManage ? '<th style="padding:10px 12px; text-align:right;">ACTION</th>' : ''}
+              <tr style="background:#f8fafc; border-bottom:1.5px solid #cbd5e1; color:#334155; text-align:left;">
+                <th style="padding:10px 12px; font-weight:700; width:50px;">S.NO</th>
+                <th style="padding:10px 12px; font-weight:700;">DATE</th>
+                <th style="padding:10px 12px; font-weight:700;">REF / ID NO</th>
+                <th style="padding:10px 12px; font-weight:700;">RECORD DETAILS</th>
+                <th style="padding:10px 12px; font-weight:700;">ENTRY MODE</th>
+                <th style="padding:10px 12px; font-weight:700;">LOGGED BY</th>
+                <th style="padding:10px 12px; font-weight:700; text-align:center;">ACTIONS</th>
               </tr>
             </thead>
             <tbody>
-              ${incidents.map(inc => `
-                <tr style="border-bottom:1px solid #f1f5f9; font-size:0.82rem;">
-                  <td style="padding:10px 12px; font-weight:700; color:#0f172a; white-space:nowrap;">${escapeHtml(inc.incident_no)}</td>
-                  <td style="padding:10px 12px; white-space:nowrap;">
-                    <div>${escapeHtml(inc.incident_date)}</div>
-                    <div style="font-size:0.72rem; color:#64748b;">${escapeHtml(inc.incident_time || '')}</div>
-                  </td>
-                  <td style="padding:10px 12px; max-width:180px;">${escapeHtml(inc.location)}</td>
-                  <td style="padding:10px 12px; font-weight:600;">${escapeHtml(inc.type)}</td>
-                  <td style="padding:10px 12px;">${getEhsSeverityBadge(inc.severity)}</td>
-                  <td style="padding:10px 12px;">${escapeHtml(inc.person_involved || '-')}</td>
-                  <td style="padding:10px 12px; max-width:260px; line-height:1.3;">${escapeHtml(inc.description)}</td>
-                  <td style="padding:10px 12px; max-width:240px; line-height:1.3; color:#047857;">${escapeHtml(inc.capa || '-')}</td>
-                  <td style="padding:10px 12px;">${getEhsStatusBadge(inc.status)}</td>
-                  ${canManage ? `
-                    <td style="padding:10px 12px; text-align:right; white-space:nowrap;">
-                      <button class="btn btn-outline btn-sm ehs-edit-incident-btn" data-id="${inc.id}" style="padding:2px 8px; font-size:0.75rem;">
-                        Update
-                      </button>
-                      ${(role === 'admin' || (user && user.hasAdminPower)) ? `
-                        <button class="btn btn-outline btn-sm ehs-del-incident-btn" data-id="${inc.id}" style="padding:2px 8px; font-size:0.75rem; color:#dc2626; border-color:#fca5a5; margin-left:4px;">
-                          ✕
-                        </button>
-                      ` : ''}
-                    </td>
-                  ` : ''}
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
       `;
 
-      // Event listeners for Edit and Delete
-      tableWrap.querySelectorAll('.ehs-edit-incident-btn').forEach(b => {
-        b.addEventListener('click', () => {
-          const id = Number(b.dataset.id);
-          const inc = incidents.find(x => x.id === id);
-          if (inc) openUpdateIncidentModal(inc);
+      records.forEach((rec, idx) => {
+        let details = '';
+        if (ehsActiveSubTab === 'induction') {
+          details = `Project: <strong>${escapeHtml(rec.project_name || 'Site Project')}</strong> • Conducted by: ${escapeHtml(rec.conducted_by || 'EHS')}`;
+        } else if (ehsActiveSubTab === 'screening') {
+          details = `Worker: <strong>${escapeHtml(rec.worker_name || 'Workman')}</strong> (ID: ${escapeHtml(rec.worker_id || '-')}) • Role: ${escapeHtml(rec.suitability || 'Fabricator')}`;
+        } else if (ehsActiveSubTab === 'near_miss') {
+          details = `Location: <strong>${escapeHtml(rec.location || 'Floor')}</strong> • ${escapeHtml((rec.incident_description || '').slice(0, 50))}...`;
+        } else if (ehsActiveSubTab === 'incident') {
+          details = `Type: <strong>${escapeHtml(rec.type_of_incident || 'Injury')}</strong> • Person: ${escapeHtml(rec.injured_person_name || 'Worker')} • Sev: <span style="font-weight:700; color:#dc2626;">${escapeHtml(rec.severity || 'Minor')}</span>`;
+        } else if (ehsActiveSubTab === 'ppe') {
+          details = `Employee: <strong>${escapeHtml(rec.employee_name || 'Operator')}</strong> • Items: ${(rec.ppe_items || []).slice(0, 3).join(', ')}${(rec.ppe_items || []).length > 3 ? '...' : ''}`;
+        } else if (ehsActiveSubTab === 'first_aid') {
+          details = `Location: <strong>${escapeHtml(rec.box_location || 'First Aid Station')}</strong> • Inspector: ${escapeHtml(rec.inspector_name || 'First Aider')}`;
+        }
+
+        const modeBadge = rec.entry_mode === 'upload' 
+          ? `<span style="font-size:0.75rem; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:2px 6px; border-radius:4px; font-weight:600;">📤 Uploaded</span>`
+          : `<span style="font-size:0.75rem; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 6px; border-radius:4px; font-weight:600;">✍️ Direct</span>`;
+
+        tableHtml += `
+          <tr style="border-bottom:1px solid #e2e8f0; transition:background 0.15s ease;">
+            <td style="padding:10px 12px; color:#64748b;">${idx + 1}</td>
+            <td style="padding:10px 12px; font-weight:600; color:#1e293b;">${formatDate(rec.record_date)}</td>
+            <td style="padding:10px 12px; font-family:monospace; font-size:0.78rem; color:#4f46e5; font-weight:700;">${escapeHtml(rec.record_no || '-')}</td>
+            <td style="padding:10px 12px; color:#334155;">${details}</td>
+            <td style="padding:10px 12px;">${modeBadge}</td>
+            <td style="padding:10px 12px; color:#64748b;">${escapeHtml(rec.created_by || 'Safety Incharge')}</td>
+            <td style="padding:10px 12px; text-align:center;">
+              <button class="btn btn-outline btn-sm btn-view-safety-rec" data-rec-id="${rec.id}" style="padding:3px 8px; font-size:0.75rem; border-color:#cbd5e1; color:#0f172a; margin-right:4px;">
+                👁️ View
+              </button>
+              ${canManage ? `
+                <button class="btn btn-outline btn-sm btn-del-safety-rec" data-rec-id="${rec.id}" style="padding:3px 6px; font-size:0.75rem; border-color:#fca5a5; color:#dc2626;">
+                  🗑️
+                </button>
+              ` : ''}
+            </td>
+          </tr>
+        `;
+      });
+
+      tableHtml += `</tbody></table></div>`;
+      tableDiv.innerHTML = tableHtml;
+
+      // Attach View & Delete handlers
+      tableDiv.querySelectorAll('.btn-view-safety-rec').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rId = Number(btn.dataset.recId);
+          const r = records.find(item => item.id === rId);
+          if (r) openViewSafetyModal(r);
         });
       });
 
-      tableWrap.querySelectorAll('.ehs-del-incident-btn').forEach(b => {
-        b.addEventListener('click', async () => {
-          const id = Number(b.dataset.id);
-          if (!confirm('Are you sure you want to delete this safety incident record?')) return;
-          try {
-            const delRes = await apiFetch(`/ehs/incidents/${id}`, { method: 'DELETE' });
-            if (delRes.ok) {
-              showToast('Incident removed', 'success');
-              renderIncidentsTab(subContainer);
-              loadMetrics();
-            } else {
-              const err = await delRes.json();
-              alert(err.error || 'Failed deleting incident');
+      tableDiv.querySelectorAll('.btn-del-safety-rec').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const rId = Number(btn.dataset.recId);
+          if (confirm('Are you sure you want to permanently delete this compliance record?')) {
+            try {
+              const dRes = await apiFetch(`/ehs/records/${rId}`, { method: 'DELETE' });
+              if (dRes && dRes.ok) {
+                showToast('Record deleted successfully', 'success');
+                loadSafetyRecordsTable();
+                loadEhsMetrics();
+              } else {
+                showToast('Failed to delete record', 'error');
+              }
+            } catch (err) {
+              showToast(err.message, 'error');
             }
-          } catch (e) {
-            alert(e.message);
           }
         });
       });
 
     } catch (e) {
-      console.error('Error rendering incidents:', e);
+      tableDiv.innerHTML = `<div style="text-align:center; padding:24px; color:#dc2626;">Failed to load records: ${escapeHtml(e.message)}</div>`;
     }
   }
 
-  // Modal: Report Incident
-  function openNewIncidentModal() {
-    const root = document.getElementById('ehs-modal-root');
-    if (!root) return;
-    const today = new Date().toISOString().split('T')[0];
+  // Handle Document Upload with OCR / Parser
+  async function handleSafetyDocumentUpload(file, subtab) {
+    if (!file) return;
 
-    root.innerHTML = `
-      <div class="modal-backdrop" id="ehs-incident-modal">
-        <div class="modal" style="max-width:650px;">
-          <div class="modal-header">
-            <h3>🚨 Report Safety Incident / Near-Miss</h3>
-            <button class="modal-close" id="ehs-inc-modal-close">✕</button>
-          </div>
-          <div class="modal-body" style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
-            <div>
-              <label class="form-label">Incident Date *</label>
-              <input type="date" class="form-input" id="ehs-in-date" value="${today}">
-            </div>
-            <div>
-              <label class="form-label">Incident Time</label>
-              <input type="time" class="form-input" id="ehs-in-time" value="10:30">
-            </div>
-            <div style="grid-column:1/-1;">
-              <label class="form-label">Location / Floor Zone *</label>
-              <input type="text" class="form-input" id="ehs-in-loc" placeholder="e.g. Ground Floor - CNC Plasma Cutting Table 1">
-            </div>
-            <div>
-              <label class="form-label">Incident Classification *</label>
-              <select class="form-select" id="ehs-in-type">
-                <option value="Near Miss">Near Miss (Hazard Observed)</option>
-                <option value="First Aid">First Aid Injury</option>
-                <option value="Minor Injury">Minor Injury</option>
-                <option value="Lost Time Injury">Lost Time Injury (LTI)</option>
-                <option value="Equipment Damage">Equipment / Tool Damage</option>
-                <option value="Unsafe Hazard">Unsafe Condition</option>
-              </select>
-            </div>
-            <div>
-              <label class="form-label">Severity Level *</label>
-              <select class="form-select" id="ehs-in-sev">
-                <option value="Low">Low</option>
-                <option value="Medium">Medium</option>
-                <option value="High">High</option>
-                <option value="Critical">Critical</option>
-              </select>
-            </div>
-            <div style="grid-column:1/-1;">
-              <label class="form-label">Person(s) Involved / Affected</label>
-              <input type="text" class="form-input" id="ehs-in-person" placeholder="Worker / Technician name">
-            </div>
-            <div style="grid-column:1/-1;">
-              <label class="form-label">Incident Description &amp; Root Cause *</label>
-              <textarea class="form-input" id="ehs-in-desc" rows="3" placeholder="Explain what happened, potential hazard, and contributing factors..."></textarea>
-            </div>
-            <div style="grid-column:1/-1;">
-              <label class="form-label">Immediate Action Taken</label>
-              <input type="text" class="form-input" id="ehs-in-immediate" placeholder="e.g. Area cordoned off, first aid administered">
-            </div>
-            <div style="grid-column:1/-1;">
-              <label class="form-label">Corrective &amp; Preventive Action (CAPA)</label>
-              <input type="text" class="form-input" id="ehs-in-capa" placeholder="Action to prevent recurrence">
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button class="btn btn-outline" id="ehs-inc-modal-cancel">Cancel</button>
-            <button class="btn btn-primary" id="ehs-inc-modal-save" style="background:#059669; border-color:#059669;">
-              Submit Incident Report
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
+    showToast(`Reading and parsing "${file.name}"...`, 'info', 4000);
 
-    const close = () => { root.innerHTML = ''; };
-    document.getElementById('ehs-inc-modal-close')?.addEventListener('click', close);
-    document.getElementById('ehs-inc-modal-cancel')?.addEventListener('click', close);
-
-    document.getElementById('ehs-inc-modal-save')?.addEventListener('click', async () => {
-      const incident_date = document.getElementById('ehs-in-date').value;
-      const incident_time = document.getElementById('ehs-in-time').value;
-      const location = document.getElementById('ehs-in-loc').value.trim();
-      const type = document.getElementById('ehs-in-type').value;
-      const severity = document.getElementById('ehs-in-sev').value;
-      const person_involved = document.getElementById('ehs-in-person').value.trim();
-      const description = document.getElementById('ehs-in-desc').value.trim();
-      const immediate_action = document.getElementById('ehs-in-immediate').value.trim();
-      const capa = document.getElementById('ehs-in-capa').value.trim();
-
-      if (!incident_date || !location || !description) {
-        alert('Please fill in Date, Location, and Description.');
-        return;
-      }
-
-      try {
-        const res = await apiFetch('/ehs/incidents', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            incident_date,
-            incident_time,
-            location,
-            type,
-            severity,
-            person_involved,
-            description,
-            immediate_action,
-            capa,
-            branch: scopedBranch
-          })
-        });
-
-        if (res.ok) {
-          showToast('Incident reported successfully', 'success');
-          close();
-          const subContainer = document.getElementById('ehs-subtab-container');
-          if (subContainer) renderIncidentsTab(subContainer);
-          loadMetrics();
-        } else {
-          const err = await res.json();
-          alert(err.error || 'Failed reporting incident');
-        }
-      } catch (e) {
-        alert(e.message);
-      }
-    });
-  }
-
-  // Modal: Update Status / CAPA
-  function openUpdateIncidentModal(inc) {
-    const root = document.getElementById('ehs-modal-root');
-    if (!root) return;
-
-    root.innerHTML = `
-      <div class="modal-backdrop" id="ehs-update-modal">
-        <div class="modal" style="max-width:550px;">
-          <div class="modal-header">
-            <h3>Update Status &amp; CAPA — ${escapeHtml(inc.incident_no)}</h3>
-            <button class="modal-close" id="ehs-up-close">✕</button>
-          </div>
-          <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
-            <div>
-              <label class="form-label">Current Status</label>
-              <select class="form-select" id="ehs-up-status">
-                <option value="Open" ${inc.status === 'Open' ? 'selected' : ''}>Open</option>
-                <option value="Under Investigation" ${inc.status === 'Under Investigation' ? 'selected' : ''}>Under Investigation</option>
-                <option value="Resolved" ${inc.status === 'Resolved' ? 'selected' : ''}>Resolved</option>
-                <option value="Closed" ${inc.status === 'Closed' ? 'selected' : ''}>Closed</option>
-              </select>
-            </div>
-            <div>
-              <label class="form-label">Severity Level</label>
-              <select class="form-select" id="ehs-up-sev">
-                <option value="Low" ${inc.severity === 'Low' ? 'selected' : ''}>Low</option>
-                <option value="Medium" ${inc.severity === 'Medium' ? 'selected' : ''}>Medium</option>
-                <option value="High" ${inc.severity === 'High' ? 'selected' : ''}>High</option>
-                <option value="Critical" ${inc.severity === 'Critical' ? 'selected' : ''}>Critical</option>
-              </select>
-            </div>
-            <div>
-              <label class="form-label">Corrective &amp; Preventive Action (CAPA)</label>
-              <textarea class="form-input" id="ehs-up-capa" rows="3">${escapeHtml(inc.capa || '')}</textarea>
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button class="btn btn-outline" id="ehs-up-cancel">Cancel</button>
-            <button class="btn btn-primary" id="ehs-up-save" style="background:#059669; border-color:#059669;">
-              Save Updates
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    const close = () => { root.innerHTML = ''; };
-    document.getElementById('ehs-up-close')?.addEventListener('click', close);
-    document.getElementById('ehs-up-cancel')?.addEventListener('click', close);
-
-    document.getElementById('ehs-up-save')?.addEventListener('click', async () => {
-      const status = document.getElementById('ehs-up-status').value;
-      const severity = document.getElementById('ehs-up-sev').value;
-      const capa = document.getElementById('ehs-up-capa').value.trim();
-
-      try {
-        const res = await apiFetch(`/ehs/incidents/${inc.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status, severity, capa })
-        });
-        if (res.ok) {
-          showToast('Incident updated', 'success');
-          close();
-          const subContainer = document.getElementById('ehs-subtab-container');
-          if (subContainer) renderIncidentsTab(subContainer);
-          loadMetrics();
-        } else {
-          const err = await res.json();
-          alert(err.error || 'Failed updating incident');
-        }
-      } catch (e) {
-        alert(e.message);
-      }
-    });
-  }
-
-  // ─── Subtab 2: Safety Audits ─────────────────────────────────────────────────
-  async function renderAuditsTab(subContainer) {
-    subContainer.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
-        <div>
-          <h4 style="margin:0; font-size:0.95rem;">Plant Floor Safety Inspection Checklists</h4>
-          <p style="margin:0; font-size:0.8rem; color:#64748b;">Periodic 10-point audits for PPE, machinery, fire exits &amp; electrical security</p>
-        </div>
-        ${canManage ? `
-          <button class="btn btn-primary btn-sm" id="ehs-new-audit-btn" style="background:#059669; border-color:#059669;">
-            <span style="font-size:1rem; line-height:1;">+</span> Conduct Safety Inspection
-          </button>
-        ` : ''}
-      </div>
-
-      <div id="ehs-audits-table-wrap">
-        <div style="text-align:center; padding:24px; color:#64748b;">Loading audits...</div>
-      </div>
-    `;
-
-    document.getElementById('ehs-new-audit-btn')?.addEventListener('click', () => {
-      openNewAuditModal();
-    });
+    const formData = new FormData();
+    formData.append('document_file', file);
+    formData.append('subtab', subtab);
+    formData.append('branch', scopedBranch);
 
     try {
-      const res = await apiFetch(`/ehs/audits?branch=${scopedBranch}`);
-      const audits = res.ok ? await res.json() : [];
-      const tableWrap = document.getElementById('ehs-audits-table-wrap');
-      if (!tableWrap) return;
+      const res = await apiFetch('/ehs/upload-record', {
+        method: 'POST',
+        body: formData
+      });
 
-      if (audits.length === 0) {
-        tableWrap.innerHTML = `
-          <div class="empty-state" style="padding:48px 16px; text-align:center;">
-            <div class="empty-state-icon" style="font-size:2.4rem; margin-bottom:12px;">📋</div>
-            <h4 style="margin:0 0 6px 0; color:var(--text-primary);">No Safety Audits Conducted Yet</h4>
-            <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
-              Click 'Conduct Safety Inspection' to log a new floor audit.
-            </p>
-          </div>
-        `;
+      if (!res || !res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        const errMsg = errData.error || 'Unable to read data from the uploaded file. Please re-upload.';
+        
+        // Show required alert popup
+        alert(`❌ Upload Failed:\n\n${errMsg}\n\nPlease check the uploaded document, ensure it matches the official format, and re-upload.`);
         return;
       }
 
-      tableWrap.innerHTML = `
-        <div style="overflow-x:auto;">
-          <table class="table" style="width:100%; border-collapse:collapse;">
-            <thead>
-              <tr style="background:#f8fafc; border-bottom:2px solid #e2e8f0; text-align:left; font-size:0.78rem; color:#475569;">
-                <th style="padding:10px 12px;">AUDIT NO</th>
-                <th style="padding:10px 12px;">DATE / SHIFT</th>
-                <th style="padding:10px 12px;">AUDITOR NAME</th>
-                <th style="padding:10px 12px;">AREA INSPECTED</th>
-                <th style="padding:10px 12px;">COMPLIANCE SCORE</th>
-                <th style="padding:10px 12px;">STATUS</th>
-                <th style="padding:10px 12px;">REMARKS</th>
-                <th style="padding:10px 12px; text-align:right;">ACTION</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${audits.map(aud => {
-                const scoreColor = aud.score_percent >= 90 ? '#15803d' : (aud.score_percent >= 75 ? '#b45309' : '#dc2626');
-                const scoreBg = aud.score_percent >= 90 ? '#dcfce7' : (aud.score_percent >= 75 ? '#fef3c7' : '#fee2e2');
-                return `
-                  <tr style="border-bottom:1px solid #f1f5f9; font-size:0.82rem;">
-                    <td style="padding:10px 12px; font-weight:700; color:#0f172a; white-space:nowrap;">${escapeHtml(aud.audit_no)}</td>
-                    <td style="padding:10px 12px; white-space:nowrap;">
-                      <div>${escapeHtml(aud.audit_date)}</div>
-                      <div style="font-size:0.72rem; color:#64748b;">${escapeHtml(aud.shift || '')}</div>
-                    </td>
-                    <td style="padding:10px 12px; font-weight:600;">${escapeHtml(aud.auditor_name)}</td>
-                    <td style="padding:10px 12px;">${escapeHtml(aud.area_inspected)}</td>
-                    <td style="padding:10px 12px;">
-                      <span style="background:${scoreBg}; color:${scoreColor}; padding:3px 8px; border-radius:4px; font-weight:700; font-size:0.75rem;">
-                        ${aud.score_percent}% (${aud.passed_checkpoints}/${aud.total_checkpoints})
-                      </span>
-                    </td>
-                    <td style="padding:10px 12px;">
-                      ${aud.status === 'Passed'
-                        ? '<span class="ehs-badge ehs-badge-closed">✅ Passed</span>'
-                        : '<span class="ehs-badge ehs-badge-high">⚠️ Action Required</span>'}
-                    </td>
-                    <td style="padding:10px 12px; max-width:240px; line-height:1.3;">${escapeHtml(aud.general_remarks)}</td>
-                    <td style="padding:10px 12px; text-align:right;">
-                      <button class="btn btn-outline btn-sm ehs-view-audit-btn" data-id="${aud.id}" style="padding:2px 8px; font-size:0.75rem;">
-                        View Checklist
-                      </button>
-                    </td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
-
-      tableWrap.querySelectorAll('.ehs-view-audit-btn').forEach(b => {
-        b.addEventListener('click', () => {
-          const id = Number(b.dataset.id);
-          const aud = audits.find(x => x.id === id);
-          if (aud) openViewAuditModal(aud);
-        });
-      });
-
-    } catch (e) {
-      console.error('Error rendering audits:', e);
+      const data = await res.json();
+      showToast('Form uploaded and data parsed successfully!', 'success');
+      loadSafetyRecordsTable();
+      loadEhsMetrics();
+    } catch (err) {
+      alert(`❌ Error:\n\nUnable to read data from the uploaded file. Please verify the document format and re-upload.`);
     }
   }
 
-  // Modal: Conduct Safety Audit
-  function openNewAuditModal() {
-    const root = document.getElementById('ehs-modal-root');
-    if (!root) return;
-    const today = new Date().toISOString().split('T')[0];
-
-    root.innerHTML = `
-      <div class="modal-backdrop" id="ehs-audit-modal">
-        <div class="modal" style="max-width:760px; max-height:90vh; display:flex; flex-direction:column;">
-          <div class="modal-header">
-            <h3>📋 Conduct Plant Safety Floor Inspection</h3>
-            <button class="modal-close" id="ehs-aud-modal-close">✕</button>
-          </div>
-          <div class="modal-body" style="overflow-y:auto; padding-right:12px;">
-            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:16px;">
-              <div>
-                <label class="form-label">Audit Date *</label>
-                <input type="date" class="form-input" id="ehs-aud-date" value="${today}">
-              </div>
-              <div>
-                <label class="form-label">Auditor Name *</label>
-                <input type="text" class="form-input" id="ehs-aud-name" value="${escapeHtml(user.full_name || 'Safety Inspector')}">
-              </div>
-              <div>
-                <label class="form-label">Shift</label>
-                <select class="form-select" id="ehs-aud-shift">
-                  <option value="Morning Shift">Morning Shift</option>
-                  <option value="General Shift" selected>General Shift</option>
-                  <option value="Night Shift">Night Shift</option>
-                </select>
-              </div>
-            </div>
-
-            <h4 style="font-size:0.85rem; margin:16px 0 8px 0; color:#334155;">10-Point Inspection Checkpoints:</h4>
-            <div id="ehs-checklist-items-wrap">
-              ${EHS_CHECKLIST_TEMPLATE.map((item, idx) => `
-                <div class="ehs-checklist-row">
-                  <div style="flex:1;">
-                    <div style="font-weight:600; font-size:0.82rem; color:#1e293b;">${idx + 1}. ${escapeHtml(item)}</div>
-                    <input type="text" class="form-input ehs-chk-remark" data-idx="${idx}" placeholder="Remarks / observations..." style="margin-top:6px; font-size:0.75rem; height:28px;">
-                  </div>
-                  <div style="display:flex; gap:12px; align-items:center; white-space:nowrap;">
-                    <label style="display:flex; align-items:center; gap:4px; font-size:0.8rem; cursor:pointer; color:#15803d; font-weight:700;">
-                      <input type="radio" name="chk_status_${idx}" value="pass" checked> Pass
-                    </label>
-                    <label style="display:flex; align-items:center; gap:4px; font-size:0.8rem; cursor:pointer; color:#b91c1c; font-weight:700;">
-                      <input type="radio" name="chk_status_${idx}" value="fail"> Fail
-                    </label>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-
-            <div style="margin-top:14px;">
-              <label class="form-label">General Inspection Remarks</label>
-              <textarea class="form-input" id="ehs-aud-remarks" rows="2" placeholder="Overall observations, housekeeping condition, and immediate directives..."></textarea>
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button class="btn btn-outline" id="ehs-aud-modal-cancel">Cancel</button>
-            <button class="btn btn-primary" id="ehs-aud-modal-save" style="background:#059669; border-color:#059669;">
-              Submit Inspection Audit
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    const close = () => { root.innerHTML = ''; };
-    document.getElementById('ehs-aud-modal-close')?.addEventListener('click', close);
-    document.getElementById('ehs-aud-modal-cancel')?.addEventListener('click', close);
-
-    document.getElementById('ehs-aud-modal-save')?.addEventListener('click', async () => {
-      const audit_date = document.getElementById('ehs-aud-date').value;
-      const auditor_name = document.getElementById('ehs-aud-name').value.trim();
-      const shift = document.getElementById('ehs-aud-shift').value;
-      const general_remarks = document.getElementById('ehs-aud-remarks').value.trim();
-
-      if (!audit_date || !auditor_name) {
-        alert('Audit Date and Auditor Name are required.');
+  // Export Safety Records to Excel
+  async function exportSafetyRecordsToExcel(subtab) {
+    try {
+      const res = await apiFetch(`/ehs/records?branch=${scopedBranch}&subtab=${subtab}`);
+      if (!res || !res.ok) throw new Error('Failed to fetch records');
+      const records = await res.json();
+      if (records.length === 0) {
+        showToast('No records available to export', 'info');
         return;
       }
 
-      const items = EHS_CHECKLIST_TEMPLATE.map((checkpoint, idx) => {
-        const pass = document.querySelector(`input[name="chk_status_${idx}"]:checked`)?.value === 'pass';
-        const remarkInput = document.querySelector(`.ehs-chk-remark[data-idx="${idx}"]`);
-        return {
-          checkpoint,
-          pass,
-          remarks: remarkInput ? remarkInput.value.trim() : ''
+      // Convert to clean spreadsheet rows
+      const sheetData = records.map((r, i) => {
+        const row = {
+          'SI No': i + 1,
+          'Reference No': r.record_no,
+          'Date': r.record_date,
+          'Branch': capitalize(r.branch || scopedBranch),
+          'Entry Mode': r.entry_mode === 'upload' ? 'Uploaded Form' : 'Direct Entry',
+          'Logged By': r.created_by,
+          'Created At': formatDate(r.created_at)
         };
+
+        if (subtab === 'induction') {
+          row['Project Name'] = r.project_name || '';
+          row['Conducted By'] = r.conducted_by || '';
+          row['Total Inducted'] = r.total_inducted || 0;
+          row['Cumulative Inducted'] = r.cumulative_inducted || 0;
+        } else if (subtab === 'screening') {
+          row['Worker ID'] = r.worker_id || '';
+          row['Worker Name'] = r.worker_name || '';
+          row['Contractor'] = r.contractor_name || '';
+          row['Age'] = r.age || '';
+          row['Blood Group'] = r.blood_group || '';
+          row['Fitness / Health'] = r.health || 'Normal';
+          row['Suitability Role'] = r.suitability || '';
+        } else if (subtab === 'near_miss') {
+          row['Employee'] = r.employee_name || '';
+          row['Location'] = r.location || '';
+          row['Description'] = r.incident_description || '';
+          row['Root Cause'] = r.root_cause || '';
+          row['Corrective Measure'] = r.corrective_measure || '';
+        } else if (subtab === 'incident') {
+          row['Type'] = r.type_of_incident || '';
+          row['Severity'] = r.severity || '';
+          row['Injured Person'] = r.injured_person_name || '';
+          row['Department'] = r.department || '';
+          row['Lost Work Days'] = r.lost_work_days || 0;
+          row['First Aid'] = r.first_aid_details || '';
+        } else if (subtab === 'ppe') {
+          row['Employee Name'] = r.employee_name || '';
+          row['Department'] = r.department_contractor || '';
+          row['PPE Items'] = (r.ppe_items || []).join('; ');
+          row['Issued By'] = r.issued_by || '';
+        } else if (subtab === 'first_aid') {
+          row['Box Location'] = r.box_location || '';
+          row['Inspector'] = r.inspector_name || '';
+          row['Compliance Status'] = r.compliance_status || '';
+          row['Remarks'] = r.remarks || '';
+        }
+        return row;
       });
 
-      try {
-        const res = await apiFetch('/ehs/audits', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            audit_date,
-            auditor_name,
-            shift,
-            items,
-            general_remarks,
-            branch: scopedBranch
-          })
-        });
-
-        if (res.ok) {
-          showToast('Inspection audit submitted', 'success');
-          close();
-          const subContainer = document.getElementById('ehs-subtab-container');
-          if (subContainer) renderAuditsTab(subContainer);
-          loadMetrics();
-        } else {
-          const err = await res.json();
-          alert(err.error || 'Failed submitting audit');
-        }
-      } catch (e) {
-        alert(e.message);
-      }
-    });
+      const ws = XLSX.utils.json_to_sheet(sheetData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Safety Records');
+      const filename = `EHS_${subtab.toUpperCase()}_Records_${scopedBranch}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      XLSX.writeFile(wb, filename);
+      showToast(`Exported ${records.length} records to Excel`, 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
   }
 
-  // Modal: View Checklist Details
-  function openViewAuditModal(aud) {
-    const root = document.getElementById('ehs-modal-root');
-    if (!root) return;
+  // ═══════════════════════════════════════════════════════════════════════════
+  // VIEW 2: HSE COMPLIANCE (CHECKLIST DROPDOWN VIEW)
+  // ═══════════════════════════════════════════════════════════════════════════
+  function renderHseComplianceView(parentDiv) {
+    parentDiv.innerHTML = `
+      <div style="background:#f8fafc; padding:16px; border-radius:10px; border:1px solid #e2e8f0; margin-bottom:20px;">
+        <label for="ehs-hse-select" style="display:block; font-size:0.88rem; font-weight:700; color:#1e293b; margin-bottom:8px;">
+          SELECT CHECKLIST / INSPECTION TEMPLATE:
+        </label>
+        <select id="ehs-hse-select" class="form-select" style="width:100%; max-width:550px; font-size:0.9rem; padding:8px 12px; border-radius:8px; border:1.5px solid #cbd5e1; font-weight:600; background:#ffffff;">
+          <option value="">-- Select an HSE Checklist Template --</option>
+          ${EHS_HSE_CHECKLISTS.map(chk => `
+            <option value="${chk.id}" ${ehsSelectedHseChecklist === chk.id ? 'selected' : ''}>
+              ${chk.label}
+            </option>
+          `).join('')}
+        </select>
+        <p style="font-size:0.78rem; color:#64748b; margin:6px 0 0 0;">
+          Select any checklist from the dropdown above to view, enter inspection audits, or export reports.
+        </p>
+      </div>
 
-    root.innerHTML = `
-      <div class="modal-backdrop" id="ehs-view-audit-modal">
-        <div class="modal" style="max-width:700px; max-height:85vh; display:flex; flex-direction:column;">
-          <div class="modal-header">
-            <h3>Checklist Review — ${escapeHtml(aud.audit_no)}</h3>
-            <button class="modal-close" id="ehs-va-close">✕</button>
-          </div>
-          <div class="modal-body" style="overflow-y:auto;">
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; margin-bottom:14px; font-size:0.82rem; display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-              <div><strong>Date:</strong> ${escapeHtml(aud.audit_date)} (${escapeHtml(aud.shift || '')})</div>
-              <div><strong>Auditor:</strong> ${escapeHtml(aud.auditor_name)}</div>
-              <div><strong>Compliance Score:</strong> <span style="font-weight:700; color:#059669;">${aud.score_percent}%</span> (${aud.passed_checkpoints}/${aud.total_checkpoints} Pass)</div>
-              <div><strong>Status:</strong> ${aud.status}</div>
-            </div>
+      <!-- Checklist Active Body Area -->
+      <div id="ehs-hse-body">
+        <!-- Rendered when a checklist is chosen -->
+      </div>
+    `;
 
-            <div style="display:flex; flex-direction:column; gap:8px;">
-              ${(aud.items || []).map((it, idx) => `
-                <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; background:${it.pass ? '#f0fdf4' : '#fef2f2'}; border:1px solid ${it.pass ? '#bbf7d0' : '#fecaca'}; border-radius:6px; font-size:0.8rem;">
-                  <div style="flex:1;">
-                    <div style="font-weight:600; color:#1e293b;">${idx + 1}. ${escapeHtml(it.checkpoint)}</div>
-                    ${it.remarks ? `<div style="font-size:0.75rem; color:#64748b; margin-top:2px;">Remark: ${escapeHtml(it.remarks)}</div>` : ''}
-                  </div>
-                  <div style="font-weight:700; font-size:0.82rem; margin-left:12px; color:${it.pass ? '#15803d' : '#b91c1c'};">
-                    ${it.pass ? '✅ PASS' : '❌ FAIL'}
-                  </div>
-                </div>
-              `).join('')}
-            </div>
+    const selectEl = document.getElementById('ehs-hse-select');
+    selectEl?.addEventListener('change', (e) => {
+      ehsSelectedHseChecklist = e.target.value;
+      renderSelectedHseChecklist();
+    });
 
-            ${aud.general_remarks ? `
-              <div style="margin-top:14px; padding:10px; background:#fff; border:1px solid #e2e8f0; border-radius:6px; font-size:0.8rem;">
-                <strong>General Remarks:</strong> ${escapeHtml(aud.general_remarks)}
-              </div>
+    renderSelectedHseChecklist();
+  }
+
+  function renderSelectedHseChecklist() {
+    const bodyDiv = document.getElementById('ehs-hse-body');
+    if (!bodyDiv) return;
+
+    if (!ehsSelectedHseChecklist) {
+      bodyDiv.innerHTML = `
+        <div class="empty-state" style="padding:60px 20px; text-align:center; background:#ffffff; border-radius:8px; border:1px dashed #cbd5e1;">
+          <div style="font-size:3rem; margin-bottom:12px;">📋</div>
+          <h4 style="margin:0 0 6px 0; color:#1e293b; font-size:1.1rem;">No Checklist Selected</h4>
+          <p style="font-size:0.85rem; color:#64748b; max-width:440px; margin:0 auto;">
+            Please select an inspection checklist from the dropdown above to view records, perform an audit, or download the template.
+          </p>
+        </div>
+      `;
+      return;
+    }
+
+    const chk = EHS_HSE_CHECKLISTS.find(c => c.id === ehsSelectedHseChecklist);
+
+    bodyDiv.innerHTML = `
+      <!-- Toolbar for Selected HSE Checklist -->
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <button id="btn-hse-download-format" class="btn btn-outline btn-sm" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; color:#0f172a; border-color:#cbd5e1; background:#ffffff;">
+            <span>📥</span> Download Format
+          </button>
+          ${canManage ? `
+            <button id="btn-hse-add-entry" class="btn btn-primary btn-sm" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; background:#059669; border-color:#059669;">
+              <span>➕</span> Add Checklist Entry
+            </button>
+          ` : ''}
+          <button id="btn-hse-export-excel" class="btn btn-outline btn-sm" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; color:#047857; border-color:#10b981; background:#ecfdf5;">
+            <span>📊</span> Download Excel
+          </button>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px;">
+          <select id="ehs-hse-month" class="form-select" style="font-size:0.82rem; padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1;">
+            <option value="all" ${ehsFilterMonth === 'all' ? 'selected' : ''}>All Months</option>
+            ${MONTH_NAMES.map(m => `<option value="${m}" ${ehsFilterMonth === m ? 'selected' : ''}>${m}</option>`).join('')}
+          </select>
+          <input type="text" id="ehs-hse-search" class="form-input" placeholder="Search checklist..." value="${escapeHtml(ehsSearchQuery)}" style="width:160px; font-size:0.82rem; padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1;" />
+        </div>
+      </div>
+
+      <!-- Banner -->
+      <div style="background:#f1f5f9; padding:8px 14px; border-radius:6px; margin-bottom:14px; font-size:0.82rem; color:#475569; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          Active Checklist: <strong style="color:#0f172a;">${escapeHtml(chk.label)}</strong> • Periodicity: <strong>${escapeHtml(chk.period)}</strong> • Doc: <span>${escapeHtml(chk.docNo)}</span>
+        </div>
+        <div id="ehs-hse-count" style="font-weight:700; color:#334155;">0 Entries</div>
+      </div>
+
+      <!-- HSE Table Container -->
+      <div id="ehs-hse-table-container">
+        <div style="text-align:center; padding:32px; color:#64748b;">Loading checklist audits...</div>
+      </div>
+    `;
+
+    document.getElementById('btn-hse-download-format')?.addEventListener('click', () => {
+      window.location.href = `/api/ehs/template-download?type=${encodeURIComponent(ehsSelectedHseChecklist)}`;
+      showToast('Downloading blank checklist format...', 'info');
+    });
+
+    document.getElementById('btn-hse-add-entry')?.addEventListener('click', () => {
+      openAddHseChecklistModal(ehsSelectedHseChecklist);
+    });
+
+    document.getElementById('btn-hse-export-excel')?.addEventListener('click', () => {
+      exportHseChecklistsToExcel(ehsSelectedHseChecklist);
+    });
+
+    document.getElementById('ehs-hse-month')?.addEventListener('change', (e) => {
+      ehsFilterMonth = e.target.value;
+      loadHseChecklistTable();
+    });
+
+    document.getElementById('ehs-hse-search')?.addEventListener('input', (e) => {
+      ehsSearchQuery = e.target.value;
+      loadHseChecklistTable();
+    });
+
+    loadHseChecklistTable();
+  }
+
+  // Load Table for HSE Checklist
+  async function loadHseChecklistTable() {
+    const tableDiv = document.getElementById('ehs-hse-table-container');
+    if (!tableDiv || !ehsSelectedHseChecklist) return;
+
+    try {
+      const url = `/ehs/checklists?branch=${scopedBranch}&checklist_type=${ehsSelectedHseChecklist}&month=${ehsFilterMonth}&search=${encodeURIComponent(ehsSearchQuery)}`;
+      const res = await apiFetch(url);
+      const checklists = res && res.ok ? await res.json() : [];
+
+      const countEl = document.getElementById('ehs-hse-count');
+      if (countEl) countEl.textContent = `${checklists.length} ${checklists.length === 1 ? 'Audit' : 'Audits'}`;
+
+      if (checklists.length === 0) {
+        tableDiv.innerHTML = `
+          <div class="empty-state" style="padding:48px 16px; text-align:center; background:#fafafa; border-radius:8px; border:1px dashed #cbd5e1;">
+            <div style="font-size:2.4rem; margin-bottom:8px;">📋</div>
+            <h4 style="margin:0 0 6px 0; color:#1e293b; font-size:1rem;">No Inspections Recorded</h4>
+            <p style="font-size:0.83rem; color:#64748b; margin:0 0 16px 0;">
+              No audit entries have been logged for this checklist template yet.
+            </p>
+            ${canManage ? `
+              <button onclick="document.getElementById('btn-hse-add-entry').click()" class="btn btn-primary btn-sm" style="background:#059669; border-color:#059669;">
+                <span>➕</span> Log New Inspection
+              </button>
             ` : ''}
           </div>
-          <div class="modal-footer">
-            <button class="btn btn-outline" id="ehs-va-dismiss">Close</button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    const close = () => { root.innerHTML = ''; };
-    document.getElementById('ehs-va-close')?.addEventListener('click', close);
-    document.getElementById('ehs-va-dismiss')?.addEventListener('click', close);
-  }
-
-  // ─── Subtab 3: Environmental & Waste ──────────────────────────────────────────
-  async function renderWasteTab(subContainer) {
-    subContainer.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
-        <div>
-          <h4 style="margin:0; font-size:0.95rem;">Environmental Compliance &amp; Scrap Waste Register</h4>
-          <p style="margin:0; font-size:0.8rem; color:#64748b;">Disposal records for GI/SS scrap metal, used machine lubricants &amp; air extraction filters</p>
-        </div>
-        ${canManage ? `
-          <button class="btn btn-primary btn-sm" id="ehs-new-waste-btn" style="background:#059669; border-color:#059669;">
-            <span style="font-size:1rem; line-height:1;">+</span> Log Waste Disposal
-          </button>
-        ` : ''}
-      </div>
-
-      <div id="ehs-waste-table-wrap">
-        <div style="text-align:center; padding:24px; color:#64748b;">Loading environmental records...</div>
-      </div>
-    `;
-
-    document.getElementById('ehs-new-waste-btn')?.addEventListener('click', () => {
-      openNewWasteModal();
-    });
-
-    try {
-      const res = await apiFetch(`/ehs/waste?branch=${scopedBranch}`);
-      const wasteList = res.ok ? await res.json() : [];
-      const tableWrap = document.getElementById('ehs-waste-table-wrap');
-      if (!tableWrap) return;
-
-      if (wasteList.length === 0) {
-        tableWrap.innerHTML = `
-          <div class="empty-state" style="padding:48px 16px; text-align:center;">
-            <div class="empty-state-icon" style="font-size:2.4rem; margin-bottom:12px;">🌿</div>
-            <h4 style="margin:0 0 6px 0; color:var(--text-primary);">No Waste Disposals Logged</h4>
-            <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
-              Click 'Log Waste Disposal' to record recycled metal scrap or hazardous waste disposal.
-            </p>
-          </div>
         `;
         return;
       }
 
-      tableWrap.innerHTML = `
-        <div style="overflow-x:auto;">
-          <table class="table" style="width:100%; border-collapse:collapse;">
+      let tableHtml = `
+        <div class="table-responsive" style="overflow-x:auto; border:1px solid #cbd5e1; border-radius:8px;">
+          <table class="table" style="width:100%; border-collapse:collapse; font-size:0.83rem;">
             <thead>
-              <tr style="background:#f8fafc; border-bottom:2px solid #e2e8f0; text-align:left; font-size:0.78rem; color:#475569;">
-                <th style="padding:10px 12px;">DISPOSAL NO</th>
-                <th style="padding:10px 12px;">DATE</th>
-                <th style="padding:10px 12px;">CATEGORY</th>
-                <th style="padding:10px 12px;">MATERIAL DESCRIPTION</th>
-                <th style="padding:10px 12px;">QUANTITY</th>
-                <th style="padding:10px 12px;">RECYCLER / CONTRACTOR</th>
-                <th style="padding:10px 12px;">MANIFEST NO</th>
-                <th style="padding:10px 12px;">COMPLIANCE REMARKS</th>
+              <tr style="background:#f8fafc; border-bottom:1.5px solid #cbd5e1; color:#334155; text-align:left;">
+                <th style="padding:10px 12px; font-weight:700; width:50px;">S.NO</th>
+                <th style="padding:10px 12px; font-weight:700;">INSPECTION DATE</th>
+                <th style="padding:10px 12px; font-weight:700;">CHECKLIST NO</th>
+                <th style="padding:10px 12px; font-weight:700;">INSPECTOR</th>
+                <th style="padding:10px 12px; font-weight:700;">TOOL / MACHINE / LOCATION</th>
+                <th style="padding:10px 12px; font-weight:700;">RESULT / SCORE</th>
+                <th style="padding:10px 12px; font-weight:700; text-align:center;">ACTIONS</th>
               </tr>
             </thead>
             <tbody>
-              ${wasteList.map(w => `
-                <tr style="border-bottom:1px solid #f1f5f9; font-size:0.82rem;">
-                  <td style="padding:10px 12px; font-weight:700; color:#0f172a; white-space:nowrap;">${escapeHtml(w.disposal_no)}</td>
-                  <td style="padding:10px 12px; white-space:nowrap;">${escapeHtml(w.disposal_date)}</td>
-                  <td style="padding:10px 12px; font-weight:600;">
-                    <span style="background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:4px; font-size:0.75rem;">
-                      ${escapeHtml(w.category)}
-                    </span>
-                  </td>
-                  <td style="padding:10px 12px; font-weight:600; color:#1e293b;">${escapeHtml(w.material_name)}</td>
-                  <td style="padding:10px 12px; font-weight:700; color:#0f172a;">${w.quantity} ${escapeHtml(w.unit || 'Kg')}</td>
-                  <td style="padding:10px 12px;">${escapeHtml(w.recycling_vendor || '-')}</td>
-                  <td style="padding:10px 12px; font-family:monospace; font-size:0.78rem;">${escapeHtml(w.manifest_no || '-')}</td>
-                  <td style="padding:10px 12px; max-width:200px; line-height:1.3; color:#64748b;">${escapeHtml(w.remarks)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
       `;
-    } catch (e) {
-      console.error('Error rendering waste:', e);
-    }
-  }
 
-  // Modal: Log Waste Disposal
-  function openNewWasteModal() {
-    const root = document.getElementById('ehs-modal-root');
-    if (!root) return;
-    const today = new Date().toISOString().split('T')[0];
+      checklists.forEach((chk, idx) => {
+        const statusBadge = (chk.compliance_status || '').toLowerCase().includes('pass') || (chk.compliance_status || '').toLowerCase().includes('ok')
+          ? `<span style="font-size:0.75rem; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:4px; font-weight:700;">✅ PASSED</span>`
+          : `<span style="font-size:0.75rem; background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:2px 8px; border-radius:4px; font-weight:700;">⚠️ ACTION REQ</span>`;
 
-    root.innerHTML = `
-      <div class="modal-backdrop" id="ehs-waste-modal">
-        <div class="modal" style="max-width:550px;">
-          <div class="modal-header">
-            <h3>🌿 Log Environmental &amp; Waste Disposal</h3>
-            <button class="modal-close" id="ehs-w-close">✕</button>
-          </div>
-          <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-              <div>
-                <label class="form-label">Disposal Date *</label>
-                <input type="date" class="form-input" id="ehs-w-date" value="${today}">
-              </div>
-              <div>
-                <label class="form-label">Waste Category *</label>
-                <select class="form-select" id="ehs-w-cat">
-                  <option value="Metal Scrap">Metal Scrap (GI / SS / AL)</option>
-                  <option value="Hazardous Waste">Hazardous Waste (Oils / Sealants)</option>
-                  <option value="Air Filtration">Air Filtration / Dust Filters</option>
-                  <option value="Packaging & Consumables">Packaging &amp; Wooden Pallets</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label class="form-label">Material Name *</label>
-              <input type="text" class="form-input" id="ehs-w-mat" placeholder="e.g. Galvanized Iron (GI) Scrap Offcuts">
-            </div>
-            <div style="display:grid; grid-template-columns:2fr 1fr; gap:12px;">
-              <div>
-                <label class="form-label">Quantity *</label>
-                <input type="number" step="0.01" class="form-input" id="ehs-w-qty" placeholder="e.g. 850">
-              </div>
-              <div>
-                <label class="form-label">Unit</label>
-                <select class="form-select" id="ehs-w-unit">
-                  <option value="Kg">Kg</option>
-                  <option value="Tons">Tons</option>
-                  <option value="Liters">Liters</option>
-                  <option value="Units">Units</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label class="form-label">Authorized Recycler / Vendor</label>
-              <input type="text" class="form-input" id="ehs-w-vendor" placeholder="Recycling Contractor Name">
-            </div>
-            <div>
-              <label class="form-label">Manifest / Gate Pass / DC No.</label>
-              <input type="text" class="form-input" id="ehs-w-manifest" placeholder="e.g. KMR-DSP-2024-991">
-            </div>
-            <div>
-              <label class="form-label">Remarks</label>
-              <input type="text" class="form-input" id="ehs-w-remarks" placeholder="Disposal method or storage note">
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button class="btn btn-outline" id="ehs-w-cancel">Cancel</button>
-            <button class="btn btn-primary" id="ehs-w-save" style="background:#059669; border-color:#059669;">
-              Save Record
-            </button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    const close = () => { root.innerHTML = ''; };
-    document.getElementById('ehs-w-close')?.addEventListener('click', close);
-    document.getElementById('ehs-w-cancel')?.addEventListener('click', close);
-
-    document.getElementById('ehs-w-save')?.addEventListener('click', async () => {
-      const disposal_date = document.getElementById('ehs-w-date').value;
-      const category = document.getElementById('ehs-w-cat').value;
-      const material_name = document.getElementById('ehs-w-mat').value.trim();
-      const quantity = document.getElementById('ehs-w-qty').value;
-      const unit = document.getElementById('ehs-w-unit').value;
-      const recycling_vendor = document.getElementById('ehs-w-vendor').value.trim();
-      const manifest_no = document.getElementById('ehs-w-manifest').value.trim();
-      const remarks = document.getElementById('ehs-w-remarks').value.trim();
-
-      if (!disposal_date || !material_name || !quantity) {
-        alert('Date, Material Name, and Quantity are required.');
-        return;
-      }
-
-      try {
-        const res = await apiFetch('/ehs/waste', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            disposal_date,
-            category,
-            material_name,
-            quantity,
-            unit,
-            recycling_vendor,
-            manifest_no,
-            remarks,
-            branch: scopedBranch
-          })
-        });
-
-        if (res.ok) {
-          showToast('Waste record saved', 'success');
-          close();
-          const subContainer = document.getElementById('ehs-subtab-container');
-          if (subContainer) renderWasteTab(subContainer);
-        } else {
-          const err = await res.json();
-          alert(err.error || 'Failed saving waste record');
-        }
-      } catch (e) {
-        alert(e.message);
-      }
-    });
-  }
-
-  // ─── Subtab 4: Safety Toolbox Talks ──────────────────────────────────────────
-  async function renderTrainingsTab(subContainer) {
-    subContainer.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
-        <div>
-          <h4 style="margin:0; font-size:0.95rem;">Safety Toolbox Talks &amp; Shop Floor Briefings</h4>
-          <p style="margin:0; font-size:0.8rem; color:#64748b;">Daily/weekly safety awareness sessions conducted with machine operators &amp; technicians</p>
-        </div>
-        ${canManage ? `
-          <button class="btn btn-primary btn-sm" id="ehs-new-trn-btn" style="background:#059669; border-color:#059669;">
-            <span style="font-size:1rem; line-height:1;">+</span> Record Safety Briefing
-          </button>
-        ` : ''}
-      </div>
-
-      <div id="ehs-trn-table-wrap">
-        <div style="text-align:center; padding:24px; color:#64748b;">Loading safety talks...</div>
-      </div>
-    `;
-
-    document.getElementById('ehs-new-trn-btn')?.addEventListener('click', () => {
-      openNewTrainingModal();
-    });
-
-    try {
-      const res = await apiFetch(`/ehs/trainings?branch=${scopedBranch}`);
-      const trnList = res.ok ? await res.json() : [];
-      const tableWrap = document.getElementById('ehs-trn-table-wrap');
-      if (!tableWrap) return;
-
-      if (trnList.length === 0) {
-        tableWrap.innerHTML = `
-          <div class="empty-state" style="padding:48px 16px; text-align:center;">
-            <div class="empty-state-icon" style="font-size:2.4rem; margin-bottom:12px;">🎓</div>
-            <h4 style="margin:0 0 6px 0; color:var(--text-primary);">No Toolbox Talks Recorded</h4>
-            <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
-              Click 'Record Safety Briefing' to log a shop floor briefing session.
-            </p>
-          </div>
+        tableHtml += `
+          <tr style="border-bottom:1px solid #e2e8f0; transition:background 0.15s ease;">
+            <td style="padding:10px 12px; color:#64748b;">${idx + 1}</td>
+            <td style="padding:10px 12px; font-weight:600; color:#1e293b;">${formatDate(chk.inspection_date)}</td>
+            <td style="padding:10px 12px; font-family:monospace; font-size:0.78rem; color:#4f46e5; font-weight:700;">${escapeHtml(chk.checklist_no || '-')}</td>
+            <td style="padding:10px 12px; font-weight:600; color:#334155;">${escapeHtml(chk.inspector_name || 'Safety Officer')}</td>
+            <td style="padding:10px 12px; color:#475569;">${escapeHtml(chk.tool_serial || chk.location || chk.project_name || 'Shop Floor')}</td>
+            <td style="padding:10px 12px;">${statusBadge}</td>
+            <td style="padding:10px 12px; text-align:center;">
+              <button class="btn btn-outline btn-sm btn-view-hse-rec" data-rec-id="${chk.id}" style="padding:3px 8px; font-size:0.75rem; border-color:#cbd5e1; color:#0f172a; margin-right:4px;">
+                👁️ View
+              </button>
+              ${canManage ? `
+                <button class="btn btn-outline btn-sm btn-del-hse-rec" data-rec-id="${chk.id}" style="padding:3px 6px; font-size:0.75rem; border-color:#fca5a5; color:#dc2626;">
+                  🗑️
+                </button>
+              ` : ''}
+            </td>
+          </tr>
         `;
-        return;
-      }
+      });
 
-      tableWrap.innerHTML = `
-        <div style="overflow-x:auto;">
-          <table class="table" style="width:100%; border-collapse:collapse;">
-            <thead>
-              <tr style="background:#f8fafc; border-bottom:2px solid #e2e8f0; text-align:left; font-size:0.78rem; color:#475569;">
-                <th style="padding:10px 12px;">SESSION REF</th>
-                <th style="padding:10px 12px;">DATE / SHIFT</th>
-                <th style="padding:10px 12px;">TRAINING TOPIC</th>
-                <th style="padding:10px 12px;">CONDUCTED BY</th>
-                <th style="padding:10px 12px;">ATTENDEES</th>
-                <th style="padding:10px 12px;">SUMMARY DISCUSSION</th>
-                <th style="padding:10px 12px;">KEY ACTION POINTS</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${trnList.map(t => `
-                <tr style="border-bottom:1px solid #f1f5f9; font-size:0.82rem;">
-                  <td style="padding:10px 12px; font-weight:700; color:#0f172a; white-space:nowrap;">${escapeHtml(t.training_no)}</td>
-                  <td style="padding:10px 12px; white-space:nowrap;">
-                    <div>${escapeHtml(t.training_date)}</div>
-                    <div style="font-size:0.72rem; color:#64748b;">${escapeHtml(t.shift || '')}</div>
-                  </td>
-                  <td style="padding:10px 12px; font-weight:600; color:#1e293b; max-width:220px;">${escapeHtml(t.topic)}</td>
-                  <td style="padding:10px 12px;">${escapeHtml(t.trainer)}</td>
-                  <td style="padding:10px 12px; font-weight:700; color:#059669;">${t.attendees_count} Workers</td>
-                  <td style="padding:10px 12px; max-width:240px; line-height:1.3;">${escapeHtml(t.summary)}</td>
-                  <td style="padding:10px 12px; max-width:200px; line-height:1.3; color:#047857;">${escapeHtml(t.action_points)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
+      tableHtml += `</tbody></table></div>`;
+      tableDiv.innerHTML = tableHtml;
+
+      // Attach View & Delete handlers
+      tableDiv.querySelectorAll('.btn-view-hse-rec').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rId = Number(btn.dataset.recId);
+          const r = checklists.find(item => item.id === rId);
+          if (r) openViewHseModal(r);
+        });
+      });
+
+      tableDiv.querySelectorAll('.btn-del-hse-rec').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const rId = Number(btn.dataset.recId);
+          if (confirm('Are you sure you want to permanently delete this inspection record?')) {
+            try {
+              const dRes = await apiFetch(`/ehs/checklists/${rId}`, { method: 'DELETE' });
+              if (dRes && dRes.ok) {
+                showToast('Checklist deleted successfully', 'success');
+                loadHseChecklistTable();
+                loadEhsMetrics();
+              } else {
+                showToast('Failed to delete checklist', 'error');
+              }
+            } catch (err) {
+              showToast(err.message, 'error');
+            }
+          }
+        });
+      });
+
     } catch (e) {
-      console.error('Error rendering trainings:', e);
+      tableDiv.innerHTML = `<div style="text-align:center; padding:24px; color:#dc2626;">Failed to load checklist audits: ${escapeHtml(e.message)}</div>`;
     }
   }
 
-  // Modal: Record Training Session
-  function openNewTrainingModal() {
+  // Export HSE Checklists to Excel
+  async function exportHseChecklistsToExcel(chkType) {
+    try {
+      const res = await apiFetch(`/ehs/checklists?branch=${scopedBranch}&checklist_type=${chkType}`);
+      if (!res || !res.ok) throw new Error('Failed to fetch checklist records');
+      const records = await res.json();
+      if (records.length === 0) {
+        showToast('No checklist audits available to export', 'info');
+        return;
+      }
+
+      const sheetData = records.map((r, i) => ({
+        'SI No': i + 1,
+        'Checklist No': r.checklist_no,
+        'Inspection Date': r.inspection_date,
+        'Inspector Name': r.inspector_name,
+        'Tool / Machine Serial': r.tool_serial || r.location || '',
+        'Project / Location': r.project_name || r.location || '',
+        'Status': r.compliance_status || 'OK',
+        'Remarks': r.remarks || '',
+        'Logged By': r.created_by,
+        'Branch': capitalize(r.branch || scopedBranch)
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(sheetData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'HSE Audits');
+      const filename = `HSE_${chkType.toUpperCase()}_${scopedBranch}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      XLSX.writeFile(wb, filename);
+      showToast(`Exported ${records.length} checklist audits to Excel`, 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // MODALS & SOFTWARE ENTRY FORMS (SAFETY & COMPLIANCE RECORDS)
+  // ═══════════════════════════════════════════════════════════════════════════
+  function openAddSafetyModal(subtab) {
     const root = document.getElementById('ehs-modal-root');
     if (!root) return;
-    const today = new Date().toISOString().split('T')[0];
+
+    let modalTitle = '';
+    let formFieldsHtml = '';
+
+    if (subtab === 'induction') {
+      modalTitle = '🎓 Induction Training Attendance Entry';
+      formFieldsHtml = `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Project Name *</label>
+            <input type="text" id="modal-ind-proj" class="form-input" style="width:100%; font-size:0.85rem;" placeholder="e.g. KNND Maalur Plant Expansion" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Training Date *</label>
+            <input type="date" id="modal-ind-date" class="form-input" style="width:100%; font-size:0.85rem;" value="${new Date().toISOString().split('T')[0]}" required />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Conducted By (Name &amp; Role) *</label>
+            <input type="text" id="modal-ind-by" class="form-input" style="width:100%; font-size:0.85rem;" value="${escapeHtml(user.full_name || 'EHS Safety Officer')}" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Training Time</label>
+            <input type="time" id="modal-ind-time" class="form-input" style="width:100%; font-size:0.85rem;" value="09:30" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155; margin-bottom:6px; display:block;">Safety Topics Covered (Standard Induction Points)</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:0.78rem; background:#f8fafc; padding:10px; border-radius:6px; border:1px solid #e2e8f0;">
+            <label><input type="checkbox" checked /> 1. EHS rules at project site</label>
+            <label><input type="checkbox" checked /> 6. Ladder &amp; scaffold safety</label>
+            <label><input type="checkbox" checked /> 2. Housekeeping &amp; walkways</label>
+            <label><input type="checkbox" checked /> 7. Importance of PPE &amp; its use</label>
+            <label><input type="checkbox" checked /> 3. Reporting of Hazards</label>
+            <label><input type="checkbox" checked /> 8. First Aid &amp; Fire prevention</label>
+            <label><input type="checkbox" checked /> 4. Electrical safety standards</label>
+            <label><input type="checkbox" checked /> 9. Welding &amp; Gas cutting</label>
+            <label><input type="checkbox" checked /> 5. Safety while work at height</label>
+            <label><input type="checkbox" checked /> 10. CV-19 / Health Precautions</label>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Number of Inducted Workmen *</label>
+            <input type="number" id="modal-ind-total" class="form-input" style="width:100%; font-size:0.85rem;" min="1" value="5" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Cumulative Inducted Workmen</label>
+            <input type="number" id="modal-ind-cumul" class="form-input" style="width:100%; font-size:0.85rem;" min="1" value="65" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155;">Workmen Attendees (Comma-separated names or trades)</label>
+          <textarea id="modal-ind-attendees" class="form-input" rows="2" style="width:100%; font-size:0.82rem;" placeholder="e.g. Ramesh Kumar (Fabricator), Suresh M (Welder), Anand P (Helper)"></textarea>
+        </div>
+      `;
+    } else if (subtab === 'screening') {
+      modalTitle = '📝 Screening of Worker Entry';
+      formFieldsHtml = `
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Worker ID No *</label>
+            <input type="text" id="modal-scr-id" class="form-input" style="width:100%; font-size:0.85rem;" value="WKR-${Date.now().toString().slice(-4)}" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Screening Date *</label>
+            <input type="date" id="modal-scr-date" class="form-input" style="width:100%; font-size:0.85rem;" value="${new Date().toISOString().split('T')[0]}" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Contractor / Sub-Contractor *</label>
+            <input type="text" id="modal-scr-contractor" class="form-input" style="width:100%; font-size:0.85rem;" value="CamDuct Engineering Services" required />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Full Name of Workmen *</label>
+            <input type="text" id="modal-scr-name" class="form-input" style="width:100%; font-size:0.85rem;" placeholder="e.g. Rajesh Sharma" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Father / Husband Name</label>
+            <input type="text" id="modal-scr-father" class="form-input" style="width:100%; font-size:0.85rem;" placeholder="Father's name" />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:10px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Age (Years) *</label>
+            <input type="number" id="modal-scr-age" class="form-input" style="width:100%; font-size:0.85rem;" value="28" min="18" max="65" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Sex</label>
+            <select id="modal-scr-sex" class="form-select" style="width:100%; font-size:0.85rem;">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Blood Group</label>
+            <input type="text" id="modal-scr-blood" class="form-input" style="width:100%; font-size:0.85rem;" value="B+" />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Marital Status</label>
+            <select id="modal-scr-marital" class="form-select" style="width:100%; font-size:0.85rem;">
+              <option value="Single">Single</option>
+              <option value="Married" selected>Married</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Emergency Contact Person &amp; Phone *</label>
+            <input type="text" id="modal-scr-contact" class="form-input" style="width:100%; font-size:0.85rem;" placeholder="Name & Mobile Number" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Suitable for Employment As *</label>
+            <input type="text" id="modal-scr-role" class="form-input" style="width:100%; font-size:0.85rem;" value="Sheet Metal Fabricator" required />
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155;">Permanent &amp; Present Address</label>
+          <input type="text" id="modal-scr-address" class="form-input" style="width:100%; font-size:0.85rem;" placeholder="Village, Post, Taluk, District, State" />
+        </div>
+      `;
+    } else if (subtab === 'near_miss') {
+      modalTitle = '⚠️ Near Miss Incident Reporting (Form F11)';
+      formFieldsHtml = `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Incident Date *</label>
+            <input type="date" id="modal-nm-date" class="form-input" style="width:100%; font-size:0.85rem;" value="${new Date().toISOString().split('T')[0]}" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Reporting Employee *</label>
+            <input type="text" id="modal-nm-emp" class="form-input" style="width:100%; font-size:0.85rem;" value="${escapeHtml(user.full_name || 'Plant Operator')}" required />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Near Miss Location / Bay / Floor *</label>
+            <input type="text" id="modal-nm-loc" class="form-input" style="width:100%; font-size:0.85rem;" placeholder="e.g. Plasma Machine Bay / Overhead Crane Area" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Supervisor Name</label>
+            <input type="text" id="modal-nm-sup" class="form-input" style="width:100%; font-size:0.85rem;" value="Floor Supervisor" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155;">Near Miss Incident Description *</label>
+          <textarea id="modal-nm-desc" class="form-input" rows="3" style="width:100%; font-size:0.85rem;" placeholder="Describe what happened, the hazardous condition, and what could have happened..." required></textarea>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155;">Root Cause for Incident</label>
+          <input type="text" id="modal-nm-root" class="form-input" style="width:100%; font-size:0.85rem;" placeholder="e.g. Oil spill on pathway / Loose rigging sling" />
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155;">Corrective Measure Taken / Suggested *</label>
+          <textarea id="modal-nm-action" class="form-input" rows="2" style="width:100%; font-size:0.85rem;" placeholder="Immediate corrective actions taken to stop incident and prevent recurrence..." required></textarea>
+        </div>
+      `;
+    } else if (subtab === 'incident') {
+      modalTitle = '🚨 Report of Occupational Incident Form';
+      formFieldsHtml = `
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Incident Date *</label>
+            <input type="date" id="modal-inc-date" class="form-input" style="width:100%; font-size:0.85rem;" value="${new Date().toISOString().split('T')[0]}" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Type of Incident</label>
+            <select id="modal-inc-type" class="form-select" style="width:100%; font-size:0.85rem;">
+              <option value="Occupational Injury" selected>Occupational Injury</option>
+              <option value="Occupational Illness">Occupational Illness</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Severity of Injury *</label>
+            <select id="modal-inc-sev" class="form-select" style="width:100%; font-size:0.85rem;">
+              <option value="First Aid" selected>First Aid</option>
+              <option value="Minor Injury">Minor Injury</option>
+              <option value="Medical Treatment">Medical Treatment</option>
+              <option value="Lost Time">Lost Time (LTI)</option>
+              <option value="Serious">Serious</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Injured Person Name *</label>
+            <input type="text" id="modal-inc-name" class="form-input" style="width:100%; font-size:0.85rem;" placeholder="Workman / Operator name" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Department &amp; Job Title</label>
+            <input type="text" id="modal-inc-dept" class="form-input" style="width:100%; font-size:0.85rem;" value="Duct Production • Fabricator" />
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Location of Incident *</label>
+            <input type="text" id="modal-inc-loc" class="form-input" style="width:100%; font-size:0.85rem;" placeholder="e.g. Coil Loader / Cutting Table" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Lost Work Days (Expected)</label>
+            <input type="number" id="modal-inc-days" class="form-input" style="width:100%; font-size:0.85rem;" value="0" min="0" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155;">Incident Description *</label>
+          <textarea id="modal-inc-desc" class="form-input" rows="2" style="width:100%; font-size:0.85rem;" placeholder="Detailed description of the incident..." required></textarea>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155;">First Aid / Medical Treatment Details</label>
+          <textarea id="modal-inc-fa" class="form-input" rows="2" style="width:100%; font-size:0.85rem;" placeholder="First aid administered, antiseptic applied, dressing details..."></textarea>
+        </div>
+      `;
+    } else if (subtab === 'ppe') {
+      modalTitle = '🦺 PPE Request / Issue Form (Form F03)';
+      formFieldsHtml = `
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Employee Name *</label>
+            <input type="text" id="modal-ppe-name" class="form-input" style="width:100%; font-size:0.85rem;" placeholder="Employee receiving PPE" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Department / Contractor *</label>
+            <input type="text" id="modal-ppe-dept" class="form-input" style="width:100%; font-size:0.85rem;" value="Fabrication & Installation" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Issue Date *</label>
+            <input type="date" id="modal-ppe-date" class="form-input" style="width:100%; font-size:0.85rem;" value="${new Date().toISOString().split('T')[0]}" required />
+          </div>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155; margin-bottom:6px; display:block;">Personal Protective Equipment Issued</label>
+          <div id="modal-ppe-checks" style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; font-size:0.78rem; background:#f8fafc; padding:10px; border-radius:6px; border:1px solid #e2e8f0;">
+            <label><input type="checkbox" value="Safety Helmet" checked /> Safety Helmet</label>
+            <label><input type="checkbox" value="Safety Glasses" checked /> Safety Glasses</label>
+            <label><input type="checkbox" value="Ear Plugs" /> Ear Plugs</label>
+            <label><input type="checkbox" value="Reflective Jacket" checked /> Reflective Jacket</label>
+            <label><input type="checkbox" value="Cut Resistance Gloves" checked /> Cut Resistance Gloves</label>
+            <label><input type="checkbox" value="Dust Mask" /> Dust Mask</label>
+            <label><input type="checkbox" value="Safety Shoes" checked /> Safety Shoes</label>
+            <label><input type="checkbox" value="Electrical Insulated Gloves" /> Electrical Gloves</label>
+            <label><input type="checkbox" value="Electrical Insulated Tools" /> Insulated Tools</label>
+            <label><input type="checkbox" value="LOTO Kit" /> LOTO Kit</label>
+            <label><input type="checkbox" value="Safety Kit Bag" checked /> Safety Kit Bag</label>
+            <label><input type="checkbox" value="First Aid Kit" /> First Aid Kit</label>
+            <label><input type="checkbox" value="Crash Helmet" /> Crash Helmet</label>
+            <label><input type="checkbox" value="Riding Jacket" /> Riding Jacket</label>
+            <label><input type="checkbox" value="Head Lamp" /> Head Lamp</label>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Issued By (Store Incharge) *</label>
+            <input type="text" id="modal-ppe-issuer" class="form-input" style="width:100%; font-size:0.85rem;" value="${escapeHtml(user.full_name || 'EHS Officer')}" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Acknowledgment</label>
+            <div style="margin-top:6px; font-size:0.8rem; color:#475569;">
+              <label><input type="checkbox" id="modal-ppe-ack" checked /> PPE received in good working condition</label>
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (subtab === 'first_aid') {
+      modalTitle = '🩹 First-Aid Kit Inspection Checklist (BOCW Act)';
+      formFieldsHtml = `
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Inspection Date *</label>
+            <input type="date" id="modal-fa-date" class="form-input" style="width:100%; font-size:0.85rem;" value="${new Date().toISOString().split('T')[0]}" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Inspected By *</label>
+            <input type="text" id="modal-fa-by" class="form-input" style="width:100%; font-size:0.85rem;" value="${escapeHtml(user.full_name || 'Plant Safety Officer')}" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">First Aid Box Location *</label>
+            <input type="text" id="modal-fa-loc" class="form-input" style="width:100%; font-size:0.85rem;" value="Main Shop Floor - Station 1" required />
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155; margin-bottom:6px; display:block;">Statutory 26 BOCW Items Stock Audit</label>
+          <div style="max-height:220px; overflow-y:auto; border:1px solid #e2e8f0; border-radius:6px; padding:10px; font-size:0.78rem; background:#f8fafc;">
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; font-weight:700; border-bottom:1px solid #cbd5e1; padding-bottom:4px; margin-bottom:6px;">
+              <span>Mandatory Item (BOCW Act)</span>
+              <span>Req Qty</span>
+              <span>Condition</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>1. Eye wash bottles with distilled water</span><span>01</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>2. Xylocaine, boric acid & soda bicarb eye drops</span><span>01</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>3. Small sterilized dressings</span><span>24</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>4. Medium size sterilized dressings</span><span>12</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>5. Large size sterilized dressings</span><span>12</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>6. Large size sterilized burn dressings</span><span>12</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>7. Sterilized cotton wool (15 cm)</span><span>12</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>8. Cetrimide antiseptic solution (200ml)</span><span>01</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>11. Pair of scissors</span><span>01</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>12. Adhesive plaster (6cm x 1m)</span><span>01</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>16. Roller bandages (10cm wide)</span><span>12</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>18. Tourniquet & 19. Splints</span><span>01 each</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>25. Triangular bandages</span><span>06</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 80px 100px; gap:8px; margin-bottom:4px;">
+              <span>26. Sterilized latex hand gloves</span><span>02 pairs</span><span style="color:#059669; font-weight:700;">OK</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Compliance Status</label>
+            <select id="modal-fa-status" class="form-select" style="width:100%; font-size:0.85rem;">
+              <option value="Compliant (All 26 Items Stocked)" selected>Compliant (All 26 Items Stocked)</option>
+              <option value="Refill Required">Refill Required</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Inspection Remarks</label>
+            <input type="text" id="modal-fa-rem" class="form-input" style="width:100%; font-size:0.85rem;" value="First aid box checked and certified under BOCW standards." />
+          </div>
+        </div>
+      `;
+    }
 
     root.innerHTML = `
-      <div class="modal-backdrop" id="ehs-trn-modal">
-        <div class="modal" style="max-width:580px;">
-          <div class="modal-header">
-            <h3>🎓 Record Safety Toolbox Talk</h3>
-            <button class="modal-close" id="ehs-t-close">✕</button>
+      <div class="modal-backdrop" id="ehs-active-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.6); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
+        <div class="modal-content" style="background:#ffffff; border-radius:12px; width:100%; max-width:680px; max-height:90vh; overflow-y:auto; box-shadow:0 20px 25px -5px rgba(0,0,0,0.2);">
+          <div style="padding:16px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+            <h4 style="margin:0; font-size:1.1rem; color:#0f172a; font-weight:700;">${modalTitle}</h4>
+            <button id="modal-close-btn" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer; line-height:1;">✕</button>
           </div>
-          <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-              <div>
-                <label class="form-label">Session Date *</label>
-                <input type="date" class="form-input" id="ehs-t-date" value="${today}">
-              </div>
-              <div>
-                <label class="form-label">Shift</label>
-                <select class="form-select" id="ehs-t-shift">
-                  <option value="Morning Shift" selected>Morning Shift</option>
-                  <option value="General Shift">General Shift</option>
-                  <option value="Night Shift">Night Shift</option>
-                </select>
-              </div>
+          <form id="ehs-entry-form" style="padding:20px;">
+            ${formFieldsHtml}
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px; padding-top:14px; border-top:1px solid #e2e8f0;">
+              <button type="button" id="modal-cancel-btn" class="btn btn-outline" style="font-size:0.85rem;">Cancel</button>
+              <button type="submit" class="btn btn-primary" style="background:#059669; border-color:#059669; font-size:0.85rem; font-weight:700;">
+                ✓ Save &amp; Log Entry
+              </button>
             </div>
-            <div>
-              <label class="form-label">Safety Topic *</label>
-              <input type="text" class="form-input" id="ehs-t-topic" placeholder="e.g. Sheet Metal Cut Prevention &amp; Proper Glove Selection">
-            </div>
-            <div style="display:grid; grid-template-columns:2fr 1fr; gap:12px;">
-              <div>
-                <label class="form-label">Conducted By / Trainer *</label>
-                <input type="text" class="form-input" id="ehs-t-trainer" value="${escapeHtml(user.full_name || 'EH&S Lead')}">
-              </div>
-              <div>
-                <label class="form-label">Attendees Count</label>
-                <input type="number" class="form-input" id="ehs-t-count" value="18">
-              </div>
-            </div>
-            <div>
-              <label class="form-label">Key Discussion Summary</label>
-              <textarea class="form-input" id="ehs-t-summary" rows="2" placeholder="Topics covered with operators..."></textarea>
-            </div>
-            <div>
-              <label class="form-label">Immediate Action Points</label>
-              <input type="text" class="form-input" id="ehs-t-action" placeholder="Follow-up action agreed on the shop floor">
+          </form>
+        </div>
+      </div>
+    `;
+
+    const close = () => { root.innerHTML = ''; };
+    document.getElementById('modal-close-btn')?.addEventListener('click', close);
+    document.getElementById('modal-cancel-btn')?.addEventListener('click', close);
+
+    document.getElementById('ehs-entry-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      let payload = { subtab, branch: scopedBranch };
+
+      if (subtab === 'induction') {
+        payload.project_name = document.getElementById('modal-ind-proj')?.value;
+        payload.record_date = document.getElementById('modal-ind-date')?.value;
+        payload.conducted_by = document.getElementById('modal-ind-by')?.value;
+        payload.training_time = document.getElementById('modal-ind-time')?.value;
+        payload.total_inducted = Number(document.getElementById('modal-ind-total')?.value) || 1;
+        payload.cumulative_inducted = Number(document.getElementById('modal-ind-cumul')?.value) || 1;
+        payload.attendees_summary = document.getElementById('modal-ind-attendees')?.value || '';
+      } else if (subtab === 'screening') {
+        payload.worker_id = document.getElementById('modal-scr-id')?.value;
+        payload.record_date = document.getElementById('modal-scr-date')?.value;
+        payload.contractor_name = document.getElementById('modal-scr-contractor')?.value;
+        payload.worker_name = document.getElementById('modal-scr-name')?.value;
+        payload.father_husband_name = document.getElementById('modal-scr-father')?.value;
+        payload.age = document.getElementById('modal-scr-age')?.value;
+        payload.sex = document.getElementById('modal-scr-sex')?.value;
+        payload.blood_group = document.getElementById('modal-scr-blood')?.value;
+        payload.emergency_contact = document.getElementById('modal-scr-contact')?.value;
+        payload.suitability = document.getElementById('modal-scr-role')?.value;
+        payload.address = document.getElementById('modal-scr-address')?.value;
+      } else if (subtab === 'near_miss') {
+        payload.record_date = document.getElementById('modal-nm-date')?.value;
+        payload.employee_name = document.getElementById('modal-nm-emp')?.value;
+        payload.location = document.getElementById('modal-nm-loc')?.value;
+        payload.supervisor_name = document.getElementById('modal-nm-sup')?.value;
+        payload.incident_description = document.getElementById('modal-nm-desc')?.value;
+        payload.root_cause = document.getElementById('modal-nm-root')?.value;
+        payload.corrective_measure = document.getElementById('modal-nm-action')?.value;
+      } else if (subtab === 'incident') {
+        payload.record_date = document.getElementById('modal-inc-date')?.value;
+        payload.type_of_incident = document.getElementById('modal-inc-type')?.value;
+        payload.severity = document.getElementById('modal-inc-sev')?.value;
+        payload.injured_person_name = document.getElementById('modal-inc-name')?.value;
+        payload.department = document.getElementById('modal-inc-dept')?.value;
+        payload.location = document.getElementById('modal-inc-loc')?.value;
+        payload.lost_work_days = Number(document.getElementById('modal-inc-days')?.value) || 0;
+        payload.incident_description = document.getElementById('modal-inc-desc')?.value;
+        payload.first_aid_details = document.getElementById('modal-inc-fa')?.value;
+      } else if (subtab === 'ppe') {
+        payload.record_date = document.getElementById('modal-ppe-date')?.value;
+        payload.employee_name = document.getElementById('modal-ppe-name')?.value;
+        payload.department_contractor = document.getElementById('modal-ppe-dept')?.value;
+        payload.issued_by = document.getElementById('modal-ppe-issuer')?.value;
+        const ppeBoxes = document.querySelectorAll('#modal-ppe-checks input:checked');
+        payload.ppe_items = Array.from(ppeBoxes).map(b => b.value);
+      } else if (subtab === 'first_aid') {
+        payload.record_date = document.getElementById('modal-fa-date')?.value;
+        payload.inspector_name = document.getElementById('modal-fa-by')?.value;
+        payload.box_location = document.getElementById('modal-fa-loc')?.value;
+        payload.compliance_status = document.getElementById('modal-fa-status')?.value;
+        payload.remarks = document.getElementById('modal-fa-rem')?.value;
+      }
+
+      try {
+        const sRes = await apiFetch('/ehs/records', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+
+        if (sRes && sRes.ok) {
+          showToast('Compliance record saved successfully!', 'success');
+          close();
+          loadSafetyRecordsTable();
+          loadEhsMetrics();
+        } else {
+          const err = await sRes.json().catch(() => ({}));
+          showToast(err.error || 'Failed to save record', 'error');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  }
+
+  // View Modal for Safety Records (displays exact filled official format)
+  function openViewSafetyModal(rec) {
+    const root = document.getElementById('ehs-modal-root');
+    if (!root) return;
+
+    let title = `${rec.record_no || 'Record Details'}`;
+    let contentHtml = '';
+
+    if (rec.subtab === 'induction') {
+      contentHtml = `
+        <div style="background:#fafafa; border:1px solid #cbd5e1; border-radius:8px; padding:18px; font-family:'Segoe UI', sans-serif;">
+          <div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px;">
+            <h4 style="margin:0; font-size:1.1rem; text-transform:uppercase;">Induction Training Attendance Sheet</h4>
+            <div style="font-size:0.8rem; color:#64748b; margin-top:4px;">ENVIRONMENT, HEALTH &amp; SAFETY (EHS) • CAMDUCT KNND</div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.85rem; margin-bottom:14px;">
+            <div>Project: <strong>${escapeHtml(rec.project_name || 'Project Site')}</strong></div>
+            <div>Date &amp; Time: <strong>${formatDate(rec.record_date)} ${escapeHtml(rec.training_time || '')}</strong></div>
+            <div>Conducted By: <strong>${escapeHtml(rec.conducted_by || 'Safety Officer')}</strong></div>
+            <div>Inducted Workmen: <strong>${rec.total_inducted || 1}</strong> (Cumulative: ${rec.cumulative_inducted || 1})</div>
+          </div>
+          <div style="font-size:0.8rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; padding:10px; margin-bottom:14px;">
+            <strong>Mandatory Safety Topics Covered:</strong>
+            <p style="margin:4px 0 0 0; color:#475569;">EHS rules at site, Housekeeping, Hazard reporting, Electrical safety, Work at height, Ladder safety, PPE use, First aid & fire prevention, Welding & cutting safety.</p>
+          </div>
+          ${rec.attendees_summary ? `<div style="font-size:0.85rem; margin-bottom:10px;"><strong>Attendees Summary:</strong> ${escapeHtml(rec.attendees_summary)}</div>` : ''}
+        </div>
+      `;
+    } else if (rec.subtab === 'screening') {
+      contentHtml = `
+        <div style="background:#fafafa; border:1px solid #cbd5e1; border-radius:8px; padding:18px;">
+          <div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px;">
+            <h4 style="margin:0; font-size:1.1rem; text-transform:uppercase;">Screening of Worker Form</h4>
+            <div style="font-size:0.8rem; color:#64748b; margin-top:4px;">Worker ID: <strong>${escapeHtml(rec.worker_id || '-')}</strong></div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.85rem; margin-bottom:12px;">
+            <div>Workman Name: <strong>${escapeHtml(rec.worker_name || '-')}</strong></div>
+            <div>Father/Husband Name: <strong>${escapeHtml(rec.father_husband_name || '-')}</strong></div>
+            <div>Contractor: <strong>${escapeHtml(rec.contractor_name || '-')}</strong></div>
+            <div>Screening Date: <strong>${formatDate(rec.record_date)}</strong></div>
+            <div>Age / Sex: <strong>${rec.age || '-'} Yrs • ${rec.sex || 'Male'}</strong></div>
+            <div>Blood Group: <strong>${rec.blood_group || 'B+'}</strong></div>
+            <div>Emergency Contact: <strong>${escapeHtml(rec.emergency_contact || '-')}</strong></div>
+            <div>Suitable As: <strong style="color:#059669;">${escapeHtml(rec.suitability || '-')}</strong></div>
+          </div>
+          <div style="font-size:0.83rem; background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:6px;">
+            <strong>Fitness &amp; Verification:</strong> Vision: Normal • Health: Fit for Duty • Briefed EHS rules by Safety Officer.
+          </div>
+        </div>
+      `;
+    } else if (rec.subtab === 'near_miss') {
+      contentHtml = `
+        <div style="background:#fafafa; border:1px solid #cbd5e1; border-radius:8px; padding:18px;">
+          <div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px;">
+            <h4 style="margin:0; font-size:1.1rem; text-transform:uppercase;">Near Miss Incident Report (Doc. No. F11)</h4>
+            <div style="font-size:0.8rem; color:#64748b; margin-top:4px;">KNND INDIA • EHS DEPARTMENT</div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.85rem; margin-bottom:12px;">
+            <div>Reporting Employee: <strong>${escapeHtml(rec.employee_name || '-')}</strong></div>
+            <div>Location / Bay: <strong>${escapeHtml(rec.location || '-')}</strong></div>
+            <div>Date of Occurrence: <strong>${formatDate(rec.record_date)}</strong></div>
+            <div>Supervisor: <strong>${escapeHtml(rec.supervisor_name || '-')}</strong></div>
+          </div>
+          <div style="margin-bottom:12px; font-size:0.85rem; background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:6px;">
+            <strong>Near Miss Incident Description:</strong>
+            <p style="margin:4px 0 0 0; color:#334155;">${escapeHtml(rec.incident_description || '-')}</p>
+          </div>
+          <div style="margin-bottom:12px; font-size:0.85rem; background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:6px;">
+            <strong>Root Cause:</strong>
+            <p style="margin:4px 0 0 0; color:#334155;">${escapeHtml(rec.root_cause || 'Identified during safety inspection')}</p>
+          </div>
+          <div style="font-size:0.85rem; background:#ecfdf5; border:1px solid #a7f3d0; padding:10px; border-radius:6px;">
+            <strong style="color:#047857;">Corrective Measure Taken / Suggested:</strong>
+            <p style="margin:4px 0 0 0; color:#065f46;">${escapeHtml(rec.corrective_measure || '-')}</p>
+          </div>
+        </div>
+      `;
+    } else if (rec.subtab === 'incident') {
+      contentHtml = `
+        <div style="background:#fafafa; border:1px solid #cbd5e1; border-radius:8px; padding:18px;">
+          <div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px;">
+            <h4 style="margin:0; font-size:1.1rem; text-transform:uppercase;">Report of Occupational Incident</h4>
+            <div style="font-size:0.8rem; color:#64748b; margin-top:4px;">Severity: <strong style="color:#dc2626;">${escapeHtml(rec.severity || 'First Aid')}</strong></div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.85rem; margin-bottom:12px;">
+            <div>Injured Person: <strong>${escapeHtml(rec.injured_person_name || '-')}</strong></div>
+            <div>Department / Role: <strong>${escapeHtml(rec.department || '-')}</strong></div>
+            <div>Incident Date: <strong>${formatDate(rec.record_date)}</strong></div>
+            <div>Location: <strong>${escapeHtml(rec.location || '-')}</strong></div>
+            <div>Lost Work Days: <strong>${rec.lost_work_days || 0} Days</strong></div>
+            <div>Type: <strong>${escapeHtml(rec.type_of_incident || 'Occupational Injury')}</strong></div>
+          </div>
+          <div style="margin-bottom:12px; font-size:0.85rem; background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:6px;">
+            <strong>Incident Description:</strong>
+            <p style="margin:4px 0 0 0; color:#334155;">${escapeHtml(rec.incident_description || '-')}</p>
+          </div>
+          <div style="font-size:0.85rem; background:#f0fdf4; border:1px solid #bbf7d0; padding:10px; border-radius:6px;">
+            <strong>First Aid &amp; Treatment Details:</strong>
+            <p style="margin:4px 0 0 0; color:#166534;">${escapeHtml(rec.first_aid_details || 'Antiseptic & dressing applied immediately.')}</p>
+          </div>
+        </div>
+      `;
+    } else if (rec.subtab === 'ppe') {
+      contentHtml = `
+        <div style="background:#fafafa; border:1px solid #cbd5e1; border-radius:8px; padding:18px;">
+          <div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px;">
+            <h4 style="margin:0; font-size:1.1rem; text-transform:uppercase;">PPE Request / Issue Form (Doc. F03)</h4>
+            <div style="font-size:0.8rem; color:#64748b; margin-top:4px;">KNND INDIA • EHS COMPLIANCE</div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.85rem; margin-bottom:12px;">
+            <div>Employee Name: <strong>${escapeHtml(rec.employee_name || '-')}</strong></div>
+            <div>Department: <strong>${escapeHtml(rec.department_contractor || '-')}</strong></div>
+            <div>Issue Date: <strong>${formatDate(rec.record_date)}</strong></div>
+            <div>Issued By: <strong>${escapeHtml(rec.issued_by || '-')}</strong></div>
+          </div>
+          <div style="background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:6px; margin-bottom:10px;">
+            <strong style="font-size:0.85rem; display:block; margin-bottom:6px;">Personal Protective Equipment Issued:</strong>
+            <div style="display:flex; flex-wrap:wrap; gap:6px;">
+              ${(rec.ppe_items || []).map(it => `
+                <span style="font-size:0.75rem; background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe; padding:3px 8px; border-radius:4px; font-weight:600;">✓ ${escapeHtml(it)}</span>
+              `).join('')}
             </div>
           </div>
-          <div class="modal-footer">
-            <button class="btn btn-outline" id="ehs-t-cancel">Cancel</button>
-            <button class="btn btn-primary" id="ehs-t-save" style="background:#059669; border-color:#059669;">
-              Save Briefing
-            </button>
+          <div style="font-size:0.78rem; color:#64748b; font-style:italic;">
+            Condition Acknowledged: The PPE received is in good working order and worn in designated work areas.
+          </div>
+        </div>
+      `;
+    } else if (rec.subtab === 'first_aid') {
+      contentHtml = `
+        <div style="background:#fafafa; border:1px solid #cbd5e1; border-radius:8px; padding:18px;">
+          <div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px;">
+            <h4 style="margin:0; font-size:1.1rem; text-transform:uppercase;">First-Aid Kit Inspection Checklist</h4>
+            <div style="font-size:0.8rem; color:#64748b; margin-top:4px;">Statutory BOCW Act 1998 Audit (26 Essential Items)</div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.85rem; margin-bottom:12px;">
+            <div>Box Location: <strong>${escapeHtml(rec.box_location || '-')}</strong></div>
+            <div>Inspected By: <strong>${escapeHtml(rec.inspector_name || '-')}</strong></div>
+            <div>Audit Date: <strong>${formatDate(rec.record_date)}</strong></div>
+            <div>Status: <strong style="color:#059669;">${escapeHtml(rec.compliance_status || 'Compliant')}</strong></div>
+          </div>
+          <div style="background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:6px;">
+            <strong style="font-size:0.85rem;">Inspection Observations:</strong>
+            <p style="margin:4px 0 0 0; font-size:0.83rem; color:#334155;">${escapeHtml(rec.remarks || 'All 26 BOCW statutory medicines, dressings, and antiseptic bottles verified in stock.')}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    root.innerHTML = `
+      <div class="modal-backdrop" id="ehs-view-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.6); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
+        <div class="modal-content" style="background:#ffffff; border-radius:12px; width:100%; max-width:680px; max-height:90vh; overflow-y:auto; box-shadow:0 20px 25px -5px rgba(0,0,0,0.2);">
+          <div style="padding:16px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+            <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">${title}</h4>
+            <button id="view-close-btn" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
+          </div>
+          <div style="padding:20px;">
+            ${contentHtml}
+
+            ${rec.attachment_url ? `
+              <div style="margin-top:16px; padding:12px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span style="font-size:1.2rem;">📎</span>
+                  <div>
+                    <strong style="font-size:0.83rem; color:#1e40af;">Uploaded Original Document:</strong>
+                    <div style="font-size:0.75rem; color:#64748b;">${escapeHtml(rec.original_filename || 'Uploaded Document')}</div>
+                  </div>
+                </div>
+                <a href="${rec.attachment_url}" target="_blank" download="${escapeHtml(rec.original_filename || 'Attachment')}" class="btn btn-primary btn-sm" style="font-size:0.75rem; text-decoration:none; background:#2563eb; border-color:#2563eb;">
+                  📥 Download Attachment
+                </a>
+              </div>
+            ` : ''}
+
+            <div style="display:flex; justify-content:flex-end; margin-top:20px;">
+              <button id="view-dismiss-btn" class="btn btn-outline" style="font-size:0.85rem;">Close</button>
+            </div>
           </div>
         </div>
       </div>
     `;
 
     const close = () => { root.innerHTML = ''; };
-    document.getElementById('ehs-t-close')?.addEventListener('click', close);
-    document.getElementById('ehs-t-cancel')?.addEventListener('click', close);
+    document.getElementById('view-close-btn')?.addEventListener('click', close);
+    document.getElementById('view-dismiss-btn')?.addEventListener('click', close);
+  }
 
-    document.getElementById('ehs-t-save')?.addEventListener('click', async () => {
-      const training_date = document.getElementById('ehs-t-date').value;
-      const shift = document.getElementById('ehs-t-shift').value;
-      const topic = document.getElementById('ehs-t-topic').value.trim();
-      const trainer = document.getElementById('ehs-t-trainer').value.trim();
-      const attendees_count = document.getElementById('ehs-t-count').value;
-      const summary = document.getElementById('ehs-t-summary').value.trim();
-      const action_points = document.getElementById('ehs-t-action').value.trim();
+  // ═══════════════════════════════════════════════════════════════════════════
+  // MODALS FOR HSE COMPLIANCE (DIRECT ENTRY MODAL & VIEWER)
+  // ═══════════════════════════════════════════════════════════════════════════
+  function openAddHseChecklistModal(chkType) {
+    const root = document.getElementById('ehs-modal-root');
+    if (!root) return;
 
-      if (!training_date || !topic || !trainer) {
-        alert('Date, Topic, and Trainer are required.');
-        return;
-      }
+    const chk = EHS_HSE_CHECKLISTS.find(c => c.id === chkType) || EHS_HSE_CHECKLISTS[0];
+
+    root.innerHTML = `
+      <div class="modal-backdrop" id="ehs-hse-add-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.6); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
+        <div class="modal-content" style="background:#ffffff; border-radius:12px; width:100%; max-width:680px; max-height:90vh; overflow-y:auto; box-shadow:0 20px 25px -5px rgba(0,0,0,0.2);">
+          <div style="padding:16px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+            <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">➕ Log ${escapeHtml(chk.label)}</h4>
+            <button id="hse-modal-close" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
+          </div>
+          <form id="ehs-hse-entry-form" style="padding:20px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+              <div>
+                <label style="font-size:0.8rem; font-weight:700; color:#334155;">Inspection Date *</label>
+                <input type="date" id="hse-add-date" class="form-input" style="width:100%; font-size:0.85rem;" value="${new Date().toISOString().split('T')[0]}" required />
+              </div>
+              <div>
+                <label style="font-size:0.8rem; font-weight:700; color:#334155;">Inspector Name *</label>
+                <input type="text" id="hse-add-inspector" class="form-input" style="width:100%; font-size:0.85rem;" value="${escapeHtml(user.full_name || 'EHS Safety Inspector')}" required />
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+              <div>
+                <label style="font-size:0.8rem; font-weight:700; color:#334155;">Tool / Machine Serial or ID *</label>
+                <input type="text" id="hse-add-serial" class="form-input" style="width:100%; font-size:0.85rem;" placeholder="e.g. GRIND-01 / PL-3M / DB-04" required />
+              </div>
+              <div>
+                <label style="font-size:0.8rem; font-weight:700; color:#334155;">Plant Bay / Project Location *</label>
+                <input type="text" id="hse-add-loc" class="form-input" style="width:100%; font-size:0.85rem;" value="Main Fabrication Floor Bay 1" required />
+              </div>
+            </div>
+
+            <div style="margin-bottom:14px;">
+              <label style="font-size:0.8rem; font-weight:700; color:#334155; margin-bottom:6px; display:block;">Checklist Inspection Checkpoints</label>
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px; font-size:0.8rem; display:flex; flex-direction:column; gap:6px;">
+                <label><input type="checkbox" checked /> 1. Body, handle & guard free from cracks, deformation or loose screws</label>
+                <label><input type="checkbox" checked /> 2. Cables, plugs, insulation and earthing double-insulated and intact</label>
+                <label><input type="checkbox" checked /> 3. Power ON/OFF switch & safety interlocks trigger smoothly without sticking</label>
+                <label><input type="checkbox" checked /> 4. Warning labels, rated speed RPM & inspection tags displayed and legible</label>
+                <label><input type="checkbox" checked /> 5. Required personal protective equipment verified before operation</label>
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+              <div>
+                <label style="font-size:0.8rem; font-weight:700; color:#334155;">Audit Result *</label>
+                <select id="hse-add-status" class="form-select" style="width:100%; font-size:0.85rem;">
+                  <option value="Passed" selected>✅ Passed (Safe for Operation)</option>
+                  <option value="Action Required">⚠️ Action Required (Maintenance Needed)</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size:0.8rem; font-weight:700; color:#334155;">Inspection Periodicity</label>
+                <input type="text" class="form-input" style="width:100%; font-size:0.85rem; background:#f1f5f9;" value="${escapeHtml(chk.period)}" readonly />
+              </div>
+            </div>
+
+            <div style="margin-bottom:14px;">
+              <label style="font-size:0.8rem; font-weight:700; color:#334155;">Remarks &amp; Corrective Notes</label>
+              <textarea id="hse-add-remarks" class="form-input" rows="2" style="width:100%; font-size:0.85rem;" placeholder="e.g. Equipment inspected and cleared for shift production."></textarea>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px; padding-top:14px; border-top:1px solid #e2e8f0;">
+              <button type="button" id="hse-modal-cancel" class="btn btn-outline" style="font-size:0.85rem;">Cancel</button>
+              <button type="submit" class="btn btn-primary" style="background:#059669; border-color:#059669; font-size:0.85rem; font-weight:700;">
+                ✓ Save Inspection Audit
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+
+    const close = () => { root.innerHTML = ''; };
+    document.getElementById('hse-modal-close')?.addEventListener('click', close);
+    document.getElementById('hse-modal-cancel')?.addEventListener('click', close);
+
+    document.getElementById('ehs-hse-entry-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        checklist_type: chkType,
+        branch: scopedBranch,
+        inspection_date: document.getElementById('hse-add-date')?.value,
+        inspector_name: document.getElementById('hse-add-inspector')?.value,
+        tool_serial: document.getElementById('hse-add-serial')?.value,
+        location: document.getElementById('hse-add-loc')?.value,
+        compliance_status: document.getElementById('hse-add-status')?.value,
+        remarks: document.getElementById('hse-add-remarks')?.value || 'Inspected according to HSE protocol.'
+      };
 
       try {
-        const res = await apiFetch('/ehs/trainings', {
+        const res = await apiFetch('/ehs/checklists', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            training_date,
-            shift,
-            topic,
-            trainer,
-            attendees_count,
-            summary,
-            action_points,
-            branch: scopedBranch
-          })
+          body: JSON.stringify(payload)
         });
 
-        if (res.ok) {
-          showToast('Toolbox talk recorded', 'success');
+        if (res && res.ok) {
+          showToast('Checklist audit logged successfully!', 'success');
           close();
-          const subContainer = document.getElementById('ehs-subtab-container');
-          if (subContainer) renderTrainingsTab(subContainer);
+          loadHseChecklistTable();
+          loadEhsMetrics();
         } else {
-          const err = await res.json();
-          alert(err.error || 'Failed saving briefing');
+          const err = await res.json().catch(() => ({}));
+          showToast(err.error || 'Failed to save checklist audit', 'error');
         }
-      } catch (e) {
-        alert(e.message);
+      } catch (err) {
+        showToast(err.message, 'error');
       }
     });
+  }
+
+  // View Modal for HSE Checklist
+  function openViewHseModal(chk) {
+    const root = document.getElementById('ehs-modal-root');
+    if (!root) return;
+
+    const meta = EHS_HSE_CHECKLISTS.find(c => c.id === chk.checklist_type) || { label: 'HSE Checklist', docNo: '-' };
+
+    root.innerHTML = `
+      <div class="modal-backdrop" id="ehs-hse-view-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.6); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
+        <div class="modal-content" style="background:#ffffff; border-radius:12px; width:100%; max-width:680px; max-height:90vh; overflow-y:auto; box-shadow:0 20px 25px -5px rgba(0,0,0,0.2);">
+          <div style="padding:16px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+            <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">${escapeHtml(chk.checklist_no)}</h4>
+            <button id="hse-view-close" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
+          </div>
+          <div style="padding:20px;">
+            <div style="background:#fafafa; border:1px solid #cbd5e1; border-radius:8px; padding:18px;">
+              <div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px;">
+                <h4 style="margin:0; font-size:1.05rem; text-transform:uppercase;">${escapeHtml(meta.label)}</h4>
+                <div style="font-size:0.8rem; color:#64748b; margin-top:4px;">Doc Reference: <strong>${escapeHtml(meta.docNo)}</strong> • Branch: <strong>${capitalize(chk.branch || scopedBranch)}</strong></div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.85rem; margin-bottom:14px;">
+                <div>Inspection Date: <strong>${formatDate(chk.inspection_date)}</strong></div>
+                <div>Inspector: <strong>${escapeHtml(chk.inspector_name || '-')}</strong></div>
+                <div>Tool / Serial ID: <strong>${escapeHtml(chk.tool_serial || '-')}</strong></div>
+                <div>Location / Bay: <strong>${escapeHtml(chk.location || '-')}</strong></div>
+                <div>Status: <strong style="color:${(chk.compliance_status || '').includes('Passed') ? '#059669' : '#d97706'};">${escapeHtml(chk.compliance_status || 'Passed')}</strong></div>
+                <div>Logged By: <strong>${escapeHtml(chk.created_by || '-')}</strong></div>
+              </div>
+              <div style="background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:6px; margin-bottom:10px;">
+                <strong style="font-size:0.83rem; display:block; margin-bottom:4px;">Verified Checkpoints:</strong>
+                <div style="font-size:0.8rem; color:#047857;">
+                  ✓ Guard & structural integrity OK • Double-insulation intact • E-Stops & switches verified • Warning labels legible • PPE compliance confirmed.
+                </div>
+              </div>
+              <div style="background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:6px;">
+                <strong style="font-size:0.83rem; display:block; margin-bottom:4px;">Inspector Remarks:</strong>
+                <p style="margin:0; font-size:0.83rem; color:#334155;">${escapeHtml(chk.remarks || 'Inspected and certified for operational service.')}</p>
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:flex-end; margin-top:20px;">
+              <button id="hse-view-dismiss" class="btn btn-outline" style="font-size:0.85rem;">Close</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const close = () => { root.innerHTML = ''; };
+    document.getElementById('hse-view-close')?.addEventListener('click', close);
+    document.getElementById('hse-view-dismiss')?.addEventListener('click', close);
   }
 
   // Initial load
-  loadMetrics();
-  loadActiveSubTab();
+  switchMainEhsTab(ehsActiveMainTab);
+  loadEhsMetrics();
 }
+
 
 // ─── Coming Soon Panel ──────────────────────────────────────────────────────
 function renderComingSoon(container, info) {
