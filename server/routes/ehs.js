@@ -39,6 +39,17 @@ function requireEhsDept(req, res, next) {
   next();
 }
 
+// Middleware: Only Admin (or delegated Admin) can authorize corrective actions
+function requireAdminUser(req, res, next) {
+  const role = (req.user && req.user.role ? req.user.role : '').toLowerCase();
+  if (role !== 'admin' && !(req.user && req.user.hasAdminPower)) {
+    return res.status(403).json({
+      error: 'Access denied. Only Admin can authorize HSE corrective actions.'
+    });
+  }
+  next();
+}
+
 // Ensure database collections exist
 function ensureEhsCollections() {
   if (!db.data.ehs_compliance_records) db.data.ehs_compliance_records = [];
@@ -928,6 +939,222 @@ router.get('/checklists', auth, (req, res) => {
   }
 });
 
+// Canonical checklist catalog & periodicity schedule (weekly | monthly | yearly — advisory)
+const HSE_CHECKLIST_CATALOG = [
+  { id: 'hse_grinding', label: '1. Grinding Machine Inspection (F06)', docNo: 'F06, Version 0', periodicity: 'monthly', cadenceLabel: 'Monthly' },
+  { id: 'hse_drilling', label: '2. Drilling Machine Inspection (F07)', docNo: 'F07, Version 0', periodicity: 'monthly', cadenceLabel: 'Monthly' },
+  { id: 'hse_cutting', label: '3. Cutting Machine Inspection (F08)', docNo: 'F08, Version 0', periodicity: 'monthly', cadenceLabel: 'Monthly' },
+  { id: 'hse_gss', label: '4. Gas Suppression System Pre-start (F13)', docNo: 'F13, Version 0', periodicity: 'weekly', cadenceLabel: 'Weekly' },
+  { id: 'hse_toolbox', label: '5. Toolbox Talk Form (F27)', docNo: 'F27, Version 0', periodicity: 'weekly', cadenceLabel: 'Weekly' },
+  { id: 'hse_fire_extinguisher', label: '6. Fire Extinguisher Inspection Checklist', docNo: 'Standard Plant Checklist', periodicity: 'monthly', cadenceLabel: 'Monthly' },
+  { id: 'hse_harness', label: '7. Full Body Harness Inspection Checklist', docNo: 'FBH Standard', periodicity: 'monthly', cadenceLabel: 'Monthly' },
+  { id: 'hse_gas_cutting', label: '8. Gas Cutting Equipment Set Checklist', docNo: 'Standard Plant Checklist', periodicity: 'weekly', cadenceLabel: 'Weekly' },
+  { id: 'hse_ladder', label: '9. Ladder Inspection Checklist', docNo: 'Standard Plant Checklist', periodicity: 'monthly', cadenceLabel: 'Monthly' },
+  { id: 'hse_db', label: '10. Distribution Box (DB) Inspection Checklist', docNo: 'PW-HS-FLT-02', periodicity: 'weekly', cadenceLabel: 'Weekly' },
+  { id: 'hse_chemical', label: '11. Chemical Storage Inspection Checklist', docNo: 'Chemical Storage Standard', periodicity: 'monthly', cadenceLabel: 'Monthly' }
+];
+
+function getIsoWeekKey(d) {
+  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
+  return `${date.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+function getMonthKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function isChecklistActionRequired(rec) {
+  const st = String((rec && rec.compliance_status) || '').trim().toLowerCase();
+  if (!st) return false;
+  return st.includes('action') || st.includes('unfit') || st.includes('fail') || st.includes('partial');
+}
+
+function evaluateChecklistPeriodicity(records, def, now = new Date()) {
+  const sorted = [...records].sort((a, b) =>
+    parseRecordDate(b.inspection_date, b.reperformed_at || b.created_at) -
+    parseRecordDate(a.inspection_date, a.reperformed_at || a.created_at)
+  );
+  const latest = sorted[0] || null;
+  const latestDate = latest ? parseRecordDate(latest.inspection_date, latest.reperformed_at || latest.created_at) : null;
+  const daysSince = latestDate ? Math.floor((now.getTime() - latestDate.getTime()) / 86400000) : Infinity;
+
+  let periodKey = getMonthKey(now);
+  let isOverdue = false;
+
+  if (def.periodicity === 'weekly') {
+    periodKey = getIsoWeekKey(now);
+    isOverdue = !latestDate || (getIsoWeekKey(latestDate) !== periodKey && daysSince >= 7);
+  } else if (def.periodicity === 'yearly') {
+    periodKey = String(now.getFullYear());
+    isOverdue = !latestDate || (String(latestDate.getFullYear()) !== periodKey && (daysSince >= 365 || now.getMonth() >= 1));
+  } else {
+    periodKey = getMonthKey(now);
+    isOverdue = !latestDate || (getMonthKey(latestDate) !== periodKey && (daysSince >= 30 || now.getDate() >= 7));
+  }
+
+  return {
+    id: def.id,
+    label: def.label,
+    docNo: def.docNo,
+    periodicity: def.periodicity,
+    cadenceLabel: def.cadenceLabel,
+    periodKey,
+    lastPerformedDate: latestDate ? latestDate.toISOString().split('T')[0] : null,
+    isOverdue,
+    totalCount: records.length,
+    actionRequiredCount: records.filter(isChecklistActionRequired).length,
+    pendingClearanceCount: records.filter(r => isChecklistActionRequired(r) && r.capa_status !== 'clearance_granted').length,
+    clearedReadyCount: records.filter(r => isChecklistActionRequired(r) && r.capa_status === 'clearance_granted').length
+  };
+}
+
+function upsertStrictRoleHseNotification({ role, branch, entry_type, entry_id, sender_id = 0, sender_name = 'EH&S Compliance Monitor', target_user_name, message, expiresDays = 7 }) {
+  if (!db.data.notifications) db.data.notifications = [];
+  if (!db.data.autoInc) db.data.autoInc = {};
+  if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
+
+  const cleanBranch = (branch || 'maalur').toLowerCase();
+  const expiresAt = new Date(Date.now() + expiresDays * 24 * 60 * 60 * 1000).toISOString();
+  const existing = db.data.notifications.find(n =>
+    n.entry_type === entry_type &&
+    String(n.entry_id) === String(entry_id) &&
+    n.role === role &&
+    (n.branch || '').toLowerCase() === cleanBranch
+  );
+
+  if (existing) {
+    let changed = false;
+    if (existing.message !== message) {
+      existing.message = message;
+      changed = true;
+    }
+    if (!existing.strict_role) {
+      existing.strict_role = true;
+      changed = true;
+    }
+    if (!existing.expires_at) {
+      existing.expires_at = expiresAt;
+      changed = true;
+    }
+    return changed;
+  }
+
+  db.data.notifications.push({
+    id: db.data.autoInc.notifications++,
+    sender_id,
+    sender_name,
+    target_user_id: null,
+    target_user_name: target_user_name || role.toUpperCase(),
+    role,
+    strict_role: true,
+    dept: 'ehs',
+    branch: cleanBranch,
+    type: 'ehs',
+    entry_type,
+    entry_id: String(entry_id),
+    message,
+    validity: `${expiresDays}day`,
+    expires_at: expiresAt,
+    is_read: 0,
+    created_at: new Date().toISOString()
+  });
+  return true;
+}
+
+/**
+ * Advisory Periodicity Monitor for HSE Checklists:
+ * Checks Weekly / Monthly / Yearly schedules per branch & checklist type.
+ * If not performed within schedule, notifies Admin, Manager, and EH&S Dept (once per period per role).
+ */
+function checkAndGenerateHsePeriodicityNotifications() {
+  try {
+    ensureEhsCollections();
+    const now = new Date();
+    const branches = ['maalur', 'haryana'];
+    const allChecklists = db.data.ehs_hse_checklists || [];
+    let dirty = false;
+
+    for (const branch of branches) {
+      for (const def of HSE_CHECKLIST_CATALOG) {
+        const subset = allChecklists.filter(c =>
+          (c.branch || 'maalur').toLowerCase() === branch &&
+          c.checklist_type === def.id
+        );
+        const status = evaluateChecklistPeriodicity(subset, def, now);
+        const refId = `${branch}:${def.id}:${status.periodKey}`;
+
+        if (status.isOverdue) {
+          const branchTitle = branch.charAt(0).toUpperCase() + branch.slice(1);
+          const msg = `⏰ Overdue HSE Checklist (${def.cadenceLabel}): "${def.label}" (${def.docNo}) for ${branchTitle} Branch has not been performed on schedule (${status.periodKey}). ${status.lastPerformedDate ? `Last performed: ${status.lastPerformedDate}.` : 'No audit logged yet.'} (Advisory notification — please plan inspection.)`;
+
+          for (const target of [
+            { role: 'admin', label: 'Admin' },
+            { role: 'manager', label: 'Manager' },
+            { role: 'ehs', label: 'EH&S Dept' }
+          ]) {
+            if (upsertStrictRoleHseNotification({
+              role: target.role,
+              branch,
+              entry_type: 'hse_periodicity_overdue',
+              entry_id: refId,
+              sender_id: 0,
+              sender_name: 'EH&S Schedule Monitor',
+              target_user_name: target.label,
+              message: msg,
+              expiresDays: 7
+            })) {
+              dirty = true;
+            }
+          }
+        } else {
+          // Clear any open overdue notifications for this branch & checklist once performed
+          const prefix = `${branch}:${def.id}:`;
+          (db.data.notifications || []).forEach(n => {
+            if (n.entry_type === 'hse_periodicity_overdue' && String(n.entry_id || '').startsWith(prefix) && n.is_read === 0) {
+              n.is_read = 1;
+              dirty = true;
+            }
+          });
+        }
+      }
+    }
+
+    if (dirty && typeof db.saveData === 'function') {
+      db.saveData();
+    }
+  } catch (err) {
+    console.error('Error in checkAndGenerateHsePeriodicityNotifications:', err);
+  }
+}
+
+// ─── 8B. GET /api/ehs/checklists/periodicity-status — Advisory Schedule Status ─
+router.get('/checklists/periodicity-status', auth, (req, res) => {
+  try {
+    ensureEhsCollections();
+    checkAndGenerateHsePeriodicityNotifications();
+    const branch = (req.query.branch || req.user.branch || 'maalur').toLowerCase();
+    const now = new Date();
+    const allChecklists = (db.data.ehs_hse_checklists || []).filter(c =>
+      branch === 'all' || (c.branch || 'maalur').toLowerCase() === branch
+    );
+
+    const items = {};
+    for (const def of HSE_CHECKLIST_CATALOG) {
+      const subset = allChecklists.filter(c => c.checklist_type === def.id);
+      items[def.id] = evaluateChecklistPeriodicity(subset, def, now);
+    }
+
+    res.json({ branch, items });
+  } catch (err) {
+    console.error('Error computing HSE periodicity status:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ─── 9. POST /api/ehs/checklists — Direct Entry (EH&S Dept Only) ─────────────
 router.post('/checklists', auth, requireEhsDept, (req, res) => {
   try {
@@ -952,12 +1179,187 @@ router.post('/checklists', auth, requireEhsDept, (req, res) => {
       inspection_date: req.body.inspection_date || ''
     };
 
+    const actionReq = isChecklistActionRequired(newChecklist);
+    newChecklist.capa_status = actionReq ? 'pending_admin_clearance' : 'none';
+
     db.data.ehs_hse_checklists.unshift(newChecklist);
+
+    if (actionReq) {
+      const def = HSE_CHECKLIST_CATALOG.find(d => d.id === checklist_type) || { label: checklist_type };
+      const target = newChecklist.tool_serial || newChecklist.project_name || newChecklist.location || newChecklist.jobsite_name || 'Plant Inspection';
+      const branchTitle = branch.charAt(0).toUpperCase() + branch.slice(1);
+      upsertStrictRoleHseNotification({
+        role: 'admin',
+        branch,
+        entry_type: 'hse_action_required',
+        entry_id: String(id),
+        sender_id: req.user.id,
+        sender_name: req.user.full_name || 'EH&S Dept',
+        target_user_name: 'Admin',
+        message: `⚠️ Corrective Action Required (${def.label} — ${checklist_no}, ${branchTitle}): Audit for "${target}" was logged as "${newChecklist.compliance_status}". Admin authorization is required so EH&S can complete remediation and re-perform the checklist.`,
+        expiresDays: 30
+      });
+    }
+
     db.saveData();
+    checkAndGenerateHsePeriodicityNotifications();
 
     res.status(201).json({ success: true, record: newChecklist });
   } catch (err) {
     console.error('Error creating HSE checklist entry:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── 9B. POST /api/ehs/checklists/:id/authorize-action — Admin CAPA Clearance ─
+router.post('/checklists/:id/authorize-action', auth, requireAdminUser, (req, res) => {
+  try {
+    ensureEhsCollections();
+    const id = Number(req.params.id);
+    const rec = db.data.ehs_hse_checklists.find(c => c.id === id);
+    if (!rec) {
+      return res.status(404).json({ error: 'Checklist record not found' });
+    }
+    if (!isChecklistActionRequired(rec)) {
+      return res.status(400).json({ error: 'This checklist does not currently require corrective action.' });
+    }
+
+    const remarks = req.body && req.body.capa_remarks ? String(req.body.capa_remarks).trim() : '';
+    const adminName = req.user.full_name || req.user.username || 'Admin';
+
+    rec.capa_status = 'clearance_granted';
+    rec.capa_cleared_by = adminName;
+    rec.capa_cleared_at = new Date().toISOString();
+    rec.capa_remarks = remarks;
+
+    // Mark Admin action-required notification as read
+    (db.data.notifications || []).forEach(n => {
+      if (n.entry_type === 'hse_action_required' && String(n.entry_id) === String(id)) {
+        n.is_read = 1;
+      }
+    });
+
+    // Notify EH&S Dept that Admin has granted corrective action clearance
+    const def = HSE_CHECKLIST_CATALOG.find(d => d.id === rec.checklist_type) || { label: rec.checklist_type };
+    const branch = (rec.branch || 'maalur').toLowerCase();
+    const branchTitle = branch.charAt(0).toUpperCase() + branch.slice(1);
+    upsertStrictRoleHseNotification({
+      role: 'ehs',
+      branch,
+      entry_type: 'hse_capa_cleared',
+      entry_id: String(id),
+      sender_id: req.user.id,
+      sender_name: adminName,
+      target_user_name: 'EH&S Dept',
+      message: `🛠️ Corrective Action Cleared (${def.label} — ${rec.checklist_no}, ${branchTitle}): Admin (${adminName}) authorized corrective action${remarks ? ` ("${remarks}")` : ''}. Complete remediation and click "Re-Perform Checklist" to mark the result Passed.`,
+      expiresDays: 30
+    });
+
+    db.saveData();
+    res.json({ success: true, record: rec });
+  } catch (err) {
+    console.error('Error authorizing HSE corrective action:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── 9C. PUT /api/ehs/checklists/:id/reperform — EH&S Re-Audit After Clearance ─
+router.put('/checklists/:id/reperform', auth, requireEhsDept, (req, res) => {
+  try {
+    ensureEhsCollections();
+    const id = Number(req.params.id);
+    const idx = db.data.ehs_hse_checklists.findIndex(c => c.id === id);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Checklist record not found' });
+    }
+
+    const existing = db.data.ehs_hse_checklists[idx];
+    if (existing.capa_status !== 'clearance_granted') {
+      return res.status(403).json({
+        error: 'Admin corrective action clearance is required before re-performing this checklist.'
+      });
+    }
+
+    const historyEntry = {
+      inspection_date: existing.inspection_date || '',
+      inspector_name: existing.inspector_name || '',
+      compliance_status: existing.compliance_status || '',
+      capa_cleared_by: existing.capa_cleared_by || '',
+      capa_cleared_at: existing.capa_cleared_at || '',
+      capa_remarks: existing.capa_remarks || '',
+      archived_at: new Date().toISOString()
+    };
+
+    const reperformHistory = Array.isArray(existing.reperform_history) ? [...existing.reperform_history, historyEntry] : [historyEntry];
+    const ehsActor = req.user.full_name || req.user.username || 'EH&S Dept';
+
+    const updated = {
+      ...existing,
+      ...req.body,
+      id: existing.id,
+      checklist_no: existing.checklist_no,
+      checklist_type: existing.checklist_type,
+      branch: existing.branch,
+      created_by: existing.created_by,
+      created_at: existing.created_at,
+      reperformed_by: ehsActor,
+      reperformed_at: new Date().toISOString(),
+      reperform_history: reperformHistory
+    };
+
+    const stillActionReq = isChecklistActionRequired(updated);
+    updated.capa_status = stillActionReq ? 'pending_admin_clearance' : 'closed_passed';
+
+    db.data.ehs_hse_checklists[idx] = updated;
+
+    // Clear previous CAPA cleared notification for this record
+    (db.data.notifications || []).forEach(n => {
+      if ((n.entry_type === 'hse_capa_cleared' || n.entry_type === 'hse_action_required') && String(n.entry_id) === String(id)) {
+        n.is_read = 1;
+      }
+    });
+
+    const def = HSE_CHECKLIST_CATALOG.find(d => d.id === updated.checklist_type) || { label: updated.checklist_type };
+    const branch = (updated.branch || 'maalur').toLowerCase();
+    const branchTitle = branch.charAt(0).toUpperCase() + branch.slice(1);
+
+    if (stillActionReq) {
+      upsertStrictRoleHseNotification({
+        role: 'admin',
+        branch,
+        entry_type: 'hse_action_required',
+        entry_id: String(id),
+        sender_id: req.user.id,
+        sender_name: ehsActor,
+        target_user_name: 'Admin',
+        message: `⚠️ Re-Audit Still Action Required (${def.label} — ${updated.checklist_no}, ${branchTitle}): Checklist re-inspection remains "${updated.compliance_status}". Further Admin clearance is required.`,
+        expiresDays: 30
+      });
+    } else {
+      for (const target of [
+        { role: 'admin', label: 'Admin' },
+        { role: 'manager', label: 'Manager' }
+      ]) {
+        upsertStrictRoleHseNotification({
+          role: target.role,
+          branch,
+          entry_type: 'hse_capa_closed',
+          entry_id: String(id),
+          sender_id: req.user.id,
+          sender_name: ehsActor,
+          target_user_name: target.label,
+          message: `✅ Corrective Action Completed & Passed (${def.label} — ${updated.checklist_no}, ${branchTitle}): EH&S (${ehsActor}) re-performed the checklist and verified result as "${updated.compliance_status}".`,
+          expiresDays: 7
+        });
+      }
+    }
+
+    db.saveData();
+    checkAndGenerateHsePeriodicityNotifications();
+
+    res.json({ success: true, record: updated });
+  } catch (err) {
+    console.error('Error re-performing HSE checklist:', err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -973,12 +1375,26 @@ router.delete('/checklists/:id', auth, requireEhsDept, (req, res) => {
     }
 
     db.data.ehs_hse_checklists.splice(idx, 1);
+    (db.data.notifications || []).forEach(n => {
+      if (['hse_action_required', 'hse_capa_cleared', 'hse_capa_closed'].includes(n.entry_type) && String(n.entry_id) === String(id)) {
+        n.is_read = 1;
+      }
+    });
     db.saveData();
+    checkAndGenerateHsePeriodicityNotifications();
     res.json({ success: true, message: 'Checklist deleted successfully' });
   } catch (err) {
     console.error('Error deleting checklist:', err);
     res.status(500).json({ error: err.message });
   }
 });
+
+// Run periodic HSE overdue check on startup & every 15 minutes
+checkAndGenerateHsePeriodicityNotifications();
+const hsePeriodicityInterval = setInterval(checkAndGenerateHsePeriodicityNotifications, 15 * 60 * 1000);
+if (hsePeriodicityInterval.unref) hsePeriodicityInterval.unref();
+
+router.checkAndGenerateHsePeriodicityNotifications = checkAndGenerateHsePeriodicityNotifications;
+router.HSE_CHECKLIST_CATALOG = HSE_CHECKLIST_CATALOG;
 
 module.exports = router;

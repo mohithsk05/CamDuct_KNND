@@ -391,8 +391,8 @@ if (data.projects) {
 }
 
 function saveData() {
-  if (Array.isArray(data.notifications) && data.notifications.length > 300) {
-    data.notifications = data.notifications.slice(-300);
+  if (Array.isArray(data.notifications) && data.notifications.length > 500) {
+    data.notifications = data.notifications.slice(-500);
   }
   fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
 }
@@ -653,6 +653,15 @@ function executeQuery(sql, args) {
             return false;
           }
           return true;
+        }
+
+        // Strict role-targeted system notification (only matched by exact role & branch)
+        if (n.strict_role) {
+          if (!userRole || n.role !== userRole) return false;
+          if (!n.branch || !userBranch || (userBranch || '').toLowerCase() === (n.branch || '').toLowerCase()) {
+            return true;
+          }
+          return false;
         }
 
         // Admin role sees all notifications (from all departments and alerts)

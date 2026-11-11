@@ -5565,17 +5565,17 @@ const EHS_SAFETY_SUBTABS = [
 
 // Dropdown definitions for HSE Compliance
 const EHS_HSE_CHECKLISTS = [
-  { id: 'hse_grinding', label: '1. Grinding Machine Inspection (F06)', docNo: 'F06, Version 0', period: 'Monthly / Quarterly' },
-  { id: 'hse_drilling', label: '2. Drilling Machine Inspection (F07)', docNo: 'F07, Version 0', period: 'Monthly / Quarterly' },
-  { id: 'hse_cutting', label: '3. Cutting Machine Inspection (F08)', docNo: 'F08, Version 0', period: 'Monthly / Quarterly' },
-  { id: 'hse_gss', label: '4. Gas Suppression System Pre-start (F13)', docNo: 'F13, Version 0', period: 'Pre-start / Daily' },
-  { id: 'hse_toolbox', label: '5. Toolbox Talk Form (F27)', docNo: 'F27, Version 0', period: 'Daily / Shift Briefing' },
-  { id: 'hse_fire_extinguisher', label: '6. Fire Extinguisher Inspection Checklist', docNo: 'Standard Plant Checklist', period: 'Monthly' },
-  { id: 'hse_harness', label: '7. Full Body Harness Inspection Checklist', docNo: 'FBH Standard', period: 'Monthly' },
-  { id: 'hse_gas_cutting', label: '8. Gas Cutting Equipment Set Checklist', docNo: 'Standard Plant Checklist', period: 'Weekly / Monthly' },
-  { id: 'hse_ladder', label: '9. Ladder Inspection Checklist', docNo: 'Standard Plant Checklist', period: 'Monthly' },
-  { id: 'hse_db', label: '10. Distribution Box (DB) Inspection Checklist', docNo: 'PW-HS-FLT-02', period: 'Weekly' },
-  { id: 'hse_chemical', label: '11. Chemical Storage Inspection Checklist', docNo: 'Chemical Storage Standard', period: 'Monthly' }
+  { id: 'hse_grinding', label: '1. Grinding Machine Inspection (F06)', docNo: 'F06, Version 0', period: 'Monthly', periodicity: 'monthly' },
+  { id: 'hse_drilling', label: '2. Drilling Machine Inspection (F07)', docNo: 'F07, Version 0', period: 'Monthly', periodicity: 'monthly' },
+  { id: 'hse_cutting', label: '3. Cutting Machine Inspection (F08)', docNo: 'F08, Version 0', period: 'Monthly', periodicity: 'monthly' },
+  { id: 'hse_gss', label: '4. Gas Suppression System Pre-start (F13)', docNo: 'F13, Version 0', period: 'Weekly', periodicity: 'weekly' },
+  { id: 'hse_toolbox', label: '5. Toolbox Talk Form (F27)', docNo: 'F27, Version 0', period: 'Weekly', periodicity: 'weekly' },
+  { id: 'hse_fire_extinguisher', label: '6. Fire Extinguisher Inspection Checklist', docNo: 'Standard Plant Checklist', period: 'Monthly', periodicity: 'monthly' },
+  { id: 'hse_harness', label: '7. Full Body Harness Inspection Checklist', docNo: 'FBH Standard', period: 'Monthly', periodicity: 'monthly' },
+  { id: 'hse_gas_cutting', label: '8. Gas Cutting Equipment Set Checklist', docNo: 'Standard Plant Checklist', period: 'Weekly', periodicity: 'weekly' },
+  { id: 'hse_ladder', label: '9. Ladder Inspection Checklist', docNo: 'Standard Plant Checklist', period: 'Monthly', periodicity: 'monthly' },
+  { id: 'hse_db', label: '10. Distribution Box (DB) Inspection Checklist', docNo: 'PW-HS-FLT-02', period: 'Weekly', periodicity: 'weekly' },
+  { id: 'hse_chemical', label: '11. Chemical Storage Inspection Checklist', docNo: 'Chemical Storage Standard', period: 'Monthly', periodicity: 'monthly' }
 ];
 
 // Statutory constants matching exact official documents
@@ -5698,9 +5698,12 @@ function ehsFormatDisplayDate(val) {
 
 async function renderEhsPanel(container, role, user) {
   const scopedBranch = (currentBranch || (user && user.branch) || 'maalur').toLowerCase();
-  // STRICT ROLE PERMISSION: Only EH&S department user can add, upload, or delete entries.
-  // Admin & Manager have strictly View / Format View / Download Format / Download Excel access.
+  // STRICT ROLE PERMISSION: Only EH&S department user can add, upload, delete, or re-perform entries.
+  // Admin can additionally authorize corrective action (CAPA clearance) on Action Required HSE checklists.
+  // Regular Manager remains strict View & Download Access Only.
   const isEhsDept = Boolean(user && (user.role || '').toLowerCase() === 'ehs' && role !== 'admin' && role !== 'manager');
+  const isAdminUser = Boolean(role === 'admin' || (user && ((user.role || '').toLowerCase() === 'admin' || user.hasAdminPower)));
+  let hsePeriodicityStatusMap = {};
 
   // Initialize internal nav history cleanly on first open
   if (ehsNavHistory.length === 0) {
@@ -8564,22 +8567,150 @@ async function renderEhsPanel(container, role, user) {
     });
   }
 
+  function isHseActionRequired(chk) {
+    const st = String((chk && chk.compliance_status) || '').trim().toLowerCase();
+    return Boolean(st && (st.includes('action') || st.includes('unfit') || st.includes('fail') || st.includes('partial')));
+  }
+
+  function updateHseSelectLabels() {
+    const selectEl = document.getElementById('ehs-hse-select');
+    if (!selectEl) return;
+    Array.from(selectEl.options).forEach(opt => {
+      if (!opt.value) return;
+      const baseChk = EHS_HSE_CHECKLISTS.find(c => c.id === opt.value);
+      if (!baseChk) return;
+      const pInfo = hsePeriodicityStatusMap[opt.value];
+      let suffix = `[${baseChk.period}]`;
+      if (pInfo) {
+        const flags = [];
+        if (pInfo.isOverdue) flags.push('⏰ Due');
+        if (pInfo.actionRequiredCount > 0) flags.push(`⚠️ ${pInfo.actionRequiredCount} Action Req`);
+        suffix = flags.length ? `[${pInfo.cadenceLabel} • ${flags.join(' | ')}]` : `[${pInfo.cadenceLabel} • ✅ On Schedule]`;
+      }
+      opt.textContent = `${baseChk.label} ${suffix}`;
+    });
+  }
+
+  function updateHsePeriodicityBanner() {
+    const pillEl = document.getElementById('ehs-hse-periodicity-pill');
+    if (!pillEl || !ehsSelectedHseChecklist) return;
+    const pInfo = hsePeriodicityStatusMap[ehsSelectedHseChecklist];
+    if (!pInfo) {
+      pillEl.innerHTML = '';
+      return;
+    }
+    if (pInfo.isOverdue) {
+      const lastTxt = pInfo.lastPerformedDate ? `Last: ${ehsFormatDisplayDate(pInfo.lastPerformedDate)}` : 'Not performed yet';
+      pillEl.innerHTML = `<span style="display:inline-flex; align-items:center; gap:5px; background:#fef3c7; color:#92400e; border:1px solid #f59e0b; padding:3px 9px; border-radius:6px; font-size:0.75rem; font-weight:700;" title="Advisory schedule alert: performing on schedule is non-compulsory; Admin, Manager & EH&S Dept receive a reminder notification.">⏰ ${escapeHtml(pInfo.cadenceLabel)} Schedule Due (${escapeHtml(lastTxt)} — Admin, Manager &amp; EH&amp;S Notified)</span>`;
+    } else {
+      const lastTxt = pInfo.lastPerformedDate ? ehsFormatDisplayDate(pInfo.lastPerformedDate) : 'Current Period';
+      pillEl.innerHTML = `<span style="display:inline-flex; align-items:center; gap:5px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:3px 9px; border-radius:6px; font-size:0.75rem; font-weight:700;">✅ ${escapeHtml(pInfo.cadenceLabel)} Schedule Up to Date (Last: ${escapeHtml(lastTxt)})</span>`;
+    }
+  }
+
+  async function loadHsePeriodicityStatus() {
+    try {
+      const res = await apiFetch(`/ehs/checklists/periodicity-status?branch=${scopedBranch}`);
+      if (res && res.ok) {
+        const data = await res.json();
+        hsePeriodicityStatusMap = data.items || {};
+        updateHseSelectLabels();
+        updateHsePeriodicityBanner();
+        if (typeof loadNotifications === 'function') loadNotifications();
+      }
+    } catch (e) {
+      console.error('Error loading HSE periodicity status:', e);
+    }
+  }
+
+  function openAdminCapaClearanceModal(chk) {
+    if (!isAdminUser || !chk) return;
+    const root = document.getElementById('ehs-modal-root');
+    if (!root) return;
+
+    const meta = EHS_HSE_CHECKLISTS.find(c => c.id === chk.checklist_type) || { label: 'HSE Checklist', docNo: '-' };
+    const targetLabel = chk.tool_serial || chk.project_name || chk.location || chk.jobsite_name || chk.topic || '—';
+
+    root.innerHTML = `
+      <div class="modal-backdrop" id="ehs-hse-capa-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.65); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
+        <div class="modal-content" style="background:#ffffff; border-radius:12px; width:100%; max-width:560px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.25); overflow:hidden;">
+          <div style="padding:14px 20px; border-bottom:1px solid #e2e8f0; background:#fffbeb; display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <h4 style="margin:0; font-size:1.02rem; color:#92400e; font-weight:700;">🛡️ Authorize Corrective Action (CAPA Clearance)</h4>
+              <div style="font-size:0.75rem; color:#b45309;">${escapeHtml(chk.checklist_no || '')} • ${escapeHtml(meta.label)}</div>
+            </div>
+            <button id="hse-capa-close" type="button" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
+          </div>
+          <form id="ehs-capa-form" style="padding:20px;">
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:12px; margin-bottom:14px; font-size:0.82rem; color:#334155;">
+              <div><strong>Target / Location:</strong> ${escapeHtml(targetLabel)}</div>
+              <div><strong>Inspection Date:</strong> ${ehsFormatDisplayDate(chk.inspection_date) || '—'} • <strong>Inspector:</strong> ${escapeHtml(chk.inspector_name || '—')}</div>
+              <div><strong>Audit Result:</strong> <span style="color:#b45309; font-weight:700;">⚠️ ${escapeHtml(chk.compliance_status || 'Action Required')}</span></div>
+            </div>
+            <p style="font-size:0.82rem; color:#475569; margin:0 0 10px 0;">
+              Granting clearance notifies the <strong>EH&amp;S Department</strong> and unlocks the <strong>Re-Perform Checklist</strong> action beside this audit row so they can re-verify and mark it Passed.
+            </p>
+            <div style="margin-bottom:14px;">
+              <label for="hse-capa-remarks" style="display:block; font-size:0.8rem; font-weight:700; color:#334155; margin-bottom:6px;">
+                Corrective Action Directives / Clearance Notes (Optional)
+              </label>
+              <textarea id="hse-capa-remarks" class="form-input" rows="3" style="width:100%; font-size:0.84rem;" placeholder="Enter instructions or clearance notes for EH&amp;S team..."></textarea>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:12px; border-top:1px solid #e2e8f0;">
+              <button type="button" id="hse-capa-cancel" class="btn btn-outline" style="font-size:0.84rem;">Cancel</button>
+              <button type="submit" class="btn btn-primary" style="background:#d97706; border-color:#b45309; font-size:0.84rem; font-weight:700;">
+                ✓ Authorize Corrective Action &amp; Notify EH&amp;S
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+
+    const close = () => { root.innerHTML = ''; };
+    document.getElementById('hse-capa-close')?.addEventListener('click', close);
+    document.getElementById('hse-capa-cancel')?.addEventListener('click', close);
+
+    document.getElementById('ehs-capa-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const remarks = document.getElementById('hse-capa-remarks')?.value?.trim() || '';
+      try {
+        const res = await apiFetch(`/ehs/checklists/${chk.id}/authorize-action`, {
+          method: 'POST',
+          body: JSON.stringify({ capa_remarks: remarks })
+        });
+        if (res && res.ok) {
+          showToast('Corrective action clearance issued & EH&S notified!', 'success');
+          close();
+          loadHseChecklistTable();
+          loadEhsMetrics();
+          if (typeof loadNotifications === 'function') loadNotifications();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          showToast(err.error || 'Failed to authorize corrective action', 'error');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  }
+
   function renderHseComplianceView(parentDiv) {
     parentDiv.innerHTML = `
       <div style="background:#f8fafc; padding:16px; border-radius:10px; border:1px solid #e2e8f0; margin-bottom:20px;">
         <label for="ehs-hse-select" style="display:block; font-size:0.88rem; font-weight:700; color:#1e293b; margin-bottom:8px;">
           SELECT CHECKLIST / INSPECTION TEMPLATE:
         </label>
-        <select id="ehs-hse-select" class="form-select" style="width:100%; max-width:550px; font-size:0.9rem; padding:8px 12px; border-radius:8px; border:1.5px solid #cbd5e1; font-weight:600; background:#ffffff;">
+        <select id="ehs-hse-select" class="form-select" style="width:100%; max-width:580px; font-size:0.9rem; padding:8px 12px; border-radius:8px; border:1.5px solid #cbd5e1; font-weight:600; background:#ffffff;">
           <option value="">-- Select an HSE Checklist Template --</option>
           ${EHS_HSE_CHECKLISTS.map(chk => `
             <option value="${chk.id}" ${ehsSelectedHseChecklist === chk.id ? 'selected' : ''}>
-              ${chk.label}
+              ${chk.label} [${chk.period}]
             </option>
           `).join('')}
         </select>
         <p style="font-size:0.78rem; color:#64748b; margin:6px 0 0 0;">
-          Select any checklist from the dropdown above to view official format, log inspection audits, or export Excel reports.
+          Select any checklist from the dropdown above to view official format, log inspection audits, or export Excel reports. Advisory schedule reminders (Weekly / Monthly / Yearly) notify Admin, Manager &amp; EH&amp;S if overdue.
         </p>
       </div>
 
@@ -8595,6 +8726,7 @@ async function renderEhsPanel(container, role, user) {
       renderSelectedHseChecklist();
     });
 
+    loadHsePeriodicityStatus();
     renderSelectedHseChecklist();
   }
 
@@ -8648,8 +8780,9 @@ async function renderEhsPanel(container, role, user) {
       </div>
 
       <div style="background:#f1f5f9; padding:9px 14px; border-radius:7px; margin-bottom:14px; font-size:0.82rem; color:#475569; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <div>
-          Active Checklist: <strong style="color:#0f172a;">${escapeHtml(chk.label)}</strong> • Periodicity: <strong>${escapeHtml(chk.period)}</strong> • Doc: <span>${escapeHtml(chk.docNo)}</span>
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
+          <span>Active Checklist: <strong style="color:#0f172a;">${escapeHtml(chk.label)}</strong> • Periodicity: <strong>${escapeHtml(chk.period)}</strong> • Doc: <span>${escapeHtml(chk.docNo)}</span></span>
+          <span id="ehs-hse-periodicity-pill"></span>
         </div>
         <div id="ehs-hse-count" style="font-weight:700; color:#334155;">0 Entries</div>
       </div>
@@ -8658,6 +8791,8 @@ async function renderEhsPanel(container, role, user) {
         <div style="text-align:center; padding:32px; color:#64748b;">Loading checklist audits...</div>
       </div>
     `;
+
+    updateHsePeriodicityBanner();
 
     document.getElementById('btn-hse-view-format')?.addEventListener('click', () => {
       openHseViewFormatModal(ehsSelectedHseChecklist);
@@ -8688,6 +8823,8 @@ async function renderEhsPanel(container, role, user) {
       const url = `/ehs/checklists?branch=${scopedBranch}&checklist_type=${ehsSelectedHseChecklist}&month=${encodeURIComponent(ehsFilterMonth)}&year=${encodeURIComponent(ehsFilterYear)}&search=${encodeURIComponent(ehsSearchQuery)}`;
       const res = await apiFetch(url);
       const checklists = res && res.ok ? await res.json() : [];
+
+      loadHsePeriodicityStatus();
 
       const countEl = document.getElementById('ehs-hse-count');
       if (countEl) countEl.textContent = `${checklists.length} ${checklists.length === 1 ? 'Audit' : 'Audits'}`;
@@ -8723,30 +8860,60 @@ async function renderEhsPanel(container, role, user) {
       `;
 
       checklists.forEach((chk, idx) => {
+        const needsAction = isHseActionRequired(chk);
         const stLower = (chk.compliance_status || '').toLowerCase();
-        let statusBadge = `<span style="font-size:0.75rem; background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:2px 8px; border-radius:4px; font-weight:700;">⚠️ ACTION REQ</span>`;
-        if (stLower.includes('pass') || stLower === 'fit' || stLower === 'ok') {
-          statusBadge = `<span style="font-size:0.75rem; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:4px; font-weight:700;">✅ ${escapeHtml((chk.compliance_status || 'PASSED').toUpperCase())}</span>`;
-        } else if (stLower.includes('unfit')) {
-          statusBadge = `<span style="font-size:0.75rem; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; padding:2px 8px; border-radius:4px; font-weight:700;">❌ UNFIT</span>`;
+        const isCleared = chk.capa_status === 'clearance_granted';
+
+        let statusBadge = '';
+        if (needsAction) {
+          const isUnfit = stLower.includes('unfit');
+          const mainLabel = isUnfit ? '❌ UNFIT' : `⚠️ ${escapeHtml((chk.compliance_status || 'ACTION REQUIRED').toUpperCase())}`;
+          const mainStyle = isUnfit
+            ? 'background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5;'
+            : 'background:#fef3c7; color:#92400e; border:1px solid #f59e0b;';
+          const capaCaption = isCleared
+            ? `<div style="font-size:0.7rem; color:#047857; font-weight:700; margin-top:4px;">✅ CAPA Cleared by Admin — Ready to Re-Perform</div>`
+            : `<div style="font-size:0.7rem; color:#92400e; font-weight:700; margin-top:4px;">⏳ Awaiting Admin Corrective Action Clearance</div>`;
+          statusBadge = `<span style="font-size:0.75rem; ${mainStyle} padding:2px 8px; border-radius:4px; font-weight:700; display:inline-block;">${mainLabel}</span>${capaCaption}`;
+        } else {
+          const closedCaption = chk.capa_status === 'closed_passed'
+            ? `<div style="font-size:0.7rem; color:#047857; font-weight:600; margin-top:3px;">🔄 Re-Performed &amp; Passed After CAPA</div>`
+            : '';
+          statusBadge = `<span style="font-size:0.75rem; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:4px; font-weight:700; display:inline-block;">✅ ${escapeHtml((chk.compliance_status || 'PASSED').toUpperCase())}</span>${closedCaption}`;
         }
 
+        const rowBgStyle = needsAction
+          ? 'background:#fef9c3; border-bottom:1.5px solid #facc15;'
+          : 'border-bottom:1px solid #e2e8f0;';
+        const firstCellBorder = needsAction ? 'border-left:4px solid #eab308;' : '';
         const targetLabel = chk.tool_serial || chk.project_name || chk.location || chk.jobsite_name || chk.topic || '—';
 
+        const adminActionHtml = (isAdminUser && needsAction)
+          ? (!isCleared
+            ? `<button class="btn btn-sm btn-admin-capa-clear" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.76rem; background:#d97706; border:1px solid #b45309; color:#ffffff; font-weight:700; border-radius:5px; margin-right:4px; cursor:pointer;" title="Grant Corrective &amp; Preventive Action (CAPA) Clearance to EH&amp;S Dept">🛡️ Authorize Corrective Action</button>`
+            : `<span style="display:inline-block; padding:3px 8px; font-size:0.72rem; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; border-radius:4px; font-weight:700; margin-right:4px;">✓ Clearance Issued</span>`)
+          : '';
+
+        const ehsReperformHtml = (isEhsDept && needsAction && isCleared)
+          ? `<button class="btn btn-sm btn-ehs-reperform" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.76rem; background:#059669; border:1px solid #047857; color:#ffffff; font-weight:700; border-radius:5px; margin-right:4px; cursor:pointer;" title="Re-perform inspection after corrective action clearance to update status to Passed">🔄 Re-Perform Checklist</button>`
+          : '';
+
         tableHtml += `
-          <tr style="border-bottom:1px solid #e2e8f0;">
-            <td style="padding:10px 12px; color:#64748b;">${idx + 1}</td>
+          <tr style="${rowBgStyle}">
+            <td style="padding:10px 12px; color:#64748b; ${firstCellBorder}">${idx + 1}</td>
             <td style="padding:10px 12px; font-weight:600; color:#1e293b;">${ehsFormatDisplayDate(chk.inspection_date) || '—'}</td>
             <td style="padding:10px 12px; font-family:monospace; font-size:0.78rem; color:#4f46e5; font-weight:700;">${escapeHtml(chk.checklist_no || '-')}</td>
             <td style="padding:10px 12px; font-weight:600; color:#334155;">${escapeHtml(chk.inspector_name || '—')}</td>
             <td style="padding:10px 12px; color:#475569;">${escapeHtml(targetLabel)}</td>
             <td style="padding:10px 12px;">${statusBadge}</td>
             <td style="padding:10px 12px; text-align:center; white-space:nowrap;">
-              <button class="btn btn-outline btn-sm btn-view-hse-rec" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.76rem; border-color:#cbd5e1; color:#0f172a; margin-right:4px;">
+              <button class="btn btn-outline btn-sm btn-view-hse-rec" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.76rem; border-color:#cbd5e1; color:#0f172a; background:#ffffff; margin-right:4px;">
                 👁️ View
               </button>
+              ${adminActionHtml}
+              ${ehsReperformHtml}
               ${isEhsDept ? `
-                <button class="btn btn-outline btn-sm btn-del-hse-rec" data-rec-id="${chk.id}" style="padding:4px 8px; font-size:0.76rem; border-color:#fca5a5; color:#dc2626;" title="Delete Entry">
+                <button class="btn btn-outline btn-sm btn-del-hse-rec" data-rec-id="${chk.id}" style="padding:4px 8px; font-size:0.76rem; border-color:#fca5a5; color:#dc2626; background:#ffffff;" title="Delete Entry">
                   🗑️ Delete
                 </button>
               ` : ''}
@@ -8766,6 +8933,22 @@ async function renderEhsPanel(container, role, user) {
         });
       });
 
+      tableDiv.querySelectorAll('.btn-admin-capa-clear').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rId = Number(btn.dataset.recId);
+          const r = checklists.find(item => item.id === rId);
+          if (r) openAdminCapaClearanceModal(r);
+        });
+      });
+
+      tableDiv.querySelectorAll('.btn-ehs-reperform').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rId = Number(btn.dataset.recId);
+          const r = checklists.find(item => item.id === rId);
+          if (r) openAddHseChecklistModal(ehsSelectedHseChecklist, r);
+        });
+      });
+
       tableDiv.querySelectorAll('.btn-del-hse-rec').forEach(btn => {
         btn.addEventListener('click', async () => {
           const rId = Number(btn.dataset.recId);
@@ -8776,6 +8959,7 @@ async function renderEhsPanel(container, role, user) {
                 showToast('Checklist deleted successfully', 'success');
                 loadHseChecklistTable();
                 loadEhsMetrics();
+                if (typeof loadNotifications === 'function') loadNotifications();
               } else {
                 const err = await dRes.json().catch(() => ({}));
                 showToast(err.error || 'Failed to delete checklist', 'error');
@@ -8875,8 +9059,8 @@ async function renderEhsPanel(container, role, user) {
     }
   }
 
-  // Modal: Add Checklist Entry (Exact Official Form Schema, ZERO pre-filled inputs/dates/checkboxes)
-  function openAddHseChecklistModal(chkType) {
+  // Modal: Add or Re-Perform Checklist Entry (Exact Official Form Schema, ZERO pre-filled inputs/dates/checkboxes)
+  function openAddHseChecklistModal(chkType, reperformRecord = null) {
     if (!isEhsDept) return;
     const root = document.getElementById('ehs-modal-root');
     if (!root) return;
@@ -9423,22 +9607,34 @@ async function renderEhsPanel(container, role, user) {
       `;
     }
 
+    const reperformTarget = reperformRecord
+      ? (reperformRecord.tool_serial || reperformRecord.project_name || reperformRecord.location || reperformRecord.jobsite_name || '')
+      : '';
+    const reperformBannerHtml = reperformRecord ? `
+      <div style="background:#fef9c3; border:1.5px solid #eab308; border-radius:8px; padding:12px 14px; margin-bottom:14px; font-size:0.82rem; color:#713f12;">
+        <div style="font-weight:800; color:#854d0e; margin-bottom:4px;">🔄 Re-Performing Checklist After Admin CAPA Clearance (${escapeHtml(reperformRecord.checklist_no || '')})</div>
+        <div>Authorized by: <strong>${escapeHtml(reperformRecord.capa_cleared_by || 'Admin')}</strong>${reperformRecord.capa_remarks ? ` • Directive: <em>"${escapeHtml(reperformRecord.capa_remarks)}"</em>` : ''}</div>
+        ${reperformTarget ? `<div>Previous Target / Location: <strong>${escapeHtml(reperformTarget)}</strong> • Previous Status: <strong>${escapeHtml(reperformRecord.compliance_status || '')}</strong></div>` : ''}
+      </div>
+    ` : '';
+
     root.innerHTML = `
       <div class="modal-backdrop" id="ehs-hse-add-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.65); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
         <div class="modal-content" style="background:#ffffff; border-radius:12px; width:100%; max-width:920px; max-height:92vh; overflow-y:auto; box-shadow:0 20px 25px -5px rgba(0,0,0,0.25);">
           <div style="padding:14px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; background:#ffffff; z-index:2;">
             <div>
-              <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">➕ Log ${escapeHtml(chk.label)}</h4>
-              <div style="font-size:0.75rem; color:#64748b;">${escapeHtml(chk.docNo)} • Branch: ${capitalize(scopedBranch)}</div>
+              <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">${reperformRecord ? '🔄 Re-Perform' : '➕ Log'} ${escapeHtml(chk.label)}</h4>
+              <div style="font-size:0.75rem; color:#64748b;">${escapeHtml(chk.docNo)} • Branch: ${capitalize(scopedBranch)}${reperformRecord ? ` • Ref: ${escapeHtml(reperformRecord.checklist_no || '')}` : ''}</div>
             </div>
             <button id="hse-modal-close" type="button" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
           </div>
           <form id="ehs-hse-entry-form" style="padding:20px;">
+            ${reperformBannerHtml}
             ${bodyHtml}
             <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px; padding-top:14px; border-top:1px solid #e2e8f0;">
               <button type="button" id="hse-modal-cancel" class="btn btn-outline" style="font-size:0.85rem;">Cancel</button>
               <button type="submit" class="btn btn-primary" style="background:#059669; border-color:#059669; font-size:0.85rem; font-weight:700;">
-                ✓ Save Checklist Entry
+                ${reperformRecord ? '✓ Submit Re-Inspection & Update Result' : '✓ Save Checklist Entry'}
               </button>
             </div>
           </form>
@@ -9603,15 +9799,18 @@ async function renderEhsPanel(container, role, user) {
       }
 
       try {
-        const res = await apiFetch('/ehs/checklists', {
-          method: 'POST',
+        const endpoint = reperformRecord ? `/ehs/checklists/${reperformRecord.id}/reperform` : '/ehs/checklists';
+        const method = reperformRecord ? 'PUT' : 'POST';
+        const res = await apiFetch(endpoint, {
+          method,
           body: JSON.stringify(payload)
         });
         if (res && res.ok) {
-          showToast('Checklist entry logged successfully!', 'success');
+          showToast(reperformRecord ? 'Checklist re-performed and updated successfully!' : 'Checklist entry logged successfully!', 'success');
           close();
           loadHseChecklistTable();
           loadEhsMetrics();
+          if (typeof loadNotifications === 'function') loadNotifications();
         } else {
           const err = await res.json().catch(() => ({}));
           showToast(err.error || 'Failed to save checklist entry', 'error');
@@ -9628,6 +9827,19 @@ async function renderEhsPanel(container, role, user) {
     if (!root) return;
 
     const meta = EHS_HSE_CHECKLISTS.find(c => c.id === chk.checklist_type) || { label: 'HSE Checklist', docNo: '-' };
+    const hasCapaTrail = Boolean(chk.capa_cleared_by || chk.reperformed_at || (Array.isArray(chk.reperform_history) && chk.reperform_history.length > 0));
+    const capaTrailHtml = hasCapaTrail ? `
+      <div style="margin-top:14px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:12px 16px; font-size:0.8rem; color:#334155;">
+        <div style="font-weight:800; color:#0f172a; margin-bottom:6px;">🛡️ Corrective Action &amp; Re-Inspection Audit Trail</div>
+        ${chk.capa_cleared_by ? `<div><strong>Admin CAPA Clearance:</strong> ${escapeHtml(chk.capa_cleared_by)} (${ehsFormatDisplayDate((chk.capa_cleared_at || '').split('T')[0])})${chk.capa_remarks ? ` — <em>"${escapeHtml(chk.capa_remarks)}"</em>` : ''}</div>` : ''}
+        ${chk.reperformed_at ? `<div style="margin-top:3px;"><strong>Re-Performed By:</strong> ${escapeHtml(chk.reperformed_by || 'EH&S Dept')} (${ehsFormatDisplayDate((chk.reperformed_at || '').split('T')[0])}) → <strong>${escapeHtml(chk.compliance_status || '')}</strong></div>` : ''}
+        ${Array.isArray(chk.reperform_history) && chk.reperform_history.length > 0 ? `
+          <div style="margin-top:4px; color:#64748b; font-size:0.75rem;">
+            Prior Audit: ${chk.reperform_history.map(h => `${ehsFormatDisplayDate(h.inspection_date) || '—'} by ${escapeHtml(h.inspector_name || '—')} (${escapeHtml(h.compliance_status || 'Action Required')})`).join(' → ')}
+          </div>
+        ` : ''}
+      </div>
+    ` : '';
 
     root.innerHTML = `
       <div class="modal-backdrop" id="ehs-hse-view-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.65); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
@@ -9641,6 +9853,7 @@ async function renderEhsPanel(container, role, user) {
           </div>
           <div style="padding:20px; background:#f1f5f9;">
             ${buildOfficialHseFormatHtml(chk.checklist_type, chk)}
+            ${capaTrailHtml}
             <div style="display:flex; justify-content:flex-end; margin-top:16px;">
               <button id="hse-view-dismiss" type="button" class="btn btn-outline" style="font-size:0.85rem; background:#ffffff;">Close</button>
             </div>

@@ -332,6 +332,18 @@ router.get('/notifications', auth, (req, res) => {
     }
   }
 
+  // Trigger EH&S HSE compliance periodicity overdue alerts for Admin, Manager, and EH&S Dept
+  if (req.user && ['admin', 'manager', 'ehs'].includes((req.user.role || '').toLowerCase())) {
+    try {
+      const ehsRouter = require('./ehs');
+      if (ehsRouter && typeof ehsRouter.checkAndGenerateHsePeriodicityNotifications === 'function') {
+        ehsRouter.checkAndGenerateHsePeriodicityNotifications();
+      }
+    } catch (e) {
+      console.error('Error refreshing HSE periodicity notifications:', e);
+    }
+  }
+
   const tab = req.query.tab || 'received';
   const queryBranch = req.query.branch;
   const queryDept = req.query.dept;
@@ -388,6 +400,10 @@ router.patch('/notifications/read-all', auth, (req, res) => {
       if (n.branch) {
         if (userRole === 'admin' || (userBranch && userBranch === n.branch.toLowerCase())) match = true;
       } else {
+        match = true;
+      }
+    } else if (n.strict_role) {
+      if (userRole && n.role === userRole && (!n.branch || !userBranch || userBranch === n.branch.toLowerCase())) {
         match = true;
       }
     } else if (userRole === 'admin') {
