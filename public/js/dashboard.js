@@ -7762,8 +7762,808 @@ async function renderEhsPanel(container, role, user) {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // VIEW 2: HSE COMPLIANCE (CHECKLIST DROPDOWN VIEW)
+  // VIEW 2: HSE COMPLIANCE (CHECKLIST DROPDOWN VIEW — ALL 11 OFFICIAL FORMATS)
   // ═══════════════════════════════════════════════════════════════════════════
+  const HSE_MONTH_COLS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const HSE_WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+  const HSE_CHECKLIST_SCHEMAS = {
+    hse_grinding: {
+      mode: 'monthly_grid',
+      title: 'INSPECTION CHECKLIST — PORTABLE GRINDING MACHINE',
+      docNo: 'Doc. No. F06, Version 0',
+      periodicity: 'MONTHLY / QUARTERLY',
+      serialLabel: 'TOOL SERIAL NUMBER',
+      footerMode: 'inspected_and_sig',
+      note: 'NOTE: * I hereby declare that above tool is certified after verifying all the inspection check points. Note: ☑ = Ok, ☒ = Action Needed, Any points on the above come under the category of "Action needed" to be removed from service Immediately.',
+      points: [
+        'Fore handle without damage.',
+        'Wheel guard (covering 3/4th area).',
+        'Grinding wheel without any crack & test certificates.',
+        'Rears handle without any damage.',
+        'Presence of Cord strain reliever (glands).',
+        'Trigger switch without damage.',
+        'Presence of Switch lock.',
+        'Electric wire without cuts and joints.'
+      ]
+    },
+    hse_drilling: {
+      mode: 'monthly_grid',
+      title: 'INSPECTION CHECKLIST — PORTABLE DRILLING MACHINE',
+      docNo: 'Doc. No. F07, Version 0',
+      periodicity: 'MONTHLY / QUARTERLY',
+      serialLabel: 'TOOL SERIAL NUMBER',
+      footerMode: 'sig_only',
+      note: 'NOTE: * I hereby declare that above tool is certified after verifying all the inspection check points. (Page 1 of 2)',
+      points: [
+        'Equipment should be double insulated. (written in the machine body)',
+        'Equipment should be free from any defect like broken Handel, broken parts etc.',
+        'Wire should be free from any defect.',
+        'Industrial plug top should be present.',
+        'Drilling Bit should be in good condition.',
+        'Presence of drilling bit holder',
+        'Condition and presence of the switch'
+      ]
+    },
+    hse_cutting: {
+      mode: 'monthly_grid',
+      title: 'INSPECTION CHECKLIST — CUTTING MACHINE',
+      docNo: 'Doc. No. F08, Version 0',
+      periodicity: 'MONTHLY / QUARTERLY',
+      serialLabel: 'TOOL SERIAL NUMBER',
+      footerMode: 'sig_only',
+      note: 'NOTE: * I hereby declare that above tool is certified after verifying all the inspection check points. (Page 1 of 2)',
+      points: [
+        'ON/OFF switch functional without defects',
+        'Transport safety lock without damage',
+        'Wire without cuts & No taped joints',
+        'Retracting blade Guard moving freely',
+        'Screw lock for angle stop working',
+        'Quick release button without damage',
+        'Damage free transport Handle',
+        'Presence of Blade Guard',
+        'Damage free spindle Handle',
+        'Damage free tool arm',
+        'Cutting wheel matching to specifications'
+      ]
+    },
+    hse_harness: {
+      mode: 'monthly_grid',
+      title: 'INSPECTION CHECKLIST — FULL BODY HARNESS',
+      docNo: 'FBH Standard',
+      periodicity: 'MONTHLY',
+      serialLabel: 'FBH SERIAL NUMBER',
+      footerMode: 'sig_only',
+      note: 'NOTE: * I hereby declare that above PPE is certified after verifying all the inspection check points. Note: ☑ = Ok, ☒ = Action Needed, Any points on the above come under the category of "Action needed" to be removed from service Immediately. (Page 1 of 2)',
+      points: [
+        'Leg Straps, Chest Straps & Back straps are free from defect like cuts, broken fibers, frayed edges etc.',
+        'D Ring is free of excessive wear, pits, cracks and pivot freely',
+        'Self-locking snap hook is in good condition',
+        'Shock absorber is in good condition',
+        'Lanyard is free from defect like cuts, broken fibers, frayed edges etc.'
+      ]
+    },
+    hse_gss: {
+      mode: 'gss_weekly',
+      title: 'GAS SUPPRESSION SYSTEM — PRESTART INSPECTION CHECKLIST',
+      docNo: 'Doc. No. F13, Version 0',
+      sections: [
+        {
+          heading: 'A. Work Activities (Cylinder)',
+          items: [
+            '1. Employees shall never transport cylinders without approved valve assembly protection (i.e. protective caps, transport cap, discharge and actuation port cap, locking pins, metal sleeving)',
+            '2. Employees shall never remove the protection cap(s) or locking pin before a cylinder is secured',
+            '3. Cylinders should never be unsecured',
+            '4. No work is undertaken on suppression system unless the means for activation has been rendered safe, and any stored hazardous pressure in the manifold or distribution and or actuation pipe-work has been safely discharged.',
+            '5. There are no cylinders which have signs of damage, corrosion and or have exceeded there next required hydrostatic test date',
+            '6. Employees have a permit to work on systems and or clear detailed safety control method in place.',
+            '7. Employees working with valves or regulators are suitable trained and competent / licensed to do so and a permit to work and or risk assessment for the task is in place',
+            '8. Employees store cylinders in a defined ventilated compressed gas cylinder storage area.',
+            '9. Transportation of cylinders are undertaken with the cylinder(s) appropriately secured and fitted with approved valve assembly protection.',
+            '10. Vehicles used for transportation of cylinders are suitable for the load and possess sufficient means of securing the cylinders',
+            '11. Personnel transporting cylinders are suitably trained in the safe handling and transportation of compressed gas and have the appropriate mechanical aids to transport them safely.'
+          ]
+        },
+        {
+          heading: '2. Working at Height',
+          items: [
+            '1. Scaffolding/ Ladders available as per standard / suitable to work',
+            '2. Safety harness available as per standard'
+          ]
+        },
+        {
+          heading: '3. Electrical / Control of Haz Energy',
+          items: [
+            '1. GFCI available for each portable tools (10 mA trip level or less)',
+            '2. All portable tools (Powered / Non-Powered) inspected & in good condition',
+            '3. All extension / other electrical cables with plug top / No Taped Joints'
+          ]
+        },
+        {
+          heading: '4. General / PPE / Tools',
+          items: [
+            '1. PPE / Tool Kit available as per standard & in good condition',
+            '2. First Aid box available with necessary contents',
+            '3. (ICE) In case of emergency contact details known to all'
+          ]
+        },
+        {
+          heading: '5. Communication / Training',
+          items: [
+            '1. Trained personnel performing activity / Tool box carried out daily',
+            '2. Recent EH&S Communication / Incident Awareness'
+          ]
+        }
+      ]
+    },
+    hse_toolbox: {
+      mode: 'toolbox',
+      title: 'EH&S Toolbox Talk',
+      docNo: 'Doc. No. F27, Version 0'
+    },
+    hse_fire_extinguisher: {
+      mode: 'fire_extinguisher',
+      title: 'CHECK LIST FOR FIRE EXTINGUISHER',
+      docNo: 'Standard Plant Checklist',
+      items: [
+        'Condition of the extinguisher (Clean and Tidy)',
+        'Is the extinguisher corroded',
+        'Safety pin is in locking position',
+        'Condition of discharge nozzle (any blockage / damage)',
+        'Condition of hose (any leakage / broken)',
+        'Weight of the extinguisher (Should be match with actual weight written in the body)',
+        'Availability of visual board.',
+        'All the indicator gauges (where fitted) in green segment (not to be red)',
+        'Extinguisher is expired or refilled before refilled date',
+        'Others'
+      ]
+    },
+    hse_gas_cutting: {
+      mode: 'gas_cutting',
+      title: 'Inspection Checklist for Gas Cutting Equipment Set',
+      docNo: 'Standard Plant Checklist',
+      items: [
+        'Cylinder should be kept in trolley.',
+        'Always keep in upright position.',
+        'Properly secured.',
+        'Valve protection cap.',
+        'Regulator should be free from any defect.',
+        'Pressure gauge should be in proper condition.',
+        'Provide flash back arrestor.',
+        'Provide industrial clip.',
+        'Hose condition should be good with colour coded.',
+        'Joint should be firm and free from defect, e.g., oily, rust & leakage, etc.',
+        'Torch should be in good condition.',
+        'Use proper PPEs for the Job, e.g., Leather hand gloves & safety goggles, etc.',
+        'Keep fire extinguisher at working place.',
+        'Provide booth, made by fire retardant material (if required).',
+        'Work carried out by competent person.'
+      ]
+    },
+    hse_ladder: {
+      mode: 'ladder',
+      title: 'Ladder inspection checklist',
+      docNo: 'Standard Plant Checklist',
+      sections: [
+        {
+          heading: 'General',
+          items: [
+            'Loose steps or rungs (considered loose if they can be moved at all with the hand)?',
+            'Loose nails, screws, bolts, or other metal parts?',
+            'Cracked, spilt, or broken uprights, braces, or rungs?',
+            'Slivers on uprights, rungs, or steps?',
+            'Damaged or worn non-slip bases?'
+          ]
+        },
+        {
+          heading: 'Step ladders',
+          items: [
+            'Wobbly (from side strain)?',
+            'Loose or bent hinge spreaders?',
+            'Stop on hinge spreaders broken?',
+            'Loose hinges?',
+            'Broken, split, or worn steps?'
+          ]
+        },
+        {
+          heading: 'Extension ladders',
+          items: [
+            'Loose, broken, or missing extension locks?',
+            'Defective locks that do not seat properly while extended?'
+          ]
+        }
+      ]
+    },
+    hse_db: {
+      mode: 'db_box',
+      title: 'CHECKLIST FOR INSPECTION OF DISTRIBUTION BOX',
+      docNo: 'FORMAT, LEAFLET & TAG • PW-HS-FLT-02',
+      leftItems: [
+        { sn: 'a.', label: 'Is Double Earth Conductor is Continued up to DB / SDB?' },
+        { sn: 'b.', label: "Whether DB's and Extension Boards are Protected from Rain / Water.?" },
+        { sn: 'c.', label: 'Is there any Over Loading of DB / SDB?' },
+        { sn: 'd.', label: 'Are Correct CB , MCB and Fuses are Given to Main DB and SDB?' },
+        { sn: 'e.', label: 'Are All Connection being Made with Glanding System?' },
+        { sn: 'f.', label: "Whether all DB's and SDB's are with Door and under LOTO.?" },
+        { sn: 'g.', label: 'Good housekeeping is maintained in and around the area of DB.?' },
+        { sn: 'h.', label: "Whether All DB's are kept on Dry and Clean Floor with Rubber Mat In Front.?" },
+        { sn: 'i.', label: "Clear Access and Egress available for ALL DB's.?" }
+      ],
+      rightItems: [
+        { sn: 'j.', label: 'Fire Extinguisher is Present Beside Every DB and They are Marked with Caution, Danger, Voltage Etc. Signs.?' },
+        { sn: 'k.', label: 'Whether DB is Marked with Identification Number and All Details are Available with DB?' },
+        { sn: 'l.', label: 'Name of Authorized Electrician with Contact Number is Mentioned In DB?' },
+        { sn: 'm.', label: 'All The inlet and Outlet for Connection from DB is Intact and in Good Condition.?' },
+        { sn: 'n.', label: 'Adequate lighting provided for night work around DB?' },
+        { sn: 'o.', label: 'All Electrical Connections are Routed Through RCCB or ELCB.?' },
+        { sn: 'p.', label: 'No Loose Electrical Wire or Cable Connection?' },
+        { sn: 'q.', label: 'Other……?' }
+      ]
+    },
+    hse_chemical: {
+      mode: 'chemical',
+      title: 'CHEMICAL STORAGE INSPECTION CHECKLIST',
+      docNo: 'Chemical Storage Standard',
+      items: [
+        'Are the storage area in safe order?',
+        'Is the storage area clean and orderly?',
+        'Are all storage area entrances and exits clear and free of obstructions?',
+        'Is the storage area free of roof leaks and storm water run-on?',
+        'Is there a binder with an MSDS for every hazardous chemical stored in the room on or near the door of the room?',
+        'Is the storage area free of any unauthorized signs, labels, stickers, or other markings?',
+        'Is the room free of tools, personal items, and combustible materials?',
+        'Are those chemicals placed in front which are about to expire (self-life expiration)?',
+        'Are drip pans located under dispensing faucets and valves?',
+        'Are the contents of each container in the storage area clearly marked on the container?',
+        'Provision of sufficient ventilations in the area provided?',
+        'Are the provision of adequate fire-fighting equipment available near storage area?'
+      ]
+    }
+  };
+
+  // Build Exact Official Format HTML for any of the 11 HSE Checklists (blank when chk===null, filled when chk!=null)
+  function buildOfficialHseFormatHtml(chkType, chk) {
+    const schema = HSE_CHECKLIST_SCHEMAS[chkType];
+    if (!schema) return '';
+
+    const val = (v) => (chk && v !== undefined && v !== null && String(v).trim() !== '')
+      ? `<span style="color:#0f172a; font-weight:700;">${escapeHtml(String(v))}</span>`
+      : `<span style="color:#94a3b8;">________________</span>`;
+    const cellVal = (v) => (chk && v !== undefined && v !== null && String(v).trim() !== '')
+      ? `<span style="color:#0f172a; font-weight:600;">${escapeHtml(String(v))}</span>`
+      : '&nbsp;';
+    const markBox = (symbol, active, color = '#059669') => `
+      <span style="display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border:1.5px solid #334155; border-radius:2px; font-size:11px; font-weight:800; background:${active ? '#ecfdf5' : '#ffffff'}; color:${active ? color : 'transparent'};">${active ? symbol : ''}</span>`;
+    const chkInline = (checked, label) => `
+      <span style="display:inline-flex; align-items:center; gap:5px; margin-right:14px; font-size:0.79rem;">
+        <span style="display:inline-block; width:14px; height:14px; line-height:13px; text-align:center; border:1.5px solid #334155; border-radius:2px; font-size:11px; font-weight:700; background:${checked ? '#eef2ff' : '#ffffff'}; color:${checked ? '#4338ca' : 'transparent'};">${checked ? '✓' : ''}</span>
+        <span style="color:#0f172a; font-weight:${checked ? '700' : '500'};">${escapeHtml(label)}</span>
+      </span>`;
+
+    // Mode 1: Monthly Grid (Grinding F06, Drilling F07, Cutting F08, Full Body Harness)
+    if (schema.mode === 'monthly_grid') {
+      const gridMarks = (chk && chk.grid_marks && typeof chk.grid_marks === 'object') ? chk.grid_marks : {};
+      const monthLogged = chk && chk.month_inspected ? chk.month_inspected : '';
+      const responses = (chk && Array.isArray(chk.point_responses)) ? chk.point_responses : [];
+
+      return `
+        <div style="background:#ffffff; border:1.5px solid #1e293b; padding:18px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.78rem;">
+          <table style="width:100%; border-collapse:collapse; margin-bottom:10px;">
+            <tr>
+              <td colspan="14" style="border:1px solid #334155; padding:8px; text-align:center; background:#f8fafc;">
+                <div style="font-size:0.72rem; font-weight:700; color:#475569;">${escapeHtml(schema.docNo)}</div>
+                <div style="font-size:1.02rem; font-weight:800; text-transform:uppercase;">${escapeHtml(schema.title)}</div>
+              </td>
+            </tr>
+            <tr>
+              <td colspan="7" style="border:1px solid #334155; padding:6px;">
+                <strong>${escapeHtml(schema.serialLabel)}:</strong> ${val(chk && chk.tool_serial)}
+              </td>
+              <td colspan="7" style="border:1px solid #334155; padding:6px;">
+                <strong>PROJECT NAME:</strong> ${val(chk && (chk.project_name || chk.location))}
+              </td>
+            </tr>
+            <tr>
+              <td colspan="7" style="border:1px solid #334155; padding:6px;">
+                <strong>DATE OF INSPECTION:</strong> ${val(chk && ehsFormatDisplayDate(chk.inspection_date))}
+              </td>
+              <td colspan="7" style="border:1px solid #334155; padding:6px;">
+                <strong>PERIODICITY:</strong> ${escapeHtml(schema.periodicity)}
+              </td>
+            </tr>
+            <tr style="background:#f1f5f9; font-weight:800; text-align:center;">
+              <th style="border:1px solid #334155; padding:5px; width:36px;">S.NO</th>
+              <th style="border:1px solid #334155; padding:5px; text-align:left; min-width:210px;">CHECK POINTS</th>
+              ${HSE_MONTH_COLS.map(m => `<th style="border:1px solid #334155; padding:4px; width:30px; font-size:0.7rem;">${m}</th>`).join('')}
+            </tr>
+            ${schema.points.map((pt, idx) => `
+              <tr>
+                <td style="border:1px solid #334155; padding:5px; text-align:center; font-weight:700;">${idx + 1}</td>
+                <td style="border:1px solid #334155; padding:5px;">${escapeHtml(pt)}</td>
+                ${HSE_MONTH_COLS.map(m => {
+                  const rowMap = gridMarks[idx] || {};
+                  const status = rowMap[m] || (monthLogged === m ? (responses[idx] || '') : '');
+                  let cellHtml = '&nbsp;';
+                  if (status === 'OK') cellHtml = `<span style="color:#059669; font-weight:800; font-size:0.95rem;" title="OK">☑</span>`;
+                  else if (status === 'Action Needed') cellHtml = `<span style="color:#dc2626; font-weight:800; font-size:0.95rem;" title="Action Needed">☒</span>`;
+                  return `<td style="border:1px solid #334155; padding:4px; text-align:center;">${cellHtml}</td>`;
+                }).join('')}
+              </tr>
+            `).join('')}
+            ${schema.footerMode === 'inspected_and_sig' ? `
+              <tr>
+                <td colspan="2" style="border:1px solid #334155; padding:6px; font-weight:700;">INSPECTED BY</td>
+                <td colspan="12" style="border:1px solid #334155; padding:6px;">${cellVal(chk && chk.inspector_name)}</td>
+              </tr>
+              <tr>
+                <td colspan="2" style="border:1px solid #334155; padding:6px; font-weight:700;">INSPECTOR SIGNATURE</td>
+                <td colspan="12" style="border:1px solid #334155; padding:6px;">${cellVal(chk && (chk.inspector_signature || chk.inspector_name))}</td>
+              </tr>
+            ` : `
+              <tr>
+                <td colspan="2" style="border:1px solid #334155; padding:6px; font-weight:700;">Signature of Inspector</td>
+                <td colspan="12" style="border:1px solid #334155; padding:6px;">${cellVal(chk && (chk.inspector_signature || chk.inspector_name))}</td>
+              </tr>
+            `}
+            <tr>
+              <td colspan="14" style="border:1px solid #334155; padding:7px; background:#f8fafc; font-size:0.73rem; line-height:1.5;">
+                ${escapeHtml(schema.note)}
+              </td>
+            </tr>
+          </table>
+        </div>
+      `;
+    }
+
+    // Mode 2: GSS Weekly Pre-start (F13)
+    if (schema.mode === 'gss_weekly') {
+      const respMap = (chk && chk.point_responses && typeof chk.point_responses === 'object') ? chk.point_responses : {};
+      const selDay = chk && chk.day_of_week ? chk.day_of_week : '';
+      let globalIdx = 0;
+
+      return `
+        <div style="background:#ffffff; border:1.5px solid #1e293b; padding:16px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.72rem; overflow-x:auto;">
+          <table style="width:100%; border-collapse:collapse; min-width:740px;">
+            <tr>
+              <td colspan="22" style="border:1px solid #334155; padding:8px; text-align:center; background:#f8fafc;">
+                <div style="font-size:0.95rem; font-weight:800;">${escapeHtml(schema.title)}</div>
+                <div style="font-size:0.72rem; font-weight:700; color:#475569;">${escapeHtml(schema.docNo)}</div>
+              </td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #334155; padding:5px;"><strong>Jobsite Name:</strong> ${val(chk && (chk.jobsite_name || chk.location))}</td>
+              <td colspan="21" style="border:1px solid #334155; padding:5px;">
+                <strong>Date:</strong> ${val(chk && ehsFormatDisplayDate(chk.inspection_date))} &nbsp;&nbsp;
+                <strong>Day:</strong> ${val(chk && chk.day_of_week)} &nbsp;&nbsp;
+                <strong>Activity On-going:</strong> ${val(chk && chk.activity_ongoing)} &nbsp;&nbsp;
+                <strong>Inspected By:</strong> ${val(chk && chk.inspector_name)}
+              </td>
+            </tr>
+            <tr style="background:#f1f5f9; font-weight:800; text-align:center;">
+              <th rowspan="2" style="border:1px solid #334155; padding:5px; text-align:left; min-width:250px;">To be checked</th>
+              ${HSE_WEEK_DAYS.map(d => `<th colspan="3" style="border:1px solid #334155; padding:3px; font-size:0.68rem;">${d}</th>`).join('')}
+            </tr>
+            <tr style="background:#f8fafc; font-weight:700; text-align:center; font-size:0.65rem;">
+              ${HSE_WEEK_DAYS.map(() => `<th style="border:1px solid #334155; padding:2px;">Y</th><th style="border:1px solid #334155; padding:2px;">N</th><th style="border:1px solid #334155; padding:2px;">NA</th>`).join('')}
+            </tr>
+            ${schema.sections.map(sec => `
+              <tr style="background:#e2e8f0; font-weight:800;">
+                <td colspan="22" style="border:1px solid #334155; padding:5px;">${escapeHtml(sec.heading)}</td>
+              </tr>
+              ${sec.items.map(item => {
+                const idx = globalIdx++;
+                const ans = respMap[idx] || '';
+                return `
+                  <tr>
+                    <td style="border:1px solid #334155; padding:4px 6px;">${escapeHtml(item)}</td>
+                    ${HSE_WEEK_DAYS.map(d => {
+                      const isDay = selDay === d;
+                      return `
+                        <td style="border:1px solid #334155; padding:2px; text-align:center; font-weight:800; color:#059669;">${isDay && ans === 'Y' ? '✓' : ''}</td>
+                        <td style="border:1px solid #334155; padding:2px; text-align:center; font-weight:800; color:#dc2626;">${isDay && ans === 'N' ? '✓' : ''}</td>
+                        <td style="border:1px solid #334155; padding:2px; text-align:center; font-weight:800; color:#475569;">${isDay && ans === 'NA' ? '✓' : ''}</td>
+                      `;
+                    }).join('')}
+                  </tr>
+                `;
+              }).join('')}
+            `).join('')}
+            <tr>
+              <td style="border:1px solid #334155; padding:6px; font-weight:700;">Signature</td>
+              <td colspan="21" style="border:1px solid #334155; padding:6px;">${cellVal(chk && (chk.inspector_signature || chk.inspector_name))}</td>
+            </tr>
+          </table>
+        </div>
+      `;
+    }
+
+    // Mode 3: Toolbox Talk (F27)
+    if (schema.mode === 'toolbox') {
+      const att = (chk && Array.isArray(chk.attendees) && chk.attendees.length > 0)
+        ? chk.attendees
+        : Array.from({ length: 15 }, (_, i) => ({ sno: i + 1, name: '', signature: '' }));
+
+      return `
+        <div style="background:#ffffff; border:1.5px solid #1e293b; padding:22px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.84rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0f172a; padding-bottom:8px; margin-bottom:14px;">
+            <span style="font-size:0.76rem; font-weight:700; color:#475569;">${escapeHtml(schema.docNo)}</span>
+            <h3 style="margin:0; font-size:1.15rem; font-weight:800; text-transform:uppercase;">EH&amp;S Toolbox Talk</h3>
+            <span></span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; line-height:1.7; margin-bottom:14px;">
+            <div><strong>Project Site Name:</strong> ${val(chk && (chk.project_name || chk.location))}</div>
+            <div><strong>Date / Time:</strong> ${val(chk && [ehsFormatDisplayDate(chk.inspection_date), chk.training_time].filter(Boolean).join(' '))}</div>
+            <div><strong>Topic:</strong> ${val(chk && chk.topic)}</div>
+            <div><strong>Site Incharge / Safety Supervisor:</strong> ${val(chk && chk.inspector_name)}</div>
+          </div>
+          <table style="width:100%; border-collapse:collapse; font-size:0.82rem;">
+            <thead>
+              <tr style="background:#f1f5f9; font-weight:700;">
+                <th style="border:1px solid #334155; padding:6px; width:70px;">Sl. / No.</th>
+                <th style="border:1px solid #334155; padding:6px;">Name</th>
+                <th style="border:1px solid #334155; padding:6px; width:200px;">Signature</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${att.map((a, idx) => `
+                <tr>
+                  <td style="border:1px solid #334155; padding:5px; text-align:center;">${chk ? escapeHtml(a.sno || (idx + 1)) : (idx + 1)}</td>
+                  <td style="border:1px solid #334155; padding:5px;">${cellVal(a.name)}</td>
+                  <td style="border:1px solid #334155; padding:5px;">${cellVal(a.signature)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // Mode 4: Fire Extinguisher (10 points x 1..15 units + dual signoff)
+    if (schema.mode === 'fire_extinguisher') {
+      const unitGrid = (chk && chk.unit_grid && typeof chk.unit_grid === 'object') ? chk.unit_grid : {};
+      const unitsCount = Array.from({ length: 15 }, (_, i) => i + 1);
+
+      return `
+        <div style="background:#ffffff; border:1.5px solid #1e293b; padding:18px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.78rem; overflow-x:auto;">
+          <h3 style="text-align:center; margin:0 0 12px 0; font-size:1.05rem; font-weight:800; text-transform:uppercase;">CHECK LIST FOR FIRE EXTINGUISHER</h3>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; border:1px solid #334155; padding:8px; border-radius:4px;">
+            <div><strong>Project Name:</strong> ${val(chk && chk.project_name)}</div>
+            <div><strong>Floor:</strong> ${val(chk && chk.floor)}</div>
+            <div><strong>Contractor Name:</strong> ${val(chk && chk.contractor_name)}</div>
+            <div><strong>Fire Extinguisher type:</strong> ${val(chk && (chk.extinguisher_type || chk.tool_serial))}</div>
+            <div><strong>Inspection Date:</strong> ${val(chk && ehsFormatDisplayDate(chk.inspection_date))}</div>
+          </div>
+          <table style="width:100%; border-collapse:collapse; min-width:740px;">
+            <thead>
+              <tr style="background:#f1f5f9; font-weight:800; text-align:center;">
+                <th style="border:1px solid #334155; padding:5px; width:45px;">SL NO</th>
+                <th style="border:1px solid #334155; padding:5px; text-align:left; min-width:230px;">DESCRIPTION</th>
+                ${unitsCount.map(n => `<th style="border:1px solid #334155; padding:4px; width:24px;">${n}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${schema.items.map((desc, idx) => `
+                <tr>
+                  <td style="border:1px solid #334155; padding:5px; text-align:center; font-weight:700;">${idx + 1}</td>
+                  <td style="border:1px solid #334155; padding:5px;">${escapeHtml(desc)}</td>
+                  ${unitsCount.map(n => {
+                    const rowMap = unitGrid[idx] || {};
+                    const st = rowMap[n] || '';
+                    let mark = '&nbsp;';
+                    if (st === 'OK') mark = `<span style="color:#059669; font-weight:800;">✓</span>`;
+                    else if (st === 'Not OK') mark = `<span style="color:#dc2626; font-weight:800;">✗</span>`;
+                    else if (st === 'NA') mark = `<span style="color:#64748b; font-weight:700;">-</span>`;
+                    return `<td style="border:1px solid #334155; padding:3px; text-align:center;">${mark}</td>`;
+                  }).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px;">
+            <div style="border:1px solid #334155; padding:10px; border-radius:4px;">
+              <div style="font-weight:800; margin-bottom:6px;">Checked by Contractor Safety Officer</div>
+              <div><strong>Name:</strong> ${val(chk && (chk.contractor_officer_name || chk.inspector_name))}</div>
+              <div><strong>Signature:</strong> ${val(chk && chk.contractor_officer_sig)}</div>
+              <div><strong>Date:</strong> ${val(chk && ehsFormatDisplayDate(chk.contractor_officer_date))}</div>
+            </div>
+            <div style="border:1px solid #334155; padding:10px; border-radius:4px;">
+              <div style="font-weight:800; margin-bottom:6px;">Checked by PMC / Client</div>
+              <div><strong>Name:</strong> ${val(chk && chk.pmc_name)}</div>
+              <div><strong>Signature:</strong> ${val(chk && chk.pmc_sig)}</div>
+              <div><strong>Date:</strong> ${val(chk && ehsFormatDisplayDate(chk.pmc_date))}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Mode 5: Gas Cutting Equipment Set
+    if (schema.mode === 'gas_cutting') {
+      const rowsData = (chk && Array.isArray(chk.point_rows)) ? chk.point_rows : [];
+      const fitState = chk && chk.equipment_fit_status ? chk.equipment_fit_status : '';
+
+      return `
+        <div style="background:#ffffff; border:1.5px solid #1e293b; padding:20px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.8rem;">
+          <h3 style="text-align:center; margin:0 0 10px 0; font-size:1.05rem; font-weight:800; text-transform:uppercase;">Inspection Checklist for Gas Cutting Equipment Set</h3>
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+            <div><strong>Project Name:</strong> ${val(chk && chk.project_name)}</div>
+            <div><strong>Address:</strong> ${val(chk && chk.address)}</div>
+            <div><strong>Date:</strong> ${val(chk && ehsFormatDisplayDate(chk.inspection_date))}</div>
+          </div>
+          <div style="border:1px solid #334155; padding:6px 10px; font-weight:700; background:#f8fafc; margin-bottom:0;">
+            Equipment Name &amp; Number: GAS CUTTING SET &amp; ${val(chk && chk.tool_serial)}
+          </div>
+          <table style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="background:#f1f5f9; font-weight:800;">
+                <th style="border:1px solid #334155; padding:5px; width:38px;">#</th>
+                <th style="border:1px solid #334155; padding:5px; text-align:left;">Description</th>
+                <th style="border:1px solid #334155; padding:5px; width:48px; text-align:center;">Yes</th>
+                <th style="border:1px solid #334155; padding:5px; width:48px; text-align:center;">No</th>
+                <th style="border:1px solid #334155; padding:5px; width:170px;">Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${schema.items.map((desc, idx) => {
+                const row = rowsData[idx] || {};
+                return `
+                  <tr>
+                    <td style="border:1px solid #334155; padding:5px; text-align:center;">${idx + 1}.</td>
+                    <td style="border:1px solid #334155; padding:5px;">${escapeHtml(desc)}</td>
+                    <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('✓', row.status === 'Yes')}</td>
+                    <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('✗', row.status === 'No', '#dc2626')}</td>
+                    <td style="border:1px solid #334155; padding:5px;">${cellVal(row.remark)}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+          <div style="border:1px solid #334155; border-top:none; padding:8px 10px; background:#f8fafc;">
+            ${chkInline(fitState === 'FIT', 'FIT')}
+            ${chkInline(fitState === 'PARTIALLY FIT', 'PARTIALLY FIT')}
+            ${chkInline(fitState === 'UNFIT', 'UNFIT')}
+          </div>
+          <table style="width:100%; border-collapse:collapse;">
+            <tr style="background:#f1f5f9; font-weight:700;">
+              <td style="border:1px solid #334155; border-top:none; padding:6px; width:50%;">Inspected By</td>
+              <td style="border:1px solid #334155; border-top:none; padding:6px; width:50%;">Reviewed By</td>
+            </tr>
+            <tr>
+              <td style="border:1px solid #334155; padding:6px;">
+                <div><strong>Name:</strong> ${val(chk && chk.inspector_name)}</div>
+                <div style="margin-top:4px;"><strong>Signature with date:</strong> ${val(chk && chk.inspected_sig_date)}</div>
+              </td>
+              <td style="border:1px solid #334155; padding:6px;">
+                <div><strong>Name:</strong> ${val(chk && chk.reviewed_by_name)}</div>
+                <div style="margin-top:4px;"><strong>Signature with date:</strong> ${val(chk && chk.reviewed_sig_date)}</div>
+              </td>
+            </tr>
+          </table>
+        </div>
+      `;
+    }
+
+    // Mode 6: Ladder Inspection Checklist
+    if (schema.mode === 'ladder') {
+      const respMap = (chk && chk.point_responses && typeof chk.point_responses === 'object') ? chk.point_responses : {};
+      let gIdx = 0;
+
+      return `
+        <div style="background:#ffffff; border:1.5px solid #1e293b; padding:20px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.82rem;">
+          <h3 style="text-align:center; margin:0 0 12px 0; font-size:1.1rem; font-weight:800; text-transform:uppercase;">Ladder inspection checklist</h3>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+            <div><strong>Project Site:</strong> ${val(chk && chk.project_name)}</div>
+            <div><strong>Date:</strong> ${val(chk && ehsFormatDisplayDate(chk.inspection_date))}</div>
+            <div style="grid-column:span 2;"><strong>Job Location:</strong> ${val(chk && chk.location)}</div>
+          </div>
+          <table style="width:100%; border-collapse:collapse;">
+            ${schema.sections.map(sec => `
+              <thead>
+                <tr style="background:#f1f5f9; font-weight:800;">
+                  <th style="border:1px solid #334155; padding:6px; text-align:left;">${escapeHtml(sec.heading)}</th>
+                  <th style="border:1px solid #334155; padding:6px; width:75px; text-align:center;">O.K.</th>
+                  <th style="border:1px solid #334155; padding:6px; width:75px; text-align:center;">Not O.K.</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${sec.items.map(pt => {
+                  const i = gIdx++;
+                  const ans = respMap[i] || '';
+                  return `
+                    <tr>
+                      <td style="border:1px solid #334155; padding:6px;">${escapeHtml(pt)}</td>
+                      <td style="border:1px solid #334155; padding:6px; text-align:center;">${markBox('✓', ans === 'O.K.')}</td>
+                      <td style="border:1px solid #334155; padding:6px; text-align:center;">${markBox('✗', ans === 'Not O.K.', '#dc2626')}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            `).join('')}
+          </table>
+          <div style="margin-top:12px; font-size:0.78rem; line-height:1.7;">
+            <div>**(Any deviation to be corrected before the start of job)</div>
+            <div><strong>Inspected by (Site Supervisor / Safety Officer):</strong> ${val(chk && chk.inspector_name)}</div>
+            <div style="margin-top:6px; font-weight:700; color:#b91c1c;">
+              NOTE: If any "Not OK" observed in the above points, work should be stopped, rectified &amp; then only start the job.
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Mode 7: Distribution Box (DB) Inspection Checklist (PW-HS-FLT-02)
+    if (schema.mode === 'db_box') {
+      const ansMap = (chk && chk.point_responses && typeof chk.point_responses === 'object') ? chk.point_responses : {};
+      const maxRows = Math.max(schema.leftItems.length, schema.rightItems.length);
+
+      return `
+        <div style="background:#ffffff; border:1.5px solid #1e293b; padding:18px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.77rem;">
+          <table style="width:100%; border-collapse:collapse; margin-bottom:10px;">
+            <tr>
+              <td colspan="4" style="border:1px solid #334155; padding:6px; font-weight:700; text-align:center; background:#f8fafc;">FORMAT, LEAFLET &amp; TAG</td>
+              <td style="border:1px solid #334155; padding:6px; font-weight:800; text-align:center;">PW-HS-FLT-02</td>
+            </tr>
+            <tr>
+              <td colspan="5" style="border:1px solid #334155; padding:8px; font-weight:800; text-align:center; font-size:0.95rem; background:#f1f5f9;">
+                CHECKLIST FOR INSPECTION OF DISTRIBUTION BOX<br/>
+                <span style="font-size:0.72rem; font-weight:600;">(CHECK LIST TO BE FILLED BEFORE STARTING THE ACTIVITY)</span>
+              </td>
+            </tr>
+            <tr style="font-weight:700; background:#f8fafc; text-align:center;">
+              <td style="border:1px solid #334155; padding:4px;">Issued By</td>
+              <td style="border:1px solid #334155; padding:4px;">Checked By</td>
+              <td style="border:1px solid #334155; padding:4px;">Approved By</td>
+              <td style="border:1px solid #334155; padding:4px;">Date of Issue</td>
+              <td style="border:1px solid #334155; padding:4px;">Revision</td>
+            </tr>
+            <tr style="text-align:center;">
+              <td style="border:1px solid #334155; padding:5px;">${cellVal(chk && chk.issued_by)}</td>
+              <td style="border:1px solid #334155; padding:5px;">${cellVal(chk && (chk.checked_by || chk.inspector_name))}</td>
+              <td style="border:1px solid #334155; padding:5px;">${cellVal(chk && chk.approved_by)}</td>
+              <td style="border:1px solid #334155; padding:5px;">${cellVal(chk && ehsFormatDisplayDate(chk.date_of_issue))}</td>
+              <td style="border:1px solid #334155; padding:5px;">${cellVal(chk && chk.revision)}</td>
+            </tr>
+          </table>
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+            <div><strong>Frequency:</strong> Weekly</div>
+            <div><strong>Location:</strong> ${val(chk && chk.location)}</div>
+            <div><strong>Date:</strong> ${val(chk && ehsFormatDisplayDate(chk.inspection_date))}</div>
+          </div>
+          <table style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="background:#f1f5f9; font-weight:800;">
+                <th style="border:1px solid #334155; padding:4px; width:28px;">S.N</th>
+                <th style="border:1px solid #334155; padding:4px;">Item</th>
+                <th style="border:1px solid #334155; padding:4px; width:34px; text-align:center;">Yes</th>
+                <th style="border:1px solid #334155; padding:4px; width:34px; text-align:center;">No</th>
+                <th style="border:1px solid #334155; padding:4px; width:28px;">S.N</th>
+                <th style="border:1px solid #334155; padding:4px;">Item</th>
+                <th style="border:1px solid #334155; padding:4px; width:34px; text-align:center;">Yes</th>
+                <th style="border:1px solid #334155; padding:4px; width:34px; text-align:center;">No</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${Array.from({ length: maxRows }, (_, idx) => {
+                const l = schema.leftItems[idx];
+                const r = schema.rightItems[idx];
+                const lAns = l ? (ansMap[l.sn] || '') : '';
+                const rAns = r ? (ansMap[r.sn] || '') : '';
+                return `
+                  <tr>
+                    <td style="border:1px solid #334155; padding:4px; text-align:center; font-weight:700;">${l ? l.sn : ''}</td>
+                    <td style="border:1px solid #334155; padding:4px;">${l ? escapeHtml(l.label) : ''}</td>
+                    <td style="border:1px solid #334155; padding:4px; text-align:center;">${l ? markBox('✓', lAns === 'Yes') : ''}</td>
+                    <td style="border:1px solid #334155; padding:4px; text-align:center;">${l ? markBox('✗', lAns === 'No', '#dc2626') : ''}</td>
+                    <td style="border:1px solid #334155; padding:4px; text-align:center; font-weight:700;">${r ? r.sn : ''}</td>
+                    <td style="border:1px solid #334155; padding:4px;">${r ? escapeHtml(r.label) : ''}</td>
+                    <td style="border:1px solid #334155; padding:4px; text-align:center;">${r ? markBox('✓', rAns === 'Yes') : ''}</td>
+                    <td style="border:1px solid #334155; padding:4px; text-align:center;">${r ? markBox('✗', rAns === 'No', '#dc2626') : ''}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
+            <div><strong>Signature of the Concern Engineer:</strong> ${val(chk && chk.concern_engineer_sig)}</div>
+            <div><strong>Signature of the Safety Manager/Engineer/Officer:</strong> ${val(chk && (chk.safety_officer_sig || chk.inspector_name))}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Mode 8: Chemical Storage Inspection Checklist
+    if (schema.mode === 'chemical') {
+      const respMap = (chk && chk.point_responses && typeof chk.point_responses === 'object') ? chk.point_responses : {};
+
+      return `
+        <div style="background:#ffffff; border:1.5px solid #1e293b; padding:20px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.81rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:2px solid #0f172a; padding-bottom:6px;">
+            <span style="font-size:0.74rem; color:#64748b;">Page 1 of 1</span>
+            <h3 style="margin:0; font-size:1.05rem; font-weight:800;">CHEMICAL STORAGE INSPECTION CHECKLIST</h3>
+            <span></span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+            <div><strong>Project Name:</strong> ${val(chk && chk.project_name)}</div>
+            <div><strong>Location:</strong> ${val(chk && chk.location)}</div>
+            <div><strong>Frequency of checking:</strong> Weekly</div>
+            <div><strong>Date:</strong> ${val(chk && ehsFormatDisplayDate(chk.inspection_date))}</div>
+            <div style="grid-column:span 2;"><strong>Permit No.:</strong> ${val(chk && chk.permit_no)}</div>
+          </div>
+          <table style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="background:#f1f5f9; font-weight:800;">
+                <th style="border:1px solid #334155; padding:5px; width:45px; text-align:center;">S. No</th>
+                <th style="border:1px solid #334155; padding:5px; text-align:left;">Description</th>
+                <th style="border:1px solid #334155; padding:5px; width:48px; text-align:center;">Yes</th>
+                <th style="border:1px solid #334155; padding:5px; width:48px; text-align:center;">No</th>
+                <th style="border:1px solid #334155; padding:5px; width:48px; text-align:center;">N/A</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${schema.items.map((desc, idx) => {
+                const ans = respMap[idx] || '';
+                return `
+                  <tr>
+                    <td style="border:1px solid #334155; padding:5px; text-align:center; font-weight:700;">${idx + 1}</td>
+                    <td style="border:1px solid #334155; padding:5px;">${escapeHtml(desc)}</td>
+                    <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('✓', ans === 'Yes')}</td>
+                    <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('✗', ans === 'No', '#dc2626')}</td>
+                    <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('—', ans === 'N/A', '#475569')}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+          <div style="margin-top:12px;">
+            <div style="font-weight:700; margin-bottom:4px;">IF NO IS ANSWERED FOR ANY QUESTION, PROVIDE COMMENTS BELOW:</div>
+            <div style="border:1px solid #334155; min-height:46px; padding:7px; border-radius:4px;">${cellVal(chk && chk.remarks)}</div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
+            <div><strong>Signature of Store In-Charge:</strong> ${val(chk && chk.store_incharge_sig)}</div>
+            <div><strong>Verified by HSE Officer:</strong> ${val(chk && (chk.hse_officer_sig || chk.inspector_name))}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    return '';
+  }
+
+  function openHseViewFormatModal(chkType) {
+    const root = document.getElementById('ehs-modal-root');
+    if (!root) return;
+    const chkMeta = EHS_HSE_CHECKLISTS.find(c => c.id === chkType) || EHS_HSE_CHECKLISTS[0];
+
+    root.innerHTML = `
+      <div class="modal-backdrop" id="hse-format-view-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.65); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
+        <div class="modal-content" style="background:#ffffff; border-radius:12px; width:100%; max-width:940px; max-height:92vh; overflow-y:auto; box-shadow:0 20px 25px -5px rgba(0,0,0,0.25);">
+          <div style="padding:14px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; position:sticky; top:0; background:#ffffff; z-index:2;">
+            <div>
+              <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">📋 ${escapeHtml(chkMeta.label)}</h4>
+              <div style="font-size:0.75rem; color:#64748b;">Official Document Template: ${escapeHtml(chkMeta.docNo)} • Periodicity: ${escapeHtml(chkMeta.period)}</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button id="hse-format-download-btn" type="button" class="btn btn-primary btn-sm" style="background:#4f46e5; border-color:#4f46e5; display:inline-flex; align-items:center; gap:6px; font-weight:600;">
+                <span>📥</span> Download Blank Format
+              </button>
+              <button id="hse-format-close" type="button" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
+            </div>
+          </div>
+          <div style="padding:20px; background:#f1f5f9;">
+            ${buildOfficialHseFormatHtml(chkType, null)}
+          </div>
+        </div>
+      </div>
+    `;
+
+    const close = () => { root.innerHTML = ''; };
+    document.getElementById('hse-format-close')?.addEventListener('click', close);
+    document.getElementById('hse-format-download-btn')?.addEventListener('click', () => {
+      window.location.href = `/api/ehs/template-download?type=${encodeURIComponent(chkType)}`;
+      showToast(`Downloading ${chkMeta.label} format...`, 'info');
+    });
+  }
+
   function renderHseComplianceView(parentDiv) {
     parentDiv.innerHTML = `
       <div style="background:#f8fafc; padding:16px; border-radius:10px; border:1px solid #e2e8f0; margin-bottom:20px;">
@@ -7779,7 +8579,7 @@ async function renderEhsPanel(container, role, user) {
           `).join('')}
         </select>
         <p style="font-size:0.78rem; color:#64748b; margin:6px 0 0 0;">
-          Select any checklist from the dropdown above to view, enter inspection audits, or export reports.
+          Select any checklist from the dropdown above to view official format, log inspection audits, or export Excel reports.
         </p>
       </div>
 
@@ -7808,7 +8608,7 @@ async function renderEhsPanel(container, role, user) {
           <div style="font-size:3rem; margin-bottom:12px;">📋</div>
           <h4 style="margin:0 0 6px 0; color:#1e293b; font-size:1.1rem;">No Checklist Selected</h4>
           <p style="font-size:0.85rem; color:#64748b; max-width:440px; margin:0 auto;">
-            Please select an inspection checklist from the dropdown above to view records, perform an audit, or download the template.
+            Please select an inspection checklist from the dropdown above to view the official format, log audits, or export reports.
           </p>
         </div>
       `;
@@ -7818,27 +8618,36 @@ async function renderEhsPanel(container, role, user) {
     const chk = EHS_HSE_CHECKLISTS.find(c => c.id === ehsSelectedHseChecklist);
 
     bodyDiv.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <button id="btn-hse-download-format" class="btn btn-outline btn-sm" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; color:#0f172a; border-color:#cbd5e1; background:#ffffff;">
-            <span>📥</span> Download Format
+      <!-- Toolbar: Screenshot 1 (View Format + Add Checklist Entry below, excluding Upload Filled Form) & Screenshot 2 (Download Excel (.xlsx) + Search entries...) -->
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px; margin-bottom:18px;">
+        <!-- Left Action Block -->
+        <div style="width:400px; max-width:100%; display:flex; flex-direction:column; gap:8px;">
+          <button id="btn-hse-view-format" type="button"
+            style="width:100%; padding:13px 20px; border-radius:9px; border:1.5px solid #3730a3; background:linear-gradient(135deg, #4f46e5 0%, #3730a3 100%); color:#ffffff; font-size:0.96rem; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:9px; box-shadow:0 4px 12px rgba(79,70,229,0.22); transition:transform 0.12s ease, box-shadow 0.12s ease;">
+            <span style="font-size:1.15rem;">👁️</span>
+            <span>View Format</span>
           </button>
+
           ${isEhsDept ? `
-            <button id="btn-hse-add-entry" class="btn btn-primary btn-sm" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; background:#059669; border-color:#059669;">
+            <button id="btn-hse-add-entry" type="button"
+              style="width:100%; padding:9px 14px; border-radius:8px; border:1px solid #047857; background:#059669; color:#ffffff; font-size:0.84rem; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 1px 2px rgba(0,0,0,0.06);">
               <span>➕</span> Add Checklist Entry
             </button>
           ` : ''}
         </div>
 
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <input type="text" id="ehs-hse-search" class="form-input" placeholder="Search checklist..." value="${escapeHtml(ehsSearchQuery)}" style="width:180px; font-size:0.82rem; padding:5px 10px; border-radius:6px; border:1px solid #cbd5e1;" />
-          <button id="btn-hse-export-excel" class="btn btn-outline btn-sm" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; color:#047857; border-color:#10b981; background:#ecfdf5;">
-            <span>📊</span> Download Excel
+        <!-- Right End Action Block (Opposite to View Format) -->
+        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:10px;">
+          <button id="btn-hse-export-excel" type="button"
+            style="padding:13px 22px; border-radius:9px; border:1.5px solid #059669; background:#ecfdf5; color:#047857; font-size:0.92rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:8px; box-shadow:0 2px 6px rgba(5,150,105,0.12);">
+            <span>📊</span> Download Excel (.xlsx)
           </button>
+          <input type="text" id="ehs-hse-search" class="form-input" placeholder="Search entries..." value="${escapeHtml(ehsSearchQuery)}"
+            style="width:230px; font-size:0.82rem; padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;" />
         </div>
       </div>
 
-      <div style="background:#f1f5f9; padding:8px 14px; border-radius:6px; margin-bottom:14px; font-size:0.82rem; color:#475569; display:flex; justify-content:space-between; align-items:center;">
+      <div style="background:#f1f5f9; padding:9px 14px; border-radius:7px; margin-bottom:14px; font-size:0.82rem; color:#475569; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div>
           Active Checklist: <strong style="color:#0f172a;">${escapeHtml(chk.label)}</strong> • Periodicity: <strong>${escapeHtml(chk.period)}</strong> • Doc: <span>${escapeHtml(chk.docNo)}</span>
         </div>
@@ -7850,9 +8659,8 @@ async function renderEhsPanel(container, role, user) {
       </div>
     `;
 
-    document.getElementById('btn-hse-download-format')?.addEventListener('click', () => {
-      window.location.href = `/api/ehs/template-download?type=${encodeURIComponent(ehsSelectedHseChecklist)}`;
-      showToast('Downloading blank checklist format...', 'info');
+    document.getElementById('btn-hse-view-format')?.addEventListener('click', () => {
+      openHseViewFormatModal(ehsSelectedHseChecklist);
     });
 
     document.getElementById('btn-hse-add-entry')?.addEventListener('click', () => {
@@ -7907,7 +8715,7 @@ async function renderEhsPanel(container, role, user) {
                 <th style="padding:10px 12px; font-weight:700;">CHECKLIST NO</th>
                 <th style="padding:10px 12px; font-weight:700;">INSPECTOR</th>
                 <th style="padding:10px 12px; font-weight:700;">TOOL / MACHINE / LOCATION</th>
-                <th style="padding:10px 12px; font-weight:700;">RESULT / SCORE</th>
+                <th style="padding:10px 12px; font-weight:700;">RESULT / STATUS</th>
                 <th style="padding:10px 12px; font-weight:700; text-align:center;">ACTIONS</th>
               </tr>
             </thead>
@@ -7915,9 +8723,15 @@ async function renderEhsPanel(container, role, user) {
       `;
 
       checklists.forEach((chk, idx) => {
-        const statusBadge = (chk.compliance_status || '').toLowerCase().includes('pass') || (chk.compliance_status || '').toLowerCase().includes('ok')
-          ? `<span style="font-size:0.75rem; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:4px; font-weight:700;">✅ PASSED</span>`
-          : `<span style="font-size:0.75rem; background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:2px 8px; border-radius:4px; font-weight:700;">⚠️ ACTION REQ</span>`;
+        const stLower = (chk.compliance_status || '').toLowerCase();
+        let statusBadge = `<span style="font-size:0.75rem; background:#fffbeb; color:#b45309; border:1px solid #fde68a; padding:2px 8px; border-radius:4px; font-weight:700;">⚠️ ACTION REQ</span>`;
+        if (stLower.includes('pass') || stLower === 'fit' || stLower === 'ok') {
+          statusBadge = `<span style="font-size:0.75rem; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:4px; font-weight:700;">✅ ${escapeHtml((chk.compliance_status || 'PASSED').toUpperCase())}</span>`;
+        } else if (stLower.includes('unfit')) {
+          statusBadge = `<span style="font-size:0.75rem; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; padding:2px 8px; border-radius:4px; font-weight:700;">❌ UNFIT</span>`;
+        }
+
+        const targetLabel = chk.tool_serial || chk.project_name || chk.location || chk.jobsite_name || chk.topic || '—';
 
         tableHtml += `
           <tr style="border-bottom:1px solid #e2e8f0;">
@@ -7925,15 +8739,15 @@ async function renderEhsPanel(container, role, user) {
             <td style="padding:10px 12px; font-weight:600; color:#1e293b;">${ehsFormatDisplayDate(chk.inspection_date) || '—'}</td>
             <td style="padding:10px 12px; font-family:monospace; font-size:0.78rem; color:#4f46e5; font-weight:700;">${escapeHtml(chk.checklist_no || '-')}</td>
             <td style="padding:10px 12px; font-weight:600; color:#334155;">${escapeHtml(chk.inspector_name || '—')}</td>
-            <td style="padding:10px 12px; color:#475569;">${escapeHtml(chk.tool_serial || chk.location || chk.project_name || '—')}</td>
+            <td style="padding:10px 12px; color:#475569;">${escapeHtml(targetLabel)}</td>
             <td style="padding:10px 12px;">${statusBadge}</td>
-            <td style="padding:10px 12px; text-align:center;">
-              <button class="btn btn-outline btn-sm btn-view-hse-rec" data-rec-id="${chk.id}" style="padding:3px 8px; font-size:0.75rem; border-color:#cbd5e1; color:#0f172a; margin-right:4px;">
+            <td style="padding:10px 12px; text-align:center; white-space:nowrap;">
+              <button class="btn btn-outline btn-sm btn-view-hse-rec" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.76rem; border-color:#cbd5e1; color:#0f172a; margin-right:4px;">
                 👁️ View
               </button>
               ${isEhsDept ? `
-                <button class="btn btn-outline btn-sm btn-del-hse-rec" data-rec-id="${chk.id}" style="padding:3px 6px; font-size:0.75rem; border-color:#fca5a5; color:#dc2626;">
-                  🗑️
+                <button class="btn btn-outline btn-sm btn-del-hse-rec" data-rec-id="${chk.id}" style="padding:4px 8px; font-size:0.76rem; border-color:#fca5a5; color:#dc2626;" title="Delete Entry">
+                  🗑️ Delete
                 </button>
               ` : ''}
             </td>
@@ -7963,7 +8777,8 @@ async function renderEhsPanel(container, role, user) {
                 loadHseChecklistTable();
                 loadEhsMetrics();
               } else {
-                showToast('Failed to delete checklist', 'error');
+                const err = await dRes.json().catch(() => ({}));
+                showToast(err.error || 'Failed to delete checklist', 'error');
               }
             } catch (err) {
               showToast(err.message, 'error');
@@ -7986,22 +8801,72 @@ async function renderEhsPanel(container, role, user) {
         return;
       }
 
-      const sheetData = records.map((r, i) => ({
-        'SI No': i + 1,
-        'Checklist No': r.checklist_no || '',
-        'Inspection Date': r.inspection_date || '',
-        'Inspector Name': r.inspector_name || '',
-        'Tool / Machine Serial': r.tool_serial || r.location || '',
-        'Project / Location': r.project_name || r.location || '',
-        'Status': r.compliance_status || '',
-        'Remarks': r.remarks || '',
-        'Logged By': r.created_by || '',
-        'Branch': capitalize(r.branch || scopedBranch)
-      }));
+      const schema = HSE_CHECKLIST_SCHEMAS[chkType];
+      const sheetData = records.map((r, i) => {
+        const base = {
+          'SI No': i + 1,
+          'Checklist No': r.checklist_no || '',
+          'Inspection Date': r.inspection_date || '',
+          'Inspector / Supervisor': r.inspector_name || '',
+          'Status': r.compliance_status || ''
+        };
+
+        if (schema && schema.mode === 'monthly_grid') {
+          base[schema.serialLabel] = r.tool_serial || '';
+          base['Project Name'] = r.project_name || '';
+          base['Month Inspected'] = r.month_inspected || '';
+          if (Array.isArray(r.point_responses)) {
+            schema.points.forEach((pt, idx) => {
+              base[`Q${idx + 1}: ${pt.slice(0, 35)}`] = r.point_responses[idx] || '';
+            });
+          }
+        } else if (schema && schema.mode === 'gss_weekly') {
+          base['Jobsite Name'] = r.jobsite_name || '';
+          base['Day'] = r.day_of_week || '';
+          base['Activity On-going'] = r.activity_ongoing || '';
+        } else if (schema && schema.mode === 'toolbox') {
+          base['Project Site Name'] = r.project_name || '';
+          base['Time'] = r.training_time || '';
+          base['Topic'] = r.topic || '';
+          base['Attendees Count'] = Array.isArray(r.attendees) ? r.attendees.length : 0;
+          base['Attendees'] = Array.isArray(r.attendees) ? r.attendees.map(a => a.name).filter(Boolean).join(', ') : '';
+        } else if (schema && schema.mode === 'fire_extinguisher') {
+          base['Project Name'] = r.project_name || '';
+          base['Floor'] = r.floor || '';
+          base['Contractor Name'] = r.contractor_name || '';
+          base['Extinguisher Type'] = r.extinguisher_type || '';
+          base['PMC / Client Checker'] = r.pmc_name || '';
+        } else if (schema && schema.mode === 'gas_cutting') {
+          base['Project Name'] = r.project_name || '';
+          base['Address'] = r.address || '';
+          base['Equipment No'] = r.tool_serial || '';
+          base['Fit Status'] = r.equipment_fit_status || '';
+          base['Reviewed By'] = r.reviewed_by_name || '';
+        } else if (schema && schema.mode === 'ladder') {
+          base['Project Site'] = r.project_name || '';
+          base['Job Location'] = r.location || '';
+        } else if (schema && schema.mode === 'db_box') {
+          base['Location'] = r.location || '';
+          base['Issued By'] = r.issued_by || '';
+          base['Checked By'] = r.checked_by || '';
+          base['Approved By'] = r.approved_by || '';
+          base['Revision'] = r.revision || '';
+        } else if (schema && schema.mode === 'chemical') {
+          base['Project Name'] = r.project_name || '';
+          base['Location'] = r.location || '';
+          base['Permit No'] = r.permit_no || '';
+        }
+
+        base['Remarks'] = r.remarks || '';
+        base['Logged By'] = r.created_by || '';
+        base['Branch'] = capitalize(r.branch || scopedBranch);
+        return base;
+      });
 
       const ws = XLSX.utils.json_to_sheet(sheetData);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'HSE Audits');
+      const chkMeta = EHS_HSE_CHECKLISTS.find(c => c.id === chkType);
+      XLSX.utils.book_append_sheet(wb, ws, (chkMeta ? chkMeta.label : 'HSE Audits').slice(0, 30));
       const filename = `HSE_${chkType.toUpperCase()}_${scopedBranch}_${new Date().toISOString().split('T')[0]}.xlsx`;
       XLSX.writeFile(wb, filename);
       showToast(`Exported ${records.length} checklist audits to Excel`, 'success');
@@ -8010,78 +8875,570 @@ async function renderEhsPanel(container, role, user) {
     }
   }
 
+  // Modal: Add Checklist Entry (Exact Official Form Schema, ZERO pre-filled inputs/dates/checkboxes)
   function openAddHseChecklistModal(chkType) {
     if (!isEhsDept) return;
     const root = document.getElementById('ehs-modal-root');
     if (!root) return;
 
     const chk = EHS_HSE_CHECKLISTS.find(c => c.id === chkType) || EHS_HSE_CHECKLISTS[0];
+    const schema = HSE_CHECKLIST_SCHEMAS[chkType];
+    if (!schema) return;
+
+    let bodyHtml = '';
+
+    if (schema.mode === 'monthly_grid') {
+      bodyHtml = `
+        <div style="background:#f8fafc; padding:10px 14px; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:14px; font-size:0.8rem;">
+          <strong>${escapeHtml(schema.docNo)}</strong> • Periodicity: <strong>${escapeHtml(schema.periodicity)}</strong>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">${escapeHtml(schema.serialLabel)} *</label>
+            <input type="text" id="hse-add-serial" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">PROJECT NAME *</label>
+            <input type="text" id="hse-add-project" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">DATE OF INSPECTION *</label>
+            <input type="date" id="hse-add-date" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">MONTH COLUMN (JAN–DEC) *</label>
+            <select id="hse-add-month-col" class="form-select" style="width:100%; font-size:0.85rem;" required>
+              <option value="">-- Select --</option>
+              ${HSE_MONTH_COLS.map(m => `<option value="${m}">${m}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        <label style="font-size:0.8rem; font-weight:700; color:#334155; display:block; margin-bottom:6px;">Check Points (☑ = OK, ☒ = Action Needed)</label>
+        <table style="width:100%; border-collapse:collapse; font-size:0.8rem; margin-bottom:14px;">
+          <thead>
+            <tr style="background:#f1f5f9;">
+              <th style="border:1px solid #cbd5e1; padding:6px; width:44px;">S.NO</th>
+              <th style="border:1px solid #cbd5e1; padding:6px; text-align:left;">CHECK POINTS</th>
+              <th style="border:1px solid #cbd5e1; padding:6px; width:175px;">Status (OK / Action Needed)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${schema.points.map((pt, idx) => `
+              <tr>
+                <td style="border:1px solid #cbd5e1; padding:6px; text-align:center;">${idx + 1}</td>
+                <td style="border:1px solid #cbd5e1; padding:6px;">${escapeHtml(pt)}</td>
+                <td style="border:1px solid #cbd5e1; padding:6px;">
+                  <label style="margin-right:10px; cursor:pointer;"><input type="radio" name="hse-pt-${idx}" value="OK" required /> ☑ OK</label>
+                  <label style="cursor:pointer;"><input type="radio" name="hse-pt-${idx}" value="Action Needed" /> ☒ Action</label>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">INSPECTED BY *</label>
+            <input type="text" id="hse-add-inspector" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">INSPECTOR SIGNATURE</label>
+            <input type="text" id="hse-add-sig" class="form-input" style="width:100%; font-size:0.85rem;" value="" />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Overall Audit Result *</label>
+            <select id="hse-add-status" class="form-select" style="width:100%; font-size:0.85rem;" required>
+              <option value="">-- Select --</option>
+              <option value="Passed">✅ Passed</option>
+              <option value="Action Required">⚠️ Action Needed</option>
+            </select>
+          </div>
+        </div>
+      `;
+    } else if (schema.mode === 'gss_weekly') {
+      let gIdx = 0;
+      bodyHtml = `
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Jobsite Name *</label>
+            <input type="text" id="hse-add-jobsite" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Date *</label>
+            <input type="date" id="hse-add-date" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Day *</label>
+            <select id="hse-add-day" class="form-select" style="width:100%; font-size:0.85rem;" required>
+              <option value="">-- Select --</option>
+              ${HSE_WEEK_DAYS.map(d => `<option value="${d}">${d}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:14px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Activity On-going *</label>
+            <input type="text" id="hse-add-activity" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Inspected By *</label>
+            <input type="text" id="hse-add-inspector" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Signature</label>
+            <input type="text" id="hse-add-sig" class="form-input" style="width:100%; font-size:0.85rem;" value="" />
+          </div>
+        </div>
+        <div style="max-height:310px; overflow-y:auto; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:12px;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+            ${schema.sections.map(sec => `
+              <tr style="background:#e2e8f0; font-weight:800;">
+                <td style="padding:6px 8px;">${escapeHtml(sec.heading)}</td>
+                <td style="padding:6px 8px; width:165px; text-align:center;">Y / N / NA</td>
+              </tr>
+              ${sec.items.map(pt => {
+                const i = gIdx++;
+                return `
+                  <tr style="border-top:1px solid #e2e8f0;">
+                    <td style="padding:5px 8px;">${escapeHtml(pt)}</td>
+                    <td style="padding:5px 8px; text-align:center; white-space:nowrap;">
+                      <label style="margin-right:6px;"><input type="radio" name="hse-gss-${i}" value="Y" required /> Y</label>
+                      <label style="margin-right:6px;"><input type="radio" name="hse-gss-${i}" value="N" /> N</label>
+                      <label><input type="radio" name="hse-gss-${i}" value="NA" /> NA</label>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            `).join('')}
+          </table>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155;">Overall Audit Result *</label>
+          <select id="hse-add-status" class="form-select" style="width:100%; font-size:0.85rem;" required>
+            <option value="">-- Select --</option>
+            <option value="Passed">✅ Passed</option>
+            <option value="Action Required">⚠️ Action Required</option>
+          </select>
+        </div>
+      `;
+    } else if (schema.mode === 'toolbox') {
+      bodyHtml = `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Project Site Name *</label>
+            <input type="text" id="hse-add-project" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Site Incharge / Safety Supervisor *</label>
+            <input type="text" id="hse-add-inspector" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Date *</label>
+            <input type="date" id="hse-add-date" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Time</label>
+            <input type="time" id="hse-add-time" class="form-input" style="width:100%; font-size:0.85rem;" value="" />
+          </div>
+        </div>
+        <div style="margin-bottom:14px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155;">Topic *</label>
+          <input type="text" id="hse-add-topic" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155;">Attendance Sheet (Sl. No., Name, Signature)</label>
+          <button type="button" id="hse-tbt-add-row" class="btn btn-outline btn-sm" style="font-size:0.75rem; padding:3px 10px;">➕ Add Row</button>
+        </div>
+        <table style="width:100%; border-collapse:collapse; font-size:0.8rem; margin-bottom:12px;">
+          <thead>
+            <tr style="background:#f1f5f9;">
+              <th style="border:1px solid #cbd5e1; padding:5px; width:55px;">Sl. No.</th>
+              <th style="border:1px solid #cbd5e1; padding:5px;">Name</th>
+              <th style="border:1px solid #cbd5e1; padding:5px;">Signature</th>
+              <th style="border:1px solid #cbd5e1; padding:5px; width:40px;"></th>
+            </tr>
+          </thead>
+          <tbody id="hse-tbt-rows">
+            ${[1, 2, 3].map(n => `
+              <tr>
+                <td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">${n}</td>
+                <td style="border:1px solid #cbd5e1; padding:4px;"><input type="text" class="form-input tbt-name" style="width:100%; font-size:0.8rem; padding:4px 6px;" value="" /></td>
+                <td style="border:1px solid #cbd5e1; padding:4px;"><input type="text" class="form-input tbt-sig" style="width:100%; font-size:0.8rem; padding:4px 6px;" value="" /></td>
+                <td style="border:1px solid #cbd5e1; padding:4px; text-align:center;"><button type="button" class="tbt-rem" style="border:none; background:none; color:#dc2626; cursor:pointer;">✕</button></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    } else if (schema.mode === 'fire_extinguisher') {
+      const units = Array.from({ length: 15 }, (_, i) => i + 1);
+      bodyHtml = `
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Project Name *</label>
+            <input type="text" id="hse-add-project" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Floor</label>
+            <input type="text" id="hse-add-floor" class="form-input" style="width:100%; font-size:0.85rem;" value="" />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Inspection Date *</label>
+            <input type="date" id="hse-add-date" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Contractor Name</label>
+            <input type="text" id="hse-add-contractor" class="form-input" style="width:100%; font-size:0.85rem;" value="" />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Fire Extinguisher Type *</label>
+            <input type="text" id="hse-add-exttype" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Overall Audit Result *</label>
+            <select id="hse-add-status" class="form-select" style="width:100%; font-size:0.85rem;" required>
+              <option value="">-- Select --</option>
+              <option value="Passed">✅ Passed</option>
+              <option value="Action Required">⚠️ Action Required</option>
+            </select>
+          </div>
+        </div>
+
+        <label style="font-size:0.8rem; font-weight:700; color:#334155; display:block; margin-bottom:6px;">Checklist Descriptions Across Extinguisher Units (1–15)</label>
+        <div style="overflow-x:auto; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:14px;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.74rem; min-width:780px;">
+            <thead>
+              <tr style="background:#f1f5f9;">
+                <th style="border:1px solid #cbd5e1; padding:4px; width:40px;">SL NO</th>
+                <th style="border:1px solid #cbd5e1; padding:4px; text-align:left; min-width:210px;">DESCRIPTION</th>
+                ${units.map(n => `<th style="border:1px solid #cbd5e1; padding:3px; text-align:center; width:36px;">${n}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${schema.items.map((desc, idx) => `
+                <tr>
+                  <td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">${idx + 1}</td>
+                  <td style="border:1px solid #cbd5e1; padding:4px;">${escapeHtml(desc)}</td>
+                  ${units.map(n => `
+                    <td style="border:1px solid #cbd5e1; padding:2px; text-align:center;">
+                      <select class="fe-cell" data-row="${idx}" data-unit="${n}" style="width:36px; font-size:0.68rem; padding:1px; border:1px solid #cbd5e1; border-radius:3px;">
+                        <option value=""></option>
+                        <option value="OK">✓</option>
+                        <option value="Not OK">✗</option>
+                        <option value="NA">-</option>
+                      </select>
+                    </td>
+                  `).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px;">
+          <div style="background:#f8fafc; padding:10px; border:1px solid #cbd5e1; border-radius:6px;">
+            <div style="font-size:0.8rem; font-weight:700; margin-bottom:8px;">Checked by Contractor Safety Officer</div>
+            <div style="display:grid; gap:6px;">
+              <input type="text" id="hse-add-inspector" class="form-input" placeholder="Name *" style="width:100%; font-size:0.82rem;" value="" required />
+              <input type="text" id="hse-add-co-sig" class="form-input" placeholder="Signature" style="width:100%; font-size:0.82rem;" value="" />
+              <input type="date" id="hse-add-co-date" class="form-input" style="width:100%; font-size:0.82rem;" value="" />
+            </div>
+          </div>
+          <div style="background:#f8fafc; padding:10px; border:1px solid #cbd5e1; border-radius:6px;">
+            <div style="font-size:0.8rem; font-weight:700; margin-bottom:8px;">Checked by PMC / Client</div>
+            <div style="display:grid; gap:6px;">
+              <input type="text" id="hse-add-pmc-name" class="form-input" placeholder="Name" style="width:100%; font-size:0.82rem;" value="" />
+              <input type="text" id="hse-add-pmc-sig" class="form-input" placeholder="Signature" style="width:100%; font-size:0.82rem;" value="" />
+              <input type="date" id="hse-add-pmc-date" class="form-input" style="width:100%; font-size:0.82rem;" value="" />
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (schema.mode === 'gas_cutting') {
+      bodyHtml = `
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Project Name *</label>
+            <input type="text" id="hse-add-project" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Address</label>
+            <input type="text" id="hse-add-address" class="form-input" style="width:100%; font-size:0.85rem;" value="" />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Date *</label>
+            <input type="date" id="hse-add-date" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155;">Equipment Name &amp; Number: GAS CUTTING SET &amp; *</label>
+          <input type="text" id="hse-add-serial" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+        </div>
+        <div style="max-height:280px; overflow-y:auto; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:12px;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+            <thead>
+              <tr style="background:#f1f5f9;">
+                <th style="border:1px solid #cbd5e1; padding:5px; width:36px;">#</th>
+                <th style="border:1px solid #cbd5e1; padding:5px; text-align:left;">Description</th>
+                <th style="border:1px solid #cbd5e1; padding:5px; width:115px;">Yes / No</th>
+                <th style="border:1px solid #cbd5e1; padding:5px; width:160px;">Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${schema.items.map((desc, idx) => `
+                <tr>
+                  <td style="border:1px solid #cbd5e1; padding:5px; text-align:center;">${idx + 1}.</td>
+                  <td style="border:1px solid #cbd5e1; padding:5px;">${escapeHtml(desc)}</td>
+                  <td style="border:1px solid #cbd5e1; padding:5px; white-space:nowrap;">
+                    <label style="margin-right:8px;"><input type="radio" name="hse-gc-${idx}" value="Yes" required /> Yes</label>
+                    <label><input type="radio" name="hse-gc-${idx}" value="No" /> No</label>
+                  </td>
+                  <td style="border:1px solid #cbd5e1; padding:4px;">
+                    <input type="text" id="hse-gc-rem-${idx}" class="form-input" style="width:100%; font-size:0.76rem; padding:3px 6px;" value="" />
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-bottom:12px; background:#f8fafc; padding:10px; border:1px solid #cbd5e1; border-radius:6px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155; display:block; margin-bottom:6px;">Equipment Fitness Verdict *</label>
+          <label style="margin-right:18px; cursor:pointer;"><input type="radio" name="hse-gc-fit" value="FIT" required /> FIT</label>
+          <label style="margin-right:18px; cursor:pointer;"><input type="radio" name="hse-gc-fit" value="PARTIALLY FIT" /> PARTIALLY FIT</label>
+          <label style="cursor:pointer;"><input type="radio" name="hse-gc-fit" value="UNFIT" /> UNFIT</label>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Inspected By (Name) *</label>
+            <input type="text" id="hse-add-inspector" class="form-input" style="width:100%; font-size:0.85rem; margin-bottom:6px;" value="" required />
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Signature with Date</label>
+            <input type="text" id="hse-add-insp-sig" class="form-input" style="width:100%; font-size:0.85rem;" value="" />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Reviewed By (Name)</label>
+            <input type="text" id="hse-add-rev-name" class="form-input" style="width:100%; font-size:0.85rem; margin-bottom:6px;" value="" />
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Signature with Date</label>
+            <input type="text" id="hse-add-rev-sig" class="form-input" style="width:100%; font-size:0.85rem;" value="" />
+          </div>
+        </div>
+      `;
+    } else if (schema.mode === 'ladder') {
+      let gIdx = 0;
+      bodyHtml = `
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Project Site *</label>
+            <input type="text" id="hse-add-project" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Date *</label>
+            <input type="date" id="hse-add-date" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Job Location *</label>
+            <input type="text" id="hse-add-loc" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+        </div>
+        <div style="max-height:300px; overflow-y:auto; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:12px;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.79rem;">
+            ${schema.sections.map(sec => `
+              <tr style="background:#f1f5f9; font-weight:800;">
+                <td style="padding:6px 8px;">${escapeHtml(sec.heading)}</td>
+                <td style="padding:6px 8px; width:145px; text-align:center;">O.K. / Not O.K.</td>
+              </tr>
+              ${sec.items.map(pt => {
+                const i = gIdx++;
+                return `
+                  <tr style="border-top:1px solid #e2e8f0;">
+                    <td style="padding:5px 8px;">${escapeHtml(pt)}</td>
+                    <td style="padding:5px 8px; text-align:center; white-space:nowrap;">
+                      <label style="margin-right:10px;"><input type="radio" name="hse-lad-${i}" value="O.K." required /> O.K.</label>
+                      <label><input type="radio" name="hse-lad-${i}" value="Not O.K." /> Not O.K.</label>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            `).join('')}
+          </table>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Inspected by (Site Supervisor / Safety Officer) *</label>
+            <input type="text" id="hse-add-inspector" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Overall Audit Result *</label>
+            <select id="hse-add-status" class="form-select" style="width:100%; font-size:0.85rem;" required>
+              <option value="">-- Select --</option>
+              <option value="Passed">✅ Passed</option>
+              <option value="Action Required">⚠️ Action Required</option>
+            </select>
+          </div>
+        </div>
+      `;
+    } else if (schema.mode === 'db_box') {
+      const allDb = [...schema.leftItems, ...schema.rightItems];
+      bodyHtml = `
+        <div style="display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.75rem; font-weight:700; color:#334155;">Issued By</label>
+            <input type="text" id="hse-add-issued" class="form-input" style="width:100%; font-size:0.8rem;" value="" />
+          </div>
+          <div>
+            <label style="font-size:0.75rem; font-weight:700; color:#334155;">Checked By *</label>
+            <input type="text" id="hse-add-inspector" class="form-input" style="width:100%; font-size:0.8rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.75rem; font-weight:700; color:#334155;">Approved By</label>
+            <input type="text" id="hse-add-approved" class="form-input" style="width:100%; font-size:0.8rem;" value="" />
+          </div>
+          <div>
+            <label style="font-size:0.75rem; font-weight:700; color:#334155;">Date of Issue</label>
+            <input type="date" id="hse-add-issue-date" class="form-input" style="width:100%; font-size:0.8rem;" value="" />
+          </div>
+          <div>
+            <label style="font-size:0.75rem; font-weight:700; color:#334155;">Revision</label>
+            <input type="text" id="hse-add-revision" class="form-input" style="width:100%; font-size:0.8rem;" value="" />
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Location *</label>
+            <input type="text" id="hse-add-loc" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Date *</label>
+            <input type="date" id="hse-add-date" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Overall Result *</label>
+            <select id="hse-add-status" class="form-select" style="width:100%; font-size:0.85rem;" required>
+              <option value="">-- Select --</option>
+              <option value="Passed">✅ Passed</option>
+              <option value="Action Required">⚠️ Action Required</option>
+            </select>
+          </div>
+        </div>
+        <div style="max-height:270px; overflow-y:auto; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:12px;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+            <thead>
+              <tr style="background:#f1f5f9;">
+                <th style="border:1px solid #cbd5e1; padding:5px; width:40px;">S.N</th>
+                <th style="border:1px solid #cbd5e1; padding:5px; text-align:left;">Item</th>
+                <th style="border:1px solid #cbd5e1; padding:5px; width:120px; text-align:center;">Yes / No</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${allDb.map((it, idx) => `
+                <tr>
+                  <td style="border:1px solid #cbd5e1; padding:5px; text-align:center; font-weight:700;">${it.sn}</td>
+                  <td style="border:1px solid #cbd5e1; padding:5px;">${escapeHtml(it.label)}</td>
+                  <td style="border:1px solid #cbd5e1; padding:5px; text-align:center; white-space:nowrap;">
+                    <label style="margin-right:10px;"><input type="radio" name="hse-db-${idx}" value="Yes" required /> Yes</label>
+                    <label><input type="radio" name="hse-db-${idx}" value="No" /> No</label>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Signature of Concern Engineer</label>
+            <input type="text" id="hse-add-eng-sig" class="form-input" style="width:100%; font-size:0.85rem;" value="" />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Signature of Safety Manager/Engineer/Officer</label>
+            <input type="text" id="hse-add-safety-sig" class="form-input" style="width:100%; font-size:0.85rem;" value="" />
+          </div>
+        </div>
+      `;
+    } else if (schema.mode === 'chemical') {
+      bodyHtml = `
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Project Name *</label>
+            <input type="text" id="hse-add-project" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Location *</label>
+            <input type="text" id="hse-add-loc" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Date *</label>
+            <input type="date" id="hse-add-date" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Permit No.</label>
+            <input type="text" id="hse-add-permit" class="form-input" style="width:100%; font-size:0.85rem;" value="" />
+          </div>
+        </div>
+        <div style="max-height:270px; overflow-y:auto; border:1px solid #cbd5e1; border-radius:6px; margin-bottom:12px;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+            <thead>
+              <tr style="background:#f1f5f9;">
+                <th style="border:1px solid #cbd5e1; padding:5px; width:40px;">S. No</th>
+                <th style="border:1px solid #cbd5e1; padding:5px; text-align:left;">Description</th>
+                <th style="border:1px solid #cbd5e1; padding:5px; width:165px; text-align:center;">Yes / No / N/A</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${schema.items.map((desc, idx) => `
+                <tr>
+                  <td style="border:1px solid #cbd5e1; padding:5px; text-align:center;">${idx + 1}</td>
+                  <td style="border:1px solid #cbd5e1; padding:5px;">${escapeHtml(desc)}</td>
+                  <td style="border:1px solid #cbd5e1; padding:5px; text-align:center; white-space:nowrap;">
+                    <label style="margin-right:6px;"><input type="radio" name="hse-chem-${idx}" value="Yes" required /> Yes</label>
+                    <label style="margin-right:6px;"><input type="radio" name="hse-chem-${idx}" value="No" /> No</label>
+                    <label><input type="radio" name="hse-chem-${idx}" value="N/A" /> N/A</label>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="font-size:0.8rem; font-weight:700; color:#334155;">IF NO IS ANSWERED FOR ANY QUESTION, PROVIDE COMMENTS BELOW:</label>
+          <textarea id="hse-add-remarks" class="form-input" rows="2" style="width:100%; font-size:0.85rem;"></textarea>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Signature of Store In-Charge</label>
+            <input type="text" id="hse-add-store-sig" class="form-input" style="width:100%; font-size:0.85rem;" value="" />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Verified by HSE Officer *</label>
+            <input type="text" id="hse-add-inspector" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
+          </div>
+          <div>
+            <label style="font-size:0.8rem; font-weight:700; color:#334155;">Audit Result *</label>
+            <select id="hse-add-status" class="form-select" style="width:100%; font-size:0.85rem;" required>
+              <option value="">-- Select --</option>
+              <option value="Passed">✅ Passed</option>
+              <option value="Action Required">⚠️ Action Required</option>
+            </select>
+          </div>
+        </div>
+      `;
+    }
 
     root.innerHTML = `
-      <div class="modal-backdrop" id="ehs-hse-add-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.6); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
-        <div class="modal-content" style="background:#ffffff; border-radius:12px; width:100%; max-width:680px; max-height:90vh; overflow-y:auto; box-shadow:0 20px 25px -5px rgba(0,0,0,0.2);">
-          <div style="padding:16px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
-            <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">➕ Log ${escapeHtml(chk.label)}</h4>
+      <div class="modal-backdrop" id="ehs-hse-add-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.65); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
+        <div class="modal-content" style="background:#ffffff; border-radius:12px; width:100%; max-width:920px; max-height:92vh; overflow-y:auto; box-shadow:0 20px 25px -5px rgba(0,0,0,0.25);">
+          <div style="padding:14px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; background:#ffffff; z-index:2;">
+            <div>
+              <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">➕ Log ${escapeHtml(chk.label)}</h4>
+              <div style="font-size:0.75rem; color:#64748b;">${escapeHtml(chk.docNo)} • Branch: ${capitalize(scopedBranch)}</div>
+            </div>
             <button id="hse-modal-close" type="button" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
           </div>
           <form id="ehs-hse-entry-form" style="padding:20px;">
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
-              <div>
-                <label style="font-size:0.8rem; font-weight:700; color:#334155;">Inspection Date *</label>
-                <input type="date" id="hse-add-date" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
-              </div>
-              <div>
-                <label style="font-size:0.8rem; font-weight:700; color:#334155;">Inspector Name *</label>
-                <input type="text" id="hse-add-inspector" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
-              </div>
-            </div>
-
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
-              <div>
-                <label style="font-size:0.8rem; font-weight:700; color:#334155;">Tool / Machine Serial or ID *</label>
-                <input type="text" id="hse-add-serial" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
-              </div>
-              <div>
-                <label style="font-size:0.8rem; font-weight:700; color:#334155;">Plant Bay / Project Location *</label>
-                <input type="text" id="hse-add-loc" class="form-input" style="width:100%; font-size:0.85rem;" value="" required />
-              </div>
-            </div>
-
-            <div style="margin-bottom:14px;">
-              <label style="font-size:0.8rem; font-weight:700; color:#334155; margin-bottom:6px; display:block;">Checklist Inspection Checkpoints</label>
-              <div id="hse-add-checks" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:10px; font-size:0.8rem; display:flex; flex-direction:column; gap:6px;">
-                <label><input type="checkbox" value="Body, handle & guard condition OK" /> 1. Body, handle &amp; guard free from cracks, deformation or loose screws</label>
-                <label><input type="checkbox" value="Cables, plugs & earthing OK" /> 2. Cables, plugs, insulation and earthing intact</label>
-                <label><input type="checkbox" value="Switches & safety interlocks OK" /> 3. Power ON/OFF switch &amp; safety interlocks trigger smoothly</label>
-                <label><input type="checkbox" value="Warning labels & tags legible" /> 4. Warning labels, rated specs &amp; inspection tags legible</label>
-                <label><input type="checkbox" value="PPE compliance verified" /> 5. Required personal protective equipment verified before operation</label>
-              </div>
-            </div>
-
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
-              <div>
-                <label style="font-size:0.8rem; font-weight:700; color:#334155;">Audit Result *</label>
-                <select id="hse-add-status" class="form-select" style="width:100%; font-size:0.85rem;" required>
-                  <option value="">-- Select --</option>
-                  <option value="Passed">✅ Passed (Safe for Operation)</option>
-                  <option value="Action Required">⚠️ Action Required (Maintenance Needed)</option>
-                </select>
-              </div>
-              <div>
-                <label style="font-size:0.8rem; font-weight:700; color:#334155;">Inspection Periodicity</label>
-                <input type="text" class="form-input" style="width:100%; font-size:0.85rem; background:#f1f5f9;" value="${escapeHtml(chk.period)}" readonly />
-              </div>
-            </div>
-
-            <div style="margin-bottom:14px;">
-              <label style="font-size:0.8rem; font-weight:700; color:#334155;">Remarks &amp; Corrective Notes</label>
-              <textarea id="hse-add-remarks" class="form-input" rows="2" style="width:100%; font-size:0.85rem;"></textarea>
-            </div>
-
-            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px; padding-top:14px; border-top:1px solid #e2e8f0;">
+            ${bodyHtml}
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px; padding-top:14px; border-top:1px solid #e2e8f0;">
               <button type="button" id="hse-modal-cancel" class="btn btn-outline" style="font-size:0.85rem;">Cancel</button>
               <button type="submit" class="btn btn-primary" style="background:#059669; border-color:#059669; font-size:0.85rem; font-weight:700;">
-                ✓ Save Inspection Audit
+                ✓ Save Checklist Entry
               </button>
             </div>
           </form>
@@ -8093,20 +9450,157 @@ async function renderEhsPanel(container, role, user) {
     document.getElementById('hse-modal-close')?.addEventListener('click', close);
     document.getElementById('hse-modal-cancel')?.addEventListener('click', close);
 
+    // Dynamic row add/remove for Toolbox Talk
+    if (schema.mode === 'toolbox') {
+      const tbody = document.getElementById('hse-tbt-rows');
+      const reindexTbt = () => {
+        if (!tbody) return;
+        tbody.querySelectorAll('tr').forEach((tr, idx) => {
+          const td0 = tr.querySelector('td');
+          if (td0) td0.textContent = String(idx + 1);
+        });
+      };
+      tbody?.addEventListener('click', (ev) => {
+        if (ev.target && ev.target.classList.contains('tbt-rem')) {
+          if (tbody.querySelectorAll('tr').length > 1) {
+            ev.target.closest('tr')?.remove();
+            reindexTbt();
+          }
+        }
+      });
+      document.getElementById('hse-tbt-add-row')?.addEventListener('click', () => {
+        if (!tbody) return;
+        const n = tbody.querySelectorAll('tr').length + 1;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td style="border:1px solid #cbd5e1; padding:4px; text-align:center;">${n}</td>
+          <td style="border:1px solid #cbd5e1; padding:4px;"><input type="text" class="form-input tbt-name" style="width:100%; font-size:0.8rem; padding:4px 6px;" value="" /></td>
+          <td style="border:1px solid #cbd5e1; padding:4px;"><input type="text" class="form-input tbt-sig" style="width:100%; font-size:0.8rem; padding:4px 6px;" value="" /></td>
+          <td style="border:1px solid #cbd5e1; padding:4px; text-align:center;"><button type="button" class="tbt-rem" style="border:none; background:none; color:#dc2626; cursor:pointer;">✕</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
     document.getElementById('ehs-hse-entry-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const verified_points = Array.from(document.querySelectorAll('#hse-add-checks input:checked')).map(c => c.value);
+      const getRadioVal = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value || '';
+
       const payload = {
         checklist_type: chkType,
         branch: scopedBranch,
         inspection_date: document.getElementById('hse-add-date')?.value || '',
         inspector_name: document.getElementById('hse-add-inspector')?.value?.trim() || '',
-        tool_serial: document.getElementById('hse-add-serial')?.value?.trim() || '',
-        location: document.getElementById('hse-add-loc')?.value?.trim() || '',
-        verified_points,
-        compliance_status: document.getElementById('hse-add-status')?.value || '',
-        remarks: document.getElementById('hse-add-remarks')?.value?.trim() || ''
+        compliance_status: document.getElementById('hse-add-status')?.value || ''
       };
+
+      if (schema.mode === 'monthly_grid') {
+        const monthCol = document.getElementById('hse-add-month-col')?.value || '';
+        const responses = schema.points.map((_, idx) => getRadioVal(`hse-pt-${idx}`));
+        const grid_marks = {};
+        responses.forEach((ans, idx) => {
+          if (monthCol && ans) grid_marks[idx] = { [monthCol]: ans };
+        });
+        payload.tool_serial = document.getElementById('hse-add-serial')?.value?.trim() || '';
+        payload.project_name = document.getElementById('hse-add-project')?.value?.trim() || '';
+        payload.location = payload.project_name;
+        payload.month_inspected = monthCol;
+        payload.point_responses = responses;
+        payload.grid_marks = grid_marks;
+        payload.inspector_signature = document.getElementById('hse-add-sig')?.value?.trim() || '';
+      } else if (schema.mode === 'gss_weekly') {
+        const totalPts = schema.sections.reduce((acc, s) => acc + s.items.length, 0);
+        const point_responses = {};
+        for (let i = 0; i < totalPts; i++) point_responses[i] = getRadioVal(`hse-gss-${i}`);
+        payload.jobsite_name = document.getElementById('hse-add-jobsite')?.value?.trim() || '';
+        payload.location = payload.jobsite_name;
+        payload.day_of_week = document.getElementById('hse-add-day')?.value || '';
+        payload.activity_ongoing = document.getElementById('hse-add-activity')?.value?.trim() || '';
+        payload.inspector_signature = document.getElementById('hse-add-sig')?.value?.trim() || '';
+        payload.point_responses = point_responses;
+      } else if (schema.mode === 'toolbox') {
+        const attendees = [];
+        document.querySelectorAll('#hse-tbt-rows tr').forEach((tr, idx) => {
+          const nm = tr.querySelector('.tbt-name')?.value?.trim() || '';
+          const sg = tr.querySelector('.tbt-sig')?.value?.trim() || '';
+          if (nm || sg) attendees.push({ sno: idx + 1, name: nm, signature: sg });
+        });
+        payload.project_name = document.getElementById('hse-add-project')?.value?.trim() || '';
+        payload.location = payload.project_name;
+        payload.training_time = document.getElementById('hse-add-time')?.value || '';
+        payload.topic = document.getElementById('hse-add-topic')?.value?.trim() || '';
+        payload.attendees = attendees;
+        payload.compliance_status = 'Passed';
+      } else if (schema.mode === 'fire_extinguisher') {
+        const unit_grid = {};
+        document.querySelectorAll('.fe-cell').forEach(sel => {
+          if (sel.value) {
+            const r = sel.dataset.row;
+            const u = sel.dataset.unit;
+            if (!unit_grid[r]) unit_grid[r] = {};
+            unit_grid[r][u] = sel.value;
+          }
+        });
+        payload.project_name = document.getElementById('hse-add-project')?.value?.trim() || '';
+        payload.floor = document.getElementById('hse-add-floor')?.value?.trim() || '';
+        payload.contractor_name = document.getElementById('hse-add-contractor')?.value?.trim() || '';
+        payload.extinguisher_type = document.getElementById('hse-add-exttype')?.value?.trim() || '';
+        payload.tool_serial = payload.extinguisher_type;
+        payload.location = [payload.project_name, payload.floor].filter(Boolean).join(' - ');
+        payload.unit_grid = unit_grid;
+        payload.contractor_officer_name = payload.inspector_name;
+        payload.contractor_officer_sig = document.getElementById('hse-add-co-sig')?.value?.trim() || '';
+        payload.contractor_officer_date = document.getElementById('hse-add-co-date')?.value || '';
+        payload.pmc_name = document.getElementById('hse-add-pmc-name')?.value?.trim() || '';
+        payload.pmc_sig = document.getElementById('hse-add-pmc-sig')?.value?.trim() || '';
+        payload.pmc_date = document.getElementById('hse-add-pmc-date')?.value || '';
+      } else if (schema.mode === 'gas_cutting') {
+        const point_rows = schema.items.map((_, idx) => ({
+          status: getRadioVal(`hse-gc-${idx}`),
+          remark: document.getElementById(`hse-gc-rem-${idx}`)?.value?.trim() || ''
+        }));
+        const fit = getRadioVal('hse-gc-fit');
+        payload.project_name = document.getElementById('hse-add-project')?.value?.trim() || '';
+        payload.address = document.getElementById('hse-add-address')?.value?.trim() || '';
+        payload.tool_serial = document.getElementById('hse-add-serial')?.value?.trim() || '';
+        payload.location = payload.project_name;
+        payload.point_rows = point_rows;
+        payload.equipment_fit_status = fit;
+        payload.compliance_status = fit || 'Passed';
+        payload.inspected_sig_date = document.getElementById('hse-add-insp-sig')?.value?.trim() || '';
+        payload.reviewed_by_name = document.getElementById('hse-add-rev-name')?.value?.trim() || '';
+        payload.reviewed_sig_date = document.getElementById('hse-add-rev-sig')?.value?.trim() || '';
+      } else if (schema.mode === 'ladder') {
+        const totalPts = schema.sections.reduce((acc, s) => acc + s.items.length, 0);
+        const point_responses = {};
+        for (let i = 0; i < totalPts; i++) point_responses[i] = getRadioVal(`hse-lad-${i}`);
+        payload.project_name = document.getElementById('hse-add-project')?.value?.trim() || '';
+        payload.location = document.getElementById('hse-add-loc')?.value?.trim() || '';
+        payload.point_responses = point_responses;
+      } else if (schema.mode === 'db_box') {
+        const allDb = [...schema.leftItems, ...schema.rightItems];
+        const point_responses = {};
+        allDb.forEach((it, idx) => { point_responses[it.sn] = getRadioVal(`hse-db-${idx}`); });
+        payload.issued_by = document.getElementById('hse-add-issued')?.value?.trim() || '';
+        payload.checked_by = payload.inspector_name;
+        payload.approved_by = document.getElementById('hse-add-approved')?.value?.trim() || '';
+        payload.date_of_issue = document.getElementById('hse-add-issue-date')?.value || '';
+        payload.revision = document.getElementById('hse-add-revision')?.value?.trim() || '';
+        payload.location = document.getElementById('hse-add-loc')?.value?.trim() || '';
+        payload.concern_engineer_sig = document.getElementById('hse-add-eng-sig')?.value?.trim() || '';
+        payload.safety_officer_sig = document.getElementById('hse-add-safety-sig')?.value?.trim() || '';
+        payload.point_responses = point_responses;
+      } else if (schema.mode === 'chemical') {
+        const point_responses = {};
+        schema.items.forEach((_, idx) => { point_responses[idx] = getRadioVal(`hse-chem-${idx}`); });
+        payload.project_name = document.getElementById('hse-add-project')?.value?.trim() || '';
+        payload.location = document.getElementById('hse-add-loc')?.value?.trim() || '';
+        payload.permit_no = document.getElementById('hse-add-permit')?.value?.trim() || '';
+        payload.remarks = document.getElementById('hse-add-remarks')?.value?.trim() || '';
+        payload.store_incharge_sig = document.getElementById('hse-add-store-sig')?.value?.trim() || '';
+        payload.hse_officer_sig = payload.inspector_name;
+        payload.point_responses = point_responses;
+      }
 
       try {
         const res = await apiFetch('/ehs/checklists', {
@@ -8114,13 +9608,13 @@ async function renderEhsPanel(container, role, user) {
           body: JSON.stringify(payload)
         });
         if (res && res.ok) {
-          showToast('Checklist audit logged successfully!', 'success');
+          showToast('Checklist entry logged successfully!', 'success');
           close();
           loadHseChecklistTable();
           loadEhsMetrics();
         } else {
           const err = await res.json().catch(() => ({}));
-          showToast(err.error || 'Failed to save checklist audit', 'error');
+          showToast(err.error || 'Failed to save checklist entry', 'error');
         }
       } catch (err) {
         showToast(err.message, 'error');
@@ -8128,48 +9622,27 @@ async function renderEhsPanel(container, role, user) {
     });
   }
 
+  // Modal: View Saved HSE Checklist Record in Exact Official Document Format
   function openViewHseModal(chk) {
     const root = document.getElementById('ehs-modal-root');
     if (!root) return;
 
     const meta = EHS_HSE_CHECKLISTS.find(c => c.id === chk.checklist_type) || { label: 'HSE Checklist', docNo: '-' };
-    const pts = Array.isArray(chk.verified_points) ? chk.verified_points : [];
 
     root.innerHTML = `
-      <div class="modal-backdrop" id="ehs-hse-view-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.6); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
-        <div class="modal-content" style="background:#ffffff; border-radius:12px; width:100%; max-width:680px; max-height:90vh; overflow-y:auto; box-shadow:0 20px 25px -5px rgba(0,0,0,0.2);">
-          <div style="padding:16px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
-            <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">${escapeHtml(chk.checklist_no)}</h4>
+      <div class="modal-backdrop" id="ehs-hse-view-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.65); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
+        <div class="modal-content" style="background:#ffffff; border-radius:12px; width:100%; max-width:940px; max-height:92vh; overflow-y:auto; box-shadow:0 20px 25px -5px rgba(0,0,0,0.25);">
+          <div style="padding:14px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; position:sticky; top:0; background:#ffffff; z-index:2;">
+            <div>
+              <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">${escapeHtml(chk.checklist_no || 'Checklist Record')} • ${escapeHtml(meta.label)}</h4>
+              <div style="font-size:0.75rem; color:#64748b;">Branch: ${capitalize(chk.branch || scopedBranch)} • Logged by: ${escapeHtml(chk.created_by || '—')}</div>
+            </div>
             <button id="hse-view-close" type="button" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
           </div>
-          <div style="padding:20px;">
-            <div style="background:#fafafa; border:1px solid #cbd5e1; border-radius:8px; padding:18px;">
-              <div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px;">
-                <h4 style="margin:0; font-size:1.05rem; text-transform:uppercase;">${escapeHtml(meta.label)}</h4>
-                <div style="font-size:0.8rem; color:#64748b; margin-top:4px;">Doc Reference: <strong>${escapeHtml(meta.docNo)}</strong> • Branch: <strong>${capitalize(chk.branch || scopedBranch)}</strong></div>
-              </div>
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.85rem; margin-bottom:14px;">
-                <div>Inspection Date: <strong>${ehsFormatDisplayDate(chk.inspection_date) || '—'}</strong></div>
-                <div>Inspector: <strong>${escapeHtml(chk.inspector_name || '—')}</strong></div>
-                <div>Tool / Serial ID: <strong>${escapeHtml(chk.tool_serial || '—')}</strong></div>
-                <div>Location / Bay: <strong>${escapeHtml(chk.location || '—')}</strong></div>
-                <div>Status: <strong style="color:${(chk.compliance_status || '').includes('Passed') ? '#059669' : '#d97706'};">${escapeHtml(chk.compliance_status || '—')}</strong></div>
-                <div>Logged By: <strong>${escapeHtml(chk.created_by || '—')}</strong></div>
-              </div>
-              <div style="background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:6px; margin-bottom:10px;">
-                <strong style="font-size:0.83rem; display:block; margin-bottom:4px;">Verified Checkpoints:</strong>
-                <div style="font-size:0.8rem; color:#047857;">
-                  ${pts.length ? pts.map(p => `✓ ${escapeHtml(p)}`).join('<br>') : '—'}
-                </div>
-              </div>
-              <div style="background:#ffffff; border:1px solid #e2e8f0; padding:10px; border-radius:6px;">
-                <strong style="font-size:0.83rem; display:block; margin-bottom:4px;">Inspector Remarks:</strong>
-                <p style="margin:0; font-size:0.83rem; color:#334155;">${escapeHtml(chk.remarks || '—')}</p>
-              </div>
-            </div>
-
-            <div style="display:flex; justify-content:flex-end; margin-top:20px;">
-              <button id="hse-view-dismiss" type="button" class="btn btn-outline" style="font-size:0.85rem;">Close</button>
+          <div style="padding:20px; background:#f1f5f9;">
+            ${buildOfficialHseFormatHtml(chk.checklist_type, chk)}
+            <div style="display:flex; justify-content:flex-end; margin-top:16px;">
+              <button id="hse-view-dismiss" type="button" class="btn btn-outline" style="font-size:0.85rem; background:#ffffff;">Close</button>
             </div>
           </div>
         </div>
