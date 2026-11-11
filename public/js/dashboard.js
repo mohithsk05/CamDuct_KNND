@@ -5545,9 +5545,11 @@ function renderSecurityPanel(container, role, user) {
 }
 
 // ─── EH&S Department Panel (Safety & Compliance Records & HSE Compliance) ───
-let ehsActiveMainTab = 'safety_records'; // 'safety_records' | 'hse_compliance'
+let ehsActiveMainTab = 'safety_records'; // 'safety_records' | 'hse_compliance' | 'pending_actions'
 let ehsActiveSubTab = 'induction'; // 'induction' | 'screening' | 'near_miss' | 'incident' | 'ppe' | 'first_aid'
 let ehsSelectedHseChecklist = ''; // e.g. 'hse_grinding', etc.
+let ehsPendingFilterType = 'all'; // checklist_type filter inside Pending tab (Admin / Manager only)
+let ehsPendingSearchQuery = '';
 let ehsFilterMonth = MONTH_NAMES[new Date().getMonth()];
 let ehsFilterYear = String(new Date().getFullYear());
 let ehsSearchQuery = '';
@@ -5703,6 +5705,11 @@ async function renderEhsPanel(container, role, user) {
   // Regular Manager remains strict View & Download Access Only.
   const isEhsDept = Boolean(user && (user.role || '').toLowerCase() === 'ehs' && role !== 'admin' && role !== 'manager');
   const isAdminUser = Boolean(role === 'admin' || (user && ((user.role || '').toLowerCase() === 'admin' || user.hasAdminPower)));
+  const isManagerUser = Boolean(role === 'manager' || (user && (user.role || '').toLowerCase() === 'manager'));
+  const isAdminOrManager = Boolean((isAdminUser || isManagerUser) && !isEhsDept);
+  if (!isAdminOrManager && ehsActiveMainTab === 'pending_actions') {
+    ehsActiveMainTab = 'safety_records';
+  }
   let hsePeriodicityStatusMap = {};
 
   // Initialize internal nav history cleanly on first open
@@ -5752,6 +5759,8 @@ async function renderEhsPanel(container, role, user) {
     loadEhsMetrics();
     if (ehsActiveMainTab === 'safety_records') {
       loadSafetyRecordsTable();
+    } else if (ehsActiveMainTab === 'pending_actions' && isAdminOrManager) {
+      loadHsePendingTable();
     } else {
       loadHseChecklistTable();
     }
@@ -5800,13 +5809,19 @@ async function renderEhsPanel(container, role, user) {
       </div>
 
       <!-- Main Department Navigation Tabs -->
-      <div style="display:flex; gap:10px; border-bottom:2px solid #e2e8f0; margin-bottom:20px;">
+      <div style="display:flex; gap:10px; border-bottom:2px solid #e2e8f0; margin-bottom:20px; flex-wrap:wrap;">
         <button id="ehs-main-tab-safety" class="ehs-main-nav-btn ${ehsActiveMainTab === 'safety_records' ? 'active' : ''}" style="padding:10px 18px; border:none; background:transparent; font-size:0.95rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px; border-bottom:3px solid ${ehsActiveMainTab === 'safety_records' ? '#4f46e5' : 'transparent'}; color:${ehsActiveMainTab === 'safety_records' ? '#4f46e5' : '#64748b'}; transition:all 0.15s ease;">
           <span>🛡️</span> Safety &amp; Compliance Records
         </button>
         <button id="ehs-main-tab-hse" class="ehs-main-nav-btn ${ehsActiveMainTab === 'hse_compliance' ? 'active' : ''}" style="padding:10px 18px; border:none; background:transparent; font-size:0.95rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px; border-bottom:3px solid ${ehsActiveMainTab === 'hse_compliance' ? '#4f46e5' : 'transparent'}; color:${ehsActiveMainTab === 'hse_compliance' ? '#4f46e5' : '#64748b'}; transition:all 0.15s ease;">
           <span>📋</span> HSE Compliance
         </button>
+        ${isAdminOrManager ? `
+          <button id="ehs-main-tab-pending" class="ehs-main-nav-btn ${ehsActiveMainTab === 'pending_actions' ? 'active' : ''}" style="padding:10px 18px; border:none; background:transparent; font-size:0.95rem; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:8px; border-bottom:3px solid ${ehsActiveMainTab === 'pending_actions' ? '#d97706' : 'transparent'}; color:${ehsActiveMainTab === 'pending_actions' ? '#b45309' : '#64748b'}; transition:all 0.15s ease;">
+            <span>⏳</span> Pending
+            <span id="ehs-pending-count-badge" style="font-size:0.72rem; font-weight:800; padding:1px 7px; border-radius:999px; background:#fef3c7; color:#92400e; border:1px solid #f59e0b;">0</span>
+          </button>
+        ` : ''}
       </div>
 
       <!-- Main Tab Body Container -->
@@ -5822,13 +5837,16 @@ async function renderEhsPanel(container, role, user) {
 
   document.getElementById('ehs-main-tab-safety')?.addEventListener('click', () => switchMainEhsTab('safety_records', true));
   document.getElementById('ehs-main-tab-hse')?.addEventListener('click', () => switchMainEhsTab('hse_compliance', true));
+  document.getElementById('ehs-main-tab-pending')?.addEventListener('click', () => switchMainEhsTab('pending_actions', true));
 
   function switchMainEhsTab(tabKey, recordHistory = true) {
+    if (tabKey === 'pending_actions' && !isAdminOrManager) tabKey = 'safety_records';
     ehsActiveMainTab = tabKey;
     if (recordHistory) pushEhsNavState();
 
     const btnSafety = document.getElementById('ehs-main-tab-safety');
     const btnHse = document.getElementById('ehs-main-tab-hse');
+    const btnPending = document.getElementById('ehs-main-tab-pending');
     if (btnSafety) {
       btnSafety.style.borderBottom = tabKey === 'safety_records' ? '3px solid #4f46e5' : '3px solid transparent';
       btnSafety.style.color = tabKey === 'safety_records' ? '#4f46e5' : '#64748b';
@@ -5837,12 +5855,18 @@ async function renderEhsPanel(container, role, user) {
       btnHse.style.borderBottom = tabKey === 'hse_compliance' ? '3px solid #4f46e5' : '3px solid transparent';
       btnHse.style.color = tabKey === 'hse_compliance' ? '#4f46e5' : '#64748b';
     }
+    if (btnPending) {
+      btnPending.style.borderBottom = tabKey === 'pending_actions' ? '3px solid #d97706' : '3px solid transparent';
+      btnPending.style.color = tabKey === 'pending_actions' ? '#b45309' : '#64748b';
+    }
 
     const contentDiv = document.getElementById('ehs-main-tab-content');
     if (!contentDiv) return;
 
     if (tabKey === 'safety_records') {
       renderSafetyRecordsView(contentDiv);
+    } else if (tabKey === 'pending_actions') {
+      renderHsePendingView(contentDiv);
     } else {
       renderHseComplianceView(contentDiv);
     }
@@ -5858,10 +5882,18 @@ async function renderEhsPanel(container, role, user) {
         const tr = document.getElementById('ehs-kpi-total-records');
         const ck = document.getElementById('ehs-kpi-checklists');
         const ind = document.getElementById('ehs-kpi-inductions');
+        const pendBadge = document.getElementById('ehs-pending-count-badge');
         if (sd) sd.textContent = m.safe_days ?? 210;
         if (tr) tr.textContent = m.total_records ?? 0;
         if (ck) ck.textContent = m.total_checklists ?? 0;
         if (ind) ind.textContent = m.inductions ?? 0;
+        if (pendBadge) {
+          const pCount = Number(m.pending_actions_count ?? 0);
+          pendBadge.textContent = String(pCount);
+          pendBadge.style.background = pCount > 0 ? '#fef3c7' : '#f1f5f9';
+          pendBadge.style.color = pCount > 0 ? '#92400e' : '#64748b';
+          pendBadge.style.borderColor = pCount > 0 ? '#f59e0b' : '#cbd5e1';
+        }
       }
     } catch (e) {
       console.warn('Failed loading EHS metrics:', e);
@@ -8744,7 +8776,12 @@ async function renderEhsPanel(container, role, user) {
         if (res && res.ok) {
           showToast('Corrective action clearance issued & EH&S notified!', 'success');
           close();
-          loadHseChecklistTable();
+          if (ehsActiveMainTab === 'pending_actions') {
+            loadHsePendingTable();
+          } else {
+            loadHseChecklistTable();
+          }
+          loadHsePeriodicityStatus();
           loadEhsMetrics();
           if (typeof loadNotifications === 'function') loadNotifications();
         } else {
@@ -8755,6 +8792,221 @@ async function renderEhsPanel(container, role, user) {
         showToast(err.message, 'error');
       }
     });
+  }
+
+  function buildHseActionRequiredCellParts(chk) {
+    const stLower = (chk.compliance_status || '').toLowerCase();
+    const isCleared = chk.capa_status === 'clearance_granted';
+    const isUnfit = stLower.includes('unfit');
+    const mainLabel = isUnfit ? '❌ UNFIT' : `⚠️ ${escapeHtml((chk.compliance_status || 'ACTION REQUIRED').toUpperCase())}`;
+    const mainStyle = isUnfit
+      ? 'background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5;'
+      : 'background:#fef3c7; color:#92400e; border:1px solid #f59e0b;';
+    const capaCaption = isCleared
+      ? `<div style="font-size:0.7rem; color:#047857; font-weight:700; margin-top:4px;">✅ CAPA Cleared by Admin — Ready to Re-Perform</div>`
+      : `<div style="font-size:0.7rem; color:#92400e; font-weight:700; margin-top:4px;">⏳ Awaiting Admin Corrective Action Clearance</div>`;
+    const statusBadge = `<span style="font-size:0.75rem; ${mainStyle} padding:2px 8px; border-radius:4px; font-weight:700; display:inline-block;">${mainLabel}</span>${capaCaption}`;
+    const adminActionHtml = isAdminUser
+      ? (!isCleared
+        ? `<button class="btn btn-sm btn-admin-capa-clear" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; background:#d97706; border:1px solid #b45309; color:#ffffff; font-weight:700; border-radius:5px; cursor:pointer;" title="Grant Corrective &amp; Preventive Action (CAPA) Clearance to EH&amp;S Dept">🛡️ Authorize Corrective Action</button>`
+        : `<span style="display:inline-block; padding:3px 8px; font-size:0.72rem; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; border-radius:4px; font-weight:700;">✓ Clearance Issued</span>`)
+      : '';
+    return { isCleared, statusBadge, adminActionHtml };
+  }
+
+  function renderHsePendingView(parentDiv) {
+    if (!isAdminOrManager) {
+      renderSafetyRecordsView(parentDiv);
+      return;
+    }
+
+    parentDiv.innerHTML = `
+      <div style="background:#fffbeb; padding:14px 18px; border-radius:10px; border:1px solid #fcd34d; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <h4 style="margin:0; font-size:1rem; color:#92400e; font-weight:800;">⏳ Pending Corrective Action Checklists (Action Required)</h4>
+          <p style="margin:4px 0 0 0; font-size:0.8rem; color:#78350f;">
+            All yellow <strong>Action Required / Unfit</strong> checklists across every HSE Compliance checklist type appear here and sync live with their dropdown views.
+            ${isAdminUser ? 'Click <strong>🛡️ Authorize Corrective Action</strong> directly from here or from the checklist dropdown.' : 'Manager View: Review pending CAPA clearances across all checklists.'}
+          </p>
+        </div>
+        <div id="ehs-pending-summary-pill" style="font-size:0.82rem; font-weight:800; background:#ffffff; color:#92400e; border:1px solid #f59e0b; padding:6px 14px; border-radius:20px;">
+          Loading...
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
+          <select id="ehs-pending-type-filter" class="form-select" style="width:290px; max-width:100%; font-size:0.83rem; font-weight:600; border:1px solid #cbd5e1;">
+            <option value="all">All Checklists (Pending Items)</option>
+            ${EHS_HSE_CHECKLISTS.map(c => `<option value="${c.id}" ${ehsPendingFilterType === c.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
+          </select>
+          <input type="text" id="ehs-pending-search" class="form-input" placeholder="Search pending entries..." value="${escapeHtml(ehsPendingSearchQuery)}"
+            style="width:230px; font-size:0.82rem; padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;" />
+        </div>
+        <button id="btn-hse-pending-export" type="button"
+          style="padding:9px 16px; border-radius:8px; border:1.5px solid #059669; background:#ecfdf5; color:#047857; font-size:0.84rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:7px;">
+          <span>📊</span> Download Pending Excel (.xlsx)
+        </button>
+      </div>
+
+      <div id="ehs-pending-table-container">
+        <div style="text-align:center; padding:32px; color:#64748b;">Loading pending corrective action checklists...</div>
+      </div>
+    `;
+
+    document.getElementById('ehs-pending-type-filter')?.addEventListener('change', (ev) => {
+      ehsPendingFilterType = ev.target.value || 'all';
+      loadHsePendingTable();
+    });
+
+    let pSearchTimer = null;
+    document.getElementById('ehs-pending-search')?.addEventListener('input', (ev) => {
+      ehsPendingSearchQuery = ev.target.value;
+      clearTimeout(pSearchTimer);
+      pSearchTimer = setTimeout(() => loadHsePendingTable(), 250);
+    });
+
+    document.getElementById('btn-hse-pending-export')?.addEventListener('click', exportPendingHseToExcel);
+    loadHsePendingTable();
+  }
+
+  async function loadHsePendingTable() {
+    const tableDiv = document.getElementById('ehs-pending-table-container');
+    const summaryPill = document.getElementById('ehs-pending-summary-pill');
+    if (!tableDiv || !isAdminOrManager) return;
+
+    try {
+      const params = new URLSearchParams({
+        branch: scopedBranch,
+        pending_only: '1',
+        checklist_type: ehsPendingFilterType || 'all'
+      });
+      if (ehsPendingSearchQuery && ehsPendingSearchQuery.trim()) {
+        params.append('search', ehsPendingSearchQuery.trim());
+      }
+
+      const res = await apiFetch(`/ehs/checklists?${params.toString()}`);
+      if (!res || !res.ok) throw new Error('Failed to load pending checklists');
+      const pendingItems = (await res.json()).filter(isHseActionRequired);
+
+      if (summaryPill) {
+        const awaitingCount = pendingItems.filter(r => r.capa_status !== 'clearance_granted').length;
+        const clearedCount = pendingItems.filter(r => r.capa_status === 'clearance_granted').length;
+        summaryPill.textContent = `${pendingItems.length} Pending (${awaitingCount} Awaiting Clearance${clearedCount > 0 ? ` • ${clearedCount} Cleared` : ''})`;
+      }
+
+      if (pendingItems.length === 0) {
+        tableDiv.innerHTML = `
+          <div style="text-align:center; padding:48px 20px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px;">
+            <div style="font-size:2.4rem; margin-bottom:8px;">✅</div>
+            <div style="font-weight:700; color:#1e293b; font-size:1rem;">No Pending Corrective Action Checklists</div>
+            <div style="font-size:0.83rem; color:#64748b; margin-top:4px;">All HSE Compliance audits are currently clear without pending Action Required flags.</div>
+          </div>
+        `;
+        return;
+      }
+
+      let html = `
+        <div class="table-responsive" style="overflow-x:auto; border:1px solid #cbd5e1; border-radius:8px;">
+          <table class="table" style="width:100%; border-collapse:collapse; font-size:0.83rem;">
+            <thead>
+              <tr style="background:#f8fafc; border-bottom:1.5px solid #cbd5e1; color:#334155; text-align:left;">
+                <th style="padding:10px 12px; font-weight:700; width:50px;">S.NO</th>
+                <th style="padding:10px 12px; font-weight:700;">INSPECTION DATE</th>
+                <th style="padding:10px 12px; font-weight:700;">CHECKLIST TYPE</th>
+                <th style="padding:10px 12px; font-weight:700;">CHECKLIST NO</th>
+                <th style="padding:10px 12px; font-weight:700;">INSPECTOR</th>
+                <th style="padding:10px 12px; font-weight:700;">TOOL / MACHINE / LOCATION</th>
+                <th style="padding:10px 12px; font-weight:700;">RESULT / STATUS</th>
+                <th style="padding:10px 12px; font-weight:700; text-align:center;">ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody>
+      `;
+
+      pendingItems.forEach((chk, idx) => {
+        const meta = EHS_HSE_CHECKLISTS.find(c => c.id === chk.checklist_type) || { label: chk.checklist_type, docNo: '' };
+        const targetLabel = chk.tool_serial || chk.project_name || chk.location || chk.jobsite_name || chk.topic || '—';
+        const { statusBadge, adminActionHtml } = buildHseActionRequiredCellParts(chk);
+
+        html += `
+          <tr style="background:#fef9c3; border-bottom:1.5px solid #facc15;">
+            <td style="padding:10px 12px; color:#64748b; border-left:4px solid #eab308;">${idx + 1}</td>
+            <td style="padding:10px 12px; font-weight:600; color:#1e293b;">${ehsFormatDisplayDate(chk.inspection_date) || '—'}</td>
+            <td style="padding:10px 12px;">
+              <div style="font-weight:700; color:#0f172a;">${escapeHtml(meta.label)}</div>
+              ${meta.docNo ? `<div style="font-size:0.71rem; color:#64748b;">${escapeHtml(meta.docNo)}</div>` : ''}
+            </td>
+            <td style="padding:10px 12px; font-family:monospace; font-size:0.78rem; color:#4f46e5; font-weight:700;">${escapeHtml(chk.checklist_no || '-')}</td>
+            <td style="padding:10px 12px; font-weight:600; color:#334155;">${escapeHtml(chk.inspector_name || '—')}</td>
+            <td style="padding:10px 12px; color:#475569;">${escapeHtml(targetLabel)}</td>
+            <td style="padding:10px 12px;">${statusBadge}</td>
+            <td style="padding:10px 12px; text-align:center;">
+              <div style="display:flex; flex-wrap:wrap; gap:4px; justify-content:center; align-items:center;">
+                <button class="btn btn-outline btn-sm btn-view-pending-rec" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; border-color:#cbd5e1; color:#0f172a; background:#ffffff;">
+                  👁️ View
+                </button>
+                ${adminActionHtml}
+              </div>
+            </td>
+          </tr>
+        `;
+      });
+
+      html += `</tbody></table></div>`;
+      tableDiv.innerHTML = html;
+
+      tableDiv.querySelectorAll('.btn-view-pending-rec').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = pendingItems.find(item => item.id === Number(btn.dataset.recId));
+          if (r) openViewHseModal(r);
+        });
+      });
+
+      tableDiv.querySelectorAll('.btn-admin-capa-clear').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const r = pendingItems.find(item => item.id === Number(btn.dataset.recId));
+          if (r) openAdminCapaClearanceModal(r);
+        });
+      });
+    } catch (e) {
+      tableDiv.innerHTML = `<div style="text-align:center; padding:24px; color:#dc2626;">Failed to load pending checklists: ${escapeHtml(e.message)}</div>`;
+    }
+  }
+
+  async function exportPendingHseToExcel() {
+    try {
+      const res = await apiFetch(`/ehs/checklists?branch=${scopedBranch}&pending_only=1&checklist_type=${encodeURIComponent(ehsPendingFilterType || 'all')}`);
+      if (!res || !res.ok) throw new Error('Failed to fetch pending records');
+      const items = (await res.json()).filter(isHseActionRequired);
+      if (items.length === 0) {
+        showToast('No pending Action Required records to export', 'info');
+        return;
+      }
+      const sheetData = items.map((r, i) => {
+        const meta = EHS_HSE_CHECKLISTS.find(c => c.id === r.checklist_type) || { label: r.checklist_type, docNo: '' };
+        return {
+          'SI No': i + 1,
+          'Checklist Category': meta.label,
+          'Doc No': meta.docNo || '',
+          'Checklist No': r.checklist_no || '',
+          'Inspection Date': r.inspection_date || '',
+          'Inspector': r.inspector_name || '',
+          'Tool / Machine / Location': r.tool_serial || r.project_name || r.location || r.jobsite_name || r.topic || '',
+          'Audit Result': r.compliance_status || 'Action Required',
+          'CAPA Status': r.capa_status === 'clearance_granted' ? 'Cleared by Admin (Ready for EH&S Re-Perform)' : 'Awaiting Admin Clearance',
+          'Admin Clearance Notes': r.capa_remarks || '',
+          'Branch': capitalize(r.branch || scopedBranch)
+        };
+      });
+      const ws = XLSX.utils.json_to_sheet(sheetData);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Pending HSE CAPA');
+      XLSX.writeFile(wb, `HSE_PENDING_CAPA_${scopedBranch}_${new Date().toISOString().split('T')[0]}.xlsx`);
+      showToast(`Exported ${items.length} pending CAPA items to Excel`, 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
   }
 
   function renderHseComplianceView(parentDiv) {
@@ -8923,8 +9175,8 @@ async function renderEhsPanel(container, role, user) {
 
       checklists.forEach((chk, idx) => {
         const needsAction = isHseActionRequired(chk);
-        const stLower = (chk.compliance_status || '').toLowerCase();
-        const isCleared = chk.capa_status === 'clearance_granted';
+        const actionParts = needsAction ? buildHseActionRequiredCellParts(chk) : null;
+        const isCleared = actionParts ? actionParts.isCleared : false;
         const isNpLatest = chk.compliance_status === 'NP';
         const npCount = (chk.np_periods && typeof chk.np_periods === 'object') ? Object.keys(chk.np_periods).length : 0;
         const periodLogsCount = Array.isArray(chk.period_logs)
@@ -8933,15 +9185,7 @@ async function renderEhsPanel(container, role, user) {
 
         let statusBadge = '';
         if (needsAction) {
-          const isUnfit = stLower.includes('unfit');
-          const mainLabel = isUnfit ? '❌ UNFIT' : `⚠️ ${escapeHtml((chk.compliance_status || 'ACTION REQUIRED').toUpperCase())}`;
-          const mainStyle = isUnfit
-            ? 'background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5;'
-            : 'background:#fef3c7; color:#92400e; border:1px solid #f59e0b;';
-          const capaCaption = isCleared
-            ? `<div style="font-size:0.7rem; color:#047857; font-weight:700; margin-top:4px;">✅ CAPA Cleared by Admin — Ready to Re-Perform</div>`
-            : `<div style="font-size:0.7rem; color:#92400e; font-weight:700; margin-top:4px;">⏳ Awaiting Admin Corrective Action Clearance</div>`;
-          statusBadge = `<span style="font-size:0.75rem; ${mainStyle} padding:2px 8px; border-radius:4px; font-weight:700; display:inline-block;">${mainLabel}</span>${capaCaption}`;
+          statusBadge = actionParts.statusBadge;
         } else if (isNpLatest) {
           statusBadge = `<span style="font-size:0.75rem; background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; padding:2px 8px; border-radius:4px; font-weight:700; display:inline-block;">🚫 NP (NOT PERFORMED)</span>`;
         } else {
@@ -8975,11 +9219,7 @@ async function renderEhsPanel(container, role, user) {
         const firstCellBorder = needsAction ? 'border-left:4px solid #eab308;' : '';
         const targetLabel = chk.tool_serial || chk.project_name || chk.location || chk.jobsite_name || chk.topic || '—';
 
-        const adminActionHtml = (isAdminUser && needsAction)
-          ? (!isCleared
-            ? `<button class="btn btn-sm btn-admin-capa-clear" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; background:#d97706; border:1px solid #b45309; color:#ffffff; font-weight:700; border-radius:5px; cursor:pointer;" title="Grant Corrective &amp; Preventive Action (CAPA) Clearance to EH&amp;S Dept">🛡️ Authorize Corrective Action</button>`
-            : `<span style="display:inline-block; padding:3px 8px; font-size:0.72rem; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; border-radius:4px; font-weight:700;">✓ Clearance Issued</span>`)
-          : '';
+        const adminActionHtml = actionParts ? actionParts.adminActionHtml : '';
 
         const ehsReperformHtml = (isEhsDept && needsAction && isCleared)
           ? `<button class="btn btn-sm btn-ehs-reperform" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; background:#059669; border:1px solid #047857; color:#ffffff; font-weight:700; border-radius:5px; cursor:pointer;" title="Re-perform inspection after corrective action clearance to update status to Passed">🔄 Re-Perform Checklist</button>`

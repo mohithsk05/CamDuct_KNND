@@ -653,11 +653,14 @@ router.get('/metrics', auth, (req, res) => {
     const nearMisses = records.filter(r => r.subtab === 'near_miss').length;
     const ppeIssues = records.filter(r => r.subtab === 'ppe').length;
 
+    const pendingActionsCount = allBranchChecklists.filter(isChecklistActionRequired).length;
+
     res.json({
       branch,
       safe_days: safeDays,
       total_records: records.length,
       total_checklists: checklists.length,
+      pending_actions_count: pendingActionsCount,
       inductions,
       screenings,
       near_misses: nearMisses,
@@ -1111,14 +1114,15 @@ router.get('/checklists', auth, (req, res) => {
     const checklist_type = req.query.checklist_type;
 
     let list = db.data.ehs_hse_checklists || [];
-    if (checklist_type) {
+    if (checklist_type && checklist_type !== 'all') {
       list = list.filter(c => c.checklist_type === checklist_type);
     }
     if (branch && branch !== 'all') {
       list = list.filter(c => (c.branch || 'maalur').toLowerCase() === branch);
     }
-
-    if ((req.query.month && req.query.month !== 'all') || (req.query.year && req.query.year !== 'all')) {
+    if (String(req.query.pending_only || '') === '1' || String(req.query.pending_only || '').toLowerCase() === 'true') {
+      list = list.filter(isChecklistActionRequired);
+    } else if ((req.query.month && req.query.month !== 'all') || (req.query.year && req.query.year !== 'all')) {
       list = list.filter(c => recordMatchesMonthAndYear(c, req.query.month, req.query.year));
     }
 
