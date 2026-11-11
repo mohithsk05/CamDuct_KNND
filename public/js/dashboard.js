@@ -8029,6 +8029,15 @@ async function renderEhsPanel(container, role, user) {
     const schema = HSE_CHECKLIST_SCHEMAS[chkType];
     if (!schema) return '';
 
+    const isNpSnapshot = Boolean(chk && (chk._viewPeriodStatus === 'NP' || chk.compliance_status === 'NP'));
+    const npBannerReason = chk && (chk._viewNpReason || chk.np_reason || '');
+    const npBannerHtml = isNpSnapshot ? `
+      <div style="background:#fef2f2; border:1.5px solid #ef4444; border-radius:6px; padding:9px 12px; margin-bottom:12px; color:#991b1b; font-size:0.79rem;">
+        <div style="font-weight:800;">🚫 MARKED NP (NOT PERFORMED) — All Checkpoints Marked NP${chk._viewPeriodLabel ? ` (${escapeHtml(chk._viewPeriodLabel)})` : ''}</div>
+        ${npBannerReason ? `<div style="margin-top:3px;"><strong>Reason:</strong> ${escapeHtml(npBannerReason)}${chk._viewNpBy ? ` • Logged by ${escapeHtml(chk._viewNpBy)}` : ''}</div>` : ''}
+      </div>
+    ` : '';
+
     const val = (v) => (chk && v !== undefined && v !== null && String(v).trim() !== '')
       ? `<span style="color:#0f172a; font-weight:700;">${escapeHtml(String(v))}</span>`
       : `<span style="color:#94a3b8;">________________</span>`;
@@ -8048,6 +8057,8 @@ async function renderEhsPanel(container, role, user) {
       const gridMarks = (chk && chk.grid_marks && typeof chk.grid_marks === 'object') ? chk.grid_marks : {};
       const monthLogged = chk && chk.month_inspected ? chk.month_inspected : '';
       const responses = (chk && Array.isArray(chk.point_responses)) ? chk.point_responses : [];
+      const npPeriodsObj = (chk && chk.np_periods && typeof chk.np_periods === 'object') ? chk.np_periods : {};
+      const npEntries = Object.values(npPeriodsObj);
 
       return `
         <div style="background:#ffffff; border:1.5px solid #1e293b; padding:18px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.78rem;">
@@ -8055,7 +8066,7 @@ async function renderEhsPanel(container, role, user) {
             <tr>
               <td colspan="14" style="border:1px solid #334155; padding:8px; text-align:center; background:#f8fafc;">
                 <div style="font-size:0.72rem; font-weight:700; color:#475569;">${escapeHtml(schema.docNo)}</div>
-                <div style="font-size:1.02rem; font-weight:800; text-transform:uppercase;">${escapeHtml(schema.title)}</div>
+                <div style="font-size:1.02rem; font-weight:800; text-transform:uppercase;">${escapeHtml(schema.title)}${chk && chk.cycle_year ? ` (${escapeHtml(chk.cycle_year)})` : ''}</div>
               </td>
             </tr>
             <tr>
@@ -8089,6 +8100,7 @@ async function renderEhsPanel(container, role, user) {
                   let cellHtml = '&nbsp;';
                   if (status === 'OK') cellHtml = `<span style="color:#059669; font-weight:800; font-size:0.95rem;" title="OK">☑</span>`;
                   else if (status === 'Action Needed') cellHtml = `<span style="color:#dc2626; font-weight:800; font-size:0.95rem;" title="Action Needed">☒</span>`;
+                  else if (status === 'NP') cellHtml = `<span style="display:inline-block; background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; border-radius:3px; padding:0 3px; font-weight:800; font-size:0.65rem;" title="Not Performed (NP)">NP</span>`;
                   return `<td style="border:1px solid #334155; padding:4px; text-align:center;">${cellHtml}</td>`;
                 }).join('')}
               </tr>
@@ -8108,6 +8120,14 @@ async function renderEhsPanel(container, role, user) {
                 <td colspan="12" style="border:1px solid #334155; padding:6px;">${cellVal(chk && (chk.inspector_signature || chk.inspector_name))}</td>
               </tr>
             `}
+            ${npEntries.length > 0 ? `
+              <tr>
+                <td colspan="14" style="border:1px solid #334155; padding:7px; background:#fef2f2; color:#991b1b; font-size:0.74rem; line-height:1.5;">
+                  <strong>🚫 Not Performed (NP) Periods:</strong>
+                  ${npEntries.map(np => `${escapeHtml(np.period_label || np.month_col || '')}: "${escapeHtml(np.reason || '')}"`).join(' &nbsp;|&nbsp; ')}
+                </td>
+              </tr>
+            ` : ''}
             <tr>
               <td colspan="14" style="border:1px solid #334155; padding:7px; background:#f8fafc; font-size:0.73rem; line-height:1.5;">
                 ${escapeHtml(schema.note)}
@@ -8156,11 +8176,15 @@ async function renderEhsPanel(container, role, user) {
               ${sec.items.map(item => {
                 const idx = globalIdx++;
                 const ans = respMap[idx] || '';
+                const showNp = isNpSnapshot || ans === 'NP';
                 return `
                   <tr>
                     <td style="border:1px solid #334155; padding:4px 6px;">${escapeHtml(item)}</td>
                     ${HSE_WEEK_DAYS.map(d => {
-                      const isDay = selDay === d;
+                      const isDay = selDay ? (selDay === d) : (showNp && d === 'MON');
+                      if (isDay && showNp) {
+                        return `<td colspan="3" style="border:1px solid #334155; padding:2px; text-align:center; font-weight:800; color:#991b1b; background:#fee2e2; font-size:0.7rem;">NP</td>`;
+                      }
                       return `
                         <td style="border:1px solid #334155; padding:2px; text-align:center; font-weight:800; color:#059669;">${isDay && ans === 'Y' ? '✓' : ''}</td>
                         <td style="border:1px solid #334155; padding:2px; text-align:center; font-weight:800; color:#dc2626;">${isDay && ans === 'N' ? '✓' : ''}</td>
@@ -8188,6 +8212,7 @@ async function renderEhsPanel(container, role, user) {
 
       return `
         <div style="background:#ffffff; border:1.5px solid #1e293b; padding:22px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.84rem;">
+          ${npBannerHtml}
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0f172a; padding-bottom:8px; margin-bottom:14px;">
             <span style="font-size:0.76rem; font-weight:700; color:#475569;">${escapeHtml(schema.docNo)}</span>
             <h3 style="margin:0; font-size:1.15rem; font-weight:800; text-transform:uppercase;">EH&amp;S Toolbox Talk</h3>
@@ -8208,7 +8233,13 @@ async function renderEhsPanel(container, role, user) {
               </tr>
             </thead>
             <tbody>
-              ${att.map((a, idx) => `
+              ${isNpSnapshot ? `
+                <tr>
+                  <td colspan="3" style="border:1px solid #334155; padding:10px; text-align:center; background:#fee2e2; color:#991b1b; font-weight:800;">
+                    NP — Toolbox Talk Not Performed${npBannerReason ? ` (${escapeHtml(npBannerReason)})` : ''}
+                  </td>
+                </tr>
+              ` : att.map((a, idx) => `
                 <tr>
                   <td style="border:1px solid #334155; padding:5px; text-align:center;">${chk ? escapeHtml(a.sno || (idx + 1)) : (idx + 1)}</td>
                   <td style="border:1px solid #334155; padding:5px;">${cellVal(a.name)}</td>
@@ -8228,6 +8259,7 @@ async function renderEhsPanel(container, role, user) {
 
       return `
         <div style="background:#ffffff; border:1.5px solid #1e293b; padding:18px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.78rem; overflow-x:auto;">
+          ${npBannerHtml}
           <h3 style="text-align:center; margin:0 0 12px 0; font-size:1.05rem; font-weight:800; text-transform:uppercase;">CHECK LIST FOR FIRE EXTINGUISHER</h3>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; border:1px solid #334155; padding:8px; border-radius:4px;">
             <div><strong>Project Name:</strong> ${val(chk && chk.project_name)}</div>
@@ -8253,7 +8285,8 @@ async function renderEhsPanel(container, role, user) {
                     const rowMap = unitGrid[idx] || {};
                     const st = rowMap[n] || '';
                     let mark = '&nbsp;';
-                    if (st === 'OK') mark = `<span style="color:#059669; font-weight:800;">✓</span>`;
+                    if (st === 'NP' || (isNpSnapshot && !st)) mark = `<span style="color:#991b1b; background:#fee2e2; font-weight:800; font-size:0.62rem; padding:0 2px; border-radius:2px;">NP</span>`;
+                    else if (st === 'OK') mark = `<span style="color:#059669; font-weight:800;">✓</span>`;
                     else if (st === 'Not OK') mark = `<span style="color:#dc2626; font-weight:800;">✗</span>`;
                     else if (st === 'NA') mark = `<span style="color:#64748b; font-weight:700;">-</span>`;
                     return `<td style="border:1px solid #334155; padding:3px; text-align:center;">${mark}</td>`;
@@ -8287,6 +8320,7 @@ async function renderEhsPanel(container, role, user) {
 
       return `
         <div style="background:#ffffff; border:1.5px solid #1e293b; padding:20px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.8rem;">
+          ${npBannerHtml}
           <h3 style="text-align:center; margin:0 0 10px 0; font-size:1.05rem; font-weight:800; text-transform:uppercase;">Inspection Checklist for Gas Cutting Equipment Set</h3>
           <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
             <div><strong>Project Name:</strong> ${val(chk && chk.project_name)}</div>
@@ -8309,13 +8343,18 @@ async function renderEhsPanel(container, role, user) {
             <tbody>
               ${schema.items.map((desc, idx) => {
                 const row = rowsData[idx] || {};
+                const rowNp = isNpSnapshot || row.status === 'NP';
                 return `
                   <tr>
                     <td style="border:1px solid #334155; padding:5px; text-align:center;">${idx + 1}.</td>
                     <td style="border:1px solid #334155; padding:5px;">${escapeHtml(desc)}</td>
-                    <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('✓', row.status === 'Yes')}</td>
-                    <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('✗', row.status === 'No', '#dc2626')}</td>
-                    <td style="border:1px solid #334155; padding:5px;">${cellVal(row.remark)}</td>
+                    ${rowNp ? `
+                      <td colspan="2" style="border:1px solid #334155; padding:5px; text-align:center; background:#fee2e2; color:#991b1b; font-weight:800;">NP</td>
+                    ` : `
+                      <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('✓', row.status === 'Yes')}</td>
+                      <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('✗', row.status === 'No', '#dc2626')}</td>
+                    `}
+                    <td style="border:1px solid #334155; padding:5px;">${cellVal(row.remark || (rowNp ? npBannerReason : ''))}</td>
                   </tr>
                 `;
               }).join('')}
@@ -8353,6 +8392,7 @@ async function renderEhsPanel(container, role, user) {
 
       return `
         <div style="background:#ffffff; border:1.5px solid #1e293b; padding:20px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.82rem;">
+          ${npBannerHtml}
           <h3 style="text-align:center; margin:0 0 12px 0; font-size:1.1rem; font-weight:800; text-transform:uppercase;">Ladder inspection checklist</h3>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
             <div><strong>Project Site:</strong> ${val(chk && chk.project_name)}</div>
@@ -8372,11 +8412,16 @@ async function renderEhsPanel(container, role, user) {
                 ${sec.items.map(pt => {
                   const i = gIdx++;
                   const ans = respMap[i] || '';
+                  const rowNp = isNpSnapshot || ans === 'NP';
                   return `
                     <tr>
                       <td style="border:1px solid #334155; padding:6px;">${escapeHtml(pt)}</td>
-                      <td style="border:1px solid #334155; padding:6px; text-align:center;">${markBox('✓', ans === 'O.K.')}</td>
-                      <td style="border:1px solid #334155; padding:6px; text-align:center;">${markBox('✗', ans === 'Not O.K.', '#dc2626')}</td>
+                      ${rowNp ? `
+                        <td colspan="2" style="border:1px solid #334155; padding:6px; text-align:center; background:#fee2e2; color:#991b1b; font-weight:800;">NP</td>
+                      ` : `
+                        <td style="border:1px solid #334155; padding:6px; text-align:center;">${markBox('✓', ans === 'O.K.')}</td>
+                        <td style="border:1px solid #334155; padding:6px; text-align:center;">${markBox('✗', ans === 'Not O.K.', '#dc2626')}</td>
+                      `}
                     </tr>
                   `;
                 }).join('')}
@@ -8401,6 +8446,7 @@ async function renderEhsPanel(container, role, user) {
 
       return `
         <div style="background:#ffffff; border:1.5px solid #1e293b; padding:18px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.77rem;">
+          ${npBannerHtml}
           <table style="width:100%; border-collapse:collapse; margin-bottom:10px;">
             <tr>
               <td colspan="4" style="border:1px solid #334155; padding:6px; font-weight:700; text-align:center; background:#f8fafc;">FORMAT, LEAFLET &amp; TAG</td>
@@ -8451,16 +8497,26 @@ async function renderEhsPanel(container, role, user) {
                 const r = schema.rightItems[idx];
                 const lAns = l ? (ansMap[l.sn] || '') : '';
                 const rAns = r ? (ansMap[r.sn] || '') : '';
+                const lNp = l && (isNpSnapshot || lAns === 'NP');
+                const rNp = r && (isNpSnapshot || rAns === 'NP');
                 return `
                   <tr>
                     <td style="border:1px solid #334155; padding:4px; text-align:center; font-weight:700;">${l ? l.sn : ''}</td>
                     <td style="border:1px solid #334155; padding:4px;">${l ? escapeHtml(l.label) : ''}</td>
-                    <td style="border:1px solid #334155; padding:4px; text-align:center;">${l ? markBox('✓', lAns === 'Yes') : ''}</td>
-                    <td style="border:1px solid #334155; padding:4px; text-align:center;">${l ? markBox('✗', lAns === 'No', '#dc2626') : ''}</td>
+                    ${lNp ? `
+                      <td colspan="2" style="border:1px solid #334155; padding:4px; text-align:center; background:#fee2e2; color:#991b1b; font-weight:800;">NP</td>
+                    ` : `
+                      <td style="border:1px solid #334155; padding:4px; text-align:center;">${l ? markBox('✓', lAns === 'Yes') : ''}</td>
+                      <td style="border:1px solid #334155; padding:4px; text-align:center;">${l ? markBox('✗', lAns === 'No', '#dc2626') : ''}</td>
+                    `}
                     <td style="border:1px solid #334155; padding:4px; text-align:center; font-weight:700;">${r ? r.sn : ''}</td>
                     <td style="border:1px solid #334155; padding:4px;">${r ? escapeHtml(r.label) : ''}</td>
-                    <td style="border:1px solid #334155; padding:4px; text-align:center;">${r ? markBox('✓', rAns === 'Yes') : ''}</td>
-                    <td style="border:1px solid #334155; padding:4px; text-align:center;">${r ? markBox('✗', rAns === 'No', '#dc2626') : ''}</td>
+                    ${rNp ? `
+                      <td colspan="2" style="border:1px solid #334155; padding:4px; text-align:center; background:#fee2e2; color:#991b1b; font-weight:800;">NP</td>
+                    ` : `
+                      <td style="border:1px solid #334155; padding:4px; text-align:center;">${r ? markBox('✓', rAns === 'Yes') : ''}</td>
+                      <td style="border:1px solid #334155; padding:4px; text-align:center;">${r ? markBox('✗', rAns === 'No', '#dc2626') : ''}</td>
+                    `}
                   </tr>
                 `;
               }).join('')}
@@ -8480,6 +8536,7 @@ async function renderEhsPanel(container, role, user) {
 
       return `
         <div style="background:#ffffff; border:1.5px solid #1e293b; padding:20px; border-radius:6px; font-family:'Segoe UI', sans-serif; color:#0f172a; font-size:0.81rem;">
+          ${npBannerHtml}
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:2px solid #0f172a; padding-bottom:6px;">
             <span style="font-size:0.74rem; color:#64748b;">Page 1 of 1</span>
             <h3 style="margin:0; font-size:1.05rem; font-weight:800;">CHEMICAL STORAGE INSPECTION CHECKLIST</h3>
@@ -8505,13 +8562,18 @@ async function renderEhsPanel(container, role, user) {
             <tbody>
               ${schema.items.map((desc, idx) => {
                 const ans = respMap[idx] || '';
+                const rowNp = isNpSnapshot || ans === 'NP';
                 return `
                   <tr>
                     <td style="border:1px solid #334155; padding:5px; text-align:center; font-weight:700;">${idx + 1}</td>
                     <td style="border:1px solid #334155; padding:5px;">${escapeHtml(desc)}</td>
-                    <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('✓', ans === 'Yes')}</td>
-                    <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('✗', ans === 'No', '#dc2626')}</td>
-                    <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('—', ans === 'N/A', '#475569')}</td>
+                    ${rowNp ? `
+                      <td colspan="3" style="border:1px solid #334155; padding:5px; text-align:center; background:#fee2e2; color:#991b1b; font-weight:800;">NP</td>
+                    ` : `
+                      <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('✓', ans === 'Yes')}</td>
+                      <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('✗', ans === 'No', '#dc2626')}</td>
+                      <td style="border:1px solid #334155; padding:5px; text-align:center;">${markBox('—', ans === 'N/A', '#475569')}</td>
+                    `}
                   </tr>
                 `;
               }).join('')}
@@ -8863,6 +8925,11 @@ async function renderEhsPanel(container, role, user) {
         const needsAction = isHseActionRequired(chk);
         const stLower = (chk.compliance_status || '').toLowerCase();
         const isCleared = chk.capa_status === 'clearance_granted';
+        const isNpLatest = chk.compliance_status === 'NP';
+        const npCount = (chk.np_periods && typeof chk.np_periods === 'object') ? Object.keys(chk.np_periods).length : 0;
+        const periodLogsCount = Array.isArray(chk.period_logs)
+          ? chk.period_logs.length
+          : (chk.period_logs && typeof chk.period_logs === 'object' ? Object.keys(chk.period_logs).length : 1);
 
         let statusBadge = '';
         if (needsAction) {
@@ -8875,6 +8942,8 @@ async function renderEhsPanel(container, role, user) {
             ? `<div style="font-size:0.7rem; color:#047857; font-weight:700; margin-top:4px;">✅ CAPA Cleared by Admin — Ready to Re-Perform</div>`
             : `<div style="font-size:0.7rem; color:#92400e; font-weight:700; margin-top:4px;">⏳ Awaiting Admin Corrective Action Clearance</div>`;
           statusBadge = `<span style="font-size:0.75rem; ${mainStyle} padding:2px 8px; border-radius:4px; font-weight:700; display:inline-block;">${mainLabel}</span>${capaCaption}`;
+        } else if (isNpLatest) {
+          statusBadge = `<span style="font-size:0.75rem; background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; padding:2px 8px; border-radius:4px; font-weight:700; display:inline-block;">🚫 NP (NOT PERFORMED)</span>`;
         } else {
           const closedCaption = chk.capa_status === 'closed_passed'
             ? `<div style="font-size:0.7rem; color:#047857; font-weight:600; margin-top:3px;">🔄 Re-Performed &amp; Passed After CAPA</div>`
@@ -8882,20 +8951,47 @@ async function renderEhsPanel(container, role, user) {
           statusBadge = `<span style="font-size:0.75rem; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:4px; font-weight:700; display:inline-block;">✅ ${escapeHtml((chk.compliance_status || 'PASSED').toUpperCase())}</span>${closedCaption}`;
         }
 
+        const cycleMetaParts = [];
+        if (chk.cycle_year) {
+          cycleMetaParts.push(`Cycle ${escapeHtml(chk.cycle_year)} (${periodLogsCount} logged${npCount > 0 ? `, ${npCount} NP` : ''})`);
+        }
+        if (chk.cycle_completed) {
+          cycleMetaParts.push(`<span style="color:#047857; font-weight:700;">🏁 Year Complete</span>`);
+        } else if (chk.next_due_date) {
+          const dueColor = chk.is_period_due ? '#b45309' : '#475569';
+          const dueIcon = chk.is_period_due ? '⏰ Due' : '📅 Next';
+          cycleMetaParts.push(`<span style="color:${dueColor}; font-weight:${chk.is_period_due ? '700' : '600'};">${dueIcon}: ${escapeHtml(chk.next_period_label || chk.next_month_col || '')} (${ehsFormatDisplayDate(chk.next_due_date)})</span>`);
+        }
+        const cycleCaption = cycleMetaParts.length > 0
+          ? `<div style="font-size:0.69rem; color:#475569; margin-top:4px; line-height:1.35;">${cycleMetaParts.join(' • ')}</div>`
+          : '';
+        statusBadge += cycleCaption;
+
         const rowBgStyle = needsAction
           ? 'background:#fef9c3; border-bottom:1.5px solid #facc15;'
-          : 'border-bottom:1px solid #e2e8f0;';
+          : (chk.is_period_due && !chk.cycle_completed
+            ? 'background:#fffbeb; border-bottom:1px solid #fde68a;'
+            : 'border-bottom:1px solid #e2e8f0;');
         const firstCellBorder = needsAction ? 'border-left:4px solid #eab308;' : '';
         const targetLabel = chk.tool_serial || chk.project_name || chk.location || chk.jobsite_name || chk.topic || '—';
 
         const adminActionHtml = (isAdminUser && needsAction)
           ? (!isCleared
-            ? `<button class="btn btn-sm btn-admin-capa-clear" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.76rem; background:#d97706; border:1px solid #b45309; color:#ffffff; font-weight:700; border-radius:5px; margin-right:4px; cursor:pointer;" title="Grant Corrective &amp; Preventive Action (CAPA) Clearance to EH&amp;S Dept">🛡️ Authorize Corrective Action</button>`
-            : `<span style="display:inline-block; padding:3px 8px; font-size:0.72rem; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; border-radius:4px; font-weight:700; margin-right:4px;">✓ Clearance Issued</span>`)
+            ? `<button class="btn btn-sm btn-admin-capa-clear" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; background:#d97706; border:1px solid #b45309; color:#ffffff; font-weight:700; border-radius:5px; cursor:pointer;" title="Grant Corrective &amp; Preventive Action (CAPA) Clearance to EH&amp;S Dept">🛡️ Authorize Corrective Action</button>`
+            : `<span style="display:inline-block; padding:3px 8px; font-size:0.72rem; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; border-radius:4px; font-weight:700;">✓ Clearance Issued</span>`)
           : '';
 
         const ehsReperformHtml = (isEhsDept && needsAction && isCleared)
-          ? `<button class="btn btn-sm btn-ehs-reperform" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.76rem; background:#059669; border:1px solid #047857; color:#ffffff; font-weight:700; border-radius:5px; margin-right:4px; cursor:pointer;" title="Re-perform inspection after corrective action clearance to update status to Passed">🔄 Re-Perform Checklist</button>`
+          ? `<button class="btn btn-sm btn-ehs-reperform" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; background:#059669; border:1px solid #047857; color:#ffffff; font-weight:700; border-radius:5px; cursor:pointer;" title="Re-perform inspection after corrective action clearance to update status to Passed">🔄 Re-Perform Checklist</button>`
+          : '';
+
+        const nextBtnLabel = chk.next_month_col || chk.next_period_label || 'Next';
+        const ehsLogNextHtml = (isEhsDept && !chk.cycle_completed && !needsAction)
+          ? `<button class="btn btn-sm btn-ehs-log-next" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; background:#2563eb; border:1px solid #1d4ed8; color:#ffffff; font-weight:700; border-radius:5px; cursor:pointer;" title="Log ${escapeHtml(chk.next_period_label || 'next period')} in the same annual sheet">📅 Log Next (${escapeHtml(nextBtnLabel)})</button>`
+          : '';
+
+        const ehsWillNotPerformHtml = (isEhsDept && !chk.cycle_completed)
+          ? `<button class="btn btn-sm btn-ehs-np" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; background:#fff1f2; border:1px solid #fda4af; color:#be123c; font-weight:700; border-radius:5px; cursor:pointer;" title="Mark every checkpoint in ${escapeHtml(chk.next_period_label || 'next period')} as NP (Not Performed) with a reason">🚫 Will Not Perform</button>`
           : '';
 
         tableHtml += `
@@ -8906,17 +9002,21 @@ async function renderEhsPanel(container, role, user) {
             <td style="padding:10px 12px; font-weight:600; color:#334155;">${escapeHtml(chk.inspector_name || '—')}</td>
             <td style="padding:10px 12px; color:#475569;">${escapeHtml(targetLabel)}</td>
             <td style="padding:10px 12px;">${statusBadge}</td>
-            <td style="padding:10px 12px; text-align:center; white-space:nowrap;">
-              <button class="btn btn-outline btn-sm btn-view-hse-rec" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.76rem; border-color:#cbd5e1; color:#0f172a; background:#ffffff; margin-right:4px;">
-                👁️ View
-              </button>
-              ${adminActionHtml}
-              ${ehsReperformHtml}
-              ${isEhsDept ? `
-                <button class="btn btn-outline btn-sm btn-del-hse-rec" data-rec-id="${chk.id}" style="padding:4px 8px; font-size:0.76rem; border-color:#fca5a5; color:#dc2626; background:#ffffff;" title="Delete Entry">
-                  🗑️ Delete
+            <td style="padding:10px 12px; text-align:center;">
+              <div style="display:flex; flex-wrap:wrap; gap:4px; justify-content:center; align-items:center;">
+                <button class="btn btn-outline btn-sm btn-view-hse-rec" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; border-color:#cbd5e1; color:#0f172a; background:#ffffff;">
+                  👁️ View
                 </button>
-              ` : ''}
+                ${ehsLogNextHtml}
+                ${ehsWillNotPerformHtml}
+                ${adminActionHtml}
+                ${ehsReperformHtml}
+                ${isEhsDept ? `
+                  <button class="btn btn-outline btn-sm btn-del-hse-rec" data-rec-id="${chk.id}" style="padding:4px 8px; font-size:0.75rem; border-color:#fca5a5; color:#dc2626; background:#ffffff;" title="Delete Entry">
+                    🗑️ Delete
+                  </button>
+                ` : ''}
+              </div>
             </td>
           </tr>
         `;
@@ -8930,6 +9030,22 @@ async function renderEhsPanel(container, role, user) {
           const rId = Number(btn.dataset.recId);
           const r = checklists.find(item => item.id === rId);
           if (r) openViewHseModal(r);
+        });
+      });
+
+      tableDiv.querySelectorAll('.btn-ehs-log-next').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rId = Number(btn.dataset.recId);
+          const r = checklists.find(item => item.id === rId);
+          if (r) openAddHseChecklistModal(ehsSelectedHseChecklist, null, r);
+        });
+      });
+
+      tableDiv.querySelectorAll('.btn-ehs-np').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rId = Number(btn.dataset.recId);
+          const r = checklists.find(item => item.id === rId);
+          if (r) openWillNotPerformModal(r);
         });
       });
 
@@ -8975,6 +9091,81 @@ async function renderEhsPanel(container, role, user) {
     }
   }
 
+  function openWillNotPerformModal(chk) {
+    if (!isEhsDept) return;
+    const root = document.getElementById('ehs-modal-root');
+    if (!root) return;
+
+    const meta = EHS_HSE_CHECKLISTS.find(c => c.id === chk.checklist_type) || { label: 'HSE Checklist', docNo: '-' };
+    const targetLabel = chk.tool_serial || chk.project_name || chk.location || chk.jobsite_name || chk.topic || '—';
+    const periodLabel = chk.next_period_label || chk.next_month_col || 'Current Pending Period';
+
+    root.innerHTML = `
+      <div class="modal-backdrop" id="ehs-hse-np-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.65); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
+        <div class="modal-content" style="background:#ffffff; border-radius:12px; width:100%; max-width:560px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.25); overflow:hidden;">
+          <div style="padding:14px 20px; border-bottom:1px solid #fecdd3; background:#fff1f2; display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <h4 style="margin:0; font-size:1.05rem; color:#9f1239; font-weight:800;">🚫 Will Not Perform — Mark Period NP</h4>
+              <div style="font-size:0.76rem; color:#be123c; margin-top:2px;">${escapeHtml(chk.checklist_no || '')} • ${escapeHtml(meta.label)}</div>
+            </div>
+            <button id="np-modal-close" type="button" style="border:none; background:transparent; font-size:1.25rem; color:#9f1239; cursor:pointer;">✕</button>
+          </div>
+          <form id="ehs-hse-np-form" style="padding:20px;">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; margin-bottom:14px; font-size:0.82rem; color:#334155; line-height:1.55;">
+              <div><strong>Tool / Machine / Location:</strong> ${escapeHtml(targetLabel)}</div>
+              <div><strong>Target Period to Skip (NP):</strong> <span style="color:#be123c; font-weight:700;">${escapeHtml(periodLabel)}</span>${chk.next_due_date ? ` (Due: ${ehsFormatDisplayDate(chk.next_due_date)})` : ''}</div>
+              <div style="margin-top:6px; font-size:0.78rem; color:#991b1b;">
+                Saving this will mark <strong>every checkpoint row</strong> as <strong>NP (Not Performed)</strong> for <strong>${escapeHtml(periodLabel)}</strong>, advance the sheet schedule to the following period, and clear any pending overdue alert.
+              </div>
+            </div>
+
+            <label for="hse-np-reason" style="display:block; font-size:0.82rem; font-weight:700; color:#0f172a; margin-bottom:6px;">
+              Reason for Will Not Perform *
+            </label>
+            <textarea id="hse-np-reason" rows="3" class="form-input" style="width:100%; font-size:0.86rem; padding:10px;" placeholder="Enter exact operational reason (e.g., Equipment under breakdown / shutdown / not deployed this period)..." required></textarea>
+
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+              <button type="button" id="np-modal-cancel" class="btn btn-outline" style="font-size:0.85rem;">Cancel</button>
+              <button type="submit" class="btn btn-primary" style="background:#be123c; border-color:#9f1239; font-size:0.85rem; font-weight:700;">✓ Save &amp; Mark All Points NP</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `;
+
+    const close = () => { root.innerHTML = ''; };
+    document.getElementById('np-modal-close')?.addEventListener('click', close);
+    document.getElementById('np-modal-cancel')?.addEventListener('click', close);
+
+    document.getElementById('ehs-hse-np-form')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const reason = document.getElementById('hse-np-reason')?.value?.trim() || '';
+      if (!reason) {
+        showToast('Reason is required to mark Not Performed (NP)', 'warning');
+        return;
+      }
+      try {
+        const res = await apiFetch(`/ehs/checklists/${chk.id}/will-not-perform`, {
+          method: 'POST',
+          body: JSON.stringify({ reason })
+        });
+        if (res && res.ok) {
+          showToast(`Marked ${periodLabel} as NP (Not Performed)`, 'success');
+          close();
+          loadHseChecklistTable();
+          loadEhsMetrics();
+          loadHsePeriodicityStatus();
+          if (typeof loadNotifications === 'function') loadNotifications();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          showToast(err.error || 'Failed to mark Not Performed (NP)', 'error');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  }
+
   async function exportHseChecklistsToExcel(chkType) {
     try {
       const res = await apiFetch(`/ehs/checklists?branch=${scopedBranch}&checklist_type=${chkType}`);
@@ -8987,10 +9178,14 @@ async function renderEhsPanel(container, role, user) {
 
       const schema = HSE_CHECKLIST_SCHEMAS[chkType];
       const sheetData = records.map((r, i) => {
+        const npMap = (r.np_periods && typeof r.np_periods === 'object') ? r.np_periods : {};
+        const npSummary = Object.values(npMap).map(np => `${np.period_label || np.month_col || ''}: ${np.reason || ''}`).join(' | ');
         const base = {
           'SI No': i + 1,
           'Checklist No': r.checklist_no || '',
-          'Inspection Date': r.inspection_date || '',
+          'Cycle Year': r.cycle_year || '',
+          'Last / Inspection Date': r.inspection_date || '',
+          'Next Due Date': r.cycle_completed ? 'Cycle Complete' : (r.next_due_date || ''),
           'Inspector / Supervisor': r.inspector_name || '',
           'Status': r.compliance_status || ''
         };
@@ -8998,7 +9193,15 @@ async function renderEhsPanel(container, role, user) {
         if (schema && schema.mode === 'monthly_grid') {
           base[schema.serialLabel] = r.tool_serial || '';
           base['Project Name'] = r.project_name || '';
-          base['Month Inspected'] = r.month_inspected || '';
+          base['Latest Month Logged'] = r.month_inspected || '';
+          const gMarks = (r.grid_marks && typeof r.grid_marks === 'object') ? r.grid_marks : {};
+          HSE_MONTH_COLS.forEach(m => {
+            const vals = schema.points.map((_, idx) => (gMarks[idx] && gMarks[idx][m]) || '').filter(Boolean);
+            if (vals.length === 0) base[m] = '';
+            else if (vals.every(v => v === 'NP')) base[m] = 'NP';
+            else if (vals.some(v => v === 'Action Needed')) base[m] = 'Action Needed';
+            else base[m] = 'OK';
+          });
           if (Array.isArray(r.point_responses)) {
             schema.points.forEach((pt, idx) => {
               base[`Q${idx + 1}: ${pt.slice(0, 35)}`] = r.point_responses[idx] || '';
@@ -9041,6 +9244,7 @@ async function renderEhsPanel(container, role, user) {
           base['Permit No'] = r.permit_no || '';
         }
 
+        base['NP Periods & Reasons'] = npSummary;
         base['Remarks'] = r.remarks || '';
         base['Logged By'] = r.created_by || '';
         base['Branch'] = capitalize(r.branch || scopedBranch);
@@ -9059,8 +9263,9 @@ async function renderEhsPanel(container, role, user) {
     }
   }
 
-  // Modal: Add or Re-Perform Checklist Entry (Exact Official Form Schema, ZERO pre-filled inputs/dates/checkboxes)
-  function openAddHseChecklistModal(chkType, reperformRecord = null) {
+  // Modal: Add, Log Next Period (Annual Sheet), or Re-Perform Checklist Entry
+  // Note: New entry (no reperformRecord & no logNextRecord) keeps ALL inputs/dates/radios strictly blank.
+  function openAddHseChecklistModal(chkType, reperformRecord = null, logNextRecord = null) {
     if (!isEhsDept) return;
     const root = document.getElementById('ehs-modal-root');
     if (!root) return;
@@ -9616,15 +9821,25 @@ async function renderEhsPanel(container, role, user) {
         <div>Authorized by: <strong>${escapeHtml(reperformRecord.capa_cleared_by || 'Admin')}</strong>${reperformRecord.capa_remarks ? ` • Directive: <em>"${escapeHtml(reperformRecord.capa_remarks)}"</em>` : ''}</div>
         ${reperformTarget ? `<div>Previous Target / Location: <strong>${escapeHtml(reperformTarget)}</strong> • Previous Status: <strong>${escapeHtml(reperformRecord.compliance_status || '')}</strong></div>` : ''}
       </div>
-    ` : '';
+    ` : (logNextRecord ? `
+      <div style="background:#eff6ff; border:1.5px solid #3b82f6; border-radius:8px; padding:12px 14px; margin-bottom:14px; font-size:0.82rem; color:#1e3a8a;">
+        <div style="font-weight:800; color:#1d4ed8; margin-bottom:4px;">📅 Continuing Annual Logbook Sheet (${escapeHtml(logNextRecord.checklist_no || '')} • Cycle ${escapeHtml(logNextRecord.cycle_year || '')})</div>
+        <div>Next Period Auto-Selected: <strong>${escapeHtml(logNextRecord.next_period_label || logNextRecord.next_month_col || 'Next Period')}</strong>${logNextRecord.next_due_date ? ` (Due: ${ehsFormatDisplayDate(logNextRecord.next_due_date)})` : ''}. Enter this period's readings below — earlier periods remain preserved in the same sheet.</div>
+      </div>
+    ` : '');
+
+    const modalTitlePrefix = reperformRecord ? '🔄 Re-Perform' : (logNextRecord ? `📅 Log ${escapeHtml(logNextRecord.next_month_col || logNextRecord.next_period_label || 'Next')}` : '➕ Log');
+    const modalBtnLabel = reperformRecord
+      ? '✓ Submit Re-Inspection & Update Result'
+      : (logNextRecord ? `✓ Save ${escapeHtml(logNextRecord.next_month_col || logNextRecord.next_period_label || 'Next Period')} into Sheet` : '✓ Save Checklist Entry');
 
     root.innerHTML = `
       <div class="modal-backdrop" id="ehs-hse-add-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.65); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
         <div class="modal-content" style="background:#ffffff; border-radius:12px; width:100%; max-width:920px; max-height:92vh; overflow-y:auto; box-shadow:0 20px 25px -5px rgba(0,0,0,0.25);">
           <div style="padding:14px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; background:#ffffff; z-index:2;">
             <div>
-              <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">${reperformRecord ? '🔄 Re-Perform' : '➕ Log'} ${escapeHtml(chk.label)}</h4>
-              <div style="font-size:0.75rem; color:#64748b;">${escapeHtml(chk.docNo)} • Branch: ${capitalize(scopedBranch)}${reperformRecord ? ` • Ref: ${escapeHtml(reperformRecord.checklist_no || '')}` : ''}</div>
+              <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">${modalTitlePrefix} ${escapeHtml(chk.label)}</h4>
+              <div style="font-size:0.75rem; color:#64748b;">${escapeHtml(chk.docNo)} • Branch: ${capitalize(scopedBranch)}${(reperformRecord || logNextRecord) ? ` • Ref: ${escapeHtml((reperformRecord || logNextRecord).checklist_no || '')}` : ''}</div>
             </div>
             <button id="hse-modal-close" type="button" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
           </div>
@@ -9634,13 +9849,39 @@ async function renderEhsPanel(container, role, user) {
             <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px; padding-top:14px; border-top:1px solid #e2e8f0;">
               <button type="button" id="hse-modal-cancel" class="btn btn-outline" style="font-size:0.85rem;">Cancel</button>
               <button type="submit" class="btn btn-primary" style="background:#059669; border-color:#059669; font-size:0.85rem; font-weight:700;">
-                ${reperformRecord ? '✓ Submit Re-Inspection & Update Result' : '✓ Save Checklist Entry'}
+                ${modalBtnLabel}
               </button>
             </div>
           </form>
         </div>
       </div>
     `;
+
+    // When continuing the annual sheet (logNextRecord), auto-select next month and retain sheet identifiers
+    // (Fresh + Add Checklist Entry leaves every single input, select, date, and radio strictly blank.)
+    const seedRecord = logNextRecord || reperformRecord;
+    if (seedRecord) {
+      const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el && v !== undefined && v !== null && String(v) !== '') el.value = String(v);
+      };
+      setVal('hse-add-serial', seedRecord.tool_serial);
+      setVal('hse-add-project', seedRecord.project_name);
+      setVal('hse-add-jobsite', seedRecord.jobsite_name);
+      setVal('hse-add-floor', seedRecord.floor);
+      setVal('hse-add-contractor', seedRecord.contractor_name);
+      setVal('hse-add-exttype', seedRecord.extinguisher_type);
+      setVal('hse-add-address', seedRecord.address);
+      setVal('hse-add-loc', seedRecord.location);
+      setVal('hse-add-permit', seedRecord.permit_no);
+      setVal('hse-add-issued', seedRecord.issued_by);
+      setVal('hse-add-revision', seedRecord.revision);
+      if (logNextRecord && logNextRecord.next_month_col) {
+        setVal('hse-add-month-col', logNextRecord.next_month_col);
+      } else if (reperformRecord && reperformRecord.month_inspected) {
+        setVal('hse-add-month-col', reperformRecord.month_inspected);
+      }
+    }
 
     const close = () => { root.innerHTML = ''; };
     document.getElementById('hse-modal-close')?.addEventListener('click', close);
@@ -9799,17 +10040,28 @@ async function renderEhsPanel(container, role, user) {
       }
 
       try {
-        const endpoint = reperformRecord ? `/ehs/checklists/${reperformRecord.id}/reperform` : '/ehs/checklists';
-        const method = reperformRecord ? 'PUT' : 'POST';
+        let endpoint = '/ehs/checklists';
+        let method = 'POST';
+        let successMsg = 'Checklist entry logged successfully!';
+        if (reperformRecord) {
+          endpoint = `/ehs/checklists/${reperformRecord.id}/reperform`;
+          method = 'PUT';
+          successMsg = 'Checklist re-performed and updated successfully!';
+        } else if (logNextRecord) {
+          endpoint = `/ehs/checklists/${logNextRecord.id}/log-period`;
+          method = 'PUT';
+          successMsg = `${logNextRecord.next_period_label || 'Next period'} logged into annual sheet!`;
+        }
         const res = await apiFetch(endpoint, {
           method,
           body: JSON.stringify(payload)
         });
         if (res && res.ok) {
-          showToast(reperformRecord ? 'Checklist re-performed and updated successfully!' : 'Checklist entry logged successfully!', 'success');
+          showToast(successMsg, 'success');
           close();
           loadHseChecklistTable();
           loadEhsMetrics();
+          loadHsePeriodicityStatus();
           if (typeof loadNotifications === 'function') loadNotifications();
         } else {
           const err = await res.json().catch(() => ({}));
@@ -9827,6 +10079,59 @@ async function renderEhsPanel(container, role, user) {
     if (!root) return;
 
     const meta = EHS_HSE_CHECKLISTS.find(c => c.id === chk.checklist_type) || { label: 'HSE Checklist', docNo: '-' };
+    const periodLogsList = Array.isArray(chk.period_logs)
+      ? chk.period_logs
+      : (chk.period_logs && typeof chk.period_logs === 'object' ? Object.values(chk.period_logs) : []);
+    const hasCycleLog = periodLogsList.length > 0 || chk.cycle_year;
+
+    const cycleLogHtml = hasCycleLog ? `
+      <div style="margin-top:14px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:12px 16px; font-size:0.8rem; color:#334155;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <div style="font-weight:800; color:#0f172a;">📅 Annual Cycle Log (${escapeHtml(chk.cycle_year || '')}) • ${periodLogsList.length} Period(s) Recorded</div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:0.74rem; color:#475569;">
+              ${chk.cycle_completed ? '🏁 Cycle Complete' : (chk.next_due_date ? `Next Due: <strong>${escapeHtml(chk.next_period_label || '')}</strong> (${ehsFormatDisplayDate(chk.next_due_date)})` : '')}
+            </span>
+            <button type="button" id="hse-view-reset-sheet" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.72rem;">📄 Latest / Annual View</button>
+          </div>
+        </div>
+        ${periodLogsList.length > 0 ? `
+          <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse:collapse; font-size:0.76rem;">
+              <thead>
+                <tr style="background:#f8fafc; border-bottom:1px solid #cbd5e1; text-align:left;">
+                  <th style="padding:5px 8px;">Period</th>
+                  <th style="padding:5px 8px;">Date</th>
+                  <th style="padding:5px 8px;">Inspector / By</th>
+                  <th style="padding:5px 8px;">Result / NP Reason</th>
+                  <th style="padding:5px 8px; text-align:center;">Inspect Sheet</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${periodLogsList.map((pl, pIdx) => {
+                  const isNpEntry = pl.status === 'NP';
+                  const badgeHtml = isNpEntry
+                    ? `<span style="background:#fee2e2; color:#991b1b; padding:1px 6px; border-radius:4px; font-weight:800; font-size:0.7rem;">🚫 NP</span>`
+                    : `<span style="background:#ecfdf5; color:#047857; padding:1px 6px; border-radius:4px; font-weight:700; font-size:0.7rem;">${escapeHtml(pl.compliance_status || 'Passed')}</span>`;
+                  return `
+                    <tr style="border-bottom:1px solid #f1f5f9;">
+                      <td style="padding:5px 8px; font-weight:700; color:#1e293b;">${escapeHtml(pl.period_label || pl.month_col || pl.period_key || `Period ${pIdx + 1}`)}</td>
+                      <td style="padding:5px 8px;">${ehsFormatDisplayDate(pl.inspection_date) || '—'}</td>
+                      <td style="padding:5px 8px;">${escapeHtml(pl.inspector_name || pl.logged_by || '—')}</td>
+                      <td style="padding:5px 8px;">${badgeHtml}${pl.reason ? ` — <span style="color:#991b1b; font-style:italic;">"${escapeHtml(pl.reason)}"</span>` : ''}</td>
+                      <td style="padding:5px 8px; text-align:center;">
+                        <button type="button" class="btn btn-outline btn-sm btn-view-period-snap" data-p-idx="${pIdx}" style="padding:2px 8px; font-size:0.71rem;">👁️ View Period</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : ''}
+      </div>
+    ` : '';
+
     const hasCapaTrail = Boolean(chk.capa_cleared_by || chk.reperformed_at || (Array.isArray(chk.reperform_history) && chk.reperform_history.length > 0));
     const capaTrailHtml = hasCapaTrail ? `
       <div style="margin-top:14px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:12px 16px; font-size:0.8rem; color:#334155;">
@@ -9852,7 +10157,10 @@ async function renderEhsPanel(container, role, user) {
             <button id="hse-view-close" type="button" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
           </div>
           <div style="padding:20px; background:#f1f5f9;">
-            ${buildOfficialHseFormatHtml(chk.checklist_type, chk)}
+            <div id="hse-view-format-preview">
+              ${buildOfficialHseFormatHtml(chk.checklist_type, chk)}
+            </div>
+            ${cycleLogHtml}
             ${capaTrailHtml}
             <div style="display:flex; justify-content:flex-end; margin-top:16px;">
               <button id="hse-view-dismiss" type="button" class="btn btn-outline" style="font-size:0.85rem; background:#ffffff;">Close</button>
@@ -9861,6 +10169,36 @@ async function renderEhsPanel(container, role, user) {
         </div>
       </div>
     `;
+
+    const previewEl = document.getElementById('hse-view-format-preview');
+    document.getElementById('hse-view-reset-sheet')?.addEventListener('click', () => {
+      if (previewEl) previewEl.innerHTML = buildOfficialHseFormatHtml(chk.checklist_type, chk);
+    });
+    root.querySelectorAll('.btn-view-period-snap').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pl = periodLogsList[Number(btn.dataset.pIdx)];
+        if (!pl || !previewEl) return;
+        const snap = Object.assign({}, chk, {
+          inspection_date: pl.inspection_date || chk.inspection_date,
+          inspector_name: pl.inspector_name || pl.logged_by || chk.inspector_name,
+          compliance_status: pl.status === 'NP' ? 'NP' : (pl.compliance_status || chk.compliance_status),
+          point_responses: pl.point_responses !== undefined ? pl.point_responses : chk.point_responses,
+          point_rows: pl.point_rows !== undefined ? pl.point_rows : chk.point_rows,
+          unit_grid: pl.unit_grid !== undefined ? pl.unit_grid : chk.unit_grid,
+          attendees: pl.attendees !== undefined ? pl.attendees : chk.attendees,
+          day_of_week: pl.day_of_week || chk.day_of_week,
+          activity_ongoing: pl.activity_ongoing || chk.activity_ongoing,
+          equipment_fit_status: pl.equipment_fit_status || chk.equipment_fit_status,
+          topic: pl.topic || chk.topic,
+          remarks: pl.reason || pl.remarks || chk.remarks,
+          _viewPeriodStatus: pl.status,
+          _viewPeriodLabel: pl.period_label || pl.month_col || pl.period_key || '',
+          _viewNpReason: pl.reason || '',
+          _viewNpBy: pl.logged_by || ''
+        });
+        previewEl.innerHTML = buildOfficialHseFormatHtml(chk.checklist_type, snap);
+      });
+    });
 
     const close = () => { root.innerHTML = ''; };
     document.getElementById('hse-view-close')?.addEventListener('click', close);
