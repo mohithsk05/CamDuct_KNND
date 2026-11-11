@@ -1508,6 +1508,11 @@ router.put('/checklists/:id/log-period', auth, requireEhsDept, (req, res) => {
     if (schedBefore.cycle_completed) {
       return res.status(400).json({ error: `Cycle ${schedBefore.cycle_year} is already completed. Please use "+ Add Checklist Entry" for the new year.` });
     }
+    if (!schedBefore.is_period_due) {
+      return res.status(400).json({
+        error: `Next period (${schedBefore.next_period_label || 'Next'}) unlocks on ${schedBefore.next_due_date} (1 ${def.periodicity === 'weekly' ? 'week' : 'month'} after the last inspection date).`
+      });
+    }
 
     const inspDate = req.body.inspection_date || toYmd(now);
     const entryDt = parseRecordDate(inspDate, now.toISOString());
@@ -1553,10 +1558,10 @@ router.put('/checklists/:id/log-period', auth, requireEhsDept, (req, res) => {
       created_by: existing.created_by,
       created_at: existing.created_at,
       cycle_year: schedBefore.cycle_year,
-      anchor_day: schedBefore.anchor_day,
+      anchor_day: entryDt.getDate() || schedBefore.anchor_day,
       grid_marks: mergedGrid,
       period_logs: periodLogs,
-      last_resolved_date: schedBefore.next_due_date || toYmd(entryDt),
+      last_resolved_date: toYmd(entryDt),
       last_period_month: def.periodicity === 'monthly' ? monthNum : existing.last_period_month,
       last_updated_by: req.user.full_name || req.user.username,
       last_updated_at: now.toISOString()
@@ -1627,6 +1632,11 @@ router.post('/checklists/:id/will-not-perform', auth, requireEhsDept, (req, res)
 
     if (sched.cycle_completed || !sched.next_period_key) {
       return res.status(400).json({ error: 'No pending period left in this annual checklist cycle.' });
+    }
+    if (!sched.is_period_due) {
+      return res.status(400).json({
+        error: `Will Not Perform option is available only from ${sched.next_due_date} (1 ${def.periodicity === 'weekly' ? 'week' : 'month'} after the last inspection date).`
+      });
     }
 
     const actor = req.user.full_name || req.user.username || 'EH&S Dept';

@@ -8985,12 +8985,13 @@ async function renderEhsPanel(container, role, user) {
           ? `<button class="btn btn-sm btn-ehs-reperform" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; background:#059669; border:1px solid #047857; color:#ffffff; font-weight:700; border-radius:5px; cursor:pointer;" title="Re-perform inspection after corrective action clearance to update status to Passed">🔄 Re-Perform Checklist</button>`
           : '';
 
+        const canActOnDuePeriod = Boolean(isEhsDept && !chk.cycle_completed && chk.is_period_due === true && chk.next_due_date);
         const nextBtnLabel = chk.next_month_col || chk.next_period_label || 'Next';
-        const ehsLogNextHtml = (isEhsDept && !chk.cycle_completed && !needsAction)
+        const ehsLogNextHtml = (canActOnDuePeriod && !needsAction)
           ? `<button class="btn btn-sm btn-ehs-log-next" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; background:#2563eb; border:1px solid #1d4ed8; color:#ffffff; font-weight:700; border-radius:5px; cursor:pointer;" title="Log ${escapeHtml(chk.next_period_label || 'next period')} in the same annual sheet">📅 Log Next (${escapeHtml(nextBtnLabel)})</button>`
           : '';
 
-        const ehsWillNotPerformHtml = (isEhsDept && !chk.cycle_completed)
+        const ehsWillNotPerformHtml = canActOnDuePeriod
           ? `<button class="btn btn-sm btn-ehs-np" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; background:#fff1f2; border:1px solid #fda4af; color:#be123c; font-weight:700; border-radius:5px; cursor:pointer;" title="Mark every checkpoint in ${escapeHtml(chk.next_period_label || 'next period')} as NP (Not Performed) with a reason">🚫 Will Not Perform</button>`
           : '';
 
