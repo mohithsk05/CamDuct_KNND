@@ -110,6 +110,12 @@
 
     // Role → page routing
     function routeUser(user) {
+      // Clear any previous branch selection so Admin always starts on the Branch Selection page
+      try {
+        sessionStorage.removeItem('active_branch');
+        localStorage.removeItem('active_branch');
+      } catch (e) { }
+
       // Save full user to sessionStorage & localStorage
       try {
         const userStr = JSON.stringify(user);

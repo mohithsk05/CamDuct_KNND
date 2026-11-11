@@ -32,6 +32,8 @@ function clearAuthSession() {
     sessionStorage.removeItem('auth_user');
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
+    sessionStorage.removeItem('active_branch');
+    localStorage.removeItem('active_branch');
   } catch (e) {
     console.warn('Failed clearing auth session:', e);
   }
@@ -236,21 +238,41 @@ function setupUserChipNavigation(user) {
       const isAdminHolder = u && (role === 'admin' || u.hasAdminPower || (u.powerGrants && u.powerGrants.includes('admin')));
 
       const curPath = window.location.pathname.toLowerCase();
+      const panelEl = document.getElementById('content-panel');
+      const isPanelOpen = panelEl && !panelEl.classList.contains('hidden');
+      const returnToTilesIfOpen = () => {
+        if (isPanelOpen && typeof closeDeptPanel === 'function') {
+          const modalRoot = document.getElementById('ehs-modal-root');
+          if (modalRoot) modalRoot.innerHTML = '';
+          if (typeof window._resetPanelNavHistory === 'function') window._resetPanelNavHistory();
+          closeDeptPanel({ pushHistory: true });
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return true;
+        }
+        return false;
+      };
+
       if (isAdminHolder) {
         if (curPath.endsWith('admin-dashboard.html')) {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          if (!returnToTilesIfOpen()) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
         } else {
           window.location.href = `/admin-dashboard.html?branch=${encodeURIComponent(branch)}`;
         }
       } else if (role === 'manager') {
         if (curPath.endsWith('manager-dashboard.html')) {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          if (!returnToTilesIfOpen()) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
         } else {
           window.location.href = `/manager-dashboard.html?branch=${encodeURIComponent(branch)}`;
         }
       } else {
         if (curPath.endsWith('dept-dashboard.html')) {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          if (!returnToTilesIfOpen()) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
         } else {
           window.location.href = `/dept-dashboard.html?branch=${encodeURIComponent(branch)}`;
         }
