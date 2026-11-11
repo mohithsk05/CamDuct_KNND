@@ -5548,7 +5548,6 @@ function renderSecurityPanel(container, role, user) {
 let ehsActiveMainTab = 'safety_records'; // 'safety_records' | 'hse_compliance' | 'pending_actions'
 let ehsActiveSubTab = 'induction'; // 'induction' | 'screening' | 'near_miss' | 'incident' | 'ppe' | 'first_aid'
 let ehsSelectedHseChecklist = ''; // e.g. 'hse_grinding', etc.
-let ehsPendingFilterType = 'all'; // checklist_type filter inside Pending tab (Admin / Manager only)
 let ehsPendingSearchQuery = '';
 let ehsFilterMonth = MONTH_NAMES[new Date().getMonth()];
 let ehsFilterYear = String(new Date().getFullYear());
@@ -8835,14 +8834,8 @@ async function renderEhsPanel(container, role, user) {
       </div>
 
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
-        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
-          <select id="ehs-pending-type-filter" class="form-select" style="width:290px; max-width:100%; font-size:0.83rem; font-weight:600; border:1px solid #cbd5e1;">
-            <option value="all">All Checklists (Pending Items)</option>
-            ${EHS_HSE_CHECKLISTS.map(c => `<option value="${c.id}" ${ehsPendingFilterType === c.id ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('')}
-          </select>
-          <input type="text" id="ehs-pending-search" class="form-input" placeholder="Search pending entries..." value="${escapeHtml(ehsPendingSearchQuery)}"
-            style="width:230px; font-size:0.82rem; padding:6px 10px; border-radius:6px; border:1px solid #cbd5e1;" />
-        </div>
+        <input type="text" id="ehs-pending-search" class="form-input" placeholder="Search pending entries..." value="${escapeHtml(ehsPendingSearchQuery)}"
+          style="width:260px; font-size:0.82rem; padding:7px 10px; border-radius:6px; border:1px solid #cbd5e1;" />
         <button id="btn-hse-pending-export" type="button"
           style="padding:9px 16px; border-radius:8px; border:1.5px solid #059669; background:#ecfdf5; color:#047857; font-size:0.84rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:7px;">
           <span>📊</span> Download Pending Excel (.xlsx)
@@ -8853,11 +8846,6 @@ async function renderEhsPanel(container, role, user) {
         <div style="text-align:center; padding:32px; color:#64748b;">Loading pending corrective action checklists...</div>
       </div>
     `;
-
-    document.getElementById('ehs-pending-type-filter')?.addEventListener('change', (ev) => {
-      ehsPendingFilterType = ev.target.value || 'all';
-      loadHsePendingTable();
-    });
 
     let pSearchTimer = null;
     document.getElementById('ehs-pending-search')?.addEventListener('input', (ev) => {
@@ -8878,8 +8866,7 @@ async function renderEhsPanel(container, role, user) {
     try {
       const params = new URLSearchParams({
         branch: scopedBranch,
-        pending_only: '1',
-        checklist_type: ehsPendingFilterType || 'all'
+        pending_only: '1'
       });
       if (ehsPendingSearchQuery && ehsPendingSearchQuery.trim()) {
         params.append('search', ehsPendingSearchQuery.trim());
@@ -8976,7 +8963,7 @@ async function renderEhsPanel(container, role, user) {
 
   async function exportPendingHseToExcel() {
     try {
-      const res = await apiFetch(`/ehs/checklists?branch=${scopedBranch}&pending_only=1&checklist_type=${encodeURIComponent(ehsPendingFilterType || 'all')}`);
+      const res = await apiFetch(`/ehs/checklists?branch=${scopedBranch}&pending_only=1`);
       if (!res || !res.ok) throw new Error('Failed to fetch pending records');
       const items = (await res.json()).filter(isHseActionRequired);
       if (items.length === 0) {
