@@ -903,12 +903,12 @@ router.delete('/records/:id', auth, requireEhsDept, (req, res) => {
 const HSE_MONTH_COLS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const MONTH_LONG_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
-// Canonical checklist catalog & periodicity schedule (weekly | monthly | yearly — advisory)
+// Canonical checklist catalog & periodicity schedule (daily_weekly | weekly | monthly | yearly — advisory)
 const HSE_CHECKLIST_CATALOG = [
   { id: 'hse_grinding', label: '1. Grinding Machine Inspection (F06)', docNo: 'F06, Version 0', periodicity: 'monthly', cadenceLabel: 'Monthly', pointsCount: 8, supportsGridCols: true },
   { id: 'hse_drilling', label: '2. Drilling Machine Inspection (F07)', docNo: 'F07, Version 0', periodicity: 'monthly', cadenceLabel: 'Monthly', pointsCount: 7, supportsGridCols: true },
   { id: 'hse_cutting', label: '3. Cutting Machine Inspection (F08)', docNo: 'F08, Version 0', periodicity: 'monthly', cadenceLabel: 'Monthly', pointsCount: 11, supportsGridCols: true },
-  { id: 'hse_gss', label: '4. Gas Suppression System Pre-start (F13)', docNo: 'F13, Version 0', periodicity: 'weekly', cadenceLabel: 'Weekly', pointsCount: 23, supportsGridCols: false },
+  { id: 'hse_gss', label: '4. Gas Suppression System Pre-start (F13)', docNo: 'F13, Version 0', periodicity: 'daily_weekly', cadenceLabel: 'Daily (Weekly Sheet)', pointsCount: 23, supportsGridCols: false, supportsDayGrid: true },
   { id: 'hse_toolbox', label: '5. Toolbox Talk Form (F27)', docNo: 'F27, Version 0', periodicity: 'weekly', cadenceLabel: 'Weekly', pointsCount: 0, supportsGridCols: false },
   { id: 'hse_fire_extinguisher', label: '6. Fire Extinguisher Inspection Checklist', docNo: 'Standard Plant Checklist', periodicity: 'monthly', cadenceLabel: 'Monthly', pointsCount: 17, supportsGridCols: false },
   { id: 'hse_harness', label: '7. Full Body Harness Inspection Checklist', docNo: 'FBH Standard', periodicity: 'monthly', cadenceLabel: 'Monthly', pointsCount: 5, supportsGridCols: true },
@@ -917,6 +917,22 @@ const HSE_CHECKLIST_CATALOG = [
   { id: 'hse_db', label: '10. Distribution Box (DB) Inspection Checklist', docNo: 'PW-HS-FLT-02', periodicity: 'weekly', cadenceLabel: 'Weekly', pointsCount: 16, supportsGridCols: false },
   { id: 'hse_chemical', label: '11. Chemical Storage Inspection Checklist', docNo: 'Chemical Storage Standard', periodicity: 'monthly', cadenceLabel: 'Monthly', pointsCount: 12, supportsGridCols: false }
 ];
+
+const JS_WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+function getWeekdayName(d) {
+  return JS_WEEKDAY_NAMES[d.getDay()];
+}
+
+function getWeekBoundsYmd(d) {
+  const local = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const isoDay = local.getDay() || 7; // Mon=1 .. Sun=7
+  const mon = new Date(local);
+  mon.setDate(local.getDate() - (isoDay - 1));
+  const sun = new Date(local);
+  sun.setDate(local.getDate() + (7 - isoDay));
+  return { startYmd: toYmd(mon), endYmd: toYmd(sun) };
+}
 
 function toYmd(d) {
   const y = d.getFullYear();
@@ -989,54 +1005,97 @@ function computeCycleScheduleState(rec, def, now = new Date()) {
   const periodLogs = (rec.period_logs && typeof rec.period_logs === 'object') ? rec.period_logs : {};
   const todayYmd = toYmd(now);
 
+  const bounds = getWeekBoundsYmd(startDt);
+  const cycleWeek = rec.cycle_week || getIsoWeekKey(startDt);
+  const weekStartYmd = rec.week_start_date || bounds.startYmd;
+  const weekEndYmd = rec.week_end_date || bounds.endYmd;
+
   let cycleCompleted = Boolean(rec.cycle_completed);
   let nextDueDate = null;
   let nextPeriodKey = null;
   let nextPeriodLabel = null;
   let nextMonthCol = null;
+  let nextDayName = null;
 
   if (!cycleCompleted) {
     if (def.periodicity === 'yearly') {
       cycleCompleted = true;
-    } else if (def.periodicity === 'weekly') {
-      let candidate = addDaysYmd(lastResolvedStr, 7);
-      let safety = 0;
-      while (safety++ < 60) {
-        const nd = parseYmdLocal(candidate);
-        if (nd.getFullYear() > cycleYear) {
-          cycleCompleted = true;
-          nextDueDate = null;
-          nextPeriodKey = null;
-          nextPeriodLabel = null;
-          break;
-        }
-        const wk = getIsoWeekKey(nd);
-        if (!periodLogs[wk]) {
-          nextDueDate = candidate;
-          nextPeriodKey = wk;
-          nextPeriodLabel = `${wk} (${candidate})`;
-          break;
-        }
-        candidate = addDaysYmd(candidate, 7);
-      }
-    } else {
-      // Monthly schedule (within cycleYear JAN..DEC calendar)
-      const explicitLastMonth = Number(rec.last_period_month) ||
-        (rec.month_inspected && HSE_MONTH_COLS.includes(rec.month_inspected) ? HSE_MONTH_COLS.indexOf(rec.month_inspected) + 1 : 0) ||
-        (lastResolvedDt.getFullYear() === cycleYear ? (lastResolvedDt.getMonth() + 1) : 12);
-      let nextM = explicitLastMonth + 1;
-      while (nextM <= 12) {
-        const pk = `${cycleYear}-${String(nextM).padStart(2, '0')}`;
-        if (!periodLogs[pk]) break;
-        nextM++;
-      }
-      if (nextM > 12) {
+    } else if (def.periodicity === 'daily_weekly') {
+      // Weekly sheet updated day-by-day (Monday..Sunday); locks once Sunday is completed or real-time week ends
+      if (todayYmd > weekEndYmd || lastResolvedStr >= weekEndYmd) {
         cycleCompleted = true;
       } else {
-        nextMonthCol = HSE_MONTH_COLS[nextM - 1];
-        nextPeriodKey = `${cycleYear}-${String(nextM).padStart(2, '0')}`;
-        nextDueDate = buildClampedYmd(cycleYear, nextM, anchorDay);
-        nextPeriodLabel = `${nextMonthCol} ${cycleYear}`;
+        const dayResponses = (rec.day_responses && typeof rec.day_responses === 'object') ? rec.day_responses : {};
+        let candidate = addDaysYmd(lastResolvedStr, 1);
+        let safety = 0;
+        while (safety++ < 8) {
+          if (candidate > weekEndYmd) {
+            cycleCompleted = true;
+            nextDueDate = null;
+            nextPeriodKey = null;
+            nextPeriodLabel = null;
+            nextDayName = null;
+            break;
+          }
+          const candDt = parseYmdLocal(candidate);
+          const dayName = getWeekdayName(candDt);
+          if (!periodLogs[candidate] && !dayResponses[dayName]) {
+            nextDueDate = candidate;
+            nextPeriodKey = candidate;
+            nextDayName = dayName;
+            nextPeriodLabel = `${dayName} (${candidate})`;
+            break;
+          }
+          candidate = addDaysYmd(candidate, 1);
+        }
+      }
+    } else if (def.periodicity === 'weekly') {
+      if (now.getFullYear() > cycleYear) {
+        cycleCompleted = true;
+      } else {
+        let candidate = addDaysYmd(lastResolvedStr, 7);
+        let safety = 0;
+        while (safety++ < 60) {
+          const nd = parseYmdLocal(candidate);
+          if (nd.getFullYear() > cycleYear) {
+            cycleCompleted = true;
+            nextDueDate = null;
+            nextPeriodKey = null;
+            nextPeriodLabel = null;
+            break;
+          }
+          const wk = getIsoWeekKey(nd);
+          if (!periodLogs[wk]) {
+            nextDueDate = candidate;
+            nextPeriodKey = wk;
+            nextPeriodLabel = `${wk} (${candidate})`;
+            break;
+          }
+          candidate = addDaysYmd(candidate, 7);
+        }
+      }
+    } else {
+      // Monthly schedule (within cycleYear JAN..DEC calendar; locks once DEC done or new calendar year starts)
+      if (now.getFullYear() > cycleYear) {
+        cycleCompleted = true;
+      } else {
+        const explicitLastMonth = Number(rec.last_period_month) ||
+          (rec.month_inspected && HSE_MONTH_COLS.includes(rec.month_inspected) ? HSE_MONTH_COLS.indexOf(rec.month_inspected) + 1 : 0) ||
+          (lastResolvedDt.getFullYear() === cycleYear ? (lastResolvedDt.getMonth() + 1) : 12);
+        let nextM = explicitLastMonth + 1;
+        while (nextM <= 12) {
+          const pk = `${cycleYear}-${String(nextM).padStart(2, '0')}`;
+          if (!periodLogs[pk]) break;
+          nextM++;
+        }
+        if (nextM > 12) {
+          cycleCompleted = true;
+        } else {
+          nextMonthCol = HSE_MONTH_COLS[nextM - 1];
+          nextPeriodKey = `${cycleYear}-${String(nextM).padStart(2, '0')}`;
+          nextDueDate = buildClampedYmd(cycleYear, nextM, anchorDay);
+          nextPeriodLabel = `${nextMonthCol} ${cycleYear}`;
+        }
       }
     }
   }
@@ -1045,6 +1104,9 @@ function computeCycleScheduleState(rec, def, now = new Date()) {
 
   return {
     cycle_year: cycleYear,
+    cycle_week: cycleWeek,
+    week_start_date: weekStartYmd,
+    week_end_date: weekEndYmd,
     anchor_day: anchorDay,
     last_resolved_date: lastResolvedStr,
     cycle_completed: cycleCompleted,
@@ -1052,6 +1114,7 @@ function computeCycleScheduleState(rec, def, now = new Date()) {
     next_period_key: nextPeriodKey,
     next_period_label: nextPeriodLabel,
     next_month_col: nextMonthCol,
+    next_day_name: nextDayName,
     is_period_due: isPeriodDue
   };
 }
@@ -1154,7 +1217,9 @@ function evaluateChecklistPeriodicity(records, def, now = new Date()) {
   const overdueRecords = activeRecords.filter(r => r.is_period_due);
 
   let isOverdue = false;
-  let periodKey = def.periodicity === 'weekly' ? getIsoWeekKey(now) : (def.periodicity === 'yearly' ? String(now.getFullYear()) : getMonthKey(now));
+  let periodKey = def.periodicity === 'daily_weekly'
+    ? todayYmd
+    : (def.periodicity === 'weekly' ? getIsoWeekKey(now) : (def.periodicity === 'yearly' ? String(now.getFullYear()) : getMonthKey(now)));
   let nextDueDate = null;
   let overdueReason = '';
 
@@ -1169,21 +1234,32 @@ function evaluateChecklistPeriodicity(records, def, now = new Date()) {
     nextDueDate = soonest ? soonest.next_due_date : null;
     isOverdue = false;
   } else if (latest && latest.cycle_completed) {
-    // Previous annual cycle is completed; check if new calendar year has reached its start anchor day
-    const currentYear = now.getFullYear();
-    if (latest.cycle_year < currentYear) {
-      const startDateCandidate = buildClampedYmd(currentYear, 1, latest.anchor_day || 11);
-      if (todayYmd >= startDateCandidate) {
+    if (def.periodicity === 'daily_weekly') {
+      const currentWeek = getIsoWeekKey(now);
+      const latestWeek = latest.cycle_week || getIsoWeekKey(parseRecordDate(latest.inspection_date, latest.created_at));
+      if (latestWeek < currentWeek) {
         isOverdue = true;
-        nextDueDate = startDateCandidate;
-        periodKey = `${currentYear}-NEW-CYCLE`;
-        overdueReason = `New ${currentYear} annual checklist cycle due from ${startDateCandidate}`;
+        nextDueDate = todayYmd;
+        periodKey = `${currentWeek}-NEW-WEEK`;
+        overdueReason = `New week (${currentWeek}) daily checklist sheet due from ${todayYmd}`;
+      }
+    } else {
+      // Previous annual cycle is completed; check if new calendar year has reached its start anchor day
+      const currentYear = now.getFullYear();
+      if (latest.cycle_year < currentYear) {
+        const startDateCandidate = buildClampedYmd(currentYear, 1, latest.anchor_day || 11);
+        if (todayYmd >= startDateCandidate) {
+          isOverdue = true;
+          nextDueDate = startDateCandidate;
+          periodKey = `${currentYear}-NEW-CYCLE`;
+          overdueReason = `New ${currentYear} annual checklist cycle due from ${startDateCandidate}`;
+        }
       }
     }
   } else {
     // Zero records ever started for this branch + checklist
     isOverdue = true;
-    overdueReason = 'No annual checklist sheet started yet';
+    overdueReason = 'No checklist sheet started yet';
   }
 
   return {
@@ -1412,20 +1488,28 @@ router.post('/checklists', auth, requireEhsDept, (req, res) => {
       ? req.body.month_inspected
       : HSE_MONTH_COLS[startDt.getMonth()];
     const resolvedMonthNum = def.periodicity === 'monthly' ? (HSE_MONTH_COLS.indexOf(monthCol) + 1) : (startDt.getMonth() + 1);
-    const initialPeriodKey = def.periodicity === 'weekly'
-      ? getIsoWeekKey(startDt)
-      : (def.periodicity === 'yearly' ? String(cycleYear) : `${cycleYear}-${String(resolvedMonthNum).padStart(2, '0')}`);
-    const initialPeriodLabel = def.periodicity === 'weekly'
-      ? `${initialPeriodKey} (${toYmd(startDt)})`
-      : (def.periodicity === 'yearly' ? String(cycleYear) : `${monthCol} ${cycleYear}`);
+    const inspYmd = toYmd(startDt);
+    const bounds = getWeekBoundsYmd(startDt);
+    const dayName = req.body.day_of_week || getWeekdayName(startDt);
+    const initialPeriodKey = def.periodicity === 'daily_weekly'
+      ? inspYmd
+      : (def.periodicity === 'weekly'
+        ? getIsoWeekKey(startDt)
+        : (def.periodicity === 'yearly' ? String(cycleYear) : `${cycleYear}-${String(resolvedMonthNum).padStart(2, '0')}`));
+    const initialPeriodLabel = def.periodicity === 'daily_weekly'
+      ? `${dayName} (${inspYmd})`
+      : (def.periodicity === 'weekly'
+        ? `${initialPeriodKey} (${inspYmd})`
+        : (def.periodicity === 'yearly' ? String(cycleYear) : `${monthCol} ${cycleYear}`));
 
     const initialLogSnapshot = {
       period_key: initialPeriodKey,
       period_label: initialPeriodLabel,
       month_col: def.periodicity === 'monthly' ? monthCol : null,
+      day_name: def.periodicity === 'daily_weekly' ? dayName : (req.body.day_of_week || ''),
       inspection_date: inspDate,
       due_date: inspDate,
-      day_of_week: req.body.day_of_week || '',
+      day_of_week: def.periodicity === 'daily_weekly' ? dayName : (req.body.day_of_week || ''),
       inspector_name: req.body.inspector_name || '',
       inspector_signature: req.body.inspector_signature || '',
       compliance_status: req.body.compliance_status || 'Passed',
@@ -1442,6 +1526,22 @@ router.post('/checklists', auth, requireEhsDept, (req, res) => {
       logged_at: nowIso
     };
 
+    const initialDayResponses = def.supportsDayGrid ? {
+      [dayName]: {
+        day: dayName,
+        date: inspYmd,
+        inspection_date: inspDate,
+        inspector_name: req.body.inspector_name || '',
+        inspector_signature: req.body.inspector_signature || '',
+        activity_ongoing: req.body.activity_ongoing || '',
+        compliance_status: req.body.compliance_status || 'Passed',
+        status: req.body.compliance_status || 'Passed',
+        point_responses: req.body.point_responses || {},
+        logged_by: req.user.full_name || req.user.username,
+        logged_at: nowIso
+      }
+    } : undefined;
+
     const newChecklist = {
       ...req.body,
       id,
@@ -1452,9 +1552,13 @@ router.post('/checklists', auth, requireEhsDept, (req, res) => {
       created_at: nowIso,
       inspection_date: inspDate,
       cycle_year: cycleYear,
+      cycle_week: getIsoWeekKey(startDt),
+      week_start_date: bounds.startYmd,
+      week_end_date: bounds.endYmd,
       anchor_day: anchorDay,
-      last_resolved_date: toYmd(startDt),
+      last_resolved_date: inspYmd,
       last_period_month: def.periodicity === 'monthly' ? resolvedMonthNum : undefined,
+      day_responses: initialDayResponses,
       period_logs: { [initialPeriodKey]: initialLogSnapshot },
       np_periods: {}
     };
@@ -1510,22 +1614,37 @@ router.put('/checklists/:id/log-period', auth, requireEhsDept, (req, res) => {
     const schedBefore = computeCycleScheduleState(existing, def, now);
 
     if (schedBefore.cycle_completed) {
-      return res.status(400).json({ error: `Cycle ${schedBefore.cycle_year} is already completed. Please use "+ Add Checklist Entry" for the new year.` });
+      return res.status(400).json({
+        error: def.periodicity === 'daily_weekly'
+          ? `Week ${schedBefore.cycle_week} is already completed. Please use "+ Add Checklist Entry" for the new week.`
+          : `Cycle ${schedBefore.cycle_year} is already completed. Please use "+ Add Checklist Entry" for the new year.`
+      });
     }
     if (!schedBefore.is_period_due) {
+      const unitTxt = def.periodicity === 'daily_weekly' ? 'day' : (def.periodicity === 'weekly' ? 'week' : 'month');
       return res.status(400).json({
-        error: `Next period (${schedBefore.next_period_label || 'Next'}) unlocks on ${schedBefore.next_due_date} (1 ${def.periodicity === 'weekly' ? 'week' : 'month'} after the last inspection date).`
+        error: `Next period (${schedBefore.next_period_label || 'Next'}) unlocks on ${schedBefore.next_due_date} (1 ${unitTxt} after the last inspection date).`
       });
     }
 
-    const inspDate = req.body.inspection_date || toYmd(now);
+    const inspDate = req.body.inspection_date || schedBefore.next_due_date || toYmd(now);
     const entryDt = parseRecordDate(inspDate, now.toISOString());
+    const resolvedDateYmd = def.periodicity === 'daily_weekly'
+      ? (schedBefore.next_due_date || toYmd(entryDt))
+      : toYmd(entryDt);
+    const dayName = def.periodicity === 'daily_weekly'
+      ? (req.body.day_of_week || schedBefore.next_day_name || getWeekdayName(parseYmdLocal(resolvedDateYmd)))
+      : (req.body.day_of_week || '');
     const monthCol = req.body.month_inspected && HSE_MONTH_COLS.includes(req.body.month_inspected)
       ? req.body.month_inspected
       : (schedBefore.next_month_col || HSE_MONTH_COLS[entryDt.getMonth()]);
     const monthNum = def.periodicity === 'monthly' ? (HSE_MONTH_COLS.indexOf(monthCol) + 1) : (entryDt.getMonth() + 1);
-    const periodKey = req.body.period_key || schedBefore.next_period_key || (def.periodicity === 'weekly' ? getIsoWeekKey(entryDt) : `${schedBefore.cycle_year}-${String(monthNum).padStart(2, '0')}`);
-    const periodLabel = schedBefore.next_period_label || (def.periodicity === 'weekly' ? `${periodKey} (${inspDate})` : `${monthCol} ${schedBefore.cycle_year}`);
+    const periodKey = def.periodicity === 'daily_weekly'
+      ? resolvedDateYmd
+      : (req.body.period_key || schedBefore.next_period_key || (def.periodicity === 'weekly' ? getIsoWeekKey(entryDt) : `${schedBefore.cycle_year}-${String(monthNum).padStart(2, '0')}`));
+    const periodLabel = def.periodicity === 'daily_weekly'
+      ? `${dayName} (${resolvedDateYmd})`
+      : (schedBefore.next_period_label || (def.periodicity === 'weekly' ? `${periodKey} (${inspDate})` : `${monthCol} ${schedBefore.cycle_year}`));
 
     const mergedGrid = mergeGridMarks(existing.grid_marks, req.body.grid_marks);
     const periodLogs = { ...(existing.period_logs || {}) };
@@ -1533,9 +1652,10 @@ router.put('/checklists/:id/log-period', auth, requireEhsDept, (req, res) => {
       period_key: periodKey,
       period_label: periodLabel,
       month_col: def.periodicity === 'monthly' ? monthCol : null,
+      day_name: def.periodicity === 'daily_weekly' ? dayName : '',
       due_date: schedBefore.next_due_date || inspDate,
       inspection_date: inspDate,
-      day_of_week: req.body.day_of_week || '',
+      day_of_week: dayName,
       inspector_name: req.body.inspector_name || '',
       inspector_signature: req.body.inspector_signature || '',
       compliance_status: req.body.compliance_status || 'Passed',
@@ -1552,6 +1672,23 @@ router.put('/checklists/:id/log-period', auth, requireEhsDept, (req, res) => {
       logged_at: now.toISOString()
     };
 
+    const nextDayResponses = def.supportsDayGrid ? {
+      ...(existing.day_responses || {}),
+      [dayName]: {
+        day: dayName,
+        date: resolvedDateYmd,
+        inspection_date: inspDate,
+        inspector_name: req.body.inspector_name || '',
+        inspector_signature: req.body.inspector_signature || '',
+        activity_ongoing: req.body.activity_ongoing || '',
+        compliance_status: req.body.compliance_status || 'Passed',
+        status: req.body.compliance_status || 'Passed',
+        point_responses: req.body.point_responses || {},
+        logged_by: req.user.full_name || req.user.username,
+        logged_at: now.toISOString()
+      }
+    } : existing.day_responses;
+
     const updated = {
       ...existing,
       ...req.body,
@@ -1562,10 +1699,14 @@ router.put('/checklists/:id/log-period', auth, requireEhsDept, (req, res) => {
       created_by: existing.created_by,
       created_at: existing.created_at,
       cycle_year: schedBefore.cycle_year,
+      cycle_week: schedBefore.cycle_week,
+      week_start_date: schedBefore.week_start_date,
+      week_end_date: schedBefore.week_end_date,
       anchor_day: entryDt.getDate() || schedBefore.anchor_day,
       grid_marks: mergedGrid,
+      day_responses: nextDayResponses,
       period_logs: periodLogs,
-      last_resolved_date: toYmd(entryDt),
+      last_resolved_date: resolvedDateYmd,
       last_period_month: def.periodicity === 'monthly' ? monthNum : existing.last_period_month,
       last_updated_by: req.user.full_name || req.user.username,
       last_updated_at: now.toISOString()
@@ -1635,11 +1776,16 @@ router.post('/checklists/:id/will-not-perform', auth, requireEhsDept, (req, res)
     const sched = computeCycleScheduleState(rec, def, now);
 
     if (sched.cycle_completed || !sched.next_period_key) {
-      return res.status(400).json({ error: 'No pending period left in this annual checklist cycle.' });
+      return res.status(400).json({
+        error: def.periodicity === 'daily_weekly'
+          ? 'This weekly sheet is already completed.'
+          : 'No pending period left in this annual checklist cycle.'
+      });
     }
     if (!sched.is_period_due) {
+      const unitTxt = def.periodicity === 'daily_weekly' ? 'day' : (def.periodicity === 'weekly' ? 'week' : 'month');
       return res.status(400).json({
-        error: `Will Not Perform option is available only from ${sched.next_due_date} (1 ${def.periodicity === 'weekly' ? 'week' : 'month'} after the last inspection date).`
+        error: `Will Not Perform option is available only from ${sched.next_due_date} (1 ${unitTxt} after the last inspection date).`
       });
     }
 
@@ -1647,6 +1793,7 @@ router.post('/checklists/:id/will-not-perform', auth, requireEhsDept, (req, res)
     const markedAt = now.toISOString();
     const targetKey = sched.next_period_key;
     const targetMonthCol = sched.next_month_col;
+    const targetDayName = sched.next_day_name || getWeekdayName(parseYmdLocal(sched.next_due_date));
 
     // Mark every checkpoint row in this period as 'NP'
     let updatedGrid = mergeGridMarks(rec.grid_marks, {});
@@ -1658,13 +1805,33 @@ router.post('/checklists/:id/will-not-perform', auth, requireEhsDept, (req, res)
       }
     }
 
+    let updatedDayResponses = rec.day_responses ? { ...rec.day_responses } : undefined;
+    if (def.supportsDayGrid && targetDayName) {
+      if (!updatedDayResponses) updatedDayResponses = {};
+      const npDayPts = {};
+      for (let i = 0; i < (def.pointsCount || 23); i++) npDayPts[i] = 'NP';
+      updatedDayResponses[targetDayName] = {
+        day: targetDayName,
+        date: sched.next_due_date,
+        inspection_date: sched.next_due_date,
+        inspector_name: actor,
+        compliance_status: 'NP',
+        status: 'NP',
+        reason,
+        marked_by: actor,
+        marked_at: markedAt,
+        point_responses: npDayPts
+      };
+    }
+
     const periodLogs = { ...(rec.period_logs || {}) };
     periodLogs[targetKey] = {
       period_key: targetKey,
       period_label: sched.next_period_label,
       month_col: targetMonthCol || null,
+      day_name: def.supportsDayGrid ? targetDayName : '',
       due_date: sched.next_due_date,
-      inspection_date: toYmd(now),
+      inspection_date: sched.next_due_date,
       inspector_name: actor,
       compliance_status: 'NP',
       status: 'NP',
@@ -1677,6 +1844,7 @@ router.post('/checklists/:id/will-not-perform', auth, requireEhsDept, (req, res)
     const npPeriods = { ...(rec.np_periods || {}) };
     npPeriods[targetKey] = {
       period_label: sched.next_period_label,
+      day_name: def.supportsDayGrid ? targetDayName : '',
       due_date: sched.next_due_date,
       reason,
       marked_by: actor,
@@ -1684,9 +1852,11 @@ router.post('/checklists/:id/will-not-perform', auth, requireEhsDept, (req, res)
     };
 
     rec.grid_marks = updatedGrid;
+    if (updatedDayResponses) rec.day_responses = updatedDayResponses;
     rec.period_logs = periodLogs;
     rec.np_periods = npPeriods;
-    if (!['action required', 'unfit', 'partially fit'].some(k => String(rec.compliance_status || '').toLowerCase().includes(k))) {
+    const allPeriodsNp = Object.values(periodLogs).length > 0 && Object.values(periodLogs).every(pl => pl && pl.status === 'NP');
+    if (allPeriodsNp && !isChecklistActionRequired(rec)) {
       rec.compliance_status = 'NP';
     }
     rec.last_resolved_date = sched.next_due_date;
@@ -1805,15 +1975,21 @@ router.put('/checklists/:id/reperform', auth, requireEhsDept, (req, res) => {
     const monthNum = def.periodicity === 'monthly' && monthCol && HSE_MONTH_COLS.includes(monthCol)
       ? (HSE_MONTH_COLS.indexOf(monthCol) + 1)
       : (inspDt.getMonth() + 1);
-    const pk = def.periodicity === 'weekly'
-      ? getIsoWeekKey(inspDt)
-      : (def.periodicity === 'yearly' ? String(existing.cycle_year || inspDt.getFullYear()) : `${existing.cycle_year || inspDt.getFullYear()}-${String(monthNum).padStart(2, '0')}`);
+    const dayName = req.body.day_of_week || existing.day_of_week || getWeekdayName(inspDt);
+    const pk = def.periodicity === 'daily_weekly'
+      ? toYmd(inspDt)
+      : (def.periodicity === 'weekly'
+        ? getIsoWeekKey(inspDt)
+        : (def.periodicity === 'yearly' ? String(existing.cycle_year || inspDt.getFullYear()) : `${existing.cycle_year || inspDt.getFullYear()}-${String(monthNum).padStart(2, '0')}`));
 
     periodLogs[pk] = {
       ...(periodLogs[pk] || {}),
       period_key: pk,
-      period_label: def.periodicity === 'weekly' ? `${pk} (${req.body.inspection_date || toYmd(inspDt)})` : `${monthCol || HSE_MONTH_COLS[monthNum - 1]} ${existing.cycle_year || inspDt.getFullYear()}`,
+      period_label: def.periodicity === 'daily_weekly'
+        ? `${dayName} (${toYmd(inspDt)})`
+        : (def.periodicity === 'weekly' ? `${pk} (${req.body.inspection_date || toYmd(inspDt)})` : `${monthCol || HSE_MONTH_COLS[monthNum - 1]} ${existing.cycle_year || inspDt.getFullYear()}`),
       month_col: def.periodicity === 'monthly' ? (monthCol || HSE_MONTH_COLS[monthNum - 1]) : null,
+      day_name: def.supportsDayGrid ? dayName : '',
       inspection_date: req.body.inspection_date || existing.inspection_date,
       inspector_name: req.body.inspector_name || existing.inspector_name,
       compliance_status: req.body.compliance_status || 'Passed',
@@ -1826,6 +2002,22 @@ router.put('/checklists/:id/reperform', auth, requireEhsDept, (req, res) => {
       reperformed_at: new Date().toISOString()
     };
 
+    const updatedDayResponses = def.supportsDayGrid ? {
+      ...(existing.day_responses || {}),
+      [dayName]: {
+        ...(existing.day_responses && existing.day_responses[dayName] ? existing.day_responses[dayName] : {}),
+        day: dayName,
+        date: toYmd(inspDt),
+        inspection_date: req.body.inspection_date || existing.inspection_date,
+        inspector_name: req.body.inspector_name || existing.inspector_name,
+        inspector_signature: req.body.inspector_signature || existing.inspector_signature || '',
+        activity_ongoing: req.body.activity_ongoing || existing.activity_ongoing || '',
+        compliance_status: req.body.compliance_status || 'Passed',
+        status: req.body.compliance_status || 'Passed',
+        point_responses: req.body.point_responses || {}
+      }
+    } : existing.day_responses;
+
     const updated = {
       ...existing,
       ...req.body,
@@ -1836,10 +2028,14 @@ router.put('/checklists/:id/reperform', auth, requireEhsDept, (req, res) => {
       created_by: existing.created_by,
       created_at: existing.created_at,
       cycle_year: existing.cycle_year,
+      cycle_week: existing.cycle_week,
+      week_start_date: existing.week_start_date,
+      week_end_date: existing.week_end_date,
       anchor_day: existing.anchor_day,
       last_resolved_date: existing.last_resolved_date,
       last_period_month: existing.last_period_month,
       grid_marks: mergedGrid,
+      day_responses: updatedDayResponses,
       period_logs: periodLogs,
       reperformed_by: ehsActor,
       reperformed_at: new Date().toISOString(),

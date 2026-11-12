@@ -5569,7 +5569,7 @@ const EHS_HSE_CHECKLISTS = [
   { id: 'hse_grinding', label: '1. Grinding Machine Inspection (F06)', docNo: 'F06, Version 0', period: 'Monthly', periodicity: 'monthly' },
   { id: 'hse_drilling', label: '2. Drilling Machine Inspection (F07)', docNo: 'F07, Version 0', period: 'Monthly', periodicity: 'monthly' },
   { id: 'hse_cutting', label: '3. Cutting Machine Inspection (F08)', docNo: 'F08, Version 0', period: 'Monthly', periodicity: 'monthly' },
-  { id: 'hse_gss', label: '4. Gas Suppression System Pre-start (F13)', docNo: 'F13, Version 0', period: 'Weekly', periodicity: 'weekly' },
+  { id: 'hse_gss', label: '4. Gas Suppression System Pre-start (F13)', docNo: 'F13, Version 0', period: 'Daily (Weekly Sheet)', periodicity: 'daily_weekly' },
   { id: 'hse_toolbox', label: '5. Toolbox Talk Form (F27)', docNo: 'F27, Version 0', period: 'Weekly', periodicity: 'weekly' },
   { id: 'hse_fire_extinguisher', label: '6. Fire Extinguisher Inspection Checklist', docNo: 'Standard Plant Checklist', period: 'Monthly', periodicity: 'monthly' },
   { id: 'hse_harness', label: '7. Full Body Harness Inspection Checklist', docNo: 'FBH Standard', period: 'Monthly', periodicity: 'monthly' },
@@ -8233,10 +8233,13 @@ async function renderEhsPanel(container, role, user) {
       `;
     }
 
-    // Mode 2: GSS Weekly Pre-start (F13)
+    // Mode 2: GSS Weekly Pre-start (F13) — Daily columns (Monday..Sunday) accumulated in one weekly sheet
     if (schema.mode === 'gss_weekly') {
       const respMap = (chk && chk.point_responses && typeof chk.point_responses === 'object') ? chk.point_responses : {};
+      const dayResponses = (chk && chk.day_responses && typeof chk.day_responses === 'object') ? chk.day_responses : {};
       const selDay = chk && chk.day_of_week ? chk.day_of_week : '';
+      const npPeriodsObj = (chk && chk.np_periods && typeof chk.np_periods === 'object') ? chk.np_periods : {};
+      const npEntries = Object.values(npPeriodsObj);
       let globalIdx = 0;
 
       return `
@@ -8244,7 +8247,7 @@ async function renderEhsPanel(container, role, user) {
           <table style="width:100%; border-collapse:collapse; min-width:740px;">
             <tr>
               <td colspan="22" style="border:1px solid #334155; padding:8px; text-align:center; background:#f8fafc;">
-                <div style="font-size:0.95rem; font-weight:800;">${escapeHtml(schema.title)}</div>
+                <div style="font-size:0.95rem; font-weight:800;">${escapeHtml(schema.title)}${chk && chk.cycle_week ? ` (${escapeHtml(chk.cycle_week)})` : ''}</div>
                 <div style="font-size:0.72rem; font-weight:700; color:#475569;">${escapeHtml(schema.docNo)}</div>
               </td>
             </tr>
@@ -8270,20 +8273,26 @@ async function renderEhsPanel(container, role, user) {
               </tr>
               ${sec.items.map(item => {
                 const idx = globalIdx++;
-                const ans = respMap[idx] || '';
-                const showNp = isNpSnapshot || ans === 'NP';
                 return `
                   <tr>
                     <td style="border:1px solid #334155; padding:4px 6px;">${escapeHtml(item)}</td>
                     ${HSE_WEEK_DAYS.map(d => {
-                      const isDay = selDay ? (selDay === d) : (showNp && d === 'MON');
-                      if (isDay && showNp) {
+                      const dRec = dayResponses[d] || null;
+                      const dAns = dRec && dRec.point_responses
+                        ? (dRec.point_responses[idx] || '')
+                        : (selDay === d ? (respMap[idx] || '') : '');
+                      const dayIsNp = Boolean(
+                        (dRec && dRec.status === 'NP') ||
+                        dAns === 'NP' ||
+                        (!dRec && isNpSnapshot && (!selDay || selDay === d))
+                      );
+                      if (dayIsNp) {
                         return `<td colspan="3" style="border:1px solid #334155; padding:2px; text-align:center; font-weight:800; color:#991b1b; background:#fee2e2; font-size:0.7rem;">NP</td>`;
                       }
                       return `
-                        <td style="border:1px solid #334155; padding:2px; text-align:center; font-weight:800; color:#059669;">${isDay && ans === 'Y' ? '✓' : ''}</td>
-                        <td style="border:1px solid #334155; padding:2px; text-align:center; font-weight:800; color:#dc2626;">${isDay && ans === 'N' ? '✓' : ''}</td>
-                        <td style="border:1px solid #334155; padding:2px; text-align:center; font-weight:800; color:#475569;">${isDay && ans === 'NA' ? '✓' : ''}</td>
+                        <td style="border:1px solid #334155; padding:2px; text-align:center; font-weight:800; color:#059669;">${dAns === 'Y' ? '✓' : ''}</td>
+                        <td style="border:1px solid #334155; padding:2px; text-align:center; font-weight:800; color:#dc2626;">${dAns === 'N' ? '✓' : ''}</td>
+                        <td style="border:1px solid #334155; padding:2px; text-align:center; font-weight:800; color:#475569;">${dAns === 'NA' ? '✓' : ''}</td>
                       `;
                     }).join('')}
                   </tr>
@@ -8294,6 +8303,14 @@ async function renderEhsPanel(container, role, user) {
               <td style="border:1px solid #334155; padding:6px; font-weight:700;">Signature</td>
               <td colspan="21" style="border:1px solid #334155; padding:6px;">${cellVal(chk && (chk.inspector_signature || chk.inspector_name))}</td>
             </tr>
+            ${npEntries.length > 0 ? `
+              <tr>
+                <td colspan="22" style="border:1px solid #334155; padding:7px; background:#fef2f2; color:#991b1b; font-size:0.73rem; line-height:1.5;">
+                  <strong>🚫 Not Performed (NP) Days:</strong>
+                  ${npEntries.map(np => `${escapeHtml(np.period_label || np.day_name || '')}: "${escapeHtml(np.reason || '')}"`).join(' &nbsp;|&nbsp; ')}
+                </td>
+              </tr>
+            ` : ''}
           </table>
         </div>
       `;
@@ -9246,16 +9263,22 @@ async function renderEhsPanel(container, role, user) {
           statusBadge = `<span style="font-size:0.75rem; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0; padding:2px 8px; border-radius:4px; font-weight:700; display:inline-block;">✅ ${escapeHtml((chk.compliance_status || 'PASSED').toUpperCase())}</span>${closedCaption}`;
         }
 
+        const isDailyWeekly = chk.checklist_type === 'hse_gss';
         const cycleMetaParts = [];
-        if (chk.cycle_year) {
+        if (isDailyWeekly && chk.cycle_week) {
+          const wkRange = (chk.week_start_date && chk.week_end_date)
+            ? ` (${ehsFormatDisplayDate(chk.week_start_date)} – ${ehsFormatDisplayDate(chk.week_end_date)})`
+            : '';
+          cycleMetaParts.push(`Week ${escapeHtml(chk.cycle_week)}${wkRange} (${periodLogsCount} day${periodLogsCount === 1 ? '' : 's'} logged${npCount > 0 ? `, ${npCount} NP` : ''})`);
+        } else if (chk.cycle_year) {
           cycleMetaParts.push(`Cycle ${escapeHtml(chk.cycle_year)} (${periodLogsCount} logged${npCount > 0 ? `, ${npCount} NP` : ''})`);
         }
         if (chk.cycle_completed) {
-          cycleMetaParts.push(`<span style="color:#047857; font-weight:700;">🏁 Year Complete</span>`);
+          cycleMetaParts.push(`<span style="color:#047857; font-weight:700;">${isDailyWeekly ? '🏁 Week Complete' : '🏁 Year Complete'}</span>`);
         } else if (chk.next_due_date) {
           const dueColor = chk.is_period_due ? '#b45309' : '#475569';
           const dueIcon = chk.is_period_due ? '⏰ Due' : '📅 Next';
-          cycleMetaParts.push(`<span style="color:${dueColor}; font-weight:${chk.is_period_due ? '700' : '600'};">${dueIcon}: ${escapeHtml(chk.next_period_label || chk.next_month_col || '')} (${ehsFormatDisplayDate(chk.next_due_date)})</span>`);
+          cycleMetaParts.push(`<span style="color:${dueColor}; font-weight:${chk.is_period_due ? '700' : '600'};">${dueIcon}: ${escapeHtml(chk.next_day_name || chk.next_period_label || chk.next_month_col || '')} (${ehsFormatDisplayDate(chk.next_due_date)})</span>`);
         }
         const cycleCaption = cycleMetaParts.length > 0
           ? `<div style="font-size:0.69rem; color:#475569; margin-top:4px; line-height:1.35;">${cycleMetaParts.join(' • ')}</div>`
@@ -9277,9 +9300,9 @@ async function renderEhsPanel(container, role, user) {
           : '';
 
         const canActOnDuePeriod = Boolean(isEhsDept && !chk.cycle_completed && chk.is_period_due === true && chk.next_due_date);
-        const nextBtnLabel = chk.next_month_col || chk.next_period_label || 'Next';
+        const nextBtnLabel = chk.next_day_name || chk.next_month_col || chk.next_period_label || 'Next';
         const ehsLogNextHtml = (canActOnDuePeriod && !needsAction)
-          ? `<button class="btn btn-sm btn-ehs-log-next" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; background:#2563eb; border:1px solid #1d4ed8; color:#ffffff; font-weight:700; border-radius:5px; cursor:pointer;" title="Log ${escapeHtml(chk.next_period_label || 'next period')} in the same annual sheet">📅 Log Next (${escapeHtml(nextBtnLabel)})</button>`
+          ? `<button class="btn btn-sm btn-ehs-log-next" data-rec-id="${chk.id}" style="padding:4px 10px; font-size:0.75rem; background:#2563eb; border:1px solid #1d4ed8; color:#ffffff; font-weight:700; border-radius:5px; cursor:pointer;" title="Log ${escapeHtml(chk.next_period_label || 'next period')} in the same sheet">📅 Log Next (${escapeHtml(nextBtnLabel)})</button>`
           : '';
 
         const ehsWillNotPerformHtml = canActOnDuePeriod
@@ -10120,10 +10143,10 @@ async function renderEhsPanel(container, role, user) {
       </div>
     ` : '');
 
-    const modalTitlePrefix = reperformRecord ? '🔄 Re-Perform' : (logNextRecord ? `📅 Log ${escapeHtml(logNextRecord.next_month_col || logNextRecord.next_period_label || 'Next')}` : '➕ Log');
+    const modalTitlePrefix = reperformRecord ? '🔄 Re-Perform' : (logNextRecord ? `📅 Log ${escapeHtml(logNextRecord.next_day_name || logNextRecord.next_month_col || logNextRecord.next_period_label || 'Next')}` : '➕ Log');
     const modalBtnLabel = reperformRecord
       ? '✓ Submit Re-Inspection & Update Result'
-      : (logNextRecord ? `✓ Save ${escapeHtml(logNextRecord.next_month_col || logNextRecord.next_period_label || 'Next Period')} into Sheet` : '✓ Save Checklist Entry');
+      : (logNextRecord ? `✓ Save ${escapeHtml(logNextRecord.next_day_name || logNextRecord.next_month_col || logNextRecord.next_period_label || 'Next Period')} into Sheet` : '✓ Save Checklist Entry');
 
     root.innerHTML = `
       <div class="modal-backdrop" id="ehs-hse-add-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(15,23,42,0.65); display:flex; align-items:center; justify-content:center; z-index:9999; padding:16px;">
@@ -10149,7 +10172,7 @@ async function renderEhsPanel(container, role, user) {
       </div>
     `;
 
-    // When continuing the annual sheet (logNextRecord), auto-select next month and retain sheet identifiers
+    // When continuing an existing weekly/annual sheet (logNextRecord), auto-select the next period and retain sheet identifiers
     // (Fresh + Add Checklist Entry leaves every single input, select, date, and radio strictly blank.)
     const seedRecord = logNextRecord || reperformRecord;
     if (seedRecord) {
@@ -10160,6 +10183,7 @@ async function renderEhsPanel(container, role, user) {
       setVal('hse-add-serial', seedRecord.tool_serial);
       setVal('hse-add-project', seedRecord.project_name);
       setVal('hse-add-jobsite', seedRecord.jobsite_name);
+      setVal('hse-add-activity', seedRecord.activity_ongoing);
       setVal('hse-add-floor', seedRecord.floor);
       setVal('hse-add-contractor', seedRecord.contractor_name);
       setVal('hse-add-exttype', seedRecord.extinguisher_type);
@@ -10173,6 +10197,25 @@ async function renderEhsPanel(container, role, user) {
       } else if (reperformRecord && reperformRecord.month_inspected) {
         setVal('hse-add-month-col', reperformRecord.month_inspected);
       }
+      if (schema.mode === 'gss_weekly') {
+        if (logNextRecord && logNextRecord.next_due_date) setVal('hse-add-date', logNextRecord.next_due_date);
+        if (logNextRecord && logNextRecord.next_day_name) setVal('hse-add-day', logNextRecord.next_day_name);
+        else if (reperformRecord && reperformRecord.day_of_week) setVal('hse-add-day', reperformRecord.day_of_week);
+      }
+    }
+
+    // Auto-sync weekday dropdown when user picks an inspection date on F13 GSS modal
+    if (schema.mode === 'gss_weekly') {
+      document.getElementById('hse-add-date')?.addEventListener('change', (ev) => {
+        const valStr = ev.target && ev.target.value ? ev.target.value : '';
+        const m = valStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        const daySel = document.getElementById('hse-add-day');
+        if (m && daySel) {
+          const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+          const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+          daySel.value = names[dt.getDay()];
+        }
+      });
     }
 
     const close = () => { root.innerHTML = ''; };
@@ -10374,14 +10417,15 @@ async function renderEhsPanel(container, role, user) {
     const periodLogsList = Array.isArray(chk.period_logs)
       ? chk.period_logs
       : (chk.period_logs && typeof chk.period_logs === 'object' ? Object.values(chk.period_logs) : []);
-    const hasCycleLog = periodLogsList.length > 0 || chk.cycle_year;
+    const isDailyWeekly = chk.checklist_type === 'hse_gss';
+    const hasCycleLog = periodLogsList.length > 0 || chk.cycle_year || chk.cycle_week;
 
     const cycleLogHtml = hasCycleLog ? `
       <div style="margin-top:14px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:12px 16px; font-size:0.8rem; color:#334155;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-          <div style="font-weight:800; color:#0f172a;">📅 Annual Cycle Log (${escapeHtml(chk.cycle_year || '')}) • ${periodLogsList.length} Period(s) Recorded</div>
+          <div style="font-weight:800; color:#0f172a;">📅 ${isDailyWeekly ? `Weekly Log (${escapeHtml(chk.cycle_week || '')}) • ${periodLogsList.length} Day(s) Recorded` : `Annual Cycle Log (${escapeHtml(chk.cycle_year || '')}) • ${periodLogsList.length} Period(s) Recorded`}</div>
           <span style="font-size:0.74rem; color:#475569;">
-            ${chk.cycle_completed ? '🏁 Cycle Complete' : (chk.next_due_date ? `Next Due: <strong>${escapeHtml(chk.next_period_label || '')}</strong> (${ehsFormatDisplayDate(chk.next_due_date)})` : '')}
+            ${chk.cycle_completed ? (isDailyWeekly ? '🏁 Week Complete' : '🏁 Cycle Complete') : (chk.next_due_date ? `Next Due: <strong>${escapeHtml(chk.next_period_label || '')}</strong> (${ehsFormatDisplayDate(chk.next_due_date)})` : '')}
           </span>
         </div>
         ${periodLogsList.length > 0 ? `
@@ -10477,6 +10521,42 @@ async function renderEhsPanel(container, role, user) {
 
   switchMainEhsTab(ehsActiveMainTab, false);
   loadEhsMetrics();
+
+  // Real-time monitor: automatically refresh HSE periodicity, notifications, and due/completed states across day/month boundaries
+  if (window.__ehsRealtimeMonitorInterval) {
+    clearInterval(window.__ehsRealtimeMonitorInterval);
+    window.__ehsRealtimeMonitorInterval = null;
+  }
+  const getLocalYmdNow = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  let lastCheckedYmd = getLocalYmdNow();
+  window.__ehsRealtimeMonitorInterval = setInterval(async () => {
+    const stillMounted = Boolean(document.getElementById('ehs-hse-table-container') || document.getElementById('ehs-pending-table-container') || document.getElementById('ehs-records-table-container'));
+    if (!stillMounted) {
+      clearInterval(window.__ehsRealtimeMonitorInterval);
+      window.__ehsRealtimeMonitorInterval = null;
+      return;
+    }
+    const curYmd = getLocalYmdNow();
+    const prevOverdue = hsePeriodicityStatusMap && ehsSelectedHseChecklist && hsePeriodicityStatusMap[ehsSelectedHseChecklist]
+      ? Boolean(hsePeriodicityStatusMap[ehsSelectedHseChecklist].isOverdue)
+      : null;
+    await loadHsePeriodicityStatus();
+    const curOverdue = hsePeriodicityStatusMap && ehsSelectedHseChecklist && hsePeriodicityStatusMap[ehsSelectedHseChecklist]
+      ? Boolean(hsePeriodicityStatusMap[ehsSelectedHseChecklist].isOverdue)
+      : null;
+    const modalOpen = Boolean(document.querySelector('#ehs-modal-root .modal-backdrop'));
+    if (!modalOpen && (curYmd !== lastCheckedYmd || prevOverdue !== curOverdue)) {
+      lastCheckedYmd = curYmd;
+      if (ehsActiveMainTab === 'hse' && ehsSelectedHseChecklist) loadHseChecklistTable();
+      if (ehsActiveMainTab === 'pending') loadHsePendingTable();
+      loadEhsMetrics();
+    } else {
+      lastCheckedYmd = curYmd;
+    }
+  }, 30000);
 }
 
 
