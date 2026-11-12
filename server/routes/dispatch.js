@@ -81,7 +81,6 @@ function parseAreaListFile(areaListPath) {
     const ws = wb.Sheets[sheetName];
     const grid = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
 
-    // Locate header row containing "Duct No" (or "Part No")
     let headerRowIdx = -1;
     let statusColIdx = 0;
     let ductColIdx = 1;
@@ -114,7 +113,6 @@ function parseAreaListFile(areaListPath) {
     const headerRow = grid[headerRowIdx] || [];
     const headerJoined = headerRow.map(x => String(x || '').replace(/\s+/g, ' ').trim().toLowerCase());
 
-    // Check if CamDuct multi-column "AREA IN SQMT" format
     const areaHeaderCol = headerJoined.findIndex(h => h.includes('area in sqmt') || h.includes('area (sqmt') || h === 'area');
     const isCamDuctFormat = areaHeaderCol !== -1 && headerRowIdx >= 2;
 
@@ -127,7 +125,6 @@ function parseAreaListFile(areaListPath) {
       const hasSubRow = subHeaderRow.some(v => ['w1', 'h1', 'w2', 'h2'].includes(String(v || '').trim().toLowerCase()));
       const dataStartIdx = hasSubRow ? headerRowIdx + 2 : headerRowIdx + 1;
 
-      // Determine end of area columns (stop at TOTAL QTY IN NOS or Insu Thick mm or max spec col)
       let areaEndCol = areaHeaderCol;
       let currentGauge = '';
       const colMeta = {};
@@ -192,7 +189,6 @@ function parseAreaListFile(areaListPath) {
         });
       }
     } else {
-      // Generic tabular fallback
       const itemCol = headerJoined.findIndex(h => h.includes('item') || h.includes('desc') || h.includes('spec') || h.includes('part'));
       const qtyCol = headerJoined.findIndex(h => h.includes('qty') || h.includes('area') || h.includes('quantity'));
       const unitCol = headerJoined.findIndex(h => h.includes('unit') || h === 'uom');
@@ -239,16 +235,25 @@ function parseAreaListFile(areaListPath) {
   }
 }
 
-function getDispatchRecord(jobNo, branch) {
+function getLocationDispatchRecord(locationId, jobNo, branch) {
   if (!Array.isArray(db.data.dispatch_records)) db.data.dispatch_records = [];
+  if (locationId !== undefined && locationId !== null) {
+    const byLoc = db.data.dispatch_records.find(r => String(r.location_id) === String(locationId));
+    if (byLoc) return byLoc;
+  }
   const normJob = String(jobNo || '').trim().toUpperCase();
   const normBranch = String(branch || '').trim().toLowerCase();
   return db.data.dispatch_records.find(
-    r => String(r.job_no || '').trim().toUpperCase() === normJob &&
+    r => !r.location_id &&
+         String(r.job_no || '').trim().toUpperCase() === normJob &&
          String(r.branch || '').trim().toLowerCase() === normBranch
   );
 }
 
+/**
+ * Group Planning projects by job_no + branch, keeping EVERY location/block
+ * completely independent (NO addition/summing across locations).
+ */
 function buildProjectDispatchPayload(branchFilter) {
   const allProjects = Array.isArray(db.data.projects) ? db.data.projects : [];
   const normBranch = branchFilter && branchFilter !== 'all' ? String(branchFilter).toLowerCase() : null;
@@ -256,7 +261,6 @@ function buildProjectDispatchPayload(branchFilter) {
     ? allProjects.filter(p => String(p.branch || '').toLowerCase() === normBranch)
     : allProjects;
 
-  // Group by job_no + branch matching Planning Dept order
   const groupsMap = new Map();
   filtered.forEach(p => {
     const key = `${String(p.job_no || '').trim().toUpperCase()}||${String(p.branch || '').toLowerCase()}`;
@@ -275,7 +279,6 @@ function buildProjectDispatchPayload(branchFilter) {
       });
     }
     const g = groupsMap.get(key);
-    // Keep latest PO / conversion status if any entry in group is converted
     if (p.conversion_status === 'converted') g.conversion_status = 'converted';
     if (p.po_file_path && !g.po_file_path) {
       g.po_file_path = p.po_file_path;
@@ -294,23 +297,18 @@ function buildProjectDispatchPayload(branchFilter) {
   });
 
   const groups = Array.from(groupsMap.values());
-  // Sort newest first by created_at (matching Planning display)
   groups.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
 
   return groups.map((g, idx) => {
-    const record = getDispatchRecord(g.job_no, g.branch);
-    const batches = record && Array.isArray(record.batches) ? record.batches : [];
-    const statusMap = record && record.row_statuses ? record.row_statuses : {};
+    // Each location block keeps its OWN independent Area List, batches, and cumulative math
+    const locationsIndependent = g.locations.map((loc, locIdx) => {
+      const record = getLocationDispatchRecord(loc.id, g.job_no, g.branch);
+      const batches = record && Array.isArray(record.batches) ? record.batches : [];
+      const statusMap = record && record.row_statuses ? record.row_statuses : {};
 
-    let totalParts = 0;
-    let dispatchedParts = 0;
-    let totalQty = 0;
-    let dispatchedQty = 0;
-    let primaryUnit = 'SQMT';
-
-    const locationsWithArea = g.locations.map(loc => {
       const parsed = parseAreaListFile(loc.area_list_path);
-      if (parsed.unit) primaryUnit = parsed.unit;
+      const unit = parsed.unit || 'SQMT';
+
       const rows = parsed.rows.map(row => {
         const rowKey = `${loc.id}::${row.row_index}::${row.duct_no}`;
         const assigned = statusMap[rowKey] || null;
@@ -325,40 +323,15 @@ function buildProjectDispatchPayload(branchFilter) {
         };
       });
 
-      const locDispatched = rows.filter(r => !!r.status);
-      const locDispatchedQty = roundQty(locDispatched.reduce((s, r) => s + (r.qty || 0), 0));
-      const locRemainingQty = roundQty(parsed.total_qty - locDispatchedQty);
+      const dispatchedRows = rows.filter(r => !!r.status);
+      const dispatchedQty = roundQty(dispatchedRows.reduce((s, r) => s + (r.qty || 0), 0));
+      const remainingQty = Math.max(0, roundQty(parsed.total_qty - dispatchedQty));
+      const remainingParts = Math.max(0, parsed.total_parts - dispatchedRows.length);
+      const isFullyDispatched = parsed.exists && parsed.total_parts > 0 && remainingParts === 0;
+      const nextBatchCode = getBatchCode(batches.length);
 
-      totalParts += parsed.total_parts;
-      dispatchedParts += locDispatched.length;
-      totalQty = roundQty(totalQty + parsed.total_qty);
-      dispatchedQty = roundQty(dispatchedQty + locDispatchedQty);
-
-      return {
-        ...loc,
-        area_exists: parsed.exists,
-        area_error: parsed.error,
-        total_parts: parsed.total_parts,
-        dispatched_parts: locDispatched.length,
-        remaining_parts: parsed.total_parts - locDispatched.length,
-        total_qty: parsed.total_qty,
-        dispatched_qty: locDispatchedQty,
-        remaining_qty: locRemainingQty,
-        unit: parsed.unit,
-        rows
-      };
-    });
-
-    const remainingParts = Math.max(0, totalParts - dispatchedParts);
-    const remainingQty = Math.max(0, roundQty(totalQty - dispatchedQty));
-    const hasAreaList = locationsWithArea.some(l => l.area_exists && l.total_parts > 0);
-    const isFullyDispatched = hasAreaList && totalParts > 0 && remainingParts === 0;
-    const nextBatchCode = getBatchCode(batches.length);
-
-    // Build cumulative item summary across all dispatched rows
-    const itemSummaryMap = new Map();
-    locationsWithArea.forEach(loc => {
-      loc.rows.filter(r => !!r.status).forEach(r => {
+      const itemSummaryMap = new Map();
+      dispatchedRows.forEach(r => {
         const k = `${r.item_label}||${r.unit}`;
         if (!itemSummaryMap.has(k)) {
           itemSummaryMap.set(k, { item_label: r.item_label, unit: r.unit, parts_count: 0, qty: 0 });
@@ -367,6 +340,25 @@ function buildProjectDispatchPayload(branchFilter) {
         entry.parts_count += 1;
         entry.qty = roundQty(entry.qty + (r.qty || 0));
       });
+
+      return {
+        ...loc,
+        block_no: locIdx + 1,
+        area_exists: parsed.exists,
+        area_error: parsed.error,
+        total_parts: parsed.total_parts,
+        dispatched_parts: dispatchedRows.length,
+        remaining_parts: remainingParts,
+        total_qty: parsed.total_qty,
+        dispatched_qty: dispatchedQty,
+        remaining_qty: remainingQty,
+        unit,
+        batches,
+        next_batch_code: nextBatchCode,
+        is_fully_dispatched: isFullyDispatched,
+        cumulative_item_summary: Array.from(itemSummaryMap.values()),
+        rows
+      };
     });
 
     return {
@@ -380,24 +372,12 @@ function buildProjectDispatchPayload(branchFilter) {
       conversion_status: g.conversion_status,
       po_file_path: g.po_file_path,
       po_file_name: g.po_file_name,
-      has_area_list: hasAreaList,
-      total_parts: totalParts,
-      dispatched_parts: dispatchedParts,
-      remaining_parts: remainingParts,
-      total_qty: totalQty,
-      dispatched_qty: dispatchedQty,
-      remaining_qty: remainingQty,
-      unit: primaryUnit,
-      batches,
-      next_batch_code: nextBatchCode,
-      is_fully_dispatched: isFullyDispatched,
-      cumulative_item_summary: Array.from(itemSummaryMap.values()),
-      locations: locationsWithArea
+      locations: locationsIndependent
     };
   });
 }
 
-// GET /api/dispatch/projects — All Planning projects with Area List & batch dispatch state
+// GET /api/dispatch/projects — All Planning projects with independent per-location blocks
 router.get('/projects', authMiddleware, requireDispatchRead, (req, res) => {
   const role = getNormalizedRole(req.user);
   const requestedBranch = req.query.branch;
@@ -409,7 +389,7 @@ router.get('/projects', authMiddleware, requireDispatchRead, (req, res) => {
   res.json({ projects });
 });
 
-// POST /api/dispatch/projects/:jobNo/batch — Save a section-wise dispatch batch (A, B, C...) [Dispatch Dept ONLY]
+// POST /api/dispatch/projects/:jobNo/batch — Save a section-wise dispatch batch (A, B, C...) for a specific location block [Dispatch Dept ONLY]
 router.post('/projects/:jobNo/batch', authMiddleware, requireDispatchWrite, (req, res) => {
   const jobNo = decodeURIComponent(req.params.jobNo || '').trim();
   const branch = (req.body.branch || req.user.branch || '').toLowerCase();
@@ -427,16 +407,16 @@ router.post('/projects/:jobNo/batch', authMiddleware, requireDispatchWrite, (req
   if (!project) {
     return res.status(404).json({ error: 'Project not found in Planning.' });
   }
-  if (project.is_fully_dispatched) {
-    return res.status(400).json({ error: 'All parts in this project Area List have already been dispatched.' });
-  }
 
-  const targetLoc = location_id
+  const targetLoc = location_id !== undefined && location_id !== null && location_id !== ''
     ? project.locations.find(l => String(l.id) === String(location_id))
     : project.locations.find(l => l.area_exists && l.remaining_parts > 0);
 
   if (!targetLoc || !targetLoc.area_exists) {
-    return res.status(400).json({ error: 'Valid Area List location not found for this project.' });
+    return res.status(400).json({ error: 'Valid Area List location block not found for this project.' });
+  }
+  if (targetLoc.is_fully_dispatched) {
+    return res.status(400).json({ error: `All parts in location "${targetLoc.location}" have already been dispatched.` });
   }
 
   const keySet = new Set(row_keys.map(String));
@@ -453,10 +433,12 @@ router.post('/projects/:jobNo/batch', authMiddleware, requireDispatchWrite, (req
   }
 
   if (!Array.isArray(db.data.dispatch_records)) db.data.dispatch_records = [];
-  let record = getDispatchRecord(project.job_no, project.branch);
+  let record = getLocationDispatchRecord(targetLoc.id, project.job_no, project.branch);
   if (!record) {
     record = {
       id: (db.data.dispatch_records.reduce((m, r) => Math.max(m, r.id || 0), 0)) + 1,
+      location_id: targetLoc.id,
+      location_name: targetLoc.location,
       job_no: project.job_no,
       branch: project.branch,
       customer_name: project.customer_name,
@@ -468,12 +450,14 @@ router.post('/projects/:jobNo/batch', authMiddleware, requireDispatchWrite, (req
       updated_at: new Date().toISOString()
     };
     db.data.dispatch_records.push(record);
+  } else if (!record.location_id) {
+    record.location_id = targetLoc.id;
+    record.location_name = targetLoc.location;
   }
 
   const batchCode = getBatchCode(record.batches.length);
   const nowIso = new Date().toISOString();
 
-  // Group dispatched items for this batch summary
   const batchSummaryMap = new Map();
   let batchQty = 0;
   const partDetails = [];
@@ -533,35 +517,31 @@ router.post('/projects/:jobNo/batch', authMiddleware, requireDispatchWrite, (req
   record.batches.push(batchEntry);
   record.updated_at = nowIso;
 
-  // Check if entire project is now 100% dispatched
-  const newDispatchedParts = project.dispatched_parts + selectedRows.length;
-  const isNowComplete = project.total_parts > 0 && newDispatchedParts >= project.total_parts;
-  record.is_fully_dispatched = isNowComplete;
+  const newDispatchedParts = targetLoc.dispatched_parts + selectedRows.length;
+  const isLocComplete = targetLoc.total_parts > 0 && newDispatchedParts >= targetLoc.total_parts;
+  record.is_fully_dispatched = isLocComplete;
 
-  if (isNowComplete && Array.isArray(db.data.projects)) {
-    db.data.projects.forEach(p => {
-      if (String(p.job_no || '').trim().toUpperCase() === project.job_no.toUpperCase() &&
-          String(p.branch || '').toLowerCase() === project.branch.toLowerCase()) {
-        p.is_completed = true;
-        p.completion_status = 'completed';
-        p.completed_at = nowIso;
-        p.completed_via_dc = String(dc_no).trim();
-      }
-    });
+  if (isLocComplete && Array.isArray(db.data.projects)) {
+    const pRow = db.data.projects.find(p => String(p.id) === String(targetLoc.id));
+    if (pRow) {
+      pRow.is_completed = true;
+      pRow.completion_status = 'completed';
+      pRow.completed_at = nowIso;
+      pRow.completed_via_dc = String(dc_no).trim();
+    }
   }
 
-  // Send real-time notifications to Admin & Manager (and Planning on completion)
   if (!Array.isArray(db.data.notifications)) db.data.notifications = [];
   const nextNotifId = db.data.notifications.reduce((m, n) => Math.max(m, n.id || 0), 0) + 1;
-  const targetRoles = isNowComplete ? ['admin', 'manager', 'planning'] : ['admin', 'manager'];
+  const targetRoles = isLocComplete ? ['admin', 'manager', 'planning'] : ['admin', 'manager'];
   targetRoles.forEach((tRole, i) => {
     db.data.notifications.push({
       id: nextNotifId + i,
       target_role: tRole,
       branch: project.branch,
-      message: isNowComplete
-        ? `✅ Project #${project.job_no} (${project.project_name}) is 100% Dispatched (Batch ${batchCode}, DC ${dc_no}). Final Cumulative Dispatch Report is ready.`
-        : `🚚 Dispatch Batch ${batchCode} saved for #${project.job_no} (${project.project_name}): ${selectedRows.length} parts (${batchQty} ${batchEntry.unit}) via DC ${dc_no}.`,
+      message: isLocComplete
+        ? `✅ ${project.job_no} — Block "${targetLoc.location}" (${project.project_name}) is 100% Dispatched (Batch ${batchCode}, DC ${dc_no}). Final Cumulative Report is ready.`
+        : `🚚 Dispatch Batch ${batchCode} saved for ${project.job_no} — Block "${targetLoc.location}": ${selectedRows.length} parts (${batchQty} ${batchEntry.unit}) via DC ${dc_no}.`,
       is_read: false,
       created_at: nowIso
     });
@@ -571,19 +551,22 @@ router.post('/projects/:jobNo/batch', authMiddleware, requireDispatchWrite, (req
 
   const updatedProjects = buildProjectDispatchPayload(project.branch);
   const updatedProject = updatedProjects.find(p => p.job_no === project.job_no);
+  const updatedLoc = updatedProject ? updatedProject.locations.find(l => String(l.id) === String(targetLoc.id)) : null;
 
   res.status(201).json({
-    message: isNowComplete
-      ? `Batch ${batchCode} saved. Project #${project.job_no} is 100% dispatched — Final Cumulative Report generated!`
-      : `Batch ${batchCode} saved (${selectedRows.length} parts marked "${batchCode}").`,
+    message: isLocComplete
+      ? `Batch ${batchCode} saved. Block "${targetLoc.location}" is 100% dispatched — Final Cumulative Report ready!`
+      : `Batch ${batchCode} saved for "${targetLoc.location}" (${selectedRows.length} parts marked "${batchCode}").`,
     batch: batchEntry,
-    project: updatedProject
+    project: updatedProject,
+    location: updatedLoc
   });
 });
 
-// GET /api/dispatch/projects/:jobNo/report/excel — Download Final Cumulative Dispatch Report (.xlsx)
+// GET /api/dispatch/projects/:jobNo/report/excel — Download Cumulative Dispatch Report (.xlsx) for a specific location block
 router.get('/projects/:jobNo/report/excel', authMiddleware, requireDispatchRead, (req, res) => {
   const jobNo = decodeURIComponent(req.params.jobNo || '').trim();
+  const locationId = req.query.locationId;
   const role = getNormalizedRole(req.user);
   const branch = (role === 'admin' || role === 'manager' || req.user.hasAdminPower)
     ? (req.query.branch || 'all')
@@ -595,28 +578,34 @@ router.get('/projects/:jobNo/report/excel', authMiddleware, requireDispatchRead,
     return res.status(404).json({ error: 'Project not found.' });
   }
 
+  const targetLoc = locationId
+    ? project.locations.find(l => String(l.id) === String(locationId))
+    : project.locations[0];
+
+  if (!targetLoc) {
+    return res.status(404).json({ error: 'Location block not found.' });
+  }
+
   const wb = XLSX.utils.book_new();
 
-  // Sheet 1: Cumulative Dispatch Report Summary + Unified Area List
   const summaryRows = [
     ['FINAL CUMULATIVE DISPATCH REPORT'],
     ['Job No:', project.job_no, 'Project Name:', project.project_name, 'Customer:', project.customer_name],
-    ['Branch:', String(project.branch || '').toUpperCase(), 'Place:', project.place, 'Completion Status:', project.is_fully_dispatched ? '100% DISPATCHED' : `${project.dispatched_parts}/${project.total_parts} PARTS DISPATCHED`],
-    ['Total Area List Parts:', project.total_parts, 'Dispatched Parts:', project.dispatched_parts, 'Pending Parts:', project.remaining_parts],
-    ['Total Qty:', `${project.total_qty} ${project.unit}`, 'Cumulative Dispatched Qty:', `${project.dispatched_qty} ${project.unit}`, 'Pending Qty:', `${project.remaining_qty} ${project.unit}`],
+    ['Location / Block:', targetLoc.location, 'Branch:', String(project.branch || '').toUpperCase(), 'Place:', project.place],
+    ['Completion Status:', targetLoc.is_fully_dispatched ? '100% DISPATCHED' : `${targetLoc.dispatched_parts}/${targetLoc.total_parts} PARTS DISPATCHED`, 'Total Parts:', targetLoc.total_parts, 'Pending Parts:', targetLoc.remaining_parts],
+    ['Total Qty:', `${targetLoc.total_qty} ${targetLoc.unit}`, 'Cumulative Dispatched Qty:', `${targetLoc.dispatched_qty} ${targetLoc.unit}`, 'Pending Qty:', `${targetLoc.remaining_qty} ${targetLoc.unit}`],
     [],
     ['DISPATCH BATCH LEDGER (A, B, C...)'],
-    ['Status', 'Dispatch Date', 'DC No', 'Vehicle No', 'Driver / Transporter', 'Location', 'Parts Count', 'Batch Qty', 'Cumulative Qty', 'Unit']
+    ['Status', 'Dispatch Date', 'DC No', 'Vehicle No', 'Driver / Transporter', 'Parts Count', 'Batch Qty', 'Cumulative Qty', 'Unit']
   ];
 
-  project.batches.forEach(b => {
+  (targetLoc.batches || []).forEach(b => {
     summaryRows.push([
       b.batch_code,
       b.dispatch_date,
       b.dc_no,
       b.vehicle_no,
       b.driver_name || '-',
-      b.location_name || '-',
       b.parts_count,
       b.batch_qty,
       b.cumulative_qty,
@@ -627,65 +616,60 @@ router.get('/projects/:jobNo/report/excel', authMiddleware, requireDispatchRead,
   summaryRows.push([]);
   summaryRows.push(['CUMULATIVE DISPATCHED ITEM SUMMARY']);
   summaryRows.push(['Item / Gauge & Specification', 'Total Parts', 'Total Dispatched Qty', 'Unit']);
-  project.cumulative_item_summary.forEach(it => {
+  (targetLoc.cumulative_item_summary || []).forEach(it => {
     summaryRows.push([it.item_label, it.parts_count, it.qty, it.unit]);
   });
-  summaryRows.push(['GRAND CUMULATIVE TOTAL', project.dispatched_parts, project.dispatched_qty, project.unit]);
+  summaryRows.push(['GRAND CUMULATIVE TOTAL', targetLoc.dispatched_parts, targetLoc.dispatched_qty, targetLoc.unit]);
 
   summaryRows.push([]);
-  summaryRows.push(['UNIFIED AREA LIST WITH CUMULATIVE STATUS']);
-  summaryRows.push(['Status', 'Location', 'Duct No.', 'Size (mm)', 'Length (mm)', 'Specification', 'Qty', 'Unit', 'DC No', 'Dispatch Date', 'Vehicle No']);
+  summaryRows.push([`AREA LIST WITH CUMULATIVE STATUS — ${targetLoc.location}`]);
+  summaryRows.push(['Status', 'Duct No.', 'Size (mm)', 'Length (mm)', 'Specification', 'Qty', 'Unit', 'DC No', 'Dispatch Date', 'Vehicle No']);
 
-  project.locations.forEach(loc => {
-    loc.rows.forEach(r => {
-      summaryRows.push([
-        r.status || 'PENDING',
-        loc.location,
-        r.duct_no,
-        r.size || '-',
-        r.length_mm || '-',
-        r.item_label,
-        r.qty,
-        r.unit,
-        r.dc_no || '-',
-        r.dispatch_date || '-',
-        r.vehicle_no || '-'
-      ]);
-    });
+  (targetLoc.rows || []).forEach(r => {
+    summaryRows.push([
+      r.status || 'PENDING',
+      r.duct_no,
+      r.size || '-',
+      r.length_mm || '-',
+      r.item_label,
+      r.qty,
+      r.unit,
+      r.dc_no || '-',
+      r.dispatch_date || '-',
+      r.vehicle_no || '-'
+    ]);
   });
 
   const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
   XLSX.utils.book_append_sheet(wb, wsSummary, 'Cumulative Report');
 
-  // Additional Sheets: Updated Area List(s) preserving original layout with Status filled in
-  project.locations.forEach((loc, idx) => {
-    const fullPath = resolveUploadFilePath(loc.area_list_path);
-    if (!fullPath) return;
+  // Original Area Sheet copy with Status column populated for this block
+  const fullPath = resolveUploadFilePath(targetLoc.area_list_path);
+  if (fullPath) {
     try {
       const origWb = XLSX.readFile(fullPath);
       const origSheetName = origWb.SheetNames[0];
       const origWs = origWb.Sheets[origSheetName];
-      const parsed = parseAreaListFile(loc.area_list_path);
+      const parsed = parseAreaListFile(targetLoc.area_list_path);
       if (parsed.exists && parsed.rows.length > 0) {
-        const statusByRowIdx = new Map();
-        loc.rows.forEach(r => {
-          if (r.status) statusByRowIdx.set(r.row_index, r.status);
-        });
-        statusByRowIdx.forEach((statusVal, rIdx) => {
-          const cellRef = XLSX.utils.encode_cell({ r: rIdx, c: parsed.status_col_idx });
-          origWs[cellRef] = { t: 's', v: statusVal };
+        targetLoc.rows.forEach(r => {
+          if (r.status) {
+            const cellRef = XLSX.utils.encode_cell({ r: r.row_index, c: parsed.status_col_idx });
+            origWs[cellRef] = { t: 's', v: r.status };
+          }
         });
       }
-      const safeName = `Area_${String(loc.location || idx + 1).replace(/[\\/*?:[\]]/g, '').slice(0, 24)}`;
+      const safeName = `Area_${String(targetLoc.location || 'Block').replace(/[\\/*?:[\]]/g, '').slice(0, 25)}`;
       XLSX.utils.book_append_sheet(wb, origWs, safeName);
     } catch (e) {
-      // Skip original sheet copy on read error
+      // Ignore workbook copy failure
     }
-  });
+  }
 
   const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
   const safeJob = String(project.job_no || 'project').replace(/[^a-zA-Z0-9_-]/g, '_');
-  res.setHeader('Content-Disposition', `attachment; filename=Cumulative_Dispatch_${safeJob}.xlsx`);
+  const safeLoc = String(targetLoc.location || 'loc').replace(/[^a-zA-Z0-9_-]/g, '_');
+  res.setHeader('Content-Disposition', `attachment; filename=Cumulative_Dispatch_${safeJob}_${safeLoc}.xlsx`);
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.send(buffer);
 });
