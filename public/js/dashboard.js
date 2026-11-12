@@ -4986,10 +4986,13 @@ async function downloadOriginalAreaListFile(rawFilePath, displayName) {
   }
 }
 
-function downloadCumulativeReportExcel(jobNo, branch) {
+function downloadCumulativeReportExcel(jobNo, branch, locationId, locationName) {
   const token = typeof getToken === 'function' ? getToken() : localStorage.getItem('token');
-  const qBranch = branch ? `?branch=${encodeURIComponent(branch)}` : '';
-  const url = `/api/dispatch/projects/${encodeURIComponent(jobNo)}/report/excel${qBranch}`;
+  const params = new URLSearchParams();
+  if (branch) params.set('branch', branch);
+  if (locationId !== undefined && locationId !== null) params.set('locationId', locationId);
+  const qs = params.toString() ? `?${params.toString()}` : '';
+  const url = `/api/dispatch/projects/${encodeURIComponent(jobNo)}/report/excel${qs}`;
   fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
     .then(res => {
       if (!res.ok) throw new Error('Failed to generate Excel report');
@@ -4999,7 +5002,9 @@ function downloadCumulativeReportExcel(jobNo, branch) {
       const dlUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = dlUrl;
-      a.download = `Cumulative_Dispatch_${String(jobNo).replace(/[^a-zA-Z0-9_-]/g, '_')}.xlsx`;
+      const safeJob = String(jobNo).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const safeLoc = String(locationName || 'block').replace(/[^a-zA-Z0-9_-]/g, '_');
+      a.download = `Cumulative_Dispatch_${safeJob}_${safeLoc}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -5009,8 +5014,10 @@ function downloadCumulativeReportExcel(jobNo, branch) {
 }
 
 async function renderDispatchPanel(container, role, user, branchOverride) {
-  const normalizedRole = String(role || (user && user.role) || '').toLowerCase();
-  const isDispatchDept = normalizedRole === 'dispatch';
+  const rawUserRole = String((user && user.role) || '').toLowerCase();
+  const passedRole = String(role || '').toLowerCase();
+  const isAdminOrMgrView = (passedRole === 'admin' || passedRole === 'manager' || rawUserRole === 'admin' || rawUserRole === 'manager' || (user && user.hasAdminPower));
+  const isDispatchDept = !isAdminOrMgrView && (rawUserRole === 'dispatch' || passedRole === 'dispatch');
   const scopedBranch = (branchOverride || currentBranch || (user && user.branch) || 'maalur').toLowerCase();
 
   const monthSelect = document.getElementById('panel-month-filter-select');
@@ -5075,33 +5082,54 @@ async function renderDispatchPanel(container, role, user, branchOverride) {
               conversionWidget = `<span style="display:inline-flex; align-items:center; gap:4px; background:#fef3c7; color:#b45309; border:1px solid #fde68a; padding:2px 8px; border-radius:6px; font-weight:800; font-size:0.72rem;">⏳ Not Converted</span>`;
             }
 
-            // Rightmost corner actions
-            let actionButtonsHtml = `
-              <button type="button" class="btn btn-sm btn-outline btn-dispatch-view-area" data-job="${escapeHtml(proj.job_no)}" style="display:inline-flex; align-items:center; gap:5px; font-weight:700; font-size:0.78rem; padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#1e293b; cursor:pointer;">
-                👁️ View Area List
-              </button>
-            `;
+            const locationsHtml = (proj.locations || []).map((loc, locIdx) => {
+              const locBatches = loc.batches || [];
+              const isSubsequent = locBatches.length > 0;
 
-            if (proj.batches && proj.batches.length > 0) {
-              actionButtonsHtml += `
-                <button type="button" class="btn btn-sm btn-dispatch-view-report" data-job="${escapeHtml(proj.job_no)}" style="display:inline-flex; align-items:center; gap:5px; font-weight:700; font-size:0.78rem; padding:6px 12px; border-radius:6px; border:1px solid ${proj.is_fully_dispatched ? '#86efac' : '#c7d2fe'}; background:${proj.is_fully_dispatched ? '#dcfce7' : '#eef2ff'}; color:${proj.is_fully_dispatched ? '#15803d' : '#4338ca'}; cursor:pointer;">
-                  ${proj.is_fully_dispatched ? '✅ Final Cumulative Report' : '📊 Dispatch Report'}
+              let locActionsHtml = `
+                <button type="button" class="btn btn-sm btn-outline btn-dispatch-view-area" data-job="${escapeHtml(proj.job_no)}" data-loc="${escapeHtml(loc.id)}" style="display:inline-flex; align-items:center; gap:5px; font-weight:700; font-size:0.77rem; padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#1e293b; cursor:pointer;">
+                  👁️ View Area List
                 </button>
               `;
-            }
 
-            if (isDispatchDept && proj.has_area_list && !proj.is_fully_dispatched) {
-              const isSubsequent = proj.batches && proj.batches.length > 0;
-              actionButtonsHtml += `
-                <button type="button" class="btn btn-sm btn-primary btn-dispatch-update" data-job="${escapeHtml(proj.job_no)}" style="display:inline-flex; align-items:center; gap:5px; font-weight:700; font-size:0.78rem; padding:6px 14px; border-radius:6px; cursor:pointer; background:${isSubsequent ? '#0284c7' : '#4f46e5'}; color:#ffffff; border:none;">
-                  ${isSubsequent ? '🔄 Update' : '🚚 Update Dispatch'}
-                </button>
+              if (locBatches.length > 0) {
+                locActionsHtml += `
+                  <button type="button" class="btn btn-sm btn-dispatch-view-report" data-job="${escapeHtml(proj.job_no)}" data-loc="${escapeHtml(loc.id)}" style="display:inline-flex; align-items:center; gap:5px; font-weight:700; font-size:0.77rem; padding:6px 12px; border-radius:6px; border:1px solid ${loc.is_fully_dispatched ? '#86efac' : '#c7d2fe'}; background:${loc.is_fully_dispatched ? '#dcfce7' : '#eef2ff'}; color:${loc.is_fully_dispatched ? '#15803d' : '#4338ca'}; cursor:pointer;">
+                    ${loc.is_fully_dispatched ? '✅ Final Cumulative Report' : '📊 Dispatch Report'}
+                  </button>
+                `;
+              }
+
+              if (isDispatchDept && loc.area_exists && !loc.is_fully_dispatched) {
+                locActionsHtml += `
+                  <button type="button" class="btn btn-sm btn-primary btn-dispatch-update" data-job="${escapeHtml(proj.job_no)}" data-loc="${escapeHtml(loc.id)}" style="display:inline-flex; align-items:center; gap:5px; font-weight:700; font-size:0.77rem; padding:6px 14px; border-radius:6px; cursor:pointer; background:${isSubsequent ? '#0284c7' : '#4f46e5'}; color:#ffffff; border:none;">
+                    ${isSubsequent ? '🔄 Update' : '🚚 Update Dispatch'}
+                  </button>
+                `;
+              }
+
+              const locStatusMeta = !loc.area_exists
+                ? `<span style="color:#94a3b8; font-size:0.75rem; font-weight:600;">No Area List Uploaded</span>`
+                : `<span style="font-size:0.77rem; color:#475569;"><strong>${loc.dispatched_parts}/${loc.total_parts}</strong> parts • <strong>${loc.dispatched_qty}/${loc.total_qty} ${escapeHtml(loc.unit)}</strong> dispatched${locBatches.length > 0 ? ` • Sets: <strong>${locBatches.map(b => b.batch_code).join(', ')}</strong>` : ''}</span>`;
+
+              return `
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 14px; border:1px solid ${loc.is_fully_dispatched ? '#86efac' : '#e2e8f0'}; border-radius:8px; background:${loc.is_fully_dispatched ? '#f0fdf4' : '#f8fafc'};">
+                  <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <span style="font-weight:800; font-size:0.74rem; color:#4338ca; background:#e0e7ff; padding:2px 8px; border-radius:5px;">Block ${locIdx + 1}</span>
+                    <span style="font-weight:700; color:#0f172a; font-size:0.86rem;">📍 ${escapeHtml(loc.location)}</span>
+                    ${loc.zone ? `<span style="font-size:0.75rem; color:#64748b;">(${escapeHtml(loc.zone)})</span>` : ''}
+                    ${locStatusMeta}
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-left:auto;">
+                    ${locActionsHtml}
+                  </div>
+                </div>
               `;
-            }
+            }).join('');
 
             return `
-              <div class="card dispatch-project-row" style="margin-bottom:12px; padding:14px 18px; border:1px solid ${proj.is_fully_dispatched ? '#86efac' : '#e2e8f0'}; border-radius:10px; background:${proj.is_fully_dispatched ? '#f0fdf4' : '#ffffff'}; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div class="card dispatch-project-row" style="margin-bottom:14px; padding:14px 18px; border:1px solid #cbd5e1; border-radius:10px; background:#ffffff;">
+                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid #e2e8f0; margin-bottom:10px;">
                   <span style="font-weight:800; background:#e2e8f0; color:#475569; padding:3px 9px; border-radius:5px; font-size:0.76rem;">S.No ${serialNo}</span>
                   <span style="font-family:monospace; font-weight:700; color:var(--accent, #2563eb); letter-spacing:0.3px; font-size:0.88rem;">#${escapeHtml(proj.job_no)}</span>
                   <span style="font-weight:700; color:#0f172a; font-size:0.86rem;">🏢 ${escapeHtml(proj.customer_name)}</span>
@@ -5111,8 +5139,8 @@ async function renderDispatchPanel(container, role, user, branchOverride) {
                   <span style="color:#64748b; font-size:0.83rem;">📍 ${escapeHtml(proj.place)}</span>
                   ${conversionWidget}
                 </div>
-                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-left:auto;">
-                  ${actionButtonsHtml}
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                  ${locationsHtml}
                 </div>
               </div>
             `;
@@ -5134,29 +5162,35 @@ async function renderDispatchPanel(container, role, user, branchOverride) {
         </div>
       `;
 
-      // Wire events
+      // Wire events per location block
       container.querySelectorAll('.btn-view-dispatch-po').forEach(btn => {
         btn.onclick = () => openDispatchPoViewer(btn.dataset.path, btn.dataset.name);
       });
 
+      const findProjAndLoc = (jobNo, locId) => {
+        const p = projects.find(x => x.job_no === jobNo);
+        const l = p ? (p.locations || []).find(y => String(y.id) === String(locId)) : null;
+        return { p, l };
+      };
+
       container.querySelectorAll('.btn-dispatch-view-area').forEach(btn => {
         btn.onclick = () => {
-          const p = projects.find(x => x.job_no === btn.dataset.job);
-          if (p) openDispatchAreaListModal(p);
+          const { p, l } = findProjAndLoc(btn.dataset.job, btn.dataset.loc);
+          if (p && l) openDispatchAreaListModal(p, l, isDispatchDept, loadAndRenderDispatches);
         };
       });
 
       container.querySelectorAll('.btn-dispatch-view-report').forEach(btn => {
         btn.onclick = () => {
-          const p = projects.find(x => x.job_no === btn.dataset.job);
-          if (p) openCumulativeDispatchReportModal(p);
+          const { p, l } = findProjAndLoc(btn.dataset.job, btn.dataset.loc);
+          if (p && l) openCumulativeDispatchReportModal(p, l);
         };
       });
 
       container.querySelectorAll('.btn-dispatch-update').forEach(btn => {
         btn.onclick = () => {
-          const p = projects.find(x => x.job_no === btn.dataset.job);
-          if (p) openDispatchUpdateModal(p, loadAndRenderDispatches);
+          const { p, l } = findProjAndLoc(btn.dataset.job, btn.dataset.loc);
+          if (p && l) openDispatchUpdateModal(p, l, loadAndRenderDispatches);
         };
       });
     } catch (err) {
@@ -5168,7 +5202,7 @@ async function renderDispatchPanel(container, role, user, branchOverride) {
   await loadAndRenderDispatches();
 }
 
-function openDispatchAreaListModal(project) {
+function openDispatchAreaListModal(project, loc, isDispatchDept, onSavedCallback) {
   let modal = document.getElementById('modal-dispatch-area-viewer');
   if (!modal) {
     modal = document.createElement('div');
@@ -5177,117 +5211,107 @@ function openDispatchAreaListModal(project) {
     document.body.appendChild(modal);
   }
 
-  const locations = project.locations || [];
-  let activeLocIdx = Math.max(0, locations.findIndex(l => l.area_exists));
+  const rows = loc.rows || [];
+  const isSubsequent = loc.batches && loc.batches.length > 0;
 
-  const renderViewerContent = () => {
-    const loc = locations[activeLocIdx] || {};
-    const rows = loc.rows || [];
+  const updateBtnHtml = (isDispatchDept && loc.area_exists && !loc.is_fully_dispatched)
+    ? `<button type="button" id="dispatch-area-open-update" class="btn btn-sm btn-primary" style="font-weight:700; font-size:0.78rem; padding:5px 12px; cursor:pointer; background:${isSubsequent ? '#0284c7' : '#4f46e5'}; color:#ffffff; border:none;">${isSubsequent ? '🔄 Update' : '🚚 Update Dispatch'}</button>`
+    : '';
 
-    const tabsHtml = locations.length > 1
-      ? `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-          ${locations.map((l, i) => `
-            <button type="button" class="btn btn-sm dispatch-area-loc-tab" data-idx="${i}" style="font-weight:700; font-size:0.78rem; padding:5px 12px; border-radius:6px; cursor:pointer; background:${i === activeLocIdx ? '#4f46e5' : '#f1f5f9'}; color:${i === activeLocIdx ? '#ffffff' : '#334155'}; border:1px solid ${i === activeLocIdx ? '#4f46e5' : '#cbd5e1'};">
-              📍 ${escapeHtml(l.location)} (${l.dispatched_parts}/${l.total_parts})
-            </button>
-          `).join('')}
-        </div>`
-      : '';
-
-    const tableHtml = !loc.area_exists
-      ? `<div style="padding:36px; text-align:center; color:#64748b; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1;">${escapeHtml(loc.area_error || 'No Area List uploaded in Planning for this floor/location.')}</div>`
-      : `
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
-          <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:0.8rem;">
-            <span><strong>File:</strong> ${escapeHtml(loc.area_list_name || 'Area Sheet')}</span>
-            <span><strong>Total Parts:</strong> ${loc.total_parts}</span>
-            <span style="color:#15803d;"><strong>Dispatched:</strong> ${loc.dispatched_parts} (${loc.dispatched_qty} ${escapeHtml(loc.unit)})</span>
-            <span style="color:#b45309;"><strong>Pending:</strong> ${loc.remaining_parts} (${loc.remaining_qty} ${escapeHtml(loc.unit)})</span>
-          </div>
-          <div style="display:flex; gap:8px;">
-            <input type="text" id="dispatch-area-search" class="form-input" placeholder="Search Duct No..." style="font-size:0.8rem; padding:4px 10px; width:170px;" />
-            ${loc.area_list_path ? `<button type="button" id="dispatch-dl-orig-area" class="btn btn-sm btn-outline" style="font-weight:700; font-size:0.76rem; cursor:pointer;">⬇ Download Original (.xlsx)</button>` : ''}
-          </div>
+  const tableHtml = !loc.area_exists
+    ? `<div style="padding:36px; text-align:center; color:#64748b; background:#f8fafc; border-radius:8px; border:1px dashed #cbd5e1;">${escapeHtml(loc.area_error || 'No Area List uploaded in Planning for this floor/location.')}</div>`
+    : `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <div style="display:flex; gap:12px; flex-wrap:wrap; font-size:0.8rem;">
+          <span><strong>Location:</strong> ${escapeHtml(loc.location)}</span>
+          <span><strong>File:</strong> ${escapeHtml(loc.area_list_name || 'Area Sheet')}</span>
+          <span><strong>Total Parts:</strong> ${loc.total_parts}</span>
+          <span style="color:#15803d;"><strong>Dispatched:</strong> ${loc.dispatched_parts} (${loc.dispatched_qty} ${escapeHtml(loc.unit)})</span>
+          <span style="color:#b45309;"><strong>Pending:</strong> ${loc.remaining_parts} (${loc.remaining_qty} ${escapeHtml(loc.unit)})</span>
         </div>
-        <div style="max-height:54vh; overflow:auto; border:1px solid #e2e8f0; border-radius:8px;">
-          <table class="table" style="width:100%; border-collapse:collapse; font-size:0.8rem;">
-            <thead style="position:sticky; top:0; background:#f8fafc; z-index:2; border-bottom:2px solid #cbd5e1;">
-              <tr>
-                <th style="padding:8px 10px; text-align:left;">Status</th>
-                <th style="padding:8px 10px; text-align:left;">Duct No.</th>
-                <th style="padding:8px 10px; text-align:left;">Size (mm)</th>
-                <th style="padding:8px 10px; text-align:right;">Length (mm)</th>
-                <th style="padding:8px 10px; text-align:left;">Item / Gauge Spec</th>
-                <th style="padding:8px 10px; text-align:right;">Qty</th>
-                <th style="padding:8px 10px; text-align:left;">Unit</th>
-                <th style="padding:8px 10px; text-align:left;">DC / Date</th>
-              </tr>
-            </thead>
-            <tbody id="dispatch-area-tbody">
-              ${rows.map(r => {
-                const st = r.status ? getDispatchBatchBadgeStyle(r.status) : null;
-                const badge = st
-                  ? `<span style="background:${st.bg}; color:${st.fg}; border:1px solid ${st.bd}; font-weight:800; padding:2px 9px; border-radius:12px; font-size:0.74rem;">${escapeHtml(r.status)}</span>`
-                  : `<span style="color:#94a3b8; font-size:0.74rem; font-weight:600;">Pending</span>`;
-                return `
-                  <tr class="dispatch-area-row" data-duct="${escapeHtml(String(r.duct_no).toLowerCase())}" style="border-bottom:1px solid #f1f5f9; background:${r.status ? '#f8fafc' : '#ffffff'};">
-                    <td style="padding:7px 10px;">${badge}</td>
-                    <td style="padding:7px 10px; font-weight:700; color:#0f172a;">${escapeHtml(r.duct_no)}</td>
-                    <td style="padding:7px 10px; color:#475569;">${escapeHtml(r.size || '-')}</td>
-                    <td style="padding:7px 10px; text-align:right; color:#475569;">${escapeHtml(r.length_mm || '-')}</td>
-                    <td style="padding:7px 10px; color:#334155;">${escapeHtml(r.item_label)}</td>
-                    <td style="padding:7px 10px; text-align:right; font-weight:700;">${r.qty}</td>
-                    <td style="padding:7px 10px; color:#64748b;">${escapeHtml(r.unit)}</td>
-                    <td style="padding:7px 10px; color:#475569; font-size:0.74rem;">${r.dc_no ? `${escapeHtml(r.dc_no)} (${escapeHtml(r.dispatch_date)})` : '-'}</td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input type="text" id="dispatch-area-search" class="form-input" placeholder="Search Duct No..." style="font-size:0.8rem; padding:4px 10px; width:170px;" />
+          ${loc.area_list_path ? `<button type="button" id="dispatch-dl-orig-area" class="btn btn-sm btn-outline" style="font-weight:700; font-size:0.76rem; cursor:pointer;">⬇ Download Original (.xlsx)</button>` : ''}
+          ${updateBtnHtml}
         </div>
-      `;
-
-    modal.innerHTML = `
-      <div class="modal" style="max-width:1050px; width:96%; max-height:92vh; overflow-y:auto; background:#ffffff; border-radius:10px; padding:22px; box-shadow:0 12px 30px rgba(0,0,0,0.2);">
-        <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:14px;">
-          <div>
-            <h3 style="margin:0; font-size:1.1rem; color:#0f172a;">📋 Area List — #${escapeHtml(project.job_no)} (${escapeHtml(project.project_name)})</h3>
-            <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">Customer: <strong>${escapeHtml(project.customer_name)}</strong> • Place: ${escapeHtml(project.place)} • Overall Parts: <strong>${project.dispatched_parts}/${project.total_parts}</strong> dispatched</div>
-          </div>
-          <button type="button" id="dispatch-area-close" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
-        </div>
-        ${tabsHtml}
-        ${tableHtml}
+      </div>
+      <div style="max-height:58vh; overflow:auto; border:1px solid #e2e8f0; border-radius:8px;">
+        <table class="table" style="width:100%; border-collapse:collapse; font-size:0.8rem;">
+          <thead style="position:sticky; top:0; background:#f8fafc; z-index:2; border-bottom:2px solid #cbd5e1;">
+            <tr>
+              <th style="padding:8px 10px; text-align:left;">Status</th>
+              <th style="padding:8px 10px; text-align:left;">Duct No.</th>
+              <th style="padding:8px 10px; text-align:left;">Size (mm)</th>
+              <th style="padding:8px 10px; text-align:right;">Length (mm)</th>
+              <th style="padding:8px 10px; text-align:left;">Item / Gauge Spec</th>
+              <th style="padding:8px 10px; text-align:right;">Qty</th>
+              <th style="padding:8px 10px; text-align:left;">Unit</th>
+              <th style="padding:8px 10px; text-align:left;">DC / Date</th>
+            </tr>
+          </thead>
+          <tbody id="dispatch-area-tbody">
+            ${rows.map(r => {
+              const st = r.status ? getDispatchBatchBadgeStyle(r.status) : null;
+              const badge = st
+                ? `<span style="background:${st.bg}; color:${st.fg}; border:1px solid ${st.bd}; font-weight:800; padding:2px 9px; border-radius:12px; font-size:0.74rem;">${escapeHtml(r.status)}</span>`
+                : `<span style="color:#94a3b8; font-size:0.74rem; font-weight:600;">Pending</span>`;
+              return `
+                <tr class="dispatch-area-row" data-duct="${escapeHtml(String(r.duct_no).toLowerCase())}" style="border-bottom:1px solid #f1f5f9; background:${r.status ? '#f8fafc' : '#ffffff'};">
+                  <td style="padding:7px 10px;">${badge}</td>
+                  <td style="padding:7px 10px; font-weight:700; color:#0f172a;">${escapeHtml(r.duct_no)}</td>
+                  <td style="padding:7px 10px; color:#475569;">${escapeHtml(r.size || '-')}</td>
+                  <td style="padding:7px 10px; text-align:right; color:#475569;">${escapeHtml(r.length_mm || '-')}</td>
+                  <td style="padding:7px 10px; color:#334155;">${escapeHtml(r.item_label)}</td>
+                  <td style="padding:7px 10px; text-align:right; font-weight:700;">${r.qty}</td>
+                  <td style="padding:7px 10px; color:#64748b;">${escapeHtml(r.unit)}</td>
+                  <td style="padding:7px 10px; color:#475569; font-size:0.74rem;">${r.dc_no ? `${escapeHtml(r.dc_no)} (${escapeHtml(r.dispatch_date)})` : '-'}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
       </div>
     `;
 
-    document.getElementById('dispatch-area-close').onclick = () => modal.classList.add('hidden');
-    modal.querySelectorAll('.dispatch-area-loc-tab').forEach(btn => {
-      btn.onclick = () => {
-        activeLocIdx = parseInt(btn.dataset.idx, 10) || 0;
-        renderViewerContent();
-      };
-    });
-    const dlOrigBtn = document.getElementById('dispatch-dl-orig-area');
-    if (dlOrigBtn) {
-      dlOrigBtn.onclick = () => downloadOriginalAreaListFile(loc.area_list_path, loc.area_list_name);
-    }
-    const searchInput = document.getElementById('dispatch-area-search');
-    if (searchInput) {
-      searchInput.oninput = () => {
-        const q = searchInput.value.trim().toLowerCase();
-        modal.querySelectorAll('.dispatch-area-row').forEach(tr => {
-          tr.style.display = !q || tr.dataset.duct.includes(q) ? '' : 'none';
-        });
-      };
-    }
-  };
+  modal.innerHTML = `
+    <div class="modal" style="max-width:1050px; width:96%; max-height:92vh; overflow-y:auto; background:#ffffff; border-radius:10px; padding:22px; box-shadow:0 12px 30px rgba(0,0,0,0.2);">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:14px;">
+        <div>
+          <h3 style="margin:0; font-size:1.1rem; color:#0f172a;">📋 Area List — #${escapeHtml(project.job_no)} (${escapeHtml(project.project_name)}) • 📍 ${escapeHtml(loc.location)}</h3>
+          <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">Customer: <strong>${escapeHtml(project.customer_name)}</strong> • Place: ${escapeHtml(project.place)} • Parts: <strong>${loc.dispatched_parts}/${loc.total_parts}</strong> dispatched</div>
+        </div>
+        <button type="button" id="dispatch-area-close" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
+      </div>
+      ${tableHtml}
+    </div>
+  `;
 
-  renderViewerContent();
+  document.getElementById('dispatch-area-close').onclick = () => modal.classList.add('hidden');
+  const dlOrigBtn = document.getElementById('dispatch-dl-orig-area');
+  if (dlOrigBtn) {
+    dlOrigBtn.onclick = () => downloadOriginalAreaListFile(loc.area_list_path, loc.area_list_name);
+  }
+  const openUpdBtn = document.getElementById('dispatch-area-open-update');
+  if (openUpdBtn) {
+    openUpdBtn.onclick = () => {
+      modal.classList.add('hidden');
+      openDispatchUpdateModal(project, loc, onSavedCallback);
+    };
+  }
+  const searchInput = document.getElementById('dispatch-area-search');
+  if (searchInput) {
+    searchInput.oninput = () => {
+      const q = searchInput.value.trim().toLowerCase();
+      modal.querySelectorAll('.dispatch-area-row').forEach(tr => {
+        tr.style.display = !q || tr.dataset.duct.includes(q) ? '' : 'none';
+      });
+    };
+  }
+
   modal.classList.remove('hidden');
 }
 
-async function openDispatchUpdateModal(project, onSavedCallback) {
+async function openDispatchUpdateModal(project, loc, onSavedCallback) {
   let modal = document.getElementById('modal-dispatch-update');
   if (!modal) {
     modal = document.createElement('div');
@@ -5296,65 +5320,155 @@ async function openDispatchUpdateModal(project, onSavedCallback) {
     document.body.appendChild(modal);
   }
 
-  const locations = project.locations || [];
-  let activeLocIdx = locations.findIndex(l => l.area_exists && l.remaining_parts > 0);
-  if (activeLocIdx === -1) activeLocIdx = Math.max(0, locations.findIndex(l => l.area_exists));
-
+  const rows = loc.rows || [];
   const selectedKeys = new Set();
+  const batchCode = loc.next_batch_code || 'A';
+  const prevBatches = loc.batches || [];
+  const prevCumQty = Number(loc.dispatched_qty || 0);
+  const prevCumUnit = loc.unit || 'SQMT';
 
-  const renderModalBody = () => {
-    const loc = locations[activeLocIdx] || {};
-    const rows = loc.rows || [];
-    const batchCode = project.next_batch_code || 'A';
-    const prevBatches = project.batches || [];
-    const prevCumQty = Number(project.dispatched_qty || 0);
-    const prevCumUnit = project.unit || 'SQMT';
+  const prevBatchesHtml = prevBatches.length > 0
+    ? `
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:12px 14px; margin-bottom:16px;">
+        <div style="font-weight:800; font-size:0.82rem; color:#1e293b; margin-bottom:8px;">
+          📦 Previous Dispatch Sets Saved for 📍 ${escapeHtml(loc.location)} (Cumulative so far: ${prevCumQty} ${escapeHtml(prevCumUnit)} across ${loc.dispatched_parts}/${loc.total_parts} parts)
+        </div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.76rem; background:#ffffff; border-radius:6px;">
+            <thead>
+              <tr style="background:#e2e8f0; color:#334155; text-align:left;">
+                <th style="padding:6px 8px;">Status</th>
+                <th style="padding:6px 8px;">Date</th>
+                <th style="padding:6px 8px;">DC No</th>
+                <th style="padding:6px 8px;">Vehicle No</th>
+                <th style="padding:6px 8px;">Driver / Transporter</th>
+                <th style="padding:6px 8px; text-align:right;">Parts</th>
+                <th style="padding:6px 8px; text-align:right;">Set Qty</th>
+                <th style="padding:6px 8px; text-align:right;">Cumulative Qty</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${prevBatches.map(b => {
+                const st = getDispatchBatchBadgeStyle(b.batch_code);
+                return `
+                  <tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:6px 8px;"><span style="background:${st.bg}; color:${st.fg}; border:1px solid ${st.bd}; font-weight:800; padding:1px 8px; border-radius:10px;">${escapeHtml(b.batch_code)}</span></td>
+                    <td style="padding:6px 8px;">${escapeHtml(b.dispatch_date)}</td>
+                    <td style="padding:6px 8px; font-weight:700;">${escapeHtml(b.dc_no)}</td>
+                    <td style="padding:6px 8px;">${escapeHtml(b.vehicle_no)}</td>
+                    <td style="padding:6px 8px;">${escapeHtml(b.driver_name || '-')}</td>
+                    <td style="padding:6px 8px; text-align:right; font-weight:700;">${b.parts_count}</td>
+                    <td style="padding:6px 8px; text-align:right; font-weight:700;">${b.batch_qty} ${escapeHtml(b.unit)}</td>
+                    <td style="padding:6px 8px; text-align:right; font-weight:800; color:#4f46e5;">${b.cumulative_qty} ${escapeHtml(b.unit)}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `
+    : '';
 
-    const locTabsHtml = locations.length > 1
-      ? `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
-          ${locations.map((l, i) => `
-            <button type="button" class="btn btn-sm dispatch-upd-loc-tab" data-idx="${i}" style="font-weight:700; font-size:0.78rem; padding:5px 12px; border-radius:6px; cursor:pointer; background:${i === activeLocIdx ? '#4f46e5' : '#f1f5f9'}; color:${i === activeLocIdx ? '#ffffff' : '#334155'}; border:1px solid ${i === activeLocIdx ? '#4f46e5' : '#cbd5e1'};">
-              📍 ${escapeHtml(l.location)} (${l.remaining_parts} pending)
-            </button>
-          `).join('')}
-        </div>`
-      : '';
+  const todayStr = new Date().toISOString().split('T')[0];
 
-    const prevBatchesHtml = prevBatches.length > 0
-      ? `
-        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:12px 14px; margin-bottom:16px;">
-          <div style="font-weight:800; font-size:0.82rem; color:#1e293b; margin-bottom:8px;">
-            📦 Previous Dispatch Sets Saved (Cumulative so far: ${prevCumQty} ${escapeHtml(prevCumUnit)} across ${project.dispatched_parts}/${project.total_parts} parts)
+  modal.innerHTML = `
+    <div class="modal" style="max-width:1120px; width:96%; max-height:94vh; overflow-y:auto; background:#ffffff; border-radius:10px; padding:22px; box-shadow:0 12px 32px rgba(0,0,0,0.22);">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:16px;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; display:flex; align-items:center; gap:8px; color:#0f172a;">
+            🚚 Update Dispatch — 📍 ${escapeHtml(loc.location)} • Set Status:
+            <span style="background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd; padding:2px 10px; border-radius:14px; font-size:0.9rem;">${escapeHtml(batchCode)}</span>
+          </h3>
+          <p style="margin:3px 0 0 0; font-size:0.8rem; color:#64748b;">Select Duct Nos from <strong>${escapeHtml(loc.location)}</strong> Area List to mark status <strong>"${escapeHtml(batchCode)}"</strong> for this dispatch.</p>
+        </div>
+        <button type="button" id="dispatch-upd-close" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
+      </div>
+
+      <!-- Auto-populated Planning Details -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px 14px; margin-bottom:16px;">
+        <div><div style="font-size:0.68rem; font-weight:800; color:#475569; text-transform:uppercase;">JOB NO.</div><div style="font-weight:800; color:#1e3a8a; font-family:monospace;">#${escapeHtml(project.job_no)}</div></div>
+        <div><div style="font-size:0.68rem; font-weight:800; color:#475569; text-transform:uppercase;">CUSTOMER NAME</div><div style="font-weight:700; color:#0f172a;">${escapeHtml(project.customer_name)}</div></div>
+        <div><div style="font-size:0.68rem; font-weight:800; color:#475569; text-transform:uppercase;">PROJECT NAME</div><div style="font-weight:700; color:#0f172a;">${escapeHtml(project.project_name)}</div></div>
+        <div><div style="font-size:0.68rem; font-weight:800; color:#475569; text-transform:uppercase;">LOCATION / BLOCK</div><div style="font-weight:800; color:#4338ca;">📍 ${escapeHtml(loc.location)}</div></div>
+        <div><div style="font-size:0.68rem; font-weight:800; color:#475569; text-transform:uppercase;">BLOCK PARTS</div><div style="font-weight:800; color:#0f766e;">${loc.dispatched_parts} / ${loc.total_parts} Dispatched</div></div>
+      </div>
+
+      ${prevBatchesHtml}
+
+      <form id="form-dispatch-batch">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px;">
+          <div class="form-group">
+            <label class="form-label" style="font-weight:800; font-size:0.76rem; color:#334155; text-transform:uppercase;">DISPATCH DATE *</label>
+            <input type="date" id="du-input-date" class="form-input" value="${todayStr}" required style="width:100%;">
           </div>
-          <div style="overflow-x:auto;">
-            <table style="width:100%; border-collapse:collapse; font-size:0.76rem; background:#ffffff; border-radius:6px;">
-              <thead>
-                <tr style="background:#e2e8f0; color:#334155; text-align:left;">
-                  <th style="padding:6px 8px;">Status</th>
-                  <th style="padding:6px 8px;">Date</th>
-                  <th style="padding:6px 8px;">DC No</th>
-                  <th style="padding:6px 8px;">Vehicle No</th>
-                  <th style="padding:6px 8px;">Driver / Transporter</th>
-                  <th style="padding:6px 8px;">Location</th>
-                  <th style="padding:6px 8px; text-align:right;">Parts</th>
-                  <th style="padding:6px 8px; text-align:right;">Set Qty</th>
-                  <th style="padding:6px 8px; text-align:right;">Cumulative Qty</th>
+          <div class="form-group">
+            <label class="form-label" style="font-weight:800; font-size:0.76rem; color:#334155; text-transform:uppercase;">DELIVERY CHALLAN (DC) NO *</label>
+            <input type="text" id="du-input-dc" class="form-input" placeholder="e.g. DC-0012/26" required style="width:100%;">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:16px;">
+          <div class="form-group">
+            <label class="form-label" style="font-weight:800; font-size:0.76rem; color:#334155; text-transform:uppercase;">VEHICLE NO *</label>
+            <input type="text" id="du-input-vehicle" class="form-input" placeholder="e.g. KA-01-AB-1234" required style="width:100%;">
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="font-weight:800; font-size:0.76rem; color:#334155; text-transform:uppercase;">DRIVER / TRANSPORTER NAME</label>
+            <input type="text" id="du-input-driver" class="form-input" placeholder="e.g. Ramesh / VRL Logistics" style="width:100%;">
+          </div>
+        </div>
+
+        <div style="border:1px solid #cbd5e1; border-radius:8px; padding:12px; margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+            <div style="font-weight:800; font-size:0.86rem; color:#0f172a;">
+              📋 Area List — ${escapeHtml(loc.location)} (${loc.remaining_parts || 0} Pending Parts)
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <input type="text" id="du-search-duct" class="form-input" placeholder="Filter Duct No..." style="font-size:0.78rem; padding:4px 10px; width:160px;">
+              <button type="button" id="du-select-visible" class="btn btn-sm btn-outline" style="font-size:0.75rem; font-weight:700; cursor:pointer;">☑️ Select All Visible Pending</button>
+              <button type="button" id="du-clear-sel" class="btn btn-sm btn-outline" style="font-size:0.75rem; font-weight:700; cursor:pointer;">Clear</button>
+            </div>
+          </div>
+
+          <div style="max-height:280px; overflow:auto; border:1px solid #e2e8f0; border-radius:6px;">
+            <table class="table" style="width:100%; border-collapse:collapse; font-size:0.79rem;">
+              <thead style="position:sticky; top:0; background:#f1f5f9; z-index:2; border-bottom:2px solid #cbd5e1;">
+                <tr>
+                  <th style="padding:7px 8px; width:40px; text-align:center;">Mark</th>
+                  <th style="padding:7px 8px; text-align:left;">Status</th>
+                  <th style="padding:7px 8px; text-align:left;">Duct No.</th>
+                  <th style="padding:7px 8px; text-align:left;">Size (mm)</th>
+                  <th style="padding:7px 8px; text-align:right;">Length</th>
+                  <th style="padding:7px 8px; text-align:left;">Item / Specification</th>
+                  <th style="padding:7px 8px; text-align:right;">Qty</th>
+                  <th style="padding:7px 8px; text-align:left;">Unit</th>
                 </tr>
               </thead>
-              <tbody>
-                ${prevBatches.map(b => {
-                  const st = getDispatchBatchBadgeStyle(b.batch_code);
+              <tbody id="du-area-tbody">
+                ${rows.map(r => {
+                  const isAlready = !!r.status;
+                  const st = isAlready ? getDispatchBatchBadgeStyle(r.status) : null;
                   return `
-                    <tr style="border-bottom:1px solid #f1f5f9;">
-                      <td style="padding:6px 8px;"><span style="background:${st.bg}; color:${st.fg}; border:1px solid ${st.bd}; font-weight:800; padding:1px 8px; border-radius:10px;">${escapeHtml(b.batch_code)}</span></td>
-                      <td style="padding:6px 8px;">${escapeHtml(b.dispatch_date)}</td>
-                      <td style="padding:6px 8px; font-weight:700;">${escapeHtml(b.dc_no)}</td>
-                      <td style="padding:6px 8px;">${escapeHtml(b.vehicle_no)}</td>
-                      <td style="padding:6px 8px;">${escapeHtml(b.driver_name || '-')}</td>
-                      <td style="padding:6px 8px;">${escapeHtml(b.location_name || '-')}</td>
-                      <td style="padding:6px 8px; text-align:right; font-weight:700;">${b.parts_count}</td>
-                      <td style="padding:6px 8px; text-align:right; font-weight:700;">${b.batch_qty} ${escapeHtml(b.unit)}</td>
-                      <td style="padding:6px 8px; text-align:right; font-weight:800; color:#4f46e5;">${b.cumulative_qty} ${escapeHtml(b.unit)}</td>
+                    <tr class="du-part-row" data-duct="${escapeHtml(String(r.duct_no).toLowerCase())}" style="border-bottom:1px solid #f1f5f9; background:${isAlready ? '#f8fafc' : '#ffffff'}; opacity:${isAlready ? '0.78' : '1'};">
+                      <td style="padding:6px 8px; text-align:center;">
+                        ${isAlready
+                          ? '<span title="Already dispatched">🔒</span>'
+                          : `<input type="checkbox" class="du-row-chk" data-key="${escapeHtml(r.row_key)}" style="width:16px; height:16px; cursor:pointer; accent-color:#4f46e5;">`
+                        }
+                      </td>
+                      <td style="padding:6px 8px;">
+                        ${isAlready
+                          ? `<span style="background:${st.bg}; color:${st.fg}; border:1px solid ${st.bd}; font-weight:800; padding:1px 8px; border-radius:10px; font-size:0.72rem;">${escapeHtml(r.status)}</span>`
+                          : `<span class="du-pending-badge" data-key="${escapeHtml(r.row_key)}" style="color:#94a3b8; font-weight:800; font-size:0.72rem;">Pending</span>`
+                        }
+                      </td>
+                      <td style="padding:6px 8px; font-weight:700; color:#0f172a;">${escapeHtml(r.duct_no)}</td>
+                      <td style="padding:6px 8px; color:#475569;">${escapeHtml(r.size || '-')}</td>
+                      <td style="padding:6px 8px; text-align:right; color:#475569;">${escapeHtml(r.length_mm || '-')}</td>
+                      <td style="padding:6px 8px; color:#334155;">${escapeHtml(r.item_label)}</td>
+                      <td style="padding:6px 8px; text-align:right; font-weight:700;">${r.qty}</td>
+                      <td style="padding:6px 8px; color:#64748b;">${escapeHtml(r.unit)}</td>
                     </tr>
                   `;
                 }).join('')}
@@ -5362,309 +5476,185 @@ async function openDispatchUpdateModal(project, onSavedCallback) {
             </table>
           </div>
         </div>
-      `
-      : '';
 
-    const todayStr = new Date().toISOString().split('T')[0];
+        <div id="du-summary-box" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:14px; margin-bottom:16px;"></div>
 
-    modal.innerHTML = `
-      <div class="modal" style="max-width:1120px; width:96%; max-height:94vh; overflow-y:auto; background:#ffffff; border-radius:10px; padding:22px; box-shadow:0 12px 32px rgba(0,0,0,0.22);">
-        <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:16px;">
-          <div>
-            <h3 style="margin:0; font-size:1.15rem; display:flex; align-items:center; gap:8px; color:#0f172a;">
-              🚚 ${prevBatches.length > 0 ? 'Update Dispatch' : 'Update Dispatch'} — Current Set Status:
-              <span style="background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd; padding:2px 10px; border-radius:14px; font-size:0.9rem;">${escapeHtml(batchCode)}</span>
-            </h3>
-            <p style="margin:3px 0 0 0; font-size:0.8rem; color:#64748b;">Select Duct Nos from the uploaded Area List to mark status <strong>"${escapeHtml(batchCode)}"</strong> for this dispatch.</p>
-          </div>
-          <button type="button" id="dispatch-upd-close" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">&times;</button>
+        <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px; border-top:1px solid #e2e8f0; padding-top:14px;">
+          <button type="button" class="btn btn-outline" id="du-btn-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="du-btn-save" style="font-weight:800; padding:8px 22px;">💾 Save Dispatch Set ${escapeHtml(batchCode)}</button>
         </div>
+      </form>
+    </div>
+  `;
 
-        <!-- Auto-populated Planning Details -->
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:12px 14px; margin-bottom:16px;">
-          <div><div style="font-size:0.68rem; font-weight:800; color:#475569; text-transform:uppercase;">JOB NO.</div><div style="font-weight:800; color:#1e3a8a; font-family:monospace;">#${escapeHtml(project.job_no)}</div></div>
-          <div><div style="font-size:0.68rem; font-weight:800; color:#475569; text-transform:uppercase;">CUSTOMER NAME</div><div style="font-weight:700; color:#0f172a;">${escapeHtml(project.customer_name)}</div></div>
-          <div><div style="font-size:0.68rem; font-weight:800; color:#475569; text-transform:uppercase;">PROJECT NAME</div><div style="font-weight:700; color:#0f172a;">${escapeHtml(project.project_name)}</div></div>
-          <div><div style="font-size:0.68rem; font-weight:800; color:#475569; text-transform:uppercase;">PLACE / BRANCH</div><div style="font-weight:600; color:#334155;">${escapeHtml(project.place)} (${escapeHtml((project.branch || '').toUpperCase())})</div></div>
-          <div><div style="font-size:0.68rem; font-weight:800; color:#475569; text-transform:uppercase;">AREA LIST PARTS</div><div style="font-weight:800; color:#0f766e;">${project.dispatched_parts} / ${project.total_parts} Dispatched</div></div>
+  const refreshSummaryBox = () => {
+    const box = document.getElementById('du-summary-box');
+    if (!box) return;
+    const selRows = rows.filter(r => !r.status && selectedKeys.has(r.row_key));
+    const grouped = new Map();
+    let currentBatchQty = 0;
+    selRows.forEach(r => {
+      currentBatchQty += Number(r.qty || 0);
+      const k = `${r.item_label}||${r.unit}`;
+      if (!grouped.has(k)) grouped.set(k, { item_label: r.item_label, unit: r.unit, count: 0, qty: 0 });
+      const g = grouped.get(k);
+      g.count += 1;
+      g.qty = Math.round((g.qty + Number(r.qty || 0)) * 1000) / 1000;
+    });
+    currentBatchQty = Math.round(currentBatchQty * 1000) / 1000;
+    const newCumulative = Math.round((prevCumQty + currentBatchQty) * 1000) / 1000;
+    const totalLocQty = Number(loc.total_qty || 0);
+    const pendingAfter = Math.max(0, Math.round((totalLocQty - newCumulative) * 1000) / 1000);
+
+    const summaryRowsHtml = grouped.size === 0
+      ? `<tr><td colspan="4" style="padding:10px; text-align:center; color:#64748b;">Select Duct Nos above to preview Set <strong>${escapeHtml(batchCode)}</strong> Dispatched Item Summary &amp; Cumulative Totals for <strong>${escapeHtml(loc.location)}</strong>.</td></tr>`
+      : Array.from(grouped.values()).map(g => `
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td style="padding:6px 10px; font-weight:600; color:#1e293b;">${escapeHtml(g.item_label)}</td>
+            <td style="padding:6px 10px; text-align:right; font-weight:700;">${g.count}</td>
+            <td style="padding:6px 10px; text-align:right; font-weight:700;">${g.qty}</td>
+            <td style="padding:6px 10px;">${escapeHtml(g.unit)}</td>
+          </tr>
+        `).join('');
+
+    box.innerHTML = `
+      <div style="font-weight:800; font-size:0.84rem; color:#0f172a; margin-bottom:8px;">
+        📊 Dispatched Item Summary — ${escapeHtml(loc.location)} (Set ${escapeHtml(batchCode)} • ${selRows.length} parts selected)
+      </div>
+      <table style="width:100%; border-collapse:collapse; font-size:0.78rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:10px;">
+        <thead>
+          <tr style="background:#e2e8f0; color:#334155;">
+            <th style="padding:6px 10px; text-align:left;">Dispatched Item / Gauge Spec</th>
+            <th style="padding:6px 10px; text-align:right;">Parts Count</th>
+            <th style="padding:6px 10px; text-align:right;">Total Qty</th>
+            <th style="padding:6px 10px; text-align:left;">Unit</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${summaryRowsHtml}
+        </tbody>
+      </table>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+        <div style="background:#dbeafe; border:1px solid #93c5fd; border-radius:6px; padding:8px 12px;">
+          <div style="font-size:0.7rem; font-weight:800; color:#1e40af;">CURRENT SET (${escapeHtml(batchCode)}) TOTAL</div>
+          <div style="font-size:1.05rem; font-weight:800; color:#1e3a8a;">${currentBatchQty} ${escapeHtml(prevCumUnit)} (${selRows.length} parts)</div>
         </div>
-
-        ${prevBatchesHtml}
-        ${locTabsHtml}
-
-        <form id="form-dispatch-batch">
-          <!-- Screenshots 2 & 3 Dispatch Header Fields -->
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:12px;">
-            <div class="form-group">
-              <label class="form-label" style="font-weight:800; font-size:0.76rem; color:#334155; text-transform:uppercase;">DISPATCH DATE *</label>
-              <input type="date" id="du-input-date" class="form-input" value="${todayStr}" required style="width:100%;">
-            </div>
-            <div class="form-group">
-              <label class="form-label" style="font-weight:800; font-size:0.76rem; color:#334155; text-transform:uppercase;">DELIVERY CHALLAN (DC) NO *</label>
-              <input type="text" id="du-input-dc" class="form-input" placeholder="e.g. DC-0012/26" required style="width:100%;">
-            </div>
-          </div>
-
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:16px;">
-            <div class="form-group">
-              <label class="form-label" style="font-weight:800; font-size:0.76rem; color:#334155; text-transform:uppercase;">VEHICLE NO *</label>
-              <input type="text" id="du-input-vehicle" class="form-input" placeholder="e.g. KA-01-AB-1234" required style="width:100%;">
-            </div>
-            <div class="form-group">
-              <label class="form-label" style="font-weight:800; font-size:0.76rem; color:#334155; text-transform:uppercase;">DRIVER / TRANSPORTER NAME</label>
-              <input type="text" id="du-input-driver" class="form-input" placeholder="e.g. Ramesh / VRL Logistics" style="width:100%;">
-            </div>
-          </div>
-
-          <!-- Area List Part Selection Table -->
-          <div style="border:1px solid #cbd5e1; border-radius:8px; padding:12px; margin-bottom:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
-              <div style="font-weight:800; font-size:0.86rem; color:#0f172a;">
-                📋 Area List — ${escapeHtml(loc.location || 'Main')} (${loc.remaining_parts || 0} Pending Parts)
-              </div>
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <input type="text" id="du-search-duct" class="form-input" placeholder="Filter Duct No..." style="font-size:0.78rem; padding:4px 10px; width:160px;">
-                <button type="button" id="du-select-visible" class="btn btn-sm btn-outline" style="font-size:0.75rem; font-weight:700; cursor:pointer;">☑️ Select All Visible Pending</button>
-                <button type="button" id="du-clear-sel" class="btn btn-sm btn-outline" style="font-size:0.75rem; font-weight:700; cursor:pointer;">Clear</button>
-              </div>
-            </div>
-
-            <div style="max-height:280px; overflow:auto; border:1px solid #e2e8f0; border-radius:6px;">
-              <table class="table" style="width:100%; border-collapse:collapse; font-size:0.79rem;">
-                <thead style="position:sticky; top:0; background:#f1f5f9; z-index:2; border-bottom:2px solid #cbd5e1;">
-                  <tr>
-                    <th style="padding:7px 8px; width:40px; text-align:center;">Mark</th>
-                    <th style="padding:7px 8px; text-align:left;">Status</th>
-                    <th style="padding:7px 8px; text-align:left;">Duct No.</th>
-                    <th style="padding:7px 8px; text-align:left;">Size (mm)</th>
-                    <th style="padding:7px 8px; text-align:right;">Length</th>
-                    <th style="padding:7px 8px; text-align:left;">Item / Specification</th>
-                    <th style="padding:7px 8px; text-align:right;">Qty</th>
-                    <th style="padding:7px 8px; text-align:left;">Unit</th>
-                  </tr>
-                </thead>
-                <tbody id="du-area-tbody">
-                  ${rows.map(r => {
-                    const isAlready = !!r.status;
-                    const st = isAlready ? getDispatchBatchBadgeStyle(r.status) : null;
-                    const checked = selectedKeys.has(r.row_key);
-                    return `
-                      <tr class="du-part-row" data-duct="${escapeHtml(String(r.duct_no).toLowerCase())}" style="border-bottom:1px solid #f1f5f9; background:${isAlready ? '#f8fafc' : (checked ? '#eff6ff' : '#ffffff')}; opacity:${isAlready ? '0.78' : '1'};">
-                        <td style="padding:6px 8px; text-align:center;">
-                          ${isAlready
-                            ? '<span title="Already dispatched">🔒</span>'
-                            : `<input type="checkbox" class="du-row-chk" data-key="${escapeHtml(r.row_key)}" ${checked ? 'checked' : ''} style="width:16px; height:16px; cursor:pointer; accent-color:#4f46e5;">`
-                          }
-                        </td>
-                        <td style="padding:6px 8px;">
-                          ${isAlready
-                            ? `<span style="background:${st.bg}; color:${st.fg}; border:1px solid ${st.bd}; font-weight:800; padding:1px 8px; border-radius:10px; font-size:0.72rem;">${escapeHtml(r.status)}</span>`
-                            : `<span class="du-pending-badge" data-key="${escapeHtml(r.row_key)}" style="color:${checked ? '#1d4ed8' : '#94a3b8'}; font-weight:800; font-size:0.72rem;">${checked ? escapeHtml(batchCode) : 'Pending'}</span>`
-                          }
-                        </td>
-                        <td style="padding:6px 8px; font-weight:700; color:#0f172a;">${escapeHtml(r.duct_no)}</td>
-                        <td style="padding:6px 8px; color:#475569;">${escapeHtml(r.size || '-')}</td>
-                        <td style="padding:6px 8px; text-align:right; color:#475569;">${escapeHtml(r.length_mm || '-')}</td>
-                        <td style="padding:6px 8px; color:#334155;">${escapeHtml(r.item_label)}</td>
-                        <td style="padding:6px 8px; text-align:right; font-weight:700;">${r.qty}</td>
-                        <td style="padding:6px 8px; color:#64748b;">${escapeHtml(r.unit)}</td>
-                      </tr>
-                    `;
-                  }).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Dispatched Item Summary & Live Cumulative Totals -->
-          <div id="du-summary-box" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:14px; margin-bottom:16px;"></div>
-
-          <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px; border-top:1px solid #e2e8f0; padding-top:14px;">
-            <button type="button" class="btn btn-outline" id="du-btn-cancel">Cancel</button>
-            <button type="submit" class="btn btn-primary" id="du-btn-save" style="font-weight:800; padding:8px 22px;">💾 Save Dispatch Set ${escapeHtml(batchCode)}</button>
-          </div>
-        </form>
+        <div style="background:#dcfce7; border:1px solid #86efac; border-radius:6px; padding:8px 12px;">
+          <div style="font-size:0.7rem; font-weight:800; color:#166534;">CUMULATIVE (${escapeHtml(loc.location)})</div>
+          <div style="font-size:1.05rem; font-weight:800; color:#15803d;">${newCumulative} ${escapeHtml(prevCumUnit)} (${loc.dispatched_parts + selRows.length}/${loc.total_parts} parts)</div>
+        </div>
+        <div style="background:#fef3c7; border:1px solid #fcd34d; border-radius:6px; padding:8px 12px;">
+          <div style="font-size:0.7rem; font-weight:800; color:#92400e;">REMAINING AFTER SAVE</div>
+          <div style="font-size:1.05rem; font-weight:800; color:#b45309;">${pendingAfter} ${escapeHtml(prevCumUnit)} (${Math.max(0, loc.remaining_parts - selRows.length)} parts)</div>
+        </div>
       </div>
     `;
-
-    const refreshSummaryBox = () => {
-      const box = document.getElementById('du-summary-box');
-      if (!box) return;
-      const selRows = rows.filter(r => !r.status && selectedKeys.has(r.row_key));
-      const grouped = new Map();
-      let currentBatchQty = 0;
-      selRows.forEach(r => {
-        currentBatchQty += Number(r.qty || 0);
-        const k = `${r.item_label}||${r.unit}`;
-        if (!grouped.has(k)) grouped.set(k, { item_label: r.item_label, unit: r.unit, count: 0, qty: 0 });
-        const g = grouped.get(k);
-        g.count += 1;
-        g.qty = Math.round((g.qty + Number(r.qty || 0)) * 1000) / 1000;
-      });
-      currentBatchQty = Math.round(currentBatchQty * 1000) / 1000;
-      const newCumulative = Math.round((prevCumQty + currentBatchQty) * 1000) / 1000;
-      const totalProjQty = Number(project.total_qty || 0);
-      const pendingAfter = Math.max(0, Math.round((totalProjQty - newCumulative) * 1000) / 1000);
-
-      const summaryRowsHtml = grouped.size === 0
-        ? `<tr><td colspan="4" style="padding:10px; text-align:center; color:#64748b;">Select Duct Nos above to preview Set <strong>${escapeHtml(batchCode)}</strong> Dispatched Item Summary &amp; Cumulative Totals.</td></tr>`
-        : Array.from(grouped.values()).map(g => `
-            <tr style="border-bottom:1px solid #e2e8f0;">
-              <td style="padding:6px 10px; font-weight:600; color:#1e293b;">${escapeHtml(g.item_label)}</td>
-              <td style="padding:6px 10px; text-align:right; font-weight:700;">${g.count}</td>
-              <td style="padding:6px 10px; text-align:right; font-weight:700;">${g.qty}</td>
-              <td style="padding:6px 10px;">${escapeHtml(g.unit)}</td>
-            </tr>
-          `).join('');
-
-      box.innerHTML = `
-        <div style="font-weight:800; font-size:0.84rem; color:#0f172a; margin-bottom:8px;">
-          📊 Dispatched Item Summary (Set ${escapeHtml(batchCode)} — ${selRows.length} parts selected)
-        </div>
-        <table style="width:100%; border-collapse:collapse; font-size:0.78rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:10px;">
-          <thead>
-            <tr style="background:#e2e8f0; color:#334155;">
-              <th style="padding:6px 10px; text-align:left;">Dispatched Item / Gauge Spec</th>
-              <th style="padding:6px 10px; text-align:right;">Parts Count</th>
-              <th style="padding:6px 10px; text-align:right;">Total Qty</th>
-              <th style="padding:6px 10px; text-align:left;">Unit</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${summaryRowsHtml}
-          </tbody>
-        </table>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
-          <div style="background:#dbeafe; border:1px solid #93c5fd; border-radius:6px; padding:8px 12px;">
-            <div style="font-size:0.7rem; font-weight:800; color:#1e40af;">CURRENT SET (${escapeHtml(batchCode)}) TOTAL</div>
-            <div style="font-size:1.05rem; font-weight:800; color:#1e3a8a;">${currentBatchQty} ${escapeHtml(prevCumUnit)} (${selRows.length} parts)</div>
-          </div>
-          <div style="background:#dcfce7; border:1px solid #86efac; border-radius:6px; padding:8px 12px;">
-            <div style="font-size:0.7rem; font-weight:800; color:#166534;">TOTAL CUMULATIVE DISPATCHED</div>
-            <div style="font-size:1.05rem; font-weight:800; color:#15803d;">${newCumulative} ${escapeHtml(prevCumUnit)} (${project.dispatched_parts + selRows.length}/${project.total_parts} parts)</div>
-          </div>
-          <div style="background:#fef3c7; border:1px solid #fcd34d; border-radius:6px; padding:8px 12px;">
-            <div style="font-size:0.7rem; font-weight:800; color:#92400e;">REMAINING AFTER SAVE</div>
-            <div style="font-size:1.05rem; font-weight:800; color:#b45309;">${pendingAfter} ${escapeHtml(prevCumUnit)} (${Math.max(0, project.remaining_parts - selRows.length)} parts)</div>
-          </div>
-        </div>
-      `;
-    };
-
-    refreshSummaryBox();
-
-    document.getElementById('dispatch-upd-close').onclick = () => modal.classList.add('hidden');
-    document.getElementById('du-btn-cancel').onclick = () => modal.classList.add('hidden');
-
-    modal.querySelectorAll('.dispatch-upd-loc-tab').forEach(btn => {
-      btn.onclick = () => {
-        activeLocIdx = parseInt(btn.dataset.idx, 10) || 0;
-        selectedKeys.clear();
-        renderModalBody();
-      };
-    });
-
-    const syncRowVisual = (chk) => {
-      const k = chk.dataset.key;
-      const tr = chk.closest('tr');
-      const badge = tr ? tr.querySelector('.du-pending-badge') : null;
-      if (chk.checked) {
-        selectedKeys.add(k);
-        if (tr) tr.style.background = '#eff6ff';
-        if (badge) { badge.textContent = batchCode; badge.style.color = '#1d4ed8'; }
-      } else {
-        selectedKeys.delete(k);
-        if (tr) tr.style.background = '#ffffff';
-        if (badge) { badge.textContent = 'Pending'; badge.style.color = '#94a3b8'; }
-      }
-      refreshSummaryBox();
-    };
-
-    modal.querySelectorAll('.du-row-chk').forEach(chk => {
-      chk.onchange = () => syncRowVisual(chk);
-    });
-
-    const searchEl = document.getElementById('du-search-duct');
-    if (searchEl) {
-      searchEl.oninput = () => {
-        const q = searchEl.value.trim().toLowerCase();
-        modal.querySelectorAll('.du-part-row').forEach(tr => {
-          tr.style.display = !q || tr.dataset.duct.includes(q) ? '' : 'none';
-        });
-      };
-    }
-
-    const selVisBtn = document.getElementById('du-select-visible');
-    if (selVisBtn) {
-      selVisBtn.onclick = () => {
-        modal.querySelectorAll('.du-part-row').forEach(tr => {
-          if (tr.style.display === 'none') return;
-          const chk = tr.querySelector('.du-row-chk');
-          if (chk && !chk.checked) {
-            chk.checked = true;
-            syncRowVisual(chk);
-          }
-        });
-      };
-    }
-
-    const clearBtn = document.getElementById('du-clear-sel');
-    if (clearBtn) {
-      clearBtn.onclick = () => {
-        modal.querySelectorAll('.du-row-chk').forEach(chk => {
-          if (chk.checked) {
-            chk.checked = false;
-            syncRowVisual(chk);
-          }
-        });
-      };
-    }
-
-    document.getElementById('form-dispatch-batch').onsubmit = async (e) => {
-      e.preventDefault();
-      if (selectedKeys.size === 0) {
-        return showToast('Please select at least one Duct No. from the Area List.', 'error');
-      }
-
-      const saveBtn = document.getElementById('du-btn-save');
-      if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving...'; }
-
-      const payload = {
-        branch: project.branch,
-        dispatch_date: document.getElementById('du-input-date').value,
-        dc_no: document.getElementById('du-input-dc').value.trim(),
-        vehicle_no: document.getElementById('du-input-vehicle').value.trim(),
-        driver_name: document.getElementById('du-input-driver').value.trim(),
-        location_id: loc.id,
-        row_keys: Array.from(selectedKeys)
-      };
-
-      try {
-        const res = await apiFetch(`/dispatch/projects/${encodeURIComponent(project.job_no)}/batch`, {
-          method: 'POST',
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (res.ok) {
-          modal.classList.add('hidden');
-          showToast(data.message || 'Dispatch saved successfully!');
-          if (typeof onSavedCallback === 'function') await onSavedCallback();
-        } else {
-          showToast(data.error || 'Failed to save dispatch set', 'error');
-          if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = `💾 Save Dispatch Set ${batchCode}`; }
-        }
-      } catch (err) {
-        showToast('Network error saving dispatch', 'error');
-        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = `💾 Save Dispatch Set ${batchCode}`; }
-      }
-    };
   };
 
-  renderModalBody();
+  refreshSummaryBox();
+
+  document.getElementById('dispatch-upd-close').onclick = () => modal.classList.add('hidden');
+  document.getElementById('du-btn-cancel').onclick = () => modal.classList.add('hidden');
+
+  const syncRowVisual = (chk) => {
+    const k = chk.dataset.key;
+    const tr = chk.closest('tr');
+    const badge = tr ? tr.querySelector('.du-pending-badge') : null;
+    if (chk.checked) {
+      selectedKeys.add(k);
+      if (tr) tr.style.background = '#eff6ff';
+      if (badge) { badge.textContent = batchCode; badge.style.color = '#1d4ed8'; }
+    } else {
+      selectedKeys.delete(k);
+      if (tr) tr.style.background = '#ffffff';
+      if (badge) { badge.textContent = 'Pending'; badge.style.color = '#94a3b8'; }
+    }
+    refreshSummaryBox();
+  };
+
+  modal.querySelectorAll('.du-row-chk').forEach(chk => {
+    chk.onchange = () => syncRowVisual(chk);
+  });
+
+  const searchEl = document.getElementById('du-search-duct');
+  if (searchEl) {
+    searchEl.oninput = () => {
+      const q = searchEl.value.trim().toLowerCase();
+      modal.querySelectorAll('.du-part-row').forEach(tr => {
+        tr.style.display = !q || tr.dataset.duct.includes(q) ? '' : 'none';
+      });
+    };
+  }
+
+  const selVisBtn = document.getElementById('du-select-visible');
+  if (selVisBtn) {
+    selVisBtn.onclick = () => {
+      modal.querySelectorAll('.du-part-row').forEach(tr => {
+        if (tr.style.display === 'none') return;
+        const chk = tr.querySelector('.du-row-chk');
+        if (chk && !chk.checked) {
+          chk.checked = true;
+          syncRowVisual(chk);
+        }
+      });
+    };
+  }
+
+  const clearBtn = document.getElementById('du-clear-sel');
+  if (clearBtn) {
+    clearBtn.onclick = () => {
+      modal.querySelectorAll('.du-row-chk').forEach(chk => {
+        if (chk.checked) {
+          chk.checked = false;
+          syncRowVisual(chk);
+        }
+      });
+    };
+  }
+
+  document.getElementById('form-dispatch-batch').onsubmit = async (e) => {
+    e.preventDefault();
+    if (selectedKeys.size === 0) {
+      return showToast('Please select at least one Duct No. from the Area List.', 'error');
+    }
+
+    const saveBtn = document.getElementById('du-btn-save');
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving...'; }
+
+    const payload = {
+      branch: project.branch,
+      dispatch_date: document.getElementById('du-input-date').value,
+      dc_no: document.getElementById('du-input-dc').value.trim(),
+      vehicle_no: document.getElementById('du-input-vehicle').value.trim(),
+      driver_name: document.getElementById('du-input-driver').value.trim(),
+      location_id: loc.id,
+      row_keys: Array.from(selectedKeys)
+    };
+
+    try {
+      const res = await apiFetch(`/dispatch/projects/${encodeURIComponent(project.job_no)}/batch`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (res.ok) {
+        modal.classList.add('hidden');
+        showToast(data.message || 'Dispatch saved successfully!');
+        if (typeof onSavedCallback === 'function') await onSavedCallback();
+      } else {
+        showToast(data.error || 'Failed to save dispatch set', 'error');
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = `💾 Save Dispatch Set ${batchCode}`; }
+      }
+    } catch (err) {
+      showToast('Network error saving dispatch', 'error');
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = `💾 Save Dispatch Set ${batchCode}`; }
+    }
+  };
+
   modal.classList.remove('hidden');
 }
 
-function openCumulativeDispatchReportModal(project) {
+function openCumulativeDispatchReportModal(project, loc) {
   let modal = document.getElementById('modal-dispatch-cumulative-report');
   if (!modal) {
     modal = document.createElement('div');
@@ -5673,12 +5663,10 @@ function openCumulativeDispatchReportModal(project) {
     document.body.appendChild(modal);
   }
 
-  const allRows = [];
-  (project.locations || []).forEach(loc => {
-    (loc.rows || []).forEach(r => allRows.push({ ...r, location_name: loc.location }));
-  });
+  const allRows = loc.rows || [];
+  const batches = loc.batches || [];
 
-  const batchesHtml = (project.batches || []).map(b => {
+  const batchesHtml = batches.map(b => {
     const st = getDispatchBatchBadgeStyle(b.batch_code);
     const itemsStr = (b.items_summary || []).map(it => `${it.item_label} (${it.parts_count} parts: ${it.qty} ${it.unit})`).join('; ');
     return `
@@ -5688,7 +5676,6 @@ function openCumulativeDispatchReportModal(project) {
         <td style="padding:8px 10px; font-weight:700;">${escapeHtml(b.dc_no)}</td>
         <td style="padding:8px 10px;">${escapeHtml(b.vehicle_no)}</td>
         <td style="padding:8px 10px;">${escapeHtml(b.driver_name || '-')}</td>
-        <td style="padding:8px 10px;">${escapeHtml(b.location_name || '-')}</td>
         <td style="padding:8px 10px; font-size:0.75rem; color:#334155;">${escapeHtml(itemsStr || '-')}</td>
         <td style="padding:8px 10px; text-align:right; font-weight:700;">${b.parts_count}</td>
         <td style="padding:8px 10px; text-align:right; font-weight:700;">${b.batch_qty} ${escapeHtml(b.unit)}</td>
@@ -5697,7 +5684,7 @@ function openCumulativeDispatchReportModal(project) {
     `;
   }).join('');
 
-  const itemSummaryHtml = (project.cumulative_item_summary || []).map(it => `
+  const itemSummaryHtml = (loc.cumulative_item_summary || []).map(it => `
     <tr style="border-bottom:1px solid #f1f5f9;">
       <td style="padding:7px 10px; font-weight:600; color:#0f172a;">${escapeHtml(it.item_label)}</td>
       <td style="padding:7px 10px; text-align:right; font-weight:700;">${it.parts_count}</td>
@@ -5714,7 +5701,6 @@ function openCumulativeDispatchReportModal(project) {
     return `
       <tr class="cum-area-row" data-status="${escapeHtml((r.status || 'PENDING').toLowerCase())}" data-duct="${escapeHtml(String(r.duct_no).toLowerCase())}" style="border-bottom:1px solid #f1f5f9;">
         <td style="padding:6px 10px;">${statusPill}</td>
-        <td style="padding:6px 10px; color:#475569;">${escapeHtml(r.location_name)}</td>
         <td style="padding:6px 10px; font-weight:700; color:#0f172a;">${escapeHtml(r.duct_no)}</td>
         <td style="padding:6px 10px; color:#475569;">${escapeHtml(r.size || '-')}</td>
         <td style="padding:6px 10px; color:#334155;">${escapeHtml(r.item_label)}</td>
@@ -5730,7 +5716,7 @@ function openCumulativeDispatchReportModal(project) {
       <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:12px; margin-bottom:16px;">
         <div>
           <h3 style="margin:0; font-size:1.18rem; color:#0f172a;">
-            ${project.is_fully_dispatched ? '✅ Final Cumulative Dispatch Report' : '📊 Cumulative Dispatch Report (In-Progress)'} — #${escapeHtml(project.job_no)}
+            ${loc.is_fully_dispatched ? '✅ Final Cumulative Dispatch Report' : '📊 Cumulative Dispatch Report (In-Progress)'} — #${escapeHtml(project.job_no)} • 📍 ${escapeHtml(loc.location)}
           </h3>
           <div style="font-size:0.82rem; color:#64748b; margin-top:3px;">
             Customer: <strong>${escapeHtml(project.customer_name)}</strong> • Project: <strong>${escapeHtml(project.project_name)}</strong> • Place: ${escapeHtml(project.place)} • Branch: <strong>${escapeHtml((project.branch || '').toUpperCase())}</strong>
@@ -5742,27 +5728,25 @@ function openCumulativeDispatchReportModal(project) {
         </div>
       </div>
 
-      <!-- KPI Totals Bar -->
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:18px;">
         <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 14px;">
-          <div style="font-size:0.7rem; font-weight:800; color:#475569;">TOTAL AREA LIST PARTS</div>
-          <div style="font-size:1.25rem; font-weight:800; color:#0f172a;">${project.total_parts}</div>
+          <div style="font-size:0.7rem; font-weight:800; color:#475569;">AREA LIST PARTS (${escapeHtml(loc.location)})</div>
+          <div style="font-size:1.25rem; font-weight:800; color:#0f172a;">${loc.total_parts}</div>
         </div>
         <div style="background:#dcfce7; border:1px solid #86efac; border-radius:8px; padding:10px 14px;">
           <div style="font-size:0.7rem; font-weight:800; color:#166534;">CUMULATIVE DISPATCHED</div>
-          <div style="font-size:1.25rem; font-weight:800; color:#15803d;">${project.dispatched_parts} parts (${project.dispatched_qty} ${escapeHtml(project.unit)})</div>
+          <div style="font-size:1.25rem; font-weight:800; color:#15803d;">${loc.dispatched_parts} parts (${loc.dispatched_qty} ${escapeHtml(loc.unit)})</div>
         </div>
         <div style="background:#fef3c7; border:1px solid #fcd34d; border-radius:8px; padding:10px 14px;">
           <div style="font-size:0.7rem; font-weight:800; color:#92400e;">PENDING PARTS / QTY</div>
-          <div style="font-size:1.25rem; font-weight:800; color:#b45309;">${project.remaining_parts} parts (${project.remaining_qty} ${escapeHtml(project.unit)})</div>
+          <div style="font-size:1.25rem; font-weight:800; color:#b45309;">${loc.remaining_parts} parts (${loc.remaining_qty} ${escapeHtml(loc.unit)})</div>
         </div>
         <div style="background:#eef2ff; border:1px solid #c7d2fe; border-radius:8px; padding:10px 14px;">
           <div style="font-size:0.7rem; font-weight:800; color:#3730a3;">TOTAL DISPATCH SETS</div>
-          <div style="font-size:1.25rem; font-weight:800; color:#4338ca;">${(project.batches || []).length} Sets (${(project.batches || []).map(b => b.batch_code).join(', ')})</div>
+          <div style="font-size:1.25rem; font-weight:800; color:#4338ca;">${batches.length} Sets (${batches.map(b => b.batch_code).join(', ')})</div>
         </div>
       </div>
 
-      <!-- Dispatch Sets A, B, C... -->
       <h4 style="margin:0 0 8px 0; font-size:0.9rem; color:#1e293b;">1. Section-Wise Dispatch Batches (Status A, B, C...)</h4>
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:18px;">
         <table class="table" style="width:100%; border-collapse:collapse; font-size:0.79rem;">
@@ -5773,7 +5757,6 @@ function openCumulativeDispatchReportModal(project) {
               <th style="padding:8px 10px;">DC No</th>
               <th style="padding:8px 10px;">Vehicle No</th>
               <th style="padding:8px 10px;">Driver / Transporter</th>
-              <th style="padding:8px 10px;">Location</th>
               <th style="padding:8px 10px;">Dispatched Item Summary</th>
               <th style="padding:8px 10px; text-align:right;">Parts</th>
               <th style="padding:8px 10px; text-align:right;">Set Qty</th>
@@ -5784,7 +5767,6 @@ function openCumulativeDispatchReportModal(project) {
         </table>
       </div>
 
-      <!-- Cumulative Item Summary -->
       <h4 style="margin:0 0 8px 0; font-size:0.9rem; color:#1e293b;">2. Cumulative Dispatched Item Summary &amp; Grand Total</h4>
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:18px;">
         <table class="table" style="width:100%; border-collapse:collapse; font-size:0.8rem;">
@@ -5799,24 +5781,23 @@ function openCumulativeDispatchReportModal(project) {
           <tbody>
             ${itemSummaryHtml}
             <tr style="background:#ecfdf5; border-top:2px solid #86efac; font-weight:800; color:#15803d;">
-              <td style="padding:9px 10px;">GRAND CUMULATIVE TOTAL</td>
-              <td style="padding:9px 10px; text-align:right;">${project.dispatched_parts}</td>
-              <td style="padding:9px 10px; text-align:right;">${project.dispatched_qty}</td>
-              <td style="padding:9px 10px;">${escapeHtml(project.unit)}</td>
+              <td style="padding:9px 10px;">GRAND CUMULATIVE TOTAL (${escapeHtml(loc.location)})</td>
+              <td style="padding:9px 10px; text-align:right;">${loc.dispatched_parts}</td>
+              <td style="padding:9px 10px; text-align:right;">${loc.dispatched_qty}</td>
+              <td style="padding:9px 10px;">${escapeHtml(loc.unit)}</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <!-- Single Unified Area List with A, B, C... -->
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-        <h4 style="margin:0; font-size:0.9rem; color:#1e293b;">3. Unified Area List (All Dispatched Statuses A, B, C...)</h4>
+        <h4 style="margin:0; font-size:0.9rem; color:#1e293b;">3. Area List — ${escapeHtml(loc.location)} (All Dispatched Statuses A, B, C...)</h4>
         <div style="display:flex; gap:8px;">
           <input type="text" id="cum-search-duct" class="form-input" placeholder="Search Duct No..." style="font-size:0.78rem; padding:4px 10px; width:160px;">
           <select id="cum-filter-status" class="form-select" style="font-size:0.78rem; padding:4px 10px;">
             <option value="all">All Statuses</option>
-            ${(project.batches || []).map(b => `<option value="${escapeHtml(b.batch_code.toLowerCase())}">Status ${escapeHtml(b.batch_code)}</option>`).join('')}
-            ${project.remaining_parts > 0 ? '<option value="pending">Pending</option>' : ''}
+            ${batches.map(b => `<option value="${escapeHtml(b.batch_code.toLowerCase())}">Status ${escapeHtml(b.batch_code)}</option>`).join('')}
+            ${loc.remaining_parts > 0 ? '<option value="pending">Pending</option>' : ''}
           </select>
         </div>
       </div>
@@ -5825,7 +5806,6 @@ function openCumulativeDispatchReportModal(project) {
           <thead style="position:sticky; top:0; background:#f1f5f9; z-index:2; border-bottom:2px solid #cbd5e1;">
             <tr>
               <th style="padding:7px 10px;">Status</th>
-              <th style="padding:7px 10px;">Location</th>
               <th style="padding:7px 10px;">Duct No.</th>
               <th style="padding:7px 10px;">Size (mm)</th>
               <th style="padding:7px 10px;">Specification</th>
@@ -5841,7 +5821,7 @@ function openCumulativeDispatchReportModal(project) {
   `;
 
   document.getElementById('cum-btn-close').onclick = () => modal.classList.add('hidden');
-  document.getElementById('cum-btn-dl-xlsx').onclick = () => downloadCumulativeReportExcel(project.job_no, project.branch);
+  document.getElementById('cum-btn-dl-xlsx').onclick = () => downloadCumulativeReportExcel(project.job_no, project.branch, loc.id, loc.location);
 
   const applyCumFilter = () => {
     const q = (document.getElementById('cum-search-duct').value || '').trim().toLowerCase();
