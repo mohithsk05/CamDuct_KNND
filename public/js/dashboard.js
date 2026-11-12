@@ -7747,6 +7747,55 @@ async function renderEhsPanel(container, role, user) {
   }
 
   // View Modal for Saved Safety Records (uses exact official format template populated with entered data)
+  /** Export a viewed EH&S formatted sheet as PDF (via html2pdf) with standalone HTML fallback if offline. */
+  async function downloadEhsFormattedSheet(containerEl, filenameBase, title, orientation = 'portrait') {
+    if (!containerEl) return;
+    const safeName = String(filenameBase || 'ehs-record').replace(/[^a-zA-Z0-9._-]+/g, '_');
+
+    if (typeof html2pdf === 'function') {
+      try {
+        showToast(`Preparing PDF for ${title || safeName}...`, 'info');
+        await html2pdf()
+          .set({
+            margin: 8,
+            filename: `${safeName}.pdf`,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: containerEl.scrollWidth || 900 },
+            jsPDF: { unit: 'mm', format: 'a4', orientation }
+          })
+          .from(containerEl)
+          .save();
+        return;
+      } catch (err) {
+        console.warn('html2pdf export fallback:', err);
+      }
+    }
+
+    const htmlDoc = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(title || safeName)}</title>
+  <style>
+    @page { size: A4 ${orientation}; margin: 10mm; }
+    body { margin: 0; padding: 16px; font-family: Arial, sans-serif; background: #ffffff; color: #0f172a; }
+    @media print { body { padding: 0; } }
+  </style>
+</head>
+<body>${containerEl.innerHTML}</body>
+</html>`;
+    const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${safeName}.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`Downloaded ${safeName}.html`, 'success');
+  }
+
   function openViewSafetyModal(rec) {
     const root = document.getElementById('ehs-modal-root');
     if (!root) return;
@@ -7761,11 +7810,18 @@ async function renderEhsPanel(container, role, user) {
               <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">${escapeHtml(rec.record_no || 'Record Details')} • ${escapeHtml(subMeta.label)}</h4>
               <div style="font-size:0.75rem; color:#64748b;">Logged by: ${escapeHtml(rec.created_by || '—')} • Mode: ${rec.entry_mode === 'upload' ? 'Uploaded Document' : 'Software Entry'}</div>
             </div>
-            <button id="view-close-btn" type="button" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button id="safety-view-download-btn" type="button" class="btn btn-primary btn-sm" style="background:#4f46e5; border-color:#4f46e5; display:inline-flex; align-items:center; gap:6px; font-weight:600;">
+                <span>📥</span> Download
+              </button>
+              <button id="view-close-btn" type="button" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
+            </div>
           </div>
 
           <div style="padding:20px; background:#f1f5f9;">
-            ${buildOfficialFormatHtml(rec.subtab, rec)}
+            <div id="ehs-safety-view-preview">
+              ${buildOfficialFormatHtml(rec.subtab, rec)}
+            </div>
 
             ${rec.attachment_url ? `
               <div style="margin-top:16px; padding:12px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -7793,6 +7849,14 @@ async function renderEhsPanel(container, role, user) {
     const close = () => { root.innerHTML = ''; };
     document.getElementById('view-close-btn')?.addEventListener('click', close);
     document.getElementById('view-dismiss-btn')?.addEventListener('click', close);
+    document.getElementById('safety-view-download-btn')?.addEventListener('click', () => {
+      downloadEhsFormattedSheet(
+        document.getElementById('ehs-safety-view-preview'),
+        `${rec.record_no || 'safety-record'}_${rec.subtab || ''}`,
+        `${rec.record_no || 'Record'} - ${subMeta.label}`,
+        'portrait'
+      );
+    });
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -10316,12 +10380,9 @@ async function renderEhsPanel(container, role, user) {
       <div style="margin-top:14px; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:12px 16px; font-size:0.8rem; color:#334155;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
           <div style="font-weight:800; color:#0f172a;">📅 Annual Cycle Log (${escapeHtml(chk.cycle_year || '')}) • ${periodLogsList.length} Period(s) Recorded</div>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <span style="font-size:0.74rem; color:#475569;">
-              ${chk.cycle_completed ? '🏁 Cycle Complete' : (chk.next_due_date ? `Next Due: <strong>${escapeHtml(chk.next_period_label || '')}</strong> (${ehsFormatDisplayDate(chk.next_due_date)})` : '')}
-            </span>
-            <button type="button" id="hse-view-reset-sheet" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.72rem;">📄 Latest / Annual View</button>
-          </div>
+          <span style="font-size:0.74rem; color:#475569;">
+            ${chk.cycle_completed ? '🏁 Cycle Complete' : (chk.next_due_date ? `Next Due: <strong>${escapeHtml(chk.next_period_label || '')}</strong> (${ehsFormatDisplayDate(chk.next_due_date)})` : '')}
+          </span>
         </div>
         ${periodLogsList.length > 0 ? `
           <div style="overflow-x:auto;">
@@ -10332,7 +10393,6 @@ async function renderEhsPanel(container, role, user) {
                   <th style="padding:5px 8px;">Date</th>
                   <th style="padding:5px 8px;">Inspector / By</th>
                   <th style="padding:5px 8px;">Result / NP Reason</th>
-                  <th style="padding:5px 8px; text-align:center;">Inspect Sheet</th>
                 </tr>
               </thead>
               <tbody>
@@ -10347,9 +10407,6 @@ async function renderEhsPanel(container, role, user) {
                       <td style="padding:5px 8px;">${ehsFormatDisplayDate(pl.inspection_date) || '—'}</td>
                       <td style="padding:5px 8px;">${escapeHtml(pl.inspector_name || pl.logged_by || '—')}</td>
                       <td style="padding:5px 8px;">${badgeHtml}${pl.reason ? ` — <span style="color:#991b1b; font-style:italic;">"${escapeHtml(pl.reason)}"</span>` : ''}</td>
-                      <td style="padding:5px 8px; text-align:center;">
-                        <button type="button" class="btn btn-outline btn-sm btn-view-period-snap" data-p-idx="${pIdx}" style="padding:2px 8px; font-size:0.71rem;">👁️ View Period</button>
-                      </td>
                     </tr>
                   `;
                 }).join('')}
@@ -10382,14 +10439,21 @@ async function renderEhsPanel(container, role, user) {
               <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">${escapeHtml(chk.checklist_no || 'Checklist Record')} • ${escapeHtml(meta.label)}</h4>
               <div style="font-size:0.75rem; color:#64748b;">Branch: ${capitalize(chk.branch || scopedBranch)} • Logged by: ${escapeHtml(chk.created_by || '—')}</div>
             </div>
-            <button id="hse-view-close" type="button" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button id="hse-view-download-btn" type="button" class="btn btn-primary btn-sm" style="background:#4f46e5; border-color:#4f46e5; display:inline-flex; align-items:center; gap:6px; font-weight:600;">
+                <span>📥</span> Download
+              </button>
+              <button id="hse-view-close" type="button" style="border:none; background:transparent; font-size:1.3rem; color:#64748b; cursor:pointer;">✕</button>
+            </div>
           </div>
           <div style="padding:20px; background:#f1f5f9;">
-            <div id="hse-view-format-preview">
-              ${buildOfficialHseFormatHtml(chk.checklist_type, chk)}
+            <div id="hse-view-download-area">
+              <div id="hse-view-format-preview">
+                ${buildOfficialHseFormatHtml(chk.checklist_type, chk)}
+              </div>
+              ${cycleLogHtml}
+              ${capaTrailHtml}
             </div>
-            ${cycleLogHtml}
-            ${capaTrailHtml}
             <div style="display:flex; justify-content:flex-end; margin-top:16px;">
               <button id="hse-view-dismiss" type="button" class="btn btn-outline" style="font-size:0.85rem; background:#ffffff;">Close</button>
             </div>
@@ -10398,39 +10462,17 @@ async function renderEhsPanel(container, role, user) {
       </div>
     `;
 
-    const previewEl = document.getElementById('hse-view-format-preview');
-    document.getElementById('hse-view-reset-sheet')?.addEventListener('click', () => {
-      if (previewEl) previewEl.innerHTML = buildOfficialHseFormatHtml(chk.checklist_type, chk);
-    });
-    root.querySelectorAll('.btn-view-period-snap').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const pl = periodLogsList[Number(btn.dataset.pIdx)];
-        if (!pl || !previewEl) return;
-        const snap = Object.assign({}, chk, {
-          inspection_date: pl.inspection_date || chk.inspection_date,
-          inspector_name: pl.inspector_name || pl.logged_by || chk.inspector_name,
-          compliance_status: pl.status === 'NP' ? 'NP' : (pl.compliance_status || chk.compliance_status),
-          point_responses: pl.point_responses !== undefined ? pl.point_responses : chk.point_responses,
-          point_rows: pl.point_rows !== undefined ? pl.point_rows : chk.point_rows,
-          unit_grid: pl.unit_grid !== undefined ? pl.unit_grid : chk.unit_grid,
-          attendees: pl.attendees !== undefined ? pl.attendees : chk.attendees,
-          day_of_week: pl.day_of_week || chk.day_of_week,
-          activity_ongoing: pl.activity_ongoing || chk.activity_ongoing,
-          equipment_fit_status: pl.equipment_fit_status || chk.equipment_fit_status,
-          topic: pl.topic || chk.topic,
-          remarks: pl.reason || pl.remarks || chk.remarks,
-          _viewPeriodStatus: pl.status,
-          _viewPeriodLabel: pl.period_label || pl.month_col || pl.period_key || '',
-          _viewNpReason: pl.reason || '',
-          _viewNpBy: pl.logged_by || ''
-        });
-        previewEl.innerHTML = buildOfficialHseFormatHtml(chk.checklist_type, snap);
-      });
-    });
-
     const close = () => { root.innerHTML = ''; };
     document.getElementById('hse-view-close')?.addEventListener('click', close);
     document.getElementById('hse-view-dismiss')?.addEventListener('click', close);
+    document.getElementById('hse-view-download-btn')?.addEventListener('click', () => {
+      downloadEhsFormattedSheet(
+        document.getElementById('hse-view-download-area'),
+        `${chk.checklist_no || 'hse-checklist'}_${chk.checklist_type || ''}`,
+        `${chk.checklist_no || 'Checklist'} - ${meta.label}`,
+        'landscape'
+      );
+    });
   }
 
   switchMainEhsTab(ehsActiveMainTab, false);
