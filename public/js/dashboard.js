@@ -5583,10 +5583,24 @@ async function openDispatchUpdateModal(project, loc, onSavedCallback) {
           </tr>
         `).join('');
 
+    let narrativeHtml = '';
+    if (grouped.size > 0) {
+      const breakdown = Array.from(grouped.values()).map(g => {
+        const countStr = g.count === 1 ? '1 part is' : `${g.count} parts are`;
+        return `<strong>${countStr} ${escapeHtml(g.item_label)}</strong> (${g.qty} ${escapeHtml(g.unit)})`;
+      }).join(', and ');
+      narrativeHtml = `
+        <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:8px 12px; font-size:0.8rem; color:#1e40af; margin-bottom:10px; line-height:1.45;">
+          📢 In <strong>Status ${escapeHtml(batchCode)}</strong>: <strong>${selRows.length} items</strong> will be dispatched, and in that ${breakdown}. <strong>Consolidated Set Qty: ${currentBatchQty} ${escapeHtml(prevCumUnit)}</strong>.
+        </div>
+      `;
+    }
+
     box.innerHTML = `
       <div style="font-weight:800; font-size:0.84rem; color:#0f172a; margin-bottom:8px;">
         📊 Dispatched Item Summary — ${escapeHtml(loc.location)} (Set ${escapeHtml(batchCode)} • ${selRows.length} parts selected)
       </div>
+      ${narrativeHtml}
       <table style="width:100%; border-collapse:collapse; font-size:0.78rem; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; margin-bottom:10px;">
         <thead>
           <tr style="background:#e2e8f0; color:#334155;">
@@ -5707,6 +5721,11 @@ async function openDispatchUpdateModal(project, loc, onSavedCallback) {
         modal.classList.add('hidden');
         showToast(data.message || 'Dispatch saved successfully!');
         if (typeof onSavedCallback === 'function') await onSavedCallback();
+        const refreshedP = (cachedDispatchProjects || []).find(x => x.job_no === project.job_no) || data.project;
+        const refreshedL = refreshedP ? (refreshedP.locations || []).find(y => String(y.id) === String(loc.id)) : (data.location || loc);
+        if (refreshedP && refreshedL) {
+          openCumulativeDispatchReportModal(refreshedP, refreshedL);
+        }
       } else {
         showToast(data.error || 'Failed to save dispatch set', 'error');
         if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = `💾 Save Dispatch Set ${batchCode}`; }
@@ -5732,23 +5751,132 @@ function openCumulativeDispatchReportModal(project, loc) {
   const allRows = loc.rows || [];
   const batches = loc.batches || [];
 
-  const batchesHtml = batches.map(b => {
-    const st = getDispatchBatchBadgeStyle(b.batch_code);
-    const itemsStr = (b.items_summary || []).map(it => `${it.item_label} (${it.parts_count} parts: ${it.qty} ${it.unit})`).join('; ');
-    return `
-      <tr style="border-bottom:1px solid #e2e8f0;">
-        <td style="padding:8px 10px;"><span style="background:${st.bg}; color:${st.fg}; border:1px solid ${st.bd}; font-weight:800; padding:2px 9px; border-radius:12px;">${escapeHtml(b.batch_code)}</span></td>
-        <td style="padding:8px 10px;">${escapeHtml(b.dispatch_date)}</td>
-        <td style="padding:8px 10px; font-weight:700;">${escapeHtml(b.dc_no)}</td>
-        <td style="padding:8px 10px;">${escapeHtml(b.vehicle_no)}</td>
-        <td style="padding:8px 10px;">${escapeHtml(b.driver_name || '-')}</td>
-        <td style="padding:8px 10px; font-size:0.75rem; color:#334155;">${escapeHtml(itemsStr || '-')}</td>
-        <td style="padding:8px 10px; text-align:right; font-weight:700;">${b.parts_count}</td>
-        <td style="padding:8px 10px; text-align:right; font-weight:700;">${b.batch_qty} ${escapeHtml(b.unit)}</td>
-        <td style="padding:8px 10px; text-align:right; font-weight:800; color:#4f46e5;">${b.cumulative_qty} ${escapeHtml(b.unit)}</td>
-      </tr>
-    `;
-  }).join('');
+  const getBatchItems = (b) => {
+    if (Array.isArray(b.items_summary) && b.items_summary.length > 0) return b.items_summary;
+    const map = new Map();
+    (b.parts || []).forEach(p => {
+      const label = p.item_label || 'Duct Item';
+      const u = p.unit || loc.unit || 'SQMT';
+      const k = `${label}||${u}`;
+      if (!map.has(k)) map.set(k, { item_label: label, unit: u, parts_count: 0, qty: 0 });
+      const entry = map.get(k);
+      entry.parts_count += 1;
+      entry.qty = Math.round((entry.qty + (Number(p.qty) || 0)) * 1000) / 1000;
+    });
+    return Array.from(map.values());
+  };
+
+  const batchesHtml = batches.length === 0
+    ? `<tr><td colspan="9" style="text-align:center; padding:18px; color:#64748b;">No dispatch sets recorded yet.</td></tr>`
+    : batches.map(b => {
+        const st = getDispatchBatchBadgeStyle(b.batch_code);
+        const bItems = getBatchItems(b);
+        const itemsFormatted = bItems.length > 0
+          ? bItems.map(it => `
+              <div style="margin-bottom:2px; line-height:1.35;">
+                • <strong style="color:#0f172a;">${escapeHtml(it.item_label)}</strong>: 
+                <span style="color:#0284c7; font-weight:700;">${it.parts_count} ${it.parts_count === 1 ? 'part' : 'parts'}</span> 
+                <span style="color:#15803d; font-weight:700;">(${it.qty} ${escapeHtml(it.unit)})</span>
+              </div>
+            `).join('')
+          : '<span style="color:#94a3b8;">-</span>';
+
+        return `
+          <tr style="border-bottom:1px solid #e2e8f0; vertical-align:top;">
+            <td style="padding:8px 10px;"><span style="background:${st.bg}; color:${st.fg}; border:1px solid ${st.bd}; font-weight:800; padding:2px 9px; border-radius:12px;">${escapeHtml(b.batch_code)}</span></td>
+            <td style="padding:8px 10px; white-space:nowrap;">${escapeHtml(b.dispatch_date)}</td>
+            <td style="padding:8px 10px; font-weight:700; white-space:nowrap;">${escapeHtml(b.dc_no)}</td>
+            <td style="padding:8px 10px; white-space:nowrap;">${escapeHtml(b.vehicle_no)}</td>
+            <td style="padding:8px 10px;">${escapeHtml(b.driver_name || '-')}</td>
+            <td style="padding:8px 10px; font-size:0.75rem; color:#334155;">${itemsFormatted}</td>
+            <td style="padding:8px 10px; text-align:right; font-weight:700;">${b.parts_count}</td>
+            <td style="padding:8px 10px; text-align:right; font-weight:700;">${b.batch_qty} ${escapeHtml(b.unit)}</td>
+            <td style="padding:8px 10px; text-align:right; font-weight:800; color:#4f46e5;">${b.cumulative_qty} ${escapeHtml(b.unit)}</td>
+          </tr>
+        `;
+      }).join('');
+
+  const batchDifferentiationCardsHtml = batches.length === 0
+    ? `
+      <div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:16px; text-align:center; color:#64748b; font-size:0.82rem; margin-bottom:18px;">
+        No dispatch batches have been recorded yet for 📍 <strong>${escapeHtml(loc.location)}</strong>.
+      </div>
+    `
+    : batches.map(b => {
+        const st = getDispatchBatchBadgeStyle(b.batch_code);
+        const bItems = getBatchItems(b);
+        const totalParts = b.parts_count || bItems.reduce((s, it) => s + (it.parts_count || 0), 0);
+        const totalBatchQty = b.batch_qty || bItems.reduce((s, it) => s + (it.qty || 0), 0);
+        const unit = b.unit || loc.unit || 'SQMT';
+
+        let narrative = '';
+        if (bItems.length > 0) {
+          const breakdownList = bItems.map(it => {
+            const countLabel = it.parts_count === 1 ? '1 part' : `${it.parts_count} parts`;
+            return `<strong>${countLabel}</strong> are <strong>${escapeHtml(it.item_label)}</strong> (<span style="color:#15803d; font-weight:700;">${it.qty} ${escapeHtml(it.unit)}</span>)`;
+          }).join(', and ');
+          narrative = `In <strong style="color:${st.fg};">Status ${escapeHtml(b.batch_code)}</strong>: <strong>${totalParts} items</strong> are dispatched, and in that ${breakdownList}.`;
+        } else {
+          narrative = `In <strong style="color:${st.fg};">Status ${escapeHtml(b.batch_code)}</strong>: <strong>${totalParts} items</strong> are dispatched.`;
+        }
+
+        const itemRowsHtml = bItems.map((it, itIdx) => {
+          return `
+            <tr style="border-bottom:1px solid #f1f5f9;">
+              <td style="padding:7px 10px; color:#64748b; font-weight:600; text-align:center;">${itIdx + 1}</td>
+              <td style="padding:7px 10px; font-weight:700; color:#0f172a;">${escapeHtml(it.item_label)}</td>
+              <td style="padding:7px 10px; text-align:right; font-weight:700; color:#0284c7;">${it.parts_count}</td>
+              <td style="padding:7px 10px; text-align:right; font-weight:800; color:#15803d;">${it.qty}</td>
+              <td style="padding:7px 10px; color:#475569; font-weight:600;">${escapeHtml(it.unit)}</td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; margin-bottom:14px; overflow:hidden; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+            <div style="background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span style="background:${st.bg}; color:${st.fg}; border:1px solid ${st.bd}; font-weight:800; padding:3px 12px; border-radius:12px; font-size:0.82rem;">Status ${escapeHtml(b.batch_code)}</span>
+                <span style="font-weight:700; color:#0f172a; font-size:0.83rem;">DC No: ${escapeHtml(b.dc_no)}</span>
+                <span style="color:#64748b; font-size:0.78rem;">📅 Date: <strong>${escapeHtml(b.dispatch_date)}</strong></span>
+                <span style="color:#64748b; font-size:0.78rem;">🚛 Vehicle: <strong>${escapeHtml(b.vehicle_no)}</strong></span>
+                ${b.driver_name ? `<span style="color:#64748b; font-size:0.78rem;">👤 Driver: <strong>${escapeHtml(b.driver_name)}</strong></span>` : ''}
+              </div>
+              <div style="font-size:0.82rem; font-weight:800; color:#1e40af; background:#eff6ff; border:1px solid #bfdbfe; padding:3px 10px; border-radius:6px;">
+                Batch Set Qty: ${totalBatchQty} ${escapeHtml(unit)} • ${totalParts} parts
+              </div>
+            </div>
+
+            <div style="background:#f0f9ff; border-bottom:1px solid #e0f2fe; padding:8px 14px; font-size:0.81rem; color:#0369a1; line-height:1.45;">
+              📢 ${narrative} <span style="font-weight:800; color:#0c4a6e; margin-left:6px;">Consolidated Batch Total: ${totalBatchQty} ${escapeHtml(unit)}</span>
+            </div>
+
+            <div style="overflow-x:auto;">
+              <table class="table" style="width:100%; border-collapse:collapse; font-size:0.79rem;">
+                <thead>
+                  <tr style="background:#f8fafc; color:#475569; text-align:left; border-bottom:1px solid #cbd5e1;">
+                    <th style="padding:6px 10px; width:40px; text-align:center;">SI No</th>
+                    <th style="padding:6px 10px;">Dispatched Item / Gauge Specification</th>
+                    <th style="padding:6px 10px; text-align:right;">Dispatched Parts</th>
+                    <th style="padding:6px 10px; text-align:right;">Consolidated Qty</th>
+                    <th style="padding:6px 10px;">Unit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${itemRowsHtml}
+                  <tr style="background:#f8fafc; border-top:2px solid #cbd5e1; font-weight:800; color:#0f172a;">
+                    <td style="padding:8px 10px; text-align:center;">∑</td>
+                    <td style="padding:8px 10px;">TOTAL FOR STATUS ${escapeHtml(b.batch_code)} (${bItems.length} Item Types Differentiated)</td>
+                    <td style="padding:8px 10px; text-align:right; color:#0284c7;">${totalParts} parts</td>
+                    <td style="padding:8px 10px; text-align:right; color:#15803d;">${totalBatchQty}</td>
+                    <td style="padding:8px 10px;">${escapeHtml(unit)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
 
   const itemSummaryHtml = (loc.cumulative_item_summary || []).map(it => `
     <tr style="border-bottom:1px solid #f1f5f9;">
@@ -5833,7 +5961,12 @@ function openCumulativeDispatchReportModal(project, loc) {
         </table>
       </div>
 
-      <h4 style="margin:0 0 8px 0; font-size:0.9rem; color:#1e293b;">2. Cumulative Dispatched Item Summary &amp; Grand Total</h4>
+      <h4 style="margin:0 0 8px 0; font-size:0.9rem; color:#1e293b;">2. Batch-Wise Item Differentiation &amp; Consolidated Summary (Per Status)</h4>
+      <div style="margin-bottom:18px;">
+        ${batchDifferentiationCardsHtml}
+      </div>
+
+      <h4 style="margin:0 0 8px 0; font-size:0.9rem; color:#1e293b;">3. Cumulative Dispatched Item Summary &amp; Grand Total (Across All Statuses)</h4>
       <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:18px;">
         <table class="table" style="width:100%; border-collapse:collapse; font-size:0.8rem;">
           <thead>
@@ -5857,7 +5990,7 @@ function openCumulativeDispatchReportModal(project, loc) {
       </div>
 
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-        <h4 style="margin:0; font-size:0.9rem; color:#1e293b;">3. Area List — ${escapeHtml(loc.location)} (All Dispatched Statuses A, B, C...)</h4>
+        <h4 style="margin:0; font-size:0.9rem; color:#1e293b;">4. Area List — ${escapeHtml(loc.location)} (All Dispatched Statuses A, B, C...)</h4>
         <div style="display:flex; gap:8px;">
           <input type="text" id="cum-search-duct" class="form-input" placeholder="Search Duct No..." style="font-size:0.78rem; padding:4px 10px; width:160px;">
           <select id="cum-filter-status" class="form-select" style="font-size:0.78rem; padding:4px 10px;">

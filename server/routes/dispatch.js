@@ -684,7 +684,36 @@ router.get('/projects/:jobNo/report/excel', authMiddleware, requireDispatchRead,
   });
 
   summaryRows.push([]);
-  summaryRows.push(['CUMULATIVE DISPATCHED ITEM SUMMARY']);
+  summaryRows.push(['2. BATCH-WISE ITEM DIFFERENTIATION & CONSOLIDATED SUMMARY (PER STATUS)']);
+  summaryRows.push(['Status', 'Dispatched Item / Gauge Specification', 'Dispatched Parts', 'Consolidated Qty', 'Unit', 'DC No', 'Dispatch Date', 'Vehicle No']);
+  (targetLoc.batches || []).forEach(b => {
+    const items = (b.items_summary && b.items_summary.length > 0) ? b.items_summary : [];
+    items.forEach(it => {
+      summaryRows.push([
+        `Status ${b.batch_code}`,
+        it.item_label,
+        it.parts_count,
+        it.qty,
+        it.unit,
+        b.dc_no,
+        b.dispatch_date,
+        b.vehicle_no
+      ]);
+    });
+    summaryRows.push([
+      `TOTAL FOR STATUS ${b.batch_code}`,
+      `${items.length} Item Types Differentiated`,
+      b.parts_count,
+      b.batch_qty,
+      b.unit,
+      b.dc_no,
+      b.dispatch_date,
+      b.vehicle_no
+    ]);
+    summaryRows.push([]);
+  });
+
+  summaryRows.push(['3. CUMULATIVE DISPATCHED ITEM SUMMARY & GRAND TOTAL']);
   summaryRows.push(['Item / Gauge & Specification', 'Total Parts', 'Total Dispatched Qty', 'Unit']);
   (targetLoc.cumulative_item_summary || []).forEach(it => {
     summaryRows.push([it.item_label, it.parts_count, it.qty, it.unit]);
@@ -692,7 +721,7 @@ router.get('/projects/:jobNo/report/excel', authMiddleware, requireDispatchRead,
   summaryRows.push(['GRAND CUMULATIVE TOTAL', targetLoc.dispatched_parts, targetLoc.dispatched_qty, targetLoc.unit]);
 
   summaryRows.push([]);
-  summaryRows.push([`AREA LIST WITH CUMULATIVE STATUS — ${targetLoc.location}`]);
+  summaryRows.push([`4. AREA LIST WITH CUMULATIVE STATUS — ${targetLoc.location}`]);
   summaryRows.push(['Status', 'Duct No.', 'Size (mm)', 'Length (mm)', 'Specification', 'Qty', 'Unit', 'DC No', 'Dispatch Date', 'Vehicle No']);
 
   (targetLoc.rows || []).forEach(r => {
