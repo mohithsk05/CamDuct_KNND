@@ -1812,7 +1812,15 @@ function renderFilteredList(branchProjects, resetPage = true) {
   const listEl = document.getElementById('projects-list');
   if (!listEl) return;
 
-  let filtered = filterProjectsByMonthAndYear(branchProjects, currentMonthFilter, currentYearFilter);
+  const searchInput = document.getElementById('project-search-input');
+  const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+
+  // When searching, bypass the month filter so projects from any month appear when searched
+  let filtered = filterProjectsByMonthAndYear(
+    branchProjects,
+    query ? 'all' : currentMonthFilter,
+    query ? 'all' : currentYearFilter
+  );
   if (currentBifurcation === 'knnd') {
     filtered = filtered.filter(p => (p.customer_type || 'others').toLowerCase() === 'knnd');
   } else if (currentBifurcation === 'others') {
@@ -1836,10 +1844,13 @@ function renderFilteredList(branchProjects, resetPage = true) {
     renderPlanningPagination(0);
     const statusLabel = currentStatusFilter === 'all' ? '' : ` ${currentStatusFilter.toUpperCase()}`;
     const convLabel = currentConversionFilter === 'all' ? '' : ` (${currentConversionFilter.replace('_', ' ').toUpperCase()})`;
+    const notFoundMsg = query
+      ? `No projects matching "${escapeHtml(query)}" found.`
+      : `No${statusLabel} projects${convLabel} found under "${currentBifurcation.toUpperCase()}" category.`;
     listEl.innerHTML = `
       <div class="no-projects" style="text-align:center; padding:32px; color:var(--text-muted);">
-        <div style="font-size:2rem; margin-bottom:10px; opacity:0.4;">📋</div>
-        <p>No${statusLabel} projects${convLabel} found under "${currentBifurcation.toUpperCase()}" category.</p>
+        <div style="font-size:2rem; margin-bottom:10px; opacity:0.4;">${query ? '🔍' : '📋'}</div>
+        <p>${notFoundMsg}</p>
       </div>
     `;
     return;
@@ -1878,24 +1889,34 @@ function renderFilteredList(branchProjects, resetPage = true) {
   groups.sort((a, b) => (b.serial_no || 0) - (a.serial_no || 0));
 
   // Filter groups by search query
-  const searchInput = document.getElementById('project-search-input');
-  const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
   let displayedGroups = groups;
   if (query) {
     const isPureNumber = /^\d+$/.test(query);
-    if (isPureNumber) {
-      displayedGroups = groups.filter(g => String(g.serial_no) === query);
-    } else {
-      displayedGroups = groups.filter(g => {
-        if (`s.no ${g.serial_no}`.includes(query) || `s.no. ${g.serial_no}`.includes(query)) {
-          return true;
-        }
-        return (g.job_no || '').toLowerCase().includes(query) ||
-          (g.project_name || '').toLowerCase().includes(query) ||
-          (g.place || '').toLowerCase().includes(query) ||
-          (g.customer_name || '').toLowerCase().includes(query);
-      });
-    }
+    const numVal = isPureNumber ? parseInt(query, 10) : null;
+    displayedGroups = groups.filter(g => {
+      if (isPureNumber && (String(g.serial_no) === query || (!isNaN(numVal) && g.serial_no === numVal))) {
+        return true;
+      }
+      if (`s.no ${g.serial_no}`.includes(query) || `s.no. ${g.serial_no}`.includes(query)) {
+        return true;
+      }
+      return (g.job_no || '').toLowerCase().includes(query) ||
+        (g.project_name || '').toLowerCase().includes(query) ||
+        (g.place || '').toLowerCase().includes(query) ||
+        (g.customer_name || '').toLowerCase().includes(query);
+    });
+  }
+
+  if (displayedGroups.length === 0) {
+    currentPlanningGroups = [];
+    renderPlanningPagination(0);
+    listEl.innerHTML = `
+      <div class="no-projects" style="text-align:center; padding:32px; color:var(--text-muted);">
+        <div style="font-size:2rem; margin-bottom:10px; opacity:0.4;">🔍</div>
+        <p>No projects matching "${escapeHtml(query)}" found.</p>
+      </div>
+    `;
+    return;
   }
 
   currentPlanningGroups = displayedGroups;
@@ -2168,10 +2189,10 @@ function renderProjectCardGroup(group, serialNo) {
         </div>
         <div style="display: flex; align-items: center; gap: 10px;">
           ${(() => {
-            const isCompleted = group.uploads.some(u => u.is_completed || u.completion_status === 'completed');
+            const isCompleted = group.uploads.length > 0 && group.uploads.every(u => Boolean(u.is_completed || u.completion_status === 'completed'));
             return isCompleted
-              ? `<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; font-weight:700; font-size:0.75rem; padding:2px 8px; border-radius:6px; cursor:pointer;" onclick="event.stopPropagation(); toggleProjectCompletion('${latestProj.id}', '${escapeHtml(group.job_no)}', false);" title="Project is COMPLETED. Click to mark In-Progress">✅ Completed</span>`
-              : `<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:700; font-size:0.75rem; padding:2px 8px; border-radius:6px; cursor:pointer;" onclick="event.stopPropagation(); toggleProjectCompletion('${latestProj.id}', '${escapeHtml(group.job_no)}', true);" title="Project is IN-PROGRESS. Click to mark Completed">⏳ In-Progress</span>`;
+              ? `<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; font-weight:700; font-size:0.75rem; padding:2px 8px; border-radius:6px; cursor:pointer;" onclick="event.stopPropagation(); toggleProjectCompletion('${latestProj.id}', '${escapeHtml(group.job_no)}', false);" title="Project is COMPLETED (All locations dispatched). Click to mark In-Progress">✅ Completed</span>`
+              : `<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:700; font-size:0.75rem; padding:2px 8px; border-radius:6px; cursor:pointer;" onclick="event.stopPropagation(); toggleProjectCompletion('${latestProj.id}', '${escapeHtml(group.job_no)}', true);" title="Project is IN-PROGRESS (Pending parts/locations). Click to mark Completed">⏳ In-Progress</span>`;
           })()}
           ${statusBadge}
           <button class="btn btn-outline btn-sm excel-dl-btn" data-id="${latestProj.id}" style="font-size: 0.75rem; padding: 3px 8px;">📊 Download Excel</button>

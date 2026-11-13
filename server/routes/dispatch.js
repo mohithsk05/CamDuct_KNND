@@ -361,6 +361,21 @@ function buildProjectDispatchPayload(branchFilter) {
       };
     });
 
+    const totalLocations = locationsIndependent.length;
+    const completedLocations = locationsIndependent.filter(l => l.area_exists && l.total_parts > 0 && l.is_fully_dispatched).length;
+    const totalProjectParts = locationsIndependent.reduce((s, l) => s + (l.total_parts || 0), 0);
+    const dispatchedProjectParts = locationsIndependent.reduce((s, l) => s + (l.dispatched_parts || 0), 0);
+    const remainingProjectParts = Math.max(0, totalProjectParts - dispatchedProjectParts);
+    const totalProjectQty = roundQty(locationsIndependent.reduce((s, l) => s + (l.total_qty || 0), 0));
+    const dispatchedProjectQty = roundQty(locationsIndependent.reduce((s, l) => s + (l.dispatched_qty || 0), 0));
+    const remainingProjectQty = Math.max(0, roundQty(totalProjectQty - dispatchedProjectQty));
+
+    // A project is considered completed ONLY when ALL parts/blocks across ALL locations & places are fully dispatched.
+    // If any location has pending parts, or no area list, the project is strictly in-progress/incomplete.
+    const isProjectCompleted = totalLocations > 0 &&
+      locationsIndependent.every(l => l.area_exists && l.total_parts > 0 && l.is_fully_dispatched);
+    const completionStatus = isProjectCompleted ? 'completed' : 'in_progress';
+
     return {
       serial_no: idx + 1,
       job_no: g.job_no,
@@ -372,6 +387,16 @@ function buildProjectDispatchPayload(branchFilter) {
       conversion_status: g.conversion_status,
       po_file_path: g.po_file_path,
       po_file_name: g.po_file_name,
+      total_locations: totalLocations,
+      completed_locations: completedLocations,
+      total_project_parts: totalProjectParts,
+      dispatched_project_parts: dispatchedProjectParts,
+      remaining_project_parts: remainingProjectParts,
+      total_project_qty: totalProjectQty,
+      dispatched_project_qty: dispatchedProjectQty,
+      remaining_project_qty: remainingProjectQty,
+      is_project_completed: isProjectCompleted,
+      completion_status: completionStatus,
       locations: locationsIndependent
     };
   });
@@ -521,31 +546,68 @@ router.post('/projects/:jobNo/batch', authMiddleware, requireDispatchWrite, (req
   const isLocComplete = targetLoc.total_parts > 0 && newDispatchedParts >= targetLoc.total_parts;
   record.is_fully_dispatched = isLocComplete;
 
-  if (isLocComplete && Array.isArray(db.data.projects)) {
-    const pRow = db.data.projects.find(p => String(p.id) === String(targetLoc.id));
-    if (pRow) {
-      pRow.is_completed = true;
-      pRow.completion_status = 'completed';
-      pRow.completed_at = nowIso;
-      pRow.completed_via_dc = String(dc_no).trim();
-    }
+  // Project is considered completed ONLY after ALL parts or blocks of ALL locations and places are dispatched.
+  // If even a single location has pending parts or lacks an uploaded Area List, the project remains incomplete.
+  const allLocations = project.locations || [];
+  const isProjectFullyCompleted = allLocations.length > 0 && allLocations.every(l => {
+    if (String(l.id) === String(targetLoc.id)) return isLocComplete;
+    return Boolean(l.area_exists && l.total_parts > 0 && l.is_fully_dispatched);
+  });
+
+  // Sync completion status on all project rows under this job_no and branch
+  if (Array.isArray(db.data.projects)) {
+    const relatedProjects = db.data.projects.filter(p =>
+      String(p.job_no || '').trim().toUpperCase() === String(project.job_no || '').trim().toUpperCase() &&
+      String(p.branch || '').trim().toLowerCase() === String(project.branch || '').trim().toLowerCase()
+    );
+    relatedProjects.forEach(pRow => {
+      pRow.is_completed = isProjectFullyCompleted;
+      pRow.completion_status = isProjectFullyCompleted ? 'completed' : 'in_progress';
+      pRow.completed_at = isProjectFullyCompleted ? (pRow.completed_at || nowIso) : null;
+      pRow.completed_via_dc = isProjectFullyCompleted ? (pRow.completed_via_dc || String(dc_no).trim()) : null;
+      pRow.updated_at = nowIso;
+    });
   }
 
   if (!Array.isArray(db.data.notifications)) db.data.notifications = [];
   const nextNotifId = db.data.notifications.reduce((m, n) => Math.max(m, n.id || 0), 0) + 1;
-  const targetRoles = isLocComplete ? ['admin', 'manager', 'planning'] : ['admin', 'manager'];
-  targetRoles.forEach((tRole, i) => {
-    db.data.notifications.push({
-      id: nextNotifId + i,
-      target_role: tRole,
-      branch: project.branch,
-      message: isLocComplete
-        ? `✅ ${project.job_no} — Block "${targetLoc.location}" (${project.project_name}) is 100% Dispatched (Batch ${batchCode}, DC ${dc_no}). Final Cumulative Report is ready.`
-        : `🚚 Dispatch Batch ${batchCode} saved for ${project.job_no} — Block "${targetLoc.location}": ${selectedRows.length} parts (${batchQty} ${batchEntry.unit}) via DC ${dc_no}.`,
-      is_read: false,
-      created_at: nowIso
+  if (isProjectFullyCompleted) {
+    const targetRoles = ['admin', 'manager', 'planning', 'dispatch'];
+    targetRoles.forEach((tRole, i) => {
+      db.data.notifications.push({
+        id: nextNotifId + i,
+        target_role: tRole,
+        branch: project.branch,
+        message: `🎉 ALL LOCATIONS COMPLETED: Job #${project.job_no} (${project.project_name}) is 100% Dispatched across all locations (${allLocations.length} locations) via DC ${dc_no}. Project is officially COMPLETE!`,
+        is_read: false,
+        created_at: nowIso
+      });
     });
-  });
+  } else if (isLocComplete) {
+    const targetRoles = ['admin', 'manager', 'planning'];
+    targetRoles.forEach((tRole, i) => {
+      db.data.notifications.push({
+        id: nextNotifId + i,
+        target_role: tRole,
+        branch: project.branch,
+        message: `✅ Location "${targetLoc.location}" for #${project.job_no} (${project.project_name}) is 100% Dispatched (Batch ${batchCode}, DC ${dc_no}). Overall Project remains IN-PROGRESS pending remaining locations.`,
+        is_read: false,
+        created_at: nowIso
+      });
+    });
+  } else {
+    const targetRoles = ['admin', 'manager'];
+    targetRoles.forEach((tRole, i) => {
+      db.data.notifications.push({
+        id: nextNotifId + i,
+        target_role: tRole,
+        branch: project.branch,
+        message: `🚚 Dispatch Batch ${batchCode} saved for #${project.job_no} — Block "${targetLoc.location}": ${selectedRows.length} parts (${batchQty} ${batchEntry.unit}) via DC ${dc_no}.`,
+        is_read: false,
+        created_at: nowIso
+      });
+    });
+  }
 
   db.saveData();
 
@@ -553,13 +615,21 @@ router.post('/projects/:jobNo/batch', authMiddleware, requireDispatchWrite, (req
   const updatedProject = updatedProjects.find(p => p.job_no === project.job_no);
   const updatedLoc = updatedProject ? updatedProject.locations.find(l => String(l.id) === String(targetLoc.id)) : null;
 
+  let responseMessage = '';
+  if (isProjectFullyCompleted) {
+    responseMessage = `Batch ${batchCode} saved. 🎉 PROJECT 100% COMPLETED: All locations & blocks for #${project.job_no} are fully dispatched!`;
+  } else if (isLocComplete) {
+    responseMessage = `Batch ${batchCode} saved. Block "${targetLoc.location}" is 100% dispatched. (Project remains In-Progress until all locations are dispatched).`;
+  } else {
+    responseMessage = `Batch ${batchCode} saved for "${targetLoc.location}" (${selectedRows.length} parts marked "${batchCode}").`;
+  }
+
   res.status(201).json({
-    message: isLocComplete
-      ? `Batch ${batchCode} saved. Block "${targetLoc.location}" is 100% dispatched — Final Cumulative Report ready!`
-      : `Batch ${batchCode} saved for "${targetLoc.location}" (${selectedRows.length} parts marked "${batchCode}").`,
+    message: responseMessage,
     batch: batchEntry,
     project: updatedProject,
-    location: updatedLoc
+    location: updatedLoc,
+    is_project_completed: isProjectFullyCompleted
   });
 });
 

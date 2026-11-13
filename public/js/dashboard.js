@@ -4892,6 +4892,8 @@ function renderGenericDeptOverview(container, dept, overviewBranch) {
 // ─── Dispatch Panel (Planning-Linked Section-Wise Batch Dispatch) ────────────
 let activeDispatchMonth = 'all';
 let activeDispatchYear = 'all';
+let activeDispatchStatusFilter = 'all';
+let activeDispatchSearch = '';
 let cachedDispatchProjects = [];
 
 function getDispatchBatchBadgeStyle(batchCode) {
@@ -5038,18 +5040,19 @@ async function renderDispatchPanel(container, role, user, branchOverride) {
   }
 
   async function loadAndRenderDispatches() {
-    container.innerHTML = '<div style="text-align:center; padding:40px; color:var(--text-muted);">Loading Planning projects for Dispatch...</div>';
+    container.innerHTML = '<div style="text-align:center; padding:40px; color:var(--text-muted);"><span class="spinner"></span> Loading Planning projects for Dispatch...</div>';
 
     try {
       const res = await apiFetch(`/dispatch/projects?branch=${encodeURIComponent(scopedBranch)}`);
       const payload = res.ok ? await res.json() : { projects: [] };
-      let projects = Array.isArray(payload.projects) ? payload.projects : [];
-      cachedDispatchProjects = projects;
+      let allProjects = Array.isArray(payload.projects) ? payload.projects : [];
+      cachedDispatchProjects = allProjects;
 
       // Apply header Month / Year filter if set
+      let dateFilteredProjects = allProjects;
       if (activeDispatchMonth !== 'all' || activeDispatchYear !== 'all') {
         const monthIdx = activeDispatchMonth !== 'all' ? MONTH_NAMES.indexOf(activeDispatchMonth) : -1;
-        projects = projects.filter(p => {
+        dateFilteredProjects = dateFilteredProjects.filter(p => {
           const dt = new Date(p.created_at || Date.now());
           const mOk = monthIdx === -1 || dt.getMonth() === monthIdx;
           const yOk = activeDispatchYear === 'all' || String(dt.getFullYear()) === String(activeDispatchYear);
@@ -5057,17 +5060,41 @@ async function renderDispatchPanel(container, role, user, branchOverride) {
         });
       }
 
-      const cardsHtml = projects.length === 0
+      // Compute counters across date-filtered set
+      const countAll = dateFilteredProjects.length;
+      const countCompleted = dateFilteredProjects.filter(p => p.is_project_completed).length;
+      const countInProgress = countAll - countCompleted;
+
+      // Apply status filter: 'all' | 'in_progress' | 'completed'
+      let displayProjects = dateFilteredProjects;
+      if (activeDispatchStatusFilter === 'completed') {
+        displayProjects = displayProjects.filter(p => p.is_project_completed);
+      } else if (activeDispatchStatusFilter === 'in_progress') {
+        displayProjects = displayProjects.filter(p => !p.is_project_completed);
+      }
+
+      // Apply search query
+      if (activeDispatchSearch) {
+        const q = activeDispatchSearch.toLowerCase().trim();
+        displayProjects = displayProjects.filter(p =>
+          (p.job_no && p.job_no.toLowerCase().includes(q)) ||
+          (p.customer_name && p.customer_name.toLowerCase().includes(q)) ||
+          (p.project_name && p.project_name.toLowerCase().includes(q)) ||
+          (p.place && p.place.toLowerCase().includes(q))
+        );
+      }
+
+      const cardsHtml = displayProjects.length === 0
         ? `
           <div class="empty-state" style="padding:48px 16px; text-align:center;">
             <div style="font-size:2.4rem; margin-bottom:10px;">🚚</div>
             <h4 style="margin:0 0 6px 0; color:var(--text-primary);">No Projects Found</h4>
             <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
-              No Planning projects match the selected branch or period filter.
+              No Planning projects match the active filter (${activeDispatchStatusFilter !== 'all' ? activeDispatchStatusFilter.replace('_', ' ').toUpperCase() : 'ALL'}${activeDispatchSearch ? ` • Search: "${escapeHtml(activeDispatchSearch)}"` : ''}).
             </p>
           </div>
         `
-        : projects.map((proj, idx) => {
+        : displayProjects.map((proj, idx) => {
             const serialNo = idx + 1;
             const dateStr = proj.created_at ? new Date(proj.created_at).toLocaleDateString('en-IN') : '-';
             const isConverted = proj.conversion_status === 'converted';
@@ -5110,7 +5137,7 @@ async function renderDispatchPanel(container, role, user, branchOverride) {
 
               const locStatusMeta = !loc.area_exists
                 ? `<span style="color:#94a3b8; font-size:0.75rem; font-weight:600;">No Area List Uploaded</span>`
-                : `<span style="font-size:0.77rem; color:#475569;"><strong>${loc.dispatched_parts}/${loc.total_parts}</strong> parts • <strong>${loc.dispatched_qty}/${loc.total_qty} ${escapeHtml(loc.unit)}</strong> dispatched${locBatches.length > 0 ? ` • Sets: <strong>${locBatches.map(b => b.batch_code).join(', ')}</strong>` : ''}</span>`;
+                : `<span style="font-size:0.77rem; color:#475569;"><strong>${loc.dispatched_parts}/${loc.total_parts}</strong> parts • <strong>${loc.dispatched_qty}/${loc.total_qty} ${escapeHtml(loc.unit)}</strong> dispatched${locBatches.length > 0 ? ` • Sets: <strong>${locBatches.map(b => b.batch_code).join(', ')}</strong>` : ''} • ${loc.is_fully_dispatched ? '<span style="color:#15803d; font-weight:800; background:#dcfce7; border:1px solid #86efac; padding:2px 7px; border-radius:4px; font-size:0.72rem;">✅ 100% Dispatched</span>' : `<span style="color:#b45309; font-weight:800; background:#fef3c7; border:1px solid #fde68a; padding:2px 7px; border-radius:4px; font-size:0.72rem;">⏳ ${loc.remaining_parts} parts pending</span>`}</span>`;
 
               return `
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 14px; border:1px solid ${loc.is_fully_dispatched ? '#86efac' : '#e2e8f0'}; border-radius:8px; background:${loc.is_fully_dispatched ? '#f0fdf4' : '#f8fafc'};">
@@ -5127,6 +5154,10 @@ async function renderDispatchPanel(container, role, user, branchOverride) {
               `;
             }).join('');
 
+            const projectCompletionBadge = proj.is_project_completed
+              ? `<span class="badge" style="background:#dcfce7; color:#15803d; border:1px solid #86efac; font-weight:800; font-size:0.75rem; padding:3px 9px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;" title="All ${proj.total_locations} locations/blocks and all parts are 100% dispatched">✅ Project Completed</span>`
+              : `<span class="badge" style="background:#fef3c7; color:#b45309; border:1px solid #fde68a; font-weight:800; font-size:0.75rem; padding:3px 9px; border-radius:6px; display:inline-flex; align-items:center; gap:4px;" title="Project is incomplete until all locations and parts are 100% dispatched">⏳ In-Progress (${proj.completed_locations || 0}/${proj.total_locations || 0} Locations • ${proj.dispatched_project_parts || 0}/${proj.total_project_parts || 0} Parts Dispatched)</span>`;
+
             return `
               <div class="card dispatch-project-row" style="margin-bottom:14px; padding:14px 18px; border:1px solid #cbd5e1; border-radius:10px; background:#ffffff;">
                 <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid #e2e8f0; margin-bottom:10px;">
@@ -5138,6 +5169,7 @@ async function renderDispatchPanel(container, role, user, branchOverride) {
                   <span style="font-weight:600; color:#334155; font-size:0.86rem;">📁 ${escapeHtml(proj.project_name)}</span>
                   <span style="color:#64748b; font-size:0.83rem;">📍 ${escapeHtml(proj.place)}</span>
                   ${conversionWidget}
+                  ${projectCompletionBadge}
                 </div>
                 <div style="display:flex; flex-direction:column; gap:8px;">
                   ${locationsHtml}
@@ -5152,8 +5184,24 @@ async function renderDispatchPanel(container, role, user, branchOverride) {
             <div>
               <h3 style="margin:0 0 4px 0; color:var(--text-primary);">🚚 Dispatch Department</h3>
               <p style="font-size:0.84rem; color:var(--text-muted); margin:0;">
-                Branch: <strong>${capitalize(scopedBranch)}</strong> • Planning Projects (${projects.length})${!isDispatchDept ? ' • <span style="color:#4338ca; font-weight:700;">View-Only Mode</span>' : ''}
+                Branch: <strong>${capitalize(scopedBranch)}</strong> • Planning Projects (${countAll})${!isDispatchDept ? ' • <span style="color:#4338ca; font-weight:700;">View-Only Mode</span>' : ''}
               </p>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <!-- Status Filter Tabs -->
+              <div style="display:inline-flex; background:#f1f5f9; padding:3px; border-radius:8px; border:1px solid #e2e8f0;">
+                <button type="button" class="btn-dispatch-filter-tab" data-status="all" style="padding:4px 12px; font-size:0.78rem; font-weight:700; border:none; border-radius:6px; cursor:pointer; background:${activeDispatchStatusFilter === 'all' ? '#ffffff' : 'transparent'}; color:${activeDispatchStatusFilter === 'all' ? '#0f172a' : '#64748b'}; box-shadow:${activeDispatchStatusFilter === 'all' ? '0 1px 2px rgba(0,0,0,0.08)' : 'none'};">
+                  All (${countAll})
+                </button>
+                <button type="button" class="btn-dispatch-filter-tab" data-status="in_progress" style="padding:4px 12px; font-size:0.78rem; font-weight:700; border:none; border-radius:6px; cursor:pointer; background:${activeDispatchStatusFilter === 'in_progress' ? '#ffffff' : 'transparent'}; color:${activeDispatchStatusFilter === 'in_progress' ? '#b45309' : '#64748b'}; box-shadow:${activeDispatchStatusFilter === 'in_progress' ? '0 1px 2px rgba(0,0,0,0.08)' : 'none'};">
+                  ⏳ Incomplete / In-Progress (${countInProgress})
+                </button>
+                <button type="button" class="btn-dispatch-filter-tab" data-status="completed" style="padding:4px 12px; font-size:0.78rem; font-weight:700; border:none; border-radius:6px; cursor:pointer; background:${activeDispatchStatusFilter === 'completed' ? '#ffffff' : 'transparent'}; color:${activeDispatchStatusFilter === 'completed' ? '#15803d' : '#64748b'}; box-shadow:${activeDispatchStatusFilter === 'completed' ? '0 1px 2px rgba(0,0,0,0.08)' : 'none'};">
+                  ✅ Completed (${countCompleted})
+                </button>
+              </div>
+              <!-- Search box -->
+              <input type="text" id="dispatch-search-input" placeholder="🔍 Search Job, Customer..." value="${escapeHtml(activeDispatchSearch)}" style="padding:5px 10px; font-size:0.8rem; border:1px solid #cbd5e1; border-radius:6px; outline:none; min-width:180px;">
             </div>
           </div>
           <div id="dispatch-projects-list">
@@ -5168,7 +5216,7 @@ async function renderDispatchPanel(container, role, user, branchOverride) {
       });
 
       const findProjAndLoc = (jobNo, locId) => {
-        const p = projects.find(x => x.job_no === jobNo);
+        const p = (cachedDispatchProjects || []).find(x => x.job_no === jobNo);
         const l = p ? (p.locations || []).find(y => String(y.id) === String(locId)) : null;
         return { p, l };
       };
@@ -5193,6 +5241,24 @@ async function renderDispatchPanel(container, role, user, branchOverride) {
           if (p && l) openDispatchUpdateModal(p, l, loadAndRenderDispatches);
         };
       });
+
+      container.querySelectorAll('.btn-dispatch-filter-tab').forEach(btn => {
+        btn.onclick = () => {
+          activeDispatchStatusFilter = btn.dataset.status;
+          loadAndRenderDispatches();
+        };
+      });
+
+      const searchInput = container.querySelector('#dispatch-search-input');
+      if (searchInput) {
+        searchInput.oninput = (e) => {
+          activeDispatchSearch = e.target.value;
+          clearTimeout(window.__dispatchSearchTimer);
+          window.__dispatchSearchTimer = setTimeout(() => {
+            loadAndRenderDispatches();
+          }, 300);
+        };
+      }
     } catch (err) {
       console.error('Error loading dispatches:', err);
       container.innerHTML = `<div style="padding:24px; color:#dc2626;">Error loading dispatch projects: ${escapeHtml(err.message)}</div>`;
