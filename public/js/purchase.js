@@ -2386,9 +2386,11 @@ function setupTopNavigation() {
 
   [poExportFromDate, poExportToDate].forEach(el => {
     if (el) {
-      el.addEventListener('change', () => {
-        poCurrentPage = 1;
-        loadPOEntries(true);
+      ['change', 'input'].forEach(evt => {
+        el.addEventListener(evt, () => {
+          poCurrentPage = 1;
+          loadPOEntries(true);
+        });
       });
     }
   });
@@ -3632,6 +3634,105 @@ function getPaymentTermsDays(paymentTerms) {
 }
 window.getPaymentTermsDays = getPaymentTermsDays;
 
+// ─── PO Multi-Item Rendering Helpers (listed one below the other like IGR) ───
+function renderPOMakesHtml(item) {
+  if (Array.isArray(item.items) && item.items.length > 1) {
+    const hasAnyMake = item.items.some(it => it.make);
+    if (hasAnyMake) {
+      return item.items.map((it, i) => `
+        <div style="font-size:0.83rem; margin-bottom:3px; line-height:1.35; white-space:nowrap;">
+          <span style="color:#64748b; font-weight:700;">${i + 1}.</span> ${escapeHtml(it.make || '—')}
+        </div>
+      `).join('');
+    }
+  }
+  const makeList = String(item.make || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (makeList.length > 1) {
+    return makeList.map((m, i) => `
+      <div style="font-size:0.83rem; margin-bottom:3px; line-height:1.35; white-space:nowrap;">
+        <span style="color:#64748b; font-weight:700;">${i + 1}.</span> ${escapeHtml(m)}
+      </div>
+    `).join('');
+  }
+  return escapeHtml(item.make || '—');
+}
+
+function renderPORawMaterialsHtml(item) {
+  if (Array.isArray(item.items) && item.items.length > 0) {
+    if (item.items.length === 1) {
+      const it = item.items[0];
+      const name = it.raw_material || it.item_description || item.raw_material || '—';
+      return `<strong>${escapeHtml(name)}</strong>`;
+    }
+    return item.items.map((it, i) => {
+      const name = it.raw_material || it.item_description || '—';
+      const unitStr = it.unit ? ` ${it.unit}` : '';
+      const qtyVal = (it.qty !== undefined && it.qty !== null && it.qty !== '') ? Number(it.qty).toLocaleString('en-IN') : '';
+      const basicVal = it.basic !== undefined && it.basic !== null ? `₹${Number(it.basic).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '';
+      return `
+        <div style="font-size:0.83rem; margin-bottom:3px; line-height:1.35; white-space:nowrap;">
+          <span style="color:#64748b; font-weight:700;">${i + 1}.</span> <strong>${escapeHtml(name)}</strong>
+          ${qtyVal ? `<span style="color:#0284c7; font-weight:600; font-size:0.75rem;">(Qty: ${qtyVal}${escapeHtml(unitStr)})</span>` : ''}
+          ${basicVal ? `<span style="color:var(--accent); font-weight:600; font-size:0.75rem;">(${basicVal})</span>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+  const rawList = String(item.raw_material || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (rawList.length > 1) {
+    return rawList.map((m, i) => `
+      <div style="font-size:0.83rem; margin-bottom:3px; line-height:1.35; white-space:nowrap;">
+        <span style="color:#64748b; font-weight:700;">${i + 1}.</span> <strong>${escapeHtml(m)}</strong>
+      </div>
+    `).join('');
+  }
+  return `<strong>${escapeHtml(item.raw_material || '—')}</strong>`;
+}
+
+function renderPOUnitsHtml(item) {
+  if (Array.isArray(item.items) && item.items.length > 1) {
+    return item.items.map((it, i) => `
+      <div style="font-size:0.83rem; margin-bottom:3px; line-height:1.35; white-space:nowrap;">
+        ${escapeHtml(it.unit || '—')}
+      </div>
+    `).join('');
+  }
+  return escapeHtml(item.unit || getUnitForRawMaterial(item.raw_material));
+}
+
+function renderPOQtysHtml(item) {
+  if (Array.isArray(item.items) && item.items.length > 1) {
+    return item.items.map((it, i) => `
+      <div style="font-size:0.83rem; margin-bottom:3px; line-height:1.35; white-space:nowrap;">
+        ${(it.qty || 0).toLocaleString('en-IN')}
+      </div>
+    `).join('');
+  }
+  return (item.qty || 0).toLocaleString('en-IN');
+}
+
+function renderPORatesHtml(item) {
+  if (Array.isArray(item.items) && item.items.length > 1) {
+    return item.items.map((it, i) => `
+      <div style="font-size:0.83rem; margin-bottom:3px; line-height:1.35; white-space:nowrap;">
+        ₹${(it.rate || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+      </div>
+    `).join('');
+  }
+  return `₹${(item.rate || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+}
+
+function renderPOBasicsHtml(item) {
+  if (Array.isArray(item.items) && item.items.length > 1) {
+    return item.items.map((it, i) => `
+      <div style="font-size:0.83rem; margin-bottom:3px; line-height:1.35; white-space:nowrap;">
+        ₹${(it.basic || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+      </div>
+    `).join('');
+  }
+  return `₹${(item.basic || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+}
+
 async function loadPOEntries(silent = false) {
   const tbody = document.getElementById('po-tbody');
   if (!tbody) return;
@@ -3641,30 +3742,48 @@ async function loadPOEntries(silent = false) {
   }
 
   try {
+    const fromDate = (document.getElementById('po-export-from-date')?.value || document.getElementById('export-from-date')?.value || '').trim();
+    const toDate = (document.getElementById('po-export-to-date')?.value || document.getElementById('export-to-date')?.value || '').trim();
+    const hasDateRange = Boolean(fromDate || toDate);
+
     const selectedMonth = tabMonthFilters['po'] || 'all';
     const selectedYear = tabYearFilters['po'] || 'all';
-    const res = await apiFetch(`/purchase/po?branch=${currentBranch}&month=${selectedMonth}&year=${selectedYear}&_t=${Date.now()}`);
+
+    let url = `/purchase/po?branch=${encodeURIComponent(currentBranch)}&_t=${Date.now()}`;
+    if (hasDateRange) {
+      url += `&month=all&year=all`;
+      if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+      if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    } else {
+      url += `&month=${encodeURIComponent(selectedMonth)}&year=${encodeURIComponent(selectedYear)}`;
+    }
+
+    const res = await apiFetch(url);
     if (!res || !res.ok) throw new Error('Failed to load PO entries');
     const data = await res.json();
-    currentPOEntries = filterEntriesBySelectedMonthAndYear(data || [], selectedMonth, selectedYear);
+    currentPOEntries = hasDateRange ? (data || []) : filterEntriesBySelectedMonthAndYear(data || [], selectedMonth, selectedYear);
 
     populateMakeDropdowns();
     populateRawMaterialDropdowns();
     populateSupplierDropdowns();
 
     const selectedSupplier = document.getElementById('po-export-supplier-select')?.value || document.getElementById('export-supplier-select')?.value || 'all';
-    const fromDate = document.getElementById('po-export-from-date')?.value || document.getElementById('export-from-date')?.value;
-    const toDate = document.getElementById('po-export-to-date')?.value || document.getElementById('export-to-date')?.value;
     const selectedTerms = document.getElementById('export-terms-select')?.value || 'all';
     let filteredEntries = [...currentPOEntries];
 
-    if (fromDate || toDate) {
+    if (hasDateRange) {
       filteredEntries = filteredEntries.filter(item => {
-        const d = item.date ? item.date.split('T')[0] : '';
-        if (!d) return false;
-        if (fromDate && d < fromDate) return false;
-        if (toDate && d > toDate) return false;
-        return true;
+        const rawDate = item.date || item.po_date || item.created_at || '';
+        const d = String(rawDate).split(' ')[0].split('T')[0];
+        const rawPoDate = item.po_date || item.date || '';
+        const pd = String(rawPoDate).split(' ')[0].split('T')[0];
+        const inRange = (val) => {
+          if (!val) return false;
+          if (fromDate && val < fromDate) return false;
+          if (toDate && val > toDate) return false;
+          return true;
+        };
+        return inRange(d) || inRange(pd);
       });
     }
 
@@ -3731,7 +3850,10 @@ async function loadPOEntries(silent = false) {
     });
 
     if (filteredEntries.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="21" style="text-align:center; padding:24px; color:var(--text-muted);">No ${getCategoryDisplayName(activePOSubTab)} PO entries found for ${capitalize(currentBranch)} (${selectedMonth})</td></tr>`;
+      const filterLabel = hasDateRange
+        ? `${fromDate || 'Start'} to ${toDate || 'End'}`
+        : (selectedMonth || 'All');
+      tbody.innerHTML = `<tr><td colspan="21" style="text-align:center; padding:24px; color:var(--text-muted);">No ${getCategoryDisplayName(activePOSubTab)} PO entries found for ${capitalize(currentBranch)} (${filterLabel})</td></tr>`;
       // Still fix offsets so the header sticky columns are properly positioned
       requestAnimationFrame(() => setTimeout(() => { fixStickyRightOffsets(tbody); if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars(); }, 0)); /* po top scrollbar */
       return;
@@ -3749,12 +3871,12 @@ async function loadPOEntries(silent = false) {
         <td>${formatDate(item.po_date)}</td>
         <td style="font-weight:600; color:#475569;">${escapeHtml(getPaymentTermsDays(item.payment_terms))}</td>
         <td><strong>${escapeHtml(item.supplier || '—')}</strong></td>
-        <td>${escapeHtml(item.make || '—')}</td>
-        <td><strong>${escapeHtml(item.raw_material || '—')}</strong></td>
-        <td style="font-weight:600; text-align:center; white-space:nowrap;">${escapeHtml(item.unit || getUnitForRawMaterial(item.raw_material))}</td>
-        <td style="text-align:right; white-space:nowrap;">${(item.qty || 0).toLocaleString('en-IN')}</td>
-        <td style="text-align:right; white-space:nowrap;">₹${(item.rate || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-        <td style="text-align:right; font-weight:600; white-space:nowrap;">₹${(item.basic || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+        <td style="vertical-align:top;">${renderPOMakesHtml(item)}</td>
+        <td style="vertical-align:top;">${renderPORawMaterialsHtml(item)}</td>
+        <td style="font-weight:600; text-align:center; white-space:nowrap; vertical-align:top;">${renderPOUnitsHtml(item)}</td>
+        <td style="text-align:right; white-space:nowrap; vertical-align:top;">${renderPOQtysHtml(item)}</td>
+        <td style="text-align:right; white-space:nowrap; vertical-align:top;">${renderPORatesHtml(item)}</td>
+        <td style="text-align:right; font-weight:600; white-space:nowrap; vertical-align:top;">${renderPOBasicsHtml(item)}</td>
         <td style="text-align:right; white-space:nowrap;">₹${(item.cgst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         <td style="text-align:right; white-space:nowrap;">₹${(item.sgst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
         <td style="text-align:right; white-space:nowrap;">₹${(item.igst || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
@@ -4559,28 +4681,46 @@ async function loadWOEntries(silent = false) {
   }
 
   try {
+    const fromDate = (document.getElementById('wo-export-from-date')?.value || document.getElementById('export-from-date')?.value || '').trim();
+    const toDate = (document.getElementById('wo-export-to-date')?.value || document.getElementById('export-to-date')?.value || '').trim();
+    const hasDateRange = Boolean(fromDate || toDate);
+
     const selectedMonth = tabMonthFilters['wo'] || 'all';
     const selectedYear = tabYearFilters['wo'] || 'all';
-    const res = await apiFetch(`/purchase/wo?branch=${currentBranch}&month=${selectedMonth}&year=${selectedYear}&_t=${Date.now()}`);
+
+    let url = `/purchase/wo?branch=${encodeURIComponent(currentBranch)}&_t=${Date.now()}`;
+    if (hasDateRange) {
+      url += `&month=all&year=all`;
+      if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+      if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    } else {
+      url += `&month=${encodeURIComponent(selectedMonth)}&year=${encodeURIComponent(selectedYear)}`;
+    }
+
+    const res = await apiFetch(url);
     if (!res || !res.ok) throw new Error('Failed to load WO entries');
     const data = await res.json();
-    currentWOEntries = filterEntriesBySelectedMonthAndYear(data || [], selectedMonth, selectedYear);
+    currentWOEntries = hasDateRange ? (data || []) : filterEntriesBySelectedMonthAndYear(data || [], selectedMonth, selectedYear);
 
     populateSupplierDropdowns();
 
     const selectedVendor = document.getElementById('wo-export-vendor-select')?.value || 'all';
-    const fromDate = document.getElementById('wo-export-from-date')?.value;
-    const toDate = document.getElementById('wo-export-to-date')?.value;
     const selectedTerms = document.getElementById('wo-export-terms-select')?.value || 'all';
     let filteredEntries = [...currentWOEntries];
 
-    if (fromDate || toDate) {
+    if (hasDateRange) {
       filteredEntries = filteredEntries.filter(item => {
-        const d = item.date ? item.date.split('T')[0] : '';
-        if (!d) return false;
-        if (fromDate && d < fromDate) return false;
-        if (toDate && d > toDate) return false;
-        return true;
+        const rawDate = item.date || item.wo_date || item.created_at || '';
+        const d = String(rawDate).split(' ')[0].split('T')[0];
+        const rawWoDate = item.wo_date || item.date || '';
+        const wd = String(rawWoDate).split(' ')[0].split('T')[0];
+        const inRange = (val) => {
+          if (!val) return false;
+          if (fromDate && val < fromDate) return false;
+          if (toDate && val > toDate) return false;
+          return true;
+        };
+        return inRange(d) || inRange(wd);
       });
     }
 

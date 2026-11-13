@@ -465,17 +465,33 @@ router.get('/igr', auth, (req, res) => {
     const branchArg = (req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
     const monthArg = req.query.month;
     const yearArg = req.query.year;
+    const fromDateArg = req.query.from_date || req.query.from;
+    const toDateArg = req.query.to_date || req.query.to;
     let list = db.data.purchase_igr.filter(item => (item.branch || 'maalur').toLowerCase() === branchArg);
     
-    if (monthArg && monthArg.toLowerCase() !== 'all') {
+    if (fromDateArg || toDateArg) {
       list = list.filter(item => {
-        const m = item.month || getMonthNameFromDate(item.date);
-        return (m || '').toLowerCase() === monthArg.toLowerCase();
+        const rawDate = item.date || item.created_at || '';
+        const d = String(rawDate).split(' ')[0].split('T')[0];
+        const inRange = (val) => {
+          if (!val) return false;
+          if (fromDateArg && val < fromDateArg) return false;
+          if (toDateArg && val > toDateArg) return false;
+          return true;
+        };
+        return inRange(d);
       });
-    }
+    } else {
+      if (monthArg && monthArg.toLowerCase() !== 'all') {
+        list = list.filter(item => {
+          const m = item.month || getMonthNameFromDate(item.date);
+          return (m || '').toLowerCase() === monthArg.toLowerCase();
+        });
+      }
 
-    if (yearArg && yearArg.toLowerCase() !== 'all') {
-      list = list.filter(item => String(getEntryYear(item)) === String(yearArg));
+      if (yearArg && yearArg.toLowerCase() !== 'all') {
+        list = list.filter(item => String(getEntryYear(item)) === String(yearArg));
+      }
     }
 
     list.sort((a, b) => new Date(a.date || a.created_at) - new Date(b.date || b.created_at));
@@ -1055,17 +1071,33 @@ router.get('/bpr', auth, (req, res) => {
     const branchArg = (req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
     const monthArg = req.query.month;
     const yearArg = req.query.year;
+    const fromDateArg = req.query.from_date || req.query.from;
+    const toDateArg = req.query.to_date || req.query.to;
     let list = db.data.purchase_bpr.filter(item => (item.branch || 'maalur').toLowerCase() === branchArg);
     
-    if (monthArg && monthArg.toLowerCase() !== 'all') {
+    if (fromDateArg || toDateArg) {
       list = list.filter(item => {
-        const m = item.month || getMonthNameFromDate(item.date);
-        return (m || '').toLowerCase() === monthArg.toLowerCase();
+        const rawDate = item.date || item.created_at || '';
+        const d = String(rawDate).split(' ')[0].split('T')[0];
+        const inRange = (val) => {
+          if (!val) return false;
+          if (fromDateArg && val < fromDateArg) return false;
+          if (toDateArg && val > toDateArg) return false;
+          return true;
+        };
+        return inRange(d);
       });
-    }
+    } else {
+      if (monthArg && monthArg.toLowerCase() !== 'all') {
+        list = list.filter(item => {
+          const m = item.month || getMonthNameFromDate(item.date);
+          return (m || '').toLowerCase() === monthArg.toLowerCase();
+        });
+      }
 
-    if (yearArg && yearArg.toLowerCase() !== 'all') {
-      list = list.filter(item => String(getEntryYear(item)) === String(yearArg));
+      if (yearArg && yearArg.toLowerCase() !== 'all') {
+        list = list.filter(item => String(getEntryYear(item)) === String(yearArg));
+      }
     }
 
     list.sort((a, b) => new Date(a.date || a.created_at) - new Date(b.date || b.created_at));
@@ -1719,17 +1751,35 @@ router.get('/po', auth, (req, res) => {
     const branchArg = (req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
     const monthArg = req.query.month;
     const yearArg = req.query.year;
+    const fromDateArg = req.query.from_date || req.query.from;
+    const toDateArg = req.query.to_date || req.query.to;
     let list = db.data.purchase_po.filter(item => (item.branch || 'maalur').toLowerCase() === branchArg);
 
-    if (monthArg && monthArg.toLowerCase() !== 'all') {
+    if (fromDateArg || toDateArg) {
       list = list.filter(item => {
-        const m = item.month || getMonthNameFromDate(item.date);
-        return (m || '').toLowerCase() === monthArg.toLowerCase();
+        const rawDate = item.date || item.po_date || item.created_at || '';
+        const d = String(rawDate).split(' ')[0].split('T')[0];
+        const rawPoDate = item.po_date || item.date || '';
+        const pd = String(rawPoDate).split(' ')[0].split('T')[0];
+        const inRange = (val) => {
+          if (!val) return false;
+          if (fromDateArg && val < fromDateArg) return false;
+          if (toDateArg && val > toDateArg) return false;
+          return true;
+        };
+        return inRange(d) || inRange(pd);
       });
-    }
+    } else {
+      if (monthArg && monthArg.toLowerCase() !== 'all') {
+        list = list.filter(item => {
+          const m = item.month || getMonthNameFromDate(item.date);
+          return (m || '').toLowerCase() === monthArg.toLowerCase();
+        });
+      }
 
-    if (yearArg && yearArg.toLowerCase() !== 'all') {
-      list = list.filter(item => String(getEntryYear(item)) === String(yearArg));
+      if (yearArg && yearArg.toLowerCase() !== 'all') {
+        list = list.filter(item => String(getEntryYear(item)) === String(yearArg));
+      }
     }
 
     list.sort((a, b) => new Date(a.date || a.created_at) - new Date(b.date || b.created_at));
@@ -2290,17 +2340,35 @@ router.get('/wo', auth, (req, res) => {
     const branchArg = (req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
     const monthArg = req.query.month;
     const yearArg = req.query.year;
+    const fromDateArg = req.query.from_date || req.query.from;
+    const toDateArg = req.query.to_date || req.query.to;
     let list = db.data.purchase_wo.filter(item => (item.branch || 'maalur').toLowerCase() === branchArg);
 
-    if (monthArg && monthArg.toLowerCase() !== 'all') {
+    if (fromDateArg || toDateArg) {
       list = list.filter(item => {
-        const m = item.month || getMonthNameFromDate(item.date);
-        return (m || '').toLowerCase() === monthArg.toLowerCase();
+        const rawDate = item.date || item.wo_date || item.created_at || '';
+        const d = String(rawDate).split(' ')[0].split('T')[0];
+        const rawWoDate = item.wo_date || item.date || '';
+        const wd = String(rawWoDate).split(' ')[0].split('T')[0];
+        const inRange = (val) => {
+          if (!val) return false;
+          if (fromDateArg && val < fromDateArg) return false;
+          if (toDateArg && val > toDateArg) return false;
+          return true;
+        };
+        return inRange(d) || inRange(wd);
       });
-    }
+    } else {
+      if (monthArg && monthArg.toLowerCase() !== 'all') {
+        list = list.filter(item => {
+          const m = item.month || getMonthNameFromDate(item.date);
+          return (m || '').toLowerCase() === monthArg.toLowerCase();
+        });
+      }
 
-    if (yearArg && yearArg.toLowerCase() !== 'all') {
-      list = list.filter(item => String(getEntryYear(item)) === String(yearArg));
+      if (yearArg && yearArg.toLowerCase() !== 'all') {
+        list = list.filter(item => String(getEntryYear(item)) === String(yearArg));
+      }
     }
 
     list.sort((a, b) => new Date(a.date || a.created_at) - new Date(b.date || b.created_at));

@@ -41,8 +41,39 @@ const upload = multer({
   }
 });
 
+const DATA_FILE = path.join(__dirname, '..', 'data.json');
+
+function syncWithDiskIfCleared() {
+  try {
+    if (fs.existsSync(DATA_FILE)) {
+      const diskData = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+      if (Array.isArray(diskData.accounts_billing) && diskData.accounts_billing.length === 0 && (db.data.accounts_billing || []).length > 0) {
+        db.data.accounts_billing = [];
+      }
+      if (Array.isArray(diskData.accounts_receivable) && diskData.accounts_receivable.length === 0 && (db.data.accounts_receivable || []).length > 0) {
+        db.data.accounts_receivable = [];
+      }
+      if (Array.isArray(diskData.accounts_received) && diskData.accounts_received.length === 0 && (db.data.accounts_received || []).length > 0) {
+        db.data.accounts_received = [];
+      }
+      if (Array.isArray(diskData.accounts_paid) && diskData.accounts_paid.length === 0 && (db.data.accounts_paid || []).length > 0) {
+        db.data.accounts_paid = [];
+      }
+      if (Array.isArray(diskData.uploaded_tally_sheets) && diskData.uploaded_tally_sheets.length === 0 && (db.data.uploaded_tally_sheets || []).length > 0) {
+        db.data.uploaded_tally_sheets = [];
+      }
+      if (Array.isArray(diskData.accounts_payable) && diskData.accounts_payable.length === 0 && (db.data.accounts_payable || []).length > 0) {
+        db.data.accounts_payable = [];
+      }
+    }
+  } catch (e) {
+    // Ignore read errors
+  }
+}
+
 // Data accessor helpers
 function getBillingData() {
+  syncWithDiskIfCleared();
   if (!db.data.accounts_billing) db.data.accounts_billing = [];
   return db.data.accounts_billing;
 }
@@ -58,6 +89,7 @@ function getMonthNameFromDate(dateStr) {
 }
 
 function getPayableData() {
+  syncWithDiskIfCleared();
   if (!db.data.accounts_payable) db.data.accounts_payable = [];
   if (!db.data.purchase_igr) db.data.purchase_igr = [];
   if (!db.data.purchase_po) db.data.purchase_po = [];
@@ -139,17 +171,7 @@ function getPayableData() {
       if (matchedIgr.date) copy.date = matchedIgr.date;
     }
 
-    // If still no po_no, check purchase_po for supplier match
-    if (!copy.po_no) {
-      const apSup = cleanStr(copy.supplier_name);
-      const matchedPO = poList.find(po => {
-        const pSup = cleanStr(po.supplier);
-        return pSup && apSup && (pSup === apSup || pSup.includes(apSup) || apSup.includes(pSup));
-      });
-      if (matchedPO && matchedPO.po_no) {
-        copy.po_no = matchedPO.po_no;
-      }
-    }
+
 
     return copy;
   });
@@ -249,17 +271,7 @@ function getPayableData() {
     if (targetPoNo) {
       matchedPO = poList.find(p => cleanAlphaNum(p.po_no) === targetPoNo);
     }
-    if (!matchedPO && item.supplier_name) {
-      const apSup = cleanStr(item.supplier_name);
-      matchedPO = poList.find(p => {
-        const pSup = cleanStr(p.supplier);
-        return pSup && apSup && (pSup === apSup || pSup.includes(apSup) || apSup.includes(pSup));
-      });
-      if (matchedPO && matchedPO.po_no && !item.po_no) {
-        item.po_no = matchedPO.po_no;
-        targetPoNo = cleanAlphaNum(matchedPO.po_no);
-      }
-    }
+
 
     let poOrderedQty = 0;
     let poUnit = '';
@@ -413,7 +425,18 @@ function getPayableData() {
     }
   });
 
-  return result;
+  // Filter: Keep ONLY records that have valid ordered and pending data
+  const validResult = result.filter(item => {
+    const hasOrdered = item.ordered_qty !== undefined && Number(item.ordered_qty) > 0;
+    const hasPo = item.po_no && item.po_no !== '—';
+    return Boolean(hasOrdered && hasPo);
+  });
+
+  validResult.forEach((item, idx) => {
+    item.si_no = idx + 1;
+  });
+
+  return validResult;
 }
 
 /**
@@ -547,18 +570,22 @@ function checkAndGeneratePayableDueNotifications() {
   }
 }
 function getReceivableData() {
+  syncWithDiskIfCleared();
   if (!db.data.accounts_receivable) db.data.accounts_receivable = [];
   return db.data.accounts_receivable;
 }
 function getPaidData() {
+  syncWithDiskIfCleared();
   if (!db.data.accounts_paid) db.data.accounts_paid = [];
   return db.data.accounts_paid;
 }
 function getReceivedData() {
+  syncWithDiskIfCleared();
   if (!db.data.accounts_received) db.data.accounts_received = [];
   return db.data.accounts_received;
 }
 function getUploadedTallySheets() {
+  syncWithDiskIfCleared();
   if (!db.data.uploaded_tally_sheets) db.data.uploaded_tally_sheets = [];
   if (!db.data.autoInc) db.data.autoInc = {};
   if (!db.data.autoInc.uploaded_tally_sheets) db.data.autoInc.uploaded_tally_sheets = 1;

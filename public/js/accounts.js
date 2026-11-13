@@ -1543,6 +1543,10 @@ async function loadPayableData() {
       }
     }
 
+    // Guarantee that records without ordered & pending data are excluded from view
+    allPayableList = allPayableList.filter(r => (r.ordered_qty !== undefined && Number(r.ordered_qty) > 0) && (r.po_no && r.po_no !== '—'));
+    subtabDataCounts.ap = allPayableList.length;
+
     populatePartyDropdown('ap', allPayableList);
     renderAPTable();
   } catch (e) {

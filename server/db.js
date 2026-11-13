@@ -85,6 +85,12 @@ if (fs.existsSync(DATA_FILE)) {
     if (!data.autoInc.ehs_audits) data.autoInc.ehs_audits = 1;
     if (!data.autoInc.ehs_waste) data.autoInc.ehs_waste = 1;
     if (!data.autoInc.ehs_trainings) data.autoInc.ehs_trainings = 1;
+    if (!data.accounts_billing) data.accounts_billing = [];
+    if (!data.accounts_receivable) data.accounts_receivable = [];
+    if (!data.accounts_received) data.accounts_received = [];
+    if (!data.accounts_paid) data.accounts_paid = [];
+    if (!data.uploaded_tally_sheets) data.uploaded_tally_sheets = [];
+    if (!data.accounts_payable) data.accounts_payable = [];
     
     // Ensure plain_password field exists for existing users
     if (Array.isArray(data.users)) {
