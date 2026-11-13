@@ -343,7 +343,7 @@
       "submitted_by": 5,
       "reviewed_by": null,
       "created_at": "2026-09-22T11:09:19.744Z",
-      "updated_at": "2026-11-13T04:35:43.232Z",
+      "updated_at": "2026-11-13T06:22:56.239Z",
       "area_list_path": "/uploads/1790075439005_Area_sheet.xlsx",
       "area_list_name": "Area_sheet.xlsx",
       "numbering_drawing_path": "/uploads/1790075439006_OTF.xlsx",
@@ -359,7 +359,7 @@
       "is_completed": false,
       "completion_status": "in_progress",
       "completed_at": null,
-      "completed_via_dc": "DC-TEST-001",
+      "completed_via_dc": null,
       "completed_via_dispatch_id": 1
     },
     {
@@ -383,7 +383,7 @@
       "submitted_by": 5,
       "reviewed_by": null,
       "created_at": "2026-09-23T04:26:37.596Z",
-      "updated_at": "2026-11-13T04:35:43.235Z",
+      "updated_at": "2026-11-13T06:22:56.239Z",
       "location_edit_requested": 0,
       "location_unlocked_at": "2026-11-13T04:35:08.721Z",
       "area_list_path": "/uploads/1790161040043_Area_sheet.xlsx",
@@ -394,10 +394,10 @@
       "billing_qty": 122,
       "billing_unit": "ltr",
       "billing_rate": null,
-      "is_completed": true,
-      "completion_status": "completed",
-      "completed_at": "2026-10-30T10:53:53.622Z",
-      "completed_via_dc": "DC-TEST-001",
+      "is_completed": false,
+      "completion_status": "in_progress",
+      "completed_at": null,
+      "completed_via_dc": null,
       "completed_via_dispatch_id": 1,
       "po_file_path": "/uploads/1794544542998_Commercial_Data_Sheet.xlsx",
       "po_file_name": "Commercial Data Sheet.xlsx"
@@ -477,7 +477,7 @@
       "entry_id": "930",
       "message": "🚨 Overdue Payment Alert: Payment of ₹24,190 to Urja Sealant Pvt Ltd (Ref: 930, PO: PO-0075/2026-27) was due on 2026-10-23 and is 20d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-20T05:54:15.947Z",
+      "expires_at": "2026-11-20T06:22:49.023Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -495,7 +495,7 @@
       "entry_id": "930",
       "message": "🚨 Overdue Payment Alert: Payment of ₹24,190 to Urja Sealant Pvt Ltd (Ref: 930, PO: PO-0075/2026-27) was due on 2026-10-23 and is 20d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-20T05:54:15.947Z",
+      "expires_at": "2026-11-20T06:22:49.023Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -511,9 +511,9 @@
       "type": "accounts",
       "entry_type": "payable_due",
       "entry_id": "HA2209",
-      "message": "🚨 Overdue Payment Alert: Payment of ₹50,000 to Aloukik Agencies (Ref: HA2209, PO: PO-0086/2026-27) was due on 2026-08-13 and is 91d overdue. Please clear this payment.",
+      "message": "🚨 Overdue Payment Alert: Payment of ₹50,000 to Aloukik Agencies (Ref: HA2209, PO: PO-0086/2026-27) was due on 2026-09-05 and is 68d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-20T05:54:15.947Z",
+      "expires_at": "2026-11-20T06:22:49.023Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -529,9 +529,9 @@
       "type": "accounts",
       "entry_type": "payable_due",
       "entry_id": "HA2209",
-      "message": "🚨 Overdue Payment Alert: Payment of ₹50,000 to Aloukik Agencies (Ref: HA2209, PO: PO-0086/2026-27) was due on 2026-08-13 and is 91d overdue. Please clear this payment.",
+      "message": "🚨 Overdue Payment Alert: Payment of ₹50,000 to Aloukik Agencies (Ref: HA2209, PO: PO-0086/2026-27) was due on 2026-09-05 and is 68d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-20T05:54:15.947Z",
+      "expires_at": "2026-11-20T06:22:49.023Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -549,7 +549,7 @@
       "entry_id": "645",
       "message": "🚨 Overdue Payment Alert: Payment of ₹1,33,930 to Sneha Enterprise Self Adhesive Tapes (Ref: 645, PO: PO-0077/2026-27) was due on 2026-11-04 and is 8d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-20T05:54:15.947Z",
+      "expires_at": "2026-11-20T06:22:49.023Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -567,7 +567,7 @@
       "entry_id": "645",
       "message": "🚨 Overdue Payment Alert: Payment of ₹1,33,930 to Sneha Enterprise Self Adhesive Tapes (Ref: 645, PO: PO-0077/2026-27) was due on 2026-11-04 and is 8d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-20T05:54:15.947Z",
+      "expires_at": "2026-11-20T06:22:49.023Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -585,7 +585,7 @@
       "entry_id": "1870",
       "message": "🚨 Overdue Payment Alert: Payment of ₹3,823.2 to Izzy Agencies (Ref: 1870, PO: PO-0076/2026-27) was due on 2026-11-05 and is 7d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-20T05:54:15.947Z",
+      "expires_at": "2026-11-20T06:22:49.023Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -603,7 +603,7 @@
       "entry_id": "1870",
       "message": "🚨 Overdue Payment Alert: Payment of ₹3,823.2 to Izzy Agencies (Ref: 1870, PO: PO-0076/2026-27) was due on 2026-11-05 and is 7d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-20T05:54:15.947Z",
+      "expires_at": "2026-11-20T06:22:49.023Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -2320,6 +2320,22 @@
       "project_id": 1,
       "is_read": 1,
       "created_at": "2026-11-13T04:35:43.326Z"
+    },
+    {
+      "id": 126742,
+      "target_role": "admin",
+      "branch": "maalur",
+      "message": "🚚 Dispatch Batch B saved for #CD-KNND-26-001 — Block \"7F\": 4 parts (5.794 SQMT) via DC 123.",
+      "is_read": false,
+      "created_at": "2026-11-13T06:22:56.239Z"
+    },
+    {
+      "id": 126743,
+      "target_role": "manager",
+      "branch": "maalur",
+      "message": "🚚 Dispatch Batch B saved for #CD-KNND-26-001 — Block \"7F\": 4 parts (5.794 SQMT) via DC 123.",
+      "is_read": false,
+      "created_at": "2026-11-13T06:22:56.239Z"
     }
   ],
   "power_grants": [],
@@ -18806,6 +18822,77 @@
           ],
           "saved_by": "dispatch_maalur",
           "saved_at": "2026-11-13T04:21:51.236Z"
+        },
+        {
+          "batch_code": "B",
+          "dispatch_date": "2026-11-13",
+          "dc_no": "123",
+          "vehicle_no": "567",
+          "driver_name": "test",
+          "location_id": 1,
+          "location_name": "7F",
+          "parts_count": 4,
+          "batch_qty": 5.794,
+          "cumulative_qty": 14.362,
+          "unit": "SQMT",
+          "items_summary": [
+            {
+              "item_label": "22G - TDF with 10mm Acou.",
+              "unit": "SQMT",
+              "parts_count": 1,
+              "qty": 0.27
+            },
+            {
+              "item_label": "24G - TDF with 25mm Alu Foil Thermal Insu",
+              "unit": "SQMT",
+              "parts_count": 3,
+              "qty": 5.524
+            }
+          ],
+          "parts": [
+            {
+              "row_key": "1::19::P-4",
+              "duct_no": "P-4",
+              "size": "600x450",
+              "length_mm": "",
+              "item_label": "22G - TDF with 10mm Acou.",
+              "qty": 0.27,
+              "unit": "SQMT",
+              "status": "B"
+            },
+            {
+              "row_key": "1::20::P-5",
+              "duct_no": "P-5",
+              "size": "600x250",
+              "length_mm": "800",
+              "item_label": "24G - TDF with 25mm Alu Foil Thermal Insu",
+              "qty": 1.36,
+              "unit": "SQMT",
+              "status": "B"
+            },
+            {
+              "row_key": "1::21::P-6D",
+              "duct_no": "P-6D",
+              "size": "600x250",
+              "length_mm": "1175",
+              "item_label": "24G - TDF with 25mm Alu Foil Thermal Insu",
+              "qty": 1.998,
+              "unit": "SQMT",
+              "status": "B"
+            },
+            {
+              "row_key": "1::68::P-53",
+              "duct_no": "P-53",
+              "size": "850x300 → 450x300",
+              "length_mm": "570",
+              "item_label": "24G - TDF with 25mm Alu Foil Thermal Insu",
+              "qty": 2.166,
+              "unit": "SQMT",
+              "status": "B"
+            }
+          ],
+          "saved_by": "dispatch_maalur",
+          "saved_at": "2026-11-13T06:22:56.239Z"
         }
       ],
       "row_statuses": {
@@ -18832,10 +18919,42 @@
           "vehicle_no": "567",
           "driver_name": "test",
           "saved_at": "2026-11-13T04:21:51.236Z"
+        },
+        "1::19::P-4": {
+          "batch_code": "B",
+          "dispatch_date": "2026-11-13",
+          "dc_no": "123",
+          "vehicle_no": "567",
+          "driver_name": "test",
+          "saved_at": "2026-11-13T06:22:56.239Z"
+        },
+        "1::20::P-5": {
+          "batch_code": "B",
+          "dispatch_date": "2026-11-13",
+          "dc_no": "123",
+          "vehicle_no": "567",
+          "driver_name": "test",
+          "saved_at": "2026-11-13T06:22:56.239Z"
+        },
+        "1::21::P-6D": {
+          "batch_code": "B",
+          "dispatch_date": "2026-11-13",
+          "dc_no": "123",
+          "vehicle_no": "567",
+          "driver_name": "test",
+          "saved_at": "2026-11-13T06:22:56.239Z"
+        },
+        "1::68::P-53": {
+          "batch_code": "B",
+          "dispatch_date": "2026-11-13",
+          "dc_no": "123",
+          "vehicle_no": "567",
+          "driver_name": "test",
+          "saved_at": "2026-11-13T06:22:56.239Z"
         }
       },
       "created_at": "2026-11-13T04:21:51.236Z",
-      "updated_at": "2026-11-13T04:21:51.236Z",
+      "updated_at": "2026-11-13T06:22:56.239Z",
       "is_fully_dispatched": false
     }
   ]
