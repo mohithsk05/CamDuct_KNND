@@ -925,6 +925,171 @@ function filterPayableList(list, { month, year, branch, from_date, to_date, part
         item.origin_year = item.year || '';
         return true;
       }
+      // If payment was recorded against this bill in THIS target month, also show in this month
+      const hasPaymentInTargetMonth = (item.payment_records || []).some(p => {
+        const pPeriod = getItemPeriodKey(p);
+        return pPeriod === targetPeriod;
+      });
+      if (hasPaymentInTargetMonth) {
+        item.is_carried_forward = true;
+        item.origin_month = item.month || '';
+        item.origin_year = item.year || '';
+        return true;
+      }
+      return false;
+    } else if (tm && !ty) {
+      const itemMonthNum = (itemPeriod % 12) || 12;
+      if (itemMonthNum === tm) {
+        item.is_carried_forward = false;
+        return true;
+      }
+      if (unpaid) {
+        item.is_carried_forward = true;
+        item.origin_month = item.month || '';
+        item.origin_year = item.year || '';
+        return true;
+      }
+      const hasPaymentInTargetMonth = (item.payment_records || []).some(p => {
+        const pMonthNum = (getItemPeriodKey(p) % 12) || 12;
+        return pMonthNum === tm;
+      });
+      if (hasPaymentInTargetMonth) {
+        item.is_carried_forward = true;
+        item.origin_month = item.month || '';
+        item.origin_year = item.year || '';
+        return true;
+      }
+      return false;
+    } else if (!tm && ty) {
+      const itemYear = Math.floor((itemPeriod - 1) / 12);
+      if (itemYear === ty) {
+        return true;
+      }
+      if (itemYear < ty && unpaid) {
+        item.is_carried_forward = true;
+        item.origin_month = item.month || '';
+        item.origin_year = item.year || '';
+        return true;
+      }
+      const hasPaymentInTargetYear = (item.payment_records || []).some(p => {
+        const pYear = Math.floor((getItemPeriodKey(p) - 1) / 12);
+        return pYear === ty;
+      });
+      if (hasPaymentInTargetYear) {
+        item.is_carried_forward = true;
+        item.origin_month = item.month || '';
+        item.origin_year = item.year || '';
+        return true;
+      }
+      return false;
+    }
+
+    return true;
+  });
+
+  return filtered;
+}
+
+/**
+ * Helper to determine if an accounts receivable record is unpaid / uncollected.
+ */
+function isReceivableUnpaid(item) {
+  if (!item) return false;
+  const pAmt = (item.pending_amount !== undefined && item.pending_amount !== null && !isNaN(item.pending_amount))
+    ? parseFloat(item.pending_amount)
+    : (parseFloat(item.opening_amount) || 0);
+
+  if (pAmt <= 0) return false;
+
+  const s = String(item.status || '').toLowerCase().trim();
+  if (s === 'complete payment' || s === 'fully paid' || s === 'settled' || s === 'completed' || s === 'paid' || s === 'fully received') {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Filter Accounts Receivable list with carry-forward support:
+ * - Unpaid client receivables continue to carry forward into subsequent months until and unless fully paid.
+ */
+function filterReceivableList(list, { month, year, branch, from_date, to_date, party }) {
+  let filtered = (list || []).map(it => ({ ...it }));
+
+  if (branch && branch !== 'all') {
+    const bLower = branch.toLowerCase().trim();
+    filtered = filtered.filter(item => !item.branch || item.branch.toLowerCase().trim() === bLower);
+  }
+
+  if (party && party !== 'all') {
+    const pLow = party.toLowerCase().trim();
+    filtered = filtered.filter(item => {
+      const pName = (item.customer_name || item.party_name || item.client_name || '').toLowerCase().trim();
+      return pName === pLow || pName.includes(pLow);
+    });
+  }
+
+  const hasDateRange = Boolean(from_date || to_date);
+  if (hasDateRange) {
+    const fTime = from_date ? parseDateValue(from_date) : null;
+    const tVal = to_date ? parseDateValue(to_date) : null;
+    const tTime = tVal ? (tVal + 24 * 60 * 60 * 1000 - 1) : null;
+
+    filtered = filtered.filter(item => {
+      const d = getItemDateValue(item);
+      const unpaid = isReceivableUnpaid(item);
+
+      if (tTime !== null && d !== null && d > tTime) return false;
+
+      if ((fTime === null || (d !== null && d >= fTime)) && (tTime === null || (d !== null && d <= tTime))) {
+        return true;
+      }
+
+      if (fTime !== null && d !== null && d < fTime) {
+        if (unpaid) {
+          item.is_carried_forward = true;
+          item.origin_month = item.month || '';
+          item.origin_year = item.year || '';
+          return true;
+        }
+        return false;
+      }
+
+      return unpaid;
+    });
+    return filtered;
+  }
+
+  const isAllMonths = !month || month === 'all';
+  const isAllYears = !year || year === 'all';
+
+  if (isAllMonths && isAllYears) {
+    return filtered;
+  }
+
+  const tm = (!isAllMonths && MONTH_ORDER_MAP[String(month).trim().toLowerCase()])
+    ? MONTH_ORDER_MAP[String(month).trim().toLowerCase()]
+    : null;
+  const ty = (!isAllYears && !isNaN(parseInt(year, 10)))
+    ? parseInt(year, 10)
+    : null;
+
+  filtered = filtered.filter(item => {
+    const unpaid = isReceivableUnpaid(item);
+    const itemPeriod = getItemPeriodKey(item);
+
+    if (tm && ty) {
+      const targetPeriod = ty * 12 + tm;
+      if (itemPeriod > targetPeriod) return false;
+      if (itemPeriod === targetPeriod) {
+        item.is_carried_forward = false;
+        return true;
+      }
+      if (unpaid) {
+        item.is_carried_forward = true;
+        item.origin_month = item.month || '';
+        item.origin_year = item.year || '';
+        return true;
+      }
       return false;
     } else if (tm && !ty) {
       const itemMonthNum = (itemPeriod % 12) || 12;
@@ -941,9 +1106,7 @@ function filterPayableList(list, { month, year, branch, from_date, to_date, part
       return false;
     } else if (!tm && ty) {
       const itemYear = Math.floor((itemPeriod - 1) / 12);
-      if (itemYear === ty) {
-        return true;
-      }
+      if (itemYear === ty) return true;
       if (itemYear < ty && unpaid) {
         item.is_carried_forward = true;
         item.origin_month = item.month || '';
@@ -1407,7 +1570,7 @@ router.post('/upload-payable', auth, upload.single('tally_file'), (req, res) => 
 router.get('/receivable-data', auth, (req, res) => {
   try {
     const { month, year, branch, from_date, to_date } = req.query;
-    let list = filterAccountsList(getReceivableData(), { month, year, branch, from_date, to_date });
+    let list = filterReceivableList(getReceivableData(), { month, year, branch, from_date, to_date, party: req.query.party });
 
     const totalReceivable = list.reduce((sum, item) => sum + (parseFloat(item.pending_amount) || parseFloat(item.opening_amount) || 0), 0);
     const totalBills = list.length;
@@ -2005,7 +2168,7 @@ router.get('/download-report', auth, (req, res) => {
       res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
       return res.send(buffer);
     } else if (type === 'receivable' || type === 'ar') {
-      let list = filterAccountsList(getReceivableData(), { month, year, branch, from_date, to_date, party });
+      let list = filterReceivableList(getReceivableData(), { month, year, branch, from_date, to_date, party });
 
       sheetTitle = 'Accounts Receivable';
       const prefix = hasDateRange ? dateLabel : (month || 'All');
@@ -2133,5 +2296,9 @@ const payableNotificationInterval = setInterval(() => {
 if (payableNotificationInterval.unref) payableNotificationInterval.unref();
 
 router.checkAndGeneratePayableDueNotifications = checkAndGeneratePayableDueNotifications;
+router.filterPayableList = filterPayableList;
+router.filterReceivableList = filterReceivableList;
+router.isPayableUnpaid = isPayableUnpaid;
+router.isReceivableUnpaid = isReceivableUnpaid;
 
 module.exports = router;

@@ -105,7 +105,7 @@
                 <option value="August">August</option>
                 <option value="September">September</option>
                 <option value="October">October</option>
-                <option value="November">November</option>
+                <option value="November" selected>November</option>
                 <option value="December">December</option>
               </select>
             </div>
@@ -120,7 +120,7 @@
                 <option value="all">All Years</option>
                 <option value="2024">2024</option>
                 <option value="2025">2025</option>
-                <option value="2026">2026</option>
+                <option value="2026" selected>2026</option>
                 <option value="2027">2027</option>
                 <option value="2028">2028</option>
                 <option value="2029">2029</option>
@@ -267,13 +267,13 @@
                 style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">
 
               </span>
-              <button type="button" class="ap-subtab-btn active" id="ap-subtab-advanced-btn"
+              <button type="button" class="ap-subtab-btn" id="ap-subtab-advanced-btn"
                 onclick="setAPSubtab('advanced', event)">
                 <span>💳 1. Advanced Payment</span>
                 <span class="badge" id="badge-ap-advanced"
                   style="background:#ede9fe; color:#6d28d9; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-left:4px;">0</span>
               </button>
-              <button type="button" class="ap-subtab-btn" id="ap-subtab-pending-btn"
+              <button type="button" class="ap-subtab-btn active" id="ap-subtab-pending-btn"
                 onclick="setAPSubtab('pending', event)">
                 <span>⏳ 2. Pending</span>
                 <span class="badge" id="badge-ap-pending"
@@ -1507,7 +1507,7 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="/js/auth.js"></script>
-  <script src="/js/accounts.js?v=20261116_4"></script>
+  <script src="/js/accounts.js?v=20261116_7"></script>
 </body>
 
 </html>

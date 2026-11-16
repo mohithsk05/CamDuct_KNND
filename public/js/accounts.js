@@ -194,29 +194,27 @@ document.addEventListener('DOMContentLoaded', async () => {
   sessionStorage.setItem('active_branch', currentBranch);
   localStorage.setItem('active_branch', currentBranch);
 
-  setupUI();
-  setupNotifications();
-  setupTabHandlers();
-  setupAllSubtabHandlers();
-  setupUploadedTallyModal();
-  setupPlanningRequests();
-  checkPlanningRequests();
-  setupExportFilters();
-  setupMaintenanceSummaryHandlers();
-  setupAPPaymentModal();
-  recordAccountsTabHistory(activeMainTab, activeSubTab);
+  try { setupUI(); } catch (e) { console.error('setupUI error:', e); }
+  try { setupNotifications(); } catch (e) { console.error('setupNotifications error:', e); }
+  try { setupTabHandlers(); } catch (e) { console.error('setupTabHandlers error:', e); }
+  try { setupAllSubtabHandlers(); } catch (e) { console.error('setupAllSubtabHandlers error:', e); }
+  try { setupUploadedTallyModal(); } catch (e) { console.error('setupUploadedTallyModal error:', e); }
+  try { setupPlanningRequests(); } catch (e) { console.error('setupPlanningRequests error:', e); }
+  try { checkPlanningRequests(); } catch (e) { console.error('checkPlanningRequests error:', e); }
+  try { setupExportFilters(); } catch (e) { console.error('setupExportFilters error:', e); }
+  try { setupMaintenanceSummaryHandlers(); } catch (e) { console.error('setupMaintenanceSummaryHandlers error:', e); }
+  try { setupAPPaymentModal(); } catch (e) { console.error('setupAPPaymentModal error:', e); }
+  try { recordAccountsTabHistory(activeMainTab, activeSubTab); } catch (e) {}
 
   // Restore active tab and subtab from URL or storage
-  const initialTab = urlParams.get('tab') || sessionStorage.getItem('accounts_active_tab') || localStorage.getItem('accounts_active_tab');
-  const initialSubTab = urlParams.get('subtab') || sessionStorage.getItem('accounts_active_subtab') || localStorage.getItem('accounts_active_subtab');
+  const initialTab = urlParams.get('tab') || sessionStorage.getItem('accounts_active_tab') || localStorage.getItem('accounts_active_tab') || 'ledger';
+  const initialSubTab = urlParams.get('subtab') || sessionStorage.getItem('accounts_active_subtab') || localStorage.getItem('accounts_active_subtab') || 'ap';
 
   if (initialTab) {
     switchMainTab(initialTab, { pushHistory: false });
-    if (initialSubTab && initialTab === 'ledger') {
+    if (initialTab === 'ledger') {
       const safeSubTab = VALID_LEDGER_SUBTABS.includes(initialSubTab) ? initialSubTab : 'ap';
       switchSubTab(safeSubTab, { pushHistory: false });
-    } else {
-      switchSubTab('ap', { pushHistory: false });
     }
   } else {
     switchSubTab('ap', { pushHistory: false });
@@ -820,7 +818,7 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
     }
 
     if (downloadType === 'payable') {
-      url += `&subtab=${encodeURIComponent(currentAPSubtab || 'advanced')}`;
+      url += `&subtab=${encodeURIComponent(currentAPSubtab || 'pending')}`;
     }
     if (downloadType === 'balance' && balanceType) {
       url += `&balance_type=${encodeURIComponent(balanceType)}`;
@@ -910,7 +908,7 @@ let allBillingList = [];
 let allPaidList = [];
 let allReceivedList = [];
 let allBalanceList = [];
-let currentAPSubtab = 'advanced'; // 'advanced' | 'pending' | 'overdue'
+let currentAPSubtab = 'pending'; // 'pending' | 'overdue' | 'advanced'
 
 function parseItemDate(dStr, rowItem = null) {
   if (dStr) {
@@ -947,8 +945,8 @@ function parseItemDate(dStr, rowItem = null) {
 function isRowInDateRange(rowDateStr, fromDateVal, toDateVal, rowItem = null) {
   if (!fromDateVal && !toDateVal) return true;
 
-  // Carried forward unpaid payable continues to be active unless created after toDate
-  if (rowItem && rowItem.is_carried_forward && Number(rowItem.pending_amount) > 0) {
+  // Carried forward unpaid record continues to be active unless created after toDate
+  if (rowItem && rowItem.is_carried_forward && (Number(rowItem.pending_amount) > 0 || Number(rowItem.balance_amount) > 0 || (rowItem.payment_records && rowItem.payment_records.length > 0))) {
     if (toDateVal) {
       const tTime = parseItemDate(toDateVal);
       const itemTime = parseItemDate(rowDateStr, rowItem);
@@ -1025,7 +1023,7 @@ function setAPSubtab(subtab, e) {
     e.stopPropagation();
     e.preventDefault();
   }
-  currentAPSubtab = ['advanced', 'pending', 'overdue'].includes(subtab) ? subtab : 'advanced';
+  currentAPSubtab = ['advanced', 'pending', 'overdue'].includes(subtab) ? subtab : 'pending';
   apCurrentPage = 1;
   renderAPTable();
 }
@@ -1071,6 +1069,11 @@ function renderAPTable() {
   const advancedList = listToFilter.filter(isAdvItem);
   const pendingList = listToFilter.filter(isPendingItem);
 
+  // Auto-switch subtab on initial load if pending is empty but overdue has records
+  if (currentAPSubtab === 'pending' && pendingList.length === 0 && overdueList.length > 0 && advancedList.length === 0) {
+    currentAPSubtab = 'overdue';
+  }
+
   // Update badges on subtab buttons
   const badgeAdv = document.getElementById('badge-ap-advanced');
   if (badgeAdv) badgeAdv.textContent = String(advancedList.length);
@@ -1106,16 +1109,16 @@ function renderAPTable() {
     activeList = overdueList;
   }
 
-  // Compute KPIs for active subtab
-  const totalPayable = activeList.reduce((sum, item) => {
+  // Compute KPIs across all filtered payables for the period
+  const totalPayable = listToFilter.reduce((sum, item) => {
     const p = (item.pending_amount !== undefined && item.pending_amount !== null && !isNaN(item.pending_amount))
       ? parseFloat(item.pending_amount)
       : (parseFloat(item.opening_amount) || 0);
     return sum + p;
   }, 0);
-  const totalBills = activeList.length;
-  const uniqueSuppliers = new Set(activeList.map(i => i.supplier_name).filter(Boolean)).size;
-  const overdueCount = activeList.filter(i => i.is_overdue || (typeof i.due_days === 'number' && i.due_days < 0)).length;
+  const totalBills = listToFilter.length;
+  const uniqueSuppliers = new Set(listToFilter.map(i => i.supplier_name).filter(Boolean)).size;
+  const overdueCount = overdueList.length;
 
   if (statAmount) statAmount.innerHTML = formatCurrency(totalPayable);
   if (statBills) statBills.textContent = String(totalBills);
@@ -1551,8 +1554,14 @@ async function loadPayableData() {
       }
     }
 
-    // Guarantee that records without ordered & pending data are excluded from view
-    allPayableList = allPayableList.filter(r => (r.ordered_qty !== undefined && Number(r.ordered_qty) > 0) && (r.po_no && r.po_no !== '—'));
+    // Keep valid payable records (and if po_no is present, ensure positive quantity)
+    allPayableList = allPayableList.filter(r => {
+      if (!r) return false;
+      if (r.po_no && r.po_no !== '—' && r.ordered_qty !== undefined) {
+        return Number(r.ordered_qty) > 0;
+      }
+      return Boolean(r.po_no || r.igr_id || r.ref_no || r.supplier_name);
+    });
     subtabDataCounts.ap = allPayableList.length;
 
     // Build and sync global lookup cache
@@ -3152,6 +3161,161 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 7B. MAINTENANCE & OVERHEADS SUMMARY MODULE (FOR ACCOUNTS)
+// ═════════════════════════════════════════════════════════════════════════════
+
+let currentMaintenanceSummaryData = null;
+
+function setupMaintenanceSummaryHandlers() {
+  const exportBtn = document.getElementById('acc-maint-export-btn');
+  if (exportBtn) {
+    exportBtn.addEventListener('click', () => {
+      const month = getActiveMonth();
+      const year = getActiveYear();
+      const url = `/api/maintenance/export-summary?branch=${encodeURIComponent(currentBranch)}&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
+      window.open(url, '_blank');
+    });
+  }
+
+  const portalBtn = document.getElementById('acc-maint-portal-btn');
+  if (portalBtn) {
+    portalBtn.addEventListener('click', () => {
+      window.location.href = `/maintenance.html?branch=${encodeURIComponent(currentBranch)}`;
+    });
+  }
+
+  const searchInput = document.getElementById('acc-maint-search');
+  const subtabFilter = document.getElementById('acc-maint-subtab-filter');
+  const modeFilter = document.getElementById('acc-maint-mode-filter');
+
+  const filterHandler = () => {
+    renderMaintenanceRegister();
+  };
+
+  if (searchInput) searchInput.addEventListener('input', filterHandler);
+  if (subtabFilter) subtabFilter.addEventListener('change', filterHandler);
+  if (modeFilter) modeFilter.addEventListener('change', filterHandler);
+}
+
+async function loadMaintenanceSummary() {
+  const month = getActiveMonth();
+  const year = getActiveYear();
+  const periodPill = document.getElementById('acc-maint-period-pill');
+  if (periodPill) {
+    periodPill.textContent = `${month === 'all' ? 'All Months' : month} ${year === 'all' ? 'All Years' : year}`;
+  }
+
+  try {
+    const res = await apiFetch(`/maintenance/summary?branch=${encodeURIComponent(currentBranch)}&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`);
+    if (!res || !res.ok) return;
+    const data = await res.json();
+    currentMaintenanceSummaryData = data;
+
+    // Update KPI cards
+    const totalVal = document.getElementById('acc-maint-total-val');
+    const cashVal = document.getElementById('acc-maint-cash-val');
+    const bankVal = document.getElementById('acc-maint-bank-val');
+    const vouchersVal = document.getElementById('acc-maint-vouchers-val');
+
+    if (totalVal) totalVal.innerHTML = formatCurrency(data.kpis?.total_spent || 0);
+    if (cashVal) cashVal.innerHTML = formatCurrency(data.kpis?.cash_spent || 0);
+    if (bankVal) bankVal.innerHTML = formatCurrency(data.kpis?.bank_spent || 0);
+    if (vouchersVal) vouchersVal.textContent = String(data.kpis?.total_vouchers || 0);
+
+    // Render Subtabs Summary table
+    const summaryTbody = document.getElementById('acc-maint-summary-tbody');
+    const summaryTfoot = document.getElementById('acc-maint-summary-tfoot');
+    if (summaryTbody && Array.isArray(data.subtabs_summary)) {
+      summaryTbody.innerHTML = data.subtabs_summary.map((sub, idx) => `
+        <tr>
+          <td style="text-align:center; font-weight:700; color:#64748b;">${idx + 1}</td>
+          <td>
+            <div style="font-weight:700; color:#0f172a; display:flex; align-items:center; gap:6px;">
+              <span>${sub.icon || '🛠️'}</span>
+              <span>${escapeHtml(sub.name)}</span>
+            </div>
+            <div style="font-size:0.75rem; color:#64748b; margin-top:2px;">${escapeHtml(sub.description || '')}</div>
+          </td>
+          <td style="text-align:center; font-weight:700;">${sub.entries_count || 0}</td>
+          <td style="font-size:0.80rem; color:#475569;">${(sub.categories || []).map(escapeHtml).join(', ') || '—'}</td>
+          <td style="text-align:right; font-weight:600; color:#15803d;">${formatCurrency(sub.cash_amount || 0)}</td>
+          <td style="text-align:right; font-weight:600; color:#0369a1;">${formatCurrency(sub.bank_amount || 0)}</td>
+          <td style="text-align:right; font-weight:800; color:#0f172a;">${formatCurrency(sub.total_amount || 0)}</td>
+          <td style="text-align:center;"><span class="badge" style="background:#f1f5f9; color:#475569; font-weight:700;">${(sub.share_pct || 0).toFixed(1)}%</span></td>
+        </tr>
+      `).join('');
+
+      if (summaryTfoot) {
+        summaryTfoot.innerHTML = `
+          <tr style="font-weight:800; background:#f8fafc; border-top:2px solid #cbd5e1;">
+            <td colspan="2" style="padding:10px 14px;">Total Operational Overheads</td>
+            <td style="text-align:center; padding:10px 14px;">${data.kpis?.total_vouchers || 0}</td>
+            <td style="padding:10px 14px;">—</td>
+            <td style="text-align:right; padding:10px 14px; color:#15803d;">${formatCurrency(data.kpis?.cash_spent || 0)}</td>
+            <td style="text-align:right; padding:10px 14px; color:#0369a1;">${formatCurrency(data.kpis?.bank_spent || 0)}</td>
+            <td style="text-align:right; padding:10px 14px; color:#0f172a;">${formatCurrency(data.kpis?.total_spent || 0)}</td>
+            <td style="text-align:center; padding:10px 14px;">100.0%</td>
+          </tr>
+        `;
+      }
+    }
+
+    renderMaintenanceRegister();
+  } catch (err) {
+    console.error('loadMaintenanceSummary error:', err);
+  }
+}
+
+function renderMaintenanceRegister() {
+  if (!currentMaintenanceSummaryData || !Array.isArray(currentMaintenanceSummaryData.records)) return;
+
+  const searchVal = (document.getElementById('acc-maint-search')?.value || '').toLowerCase().trim();
+  const subtabVal = document.getElementById('acc-maint-subtab-filter')?.value || 'all';
+  const modeVal = document.getElementById('acc-maint-mode-filter')?.value || 'all';
+
+  let list = currentMaintenanceSummaryData.records;
+  if (subtabVal !== 'all') {
+    list = list.filter(r => (r.subtab || r.module_key) === subtabVal);
+  }
+  if (modeVal !== 'all') {
+    list = list.filter(r => (r.payment_mode || '').toLowerCase() === modeVal.toLowerCase());
+  }
+  if (searchVal) {
+    list = list.filter(r => {
+      const str = `${r.description || ''} ${r.vendor || ''} ${r.payee || ''} ${r.job_no || ''} ${r.voucher_no || ''} ${r.category || ''}`.toLowerCase();
+      return str.includes(searchVal);
+    });
+  }
+
+  const tbody = document.getElementById('acc-maint-register-tbody');
+  const countEl = document.getElementById('acc-maint-register-count');
+  if (countEl) countEl.textContent = `Showing ${list.length} expense record${list.length === 1 ? '' : 's'}`;
+
+  if (!tbody) return;
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:30px; color:#94a3b8;">No maintenance expense records match the selected filters.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map((r) => `
+    <tr>
+      <td style="white-space:nowrap; font-size:0.82rem; color:#475569;">${escapeHtml(r.date || '—')}</td>
+      <td><span class="badge" style="background:#f1f5f9; color:#334155; font-size:0.75rem;">${escapeHtml(r.subtab_name || r.subtab || '—')}</span></td>
+      <td style="font-weight:600; color:#0f172a;">${escapeHtml(r.description || '—')}</td>
+      <td style="color:#64748b; font-size:0.80rem;">${escapeHtml(r.category || '—')}</td>
+      <td style="font-weight:600; color:#334155;">${escapeHtml(r.vendor || r.payee || '—')}</td>
+      <td style="color:#64748b; font-size:0.80rem;">${escapeHtml(r.job_no || r.allocation || '—')}</td>
+      <td><span class="badge" style="background:${(r.payment_mode || '').toLowerCase().includes('cash') ? '#dcfce7; color:#15803d;' : '#e0f2fe; color:#0369a1;'} font-weight:700;">${escapeHtml(r.payment_mode || 'Cash')}</span></td>
+      <td style="text-align:right; font-weight:800; color:#0f172a;">${formatCurrency(r.amount || 0)}</td>
+      <td style="text-align:center; font-family:monospace; font-weight:700; color:#475569;">${escapeHtml(r.voucher_no || '—')}</td>
+      <td style="text-align:center;">
+        ${r.receipt_url || r.file_url ? `<a href="${escapeHtml(r.receipt_url || r.file_url)}" target="_blank" style="color:#2563eb; text-decoration:none; font-size:0.85rem;" title="View Receipt">📎 Proof</a>` : '<span style="color:#cbd5e1;">—</span>'}
+      </td>
+    </tr>
+  `).join('');
+}
 
 // ═════════════════════════════════════════════════════════════════════════════
 // 8. ACCOUNTS PAYABLE: RECORD PAYMENT MODAL & STATUS DROPDOWN HANDLER
