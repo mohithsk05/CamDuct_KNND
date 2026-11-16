@@ -1932,6 +1932,46 @@ async function viewInspectionDetails(inspId) {
 
 // ─── 8. CONSUMABLES & PART REPLACEMENTS MODULE ─────────────────────────────
 
+// Helper: Render text with inline Read More / Read Less toggle
+function renderRemarksWithReadMore(text, maxLength = 45) {
+  if (!text || text === '—' || text === '-') return '—';
+  const clean = String(text).trim();
+  if (clean.length <= maxLength) {
+    return escapeHtml(clean);
+  }
+  const preview = clean.slice(0, maxLength);
+  const uniqueId = 'rmk_' + Math.random().toString(36).substring(2, 10);
+
+  return `
+    <span class="remarks-toggle-wrap" id="${uniqueId}">
+      <span class="remarks-short">${escapeHtml(preview)}... </span>
+      <span class="remarks-full" style="display:none;">${escapeHtml(clean)} </span>
+      <button type="button" class="btn-read-more" style="background:none; border:none; padding:0; color:#0f766e; font-weight:700; font-size:0.75rem; cursor:pointer; text-decoration:underline; display:inline;" onclick="toggleReadMore('${uniqueId}')">Read More</button>
+    </span>
+  `;
+}
+
+function toggleReadMore(wrapId) {
+  const wrap = document.getElementById(wrapId);
+  if (!wrap) return;
+  const shortEl = wrap.querySelector('.remarks-short');
+  const fullEl = wrap.querySelector('.remarks-full');
+  const btn = wrap.querySelector('.btn-read-more');
+  if (!shortEl || !fullEl || !btn) return;
+
+  const isExpanded = fullEl.style.display !== 'none';
+  if (isExpanded) {
+    fullEl.style.display = 'none';
+    shortEl.style.display = 'inline';
+    btn.textContent = 'Read More';
+  } else {
+    fullEl.style.display = 'inline';
+    shortEl.style.display = 'none';
+    btn.textContent = 'Read Less';
+  }
+}
+window.toggleReadMore = toggleReadMore;
+
 async function loadConsumablesTab() {
   const tbody = document.getElementById('consumables-tbody');
   if (!tbody) return;
@@ -2101,8 +2141,8 @@ function filterAndRenderConsumables() {
         <td style="font-size:0.82rem; color:#334155;">
           ${escapeHtml(c.replaced_by || 'Maintenance Team')}
         </td>
-        <td style="font-size:0.8rem; color:#64748b; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(c.remarks || '')}">
-          ${escapeHtml(c.remarks || '—')}
+        <td style="font-size:0.8rem; color:#64748b; max-width:280px; line-height:1.4;">
+          ${renderRemarksWithReadMore(c.remarks || '—', 45)}
         </td>
         <td style="text-align:center;">
           <div style="display:flex; justify-content:center; gap:4px;">
@@ -2291,7 +2331,7 @@ async function loadMachinePreviousHistory(tagNumber) {
               <td style="padding:6px 10px; font-weight:600; color:#0f766e;">${escapeHtml(item.part_name || '—')}</td>
               <td style="padding:6px 10px; text-align:center; font-weight:700;">${item.qty || 1} ${escapeHtml(item.unit || '')}</td>
               <td style="padding:6px 10px; color:#475569;">${escapeHtml(item.replaced_by || '—')}</td>
-              <td style="padding:6px 10px; color:#64748b;">${escapeHtml(item.remarks || 'Routine replacement')}</td>
+              <td style="padding:6px 10px; color:#64748b; line-height:1.4;">${renderRemarksWithReadMore(item.remarks || 'Routine replacement', 45)}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -2556,7 +2596,7 @@ async function openMachineConsumablesModal(tagNumber) {
               <td style="text-align:right;">₹${(h.unit_cost || 0).toLocaleString('en-IN')}</td>
               <td style="text-align:right; font-weight:700; color:#0f766e;">₹${(h.total_cost || 0).toLocaleString('en-IN')}</td>
               <td style="font-size:0.82rem;">${escapeHtml(h.replaced_by || '—')}</td>
-              <td style="font-size:0.8rem; color:#64748b;">${escapeHtml(h.remarks || '—')}</td>
+              <td style="font-size:0.8rem; color:#64748b; max-width:280px; line-height:1.4;">${renderRemarksWithReadMore(h.remarks || '—', 45)}</td>
             </tr>
           `;
         }).join('');
