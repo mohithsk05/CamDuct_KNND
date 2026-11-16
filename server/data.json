@@ -377,7 +377,7 @@
       "entry_id": "930",
       "message": "🚨 Overdue Payment Alert: Payment of ₹24,190 to Urja Sealant Pvt Ltd (Ref: 930, PO: PO-0075/2026-27) was due on 2026-10-23 and is 23d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T07:49:48.009Z",
+      "expires_at": "2026-11-23T11:12:20.959Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -395,7 +395,7 @@
       "entry_id": "930",
       "message": "🚨 Overdue Payment Alert: Payment of ₹24,190 to Urja Sealant Pvt Ltd (Ref: 930, PO: PO-0075/2026-27) was due on 2026-10-23 and is 23d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T07:49:48.009Z",
+      "expires_at": "2026-11-23T11:12:20.959Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -413,7 +413,7 @@
       "entry_id": "HA2209",
       "message": "🚨 Overdue Payment Alert: Payment of ₹50,000 to Aloukik Agencies (Ref: HA2209, PO: PO-0086/2026-27) was due on 2026-09-05 and is 71d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T07:49:48.009Z",
+      "expires_at": "2026-11-23T11:12:20.959Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -431,7 +431,7 @@
       "entry_id": "HA2209",
       "message": "🚨 Overdue Payment Alert: Payment of ₹50,000 to Aloukik Agencies (Ref: HA2209, PO: PO-0086/2026-27) was due on 2026-09-05 and is 71d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T07:49:48.009Z",
+      "expires_at": "2026-11-23T11:12:20.959Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -449,7 +449,7 @@
       "entry_id": "645",
       "message": "🚨 Overdue Payment Alert: Payment of ₹1,33,930 to Sneha Enterprise Self Adhesive Tapes (Ref: 645, PO: PO-0077/2026-27) was due on 2026-11-04 and is 11d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T07:49:48.009Z",
+      "expires_at": "2026-11-23T11:12:20.959Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -467,7 +467,7 @@
       "entry_id": "645",
       "message": "🚨 Overdue Payment Alert: Payment of ₹1,33,930 to Sneha Enterprise Self Adhesive Tapes (Ref: 645, PO: PO-0077/2026-27) was due on 2026-11-04 and is 11d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T07:49:48.009Z",
+      "expires_at": "2026-11-23T11:12:20.959Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -485,7 +485,7 @@
       "entry_id": "1870",
       "message": "🚨 Overdue Payment Alert: Payment of ₹3,823.2 to Izzy Agencies (Ref: 1870, PO: PO-0076/2026-27) was due on 2026-11-05 and is 10d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T07:49:48.009Z",
+      "expires_at": "2026-11-23T11:12:20.959Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -503,7 +503,7 @@
       "entry_id": "1870",
       "message": "🚨 Overdue Payment Alert: Payment of ₹3,823.2 to Izzy Agencies (Ref: 1870, PO: PO-0076/2026-27) was due on 2026-11-05 and is 10d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T07:49:48.009Z",
+      "expires_at": "2026-11-23T11:12:20.959Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -2463,6 +2463,34 @@
       "expires_at": "2026-11-23T04:51:02.803Z",
       "is_read": 0,
       "created_at": "2026-11-16T04:51:02.803Z"
+    },
+    {
+      "id": 126766,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "maintainance",
+      "message": "🛢️ Consumable / Part Replaced: Pneumatic Cylinder Seal Kit 63mm on Machine SLM-01 (STARTER LINE MACHINE-1 (2 Coil Loader))",
+      "is_read": 1,
+      "created_at": "2026-11-16T11:10:04.318Z",
+      "meta": {
+        "tag_number": "SLM-01",
+        "consumable_no": "CONS-2026-0002",
+        "part_name": "Pneumatic Cylinder Seal Kit 63mm"
+      }
+    },
+    {
+      "id": 126767,
+      "role": "admin",
+      "branch": null,
+      "type": "maintainance",
+      "message": "[MAALUR] 🛢️ Consumable / Part Replaced: Pneumatic Cylinder Seal Kit 63mm on Machine SLM-01 (STARTER LINE MACHINE-1 (2 Coil Loader))",
+      "is_read": 1,
+      "created_at": "2026-11-16T11:10:04.318Z",
+      "meta": {
+        "tag_number": "SLM-01",
+        "consumable_no": "CONS-2026-0002",
+        "part_name": "Pneumatic Cylinder Seal Kit 63mm"
+      }
     }
   ],
   "power_grants": [],
@@ -13845,7 +13873,7 @@
   "autoInc": {
     "users": 43,
     "projects": 5,
-    "notifications": 126765,
+    "notifications": 126766,
     "power_grants": 11,
     "purchase_po": 19,
     "purchase_igr": 9,
@@ -13867,7 +13895,8 @@
     "ehs_waste": 2,
     "ehs_trainings": 2,
     "ehs_records": 2,
-    "ehs_checklists": 6
+    "ehs_checklists": 6,
+    "maintenance_consumables": 2
   },
   "custom_suppliers": [
     "Meenakshi Steel Corporation",
@@ -16347,7 +16376,7 @@
       "category": "Pneumatics",
       "unit": "SET",
       "unit_cost": 1450,
-      "stock_qty": 11,
+      "stock_qty": 9,
       "last_restocked": "2026-11-06"
     },
     {
@@ -17718,8 +17747,8 @@
       "responsible_person": "Maintenance Team",
       "status": "Operational",
       "branch": "maalur",
-      "maintenance_spent": 4900,
-      "last_maintenance": "2026-11-06",
+      "maintenance_spent": 8200,
+      "last_maintenance": "2026-11-16",
       "next_maintenance": "2026-12-03",
       "notes": "In active production service",
       "created_at": "2026-11-03T09:18:15.882Z"
@@ -19658,6 +19687,30 @@
       "created_at": "2026-11-13T04:21:51.236Z",
       "updated_at": "2026-11-13T06:22:56.239Z",
       "is_fully_dispatched": false
+    }
+  ],
+  "maintenance_consumables": [
+    {
+      "id": 2,
+      "consumable_no": "CONS-2026-0002",
+      "branch": "maalur",
+      "date": "2026-11-16",
+      "machine_id": "SLM-01",
+      "machine_tag": "SLM-01",
+      "machine_name": "STARTER LINE MACHINE-1 (2 Coil Loader)",
+      "machine_make": "FORMTEK",
+      "machine_location": "Main Duct Line 1",
+      "part_code": "PNEU-CYL-KIT",
+      "part_name": "Pneumatic Cylinder Seal Kit 63mm",
+      "part_category": "Pneumatics",
+      "qty": 2,
+      "unit": "SET",
+      "unit_cost": 1650,
+      "total_cost": 3300,
+      "replaced_by": "Maintainance - Maalur",
+      "logged_by_role": "maintainance",
+      "remarks": "test",
+      "created_at": "2026-11-16T11:10:04.305Z"
     }
   ]
 }
