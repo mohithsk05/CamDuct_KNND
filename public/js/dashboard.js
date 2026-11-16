@@ -699,16 +699,18 @@ async function renderUsersPanel(container, role, user) {
       'dispatch_maalur': 'dispatch@24',
       'accounts_maalur': 'accounts@24',
       'maintainance_maalur': 'maintainance@24',
-      'maintenance_maalur': 'maintainance@24',
       'security_maalur': 'security@24',
+      'ehs_maalur': 'EHS@24',
+      'opadmin_maalur': 'opadmin@24',
       'plan_haryana': 'plan@24h',
       'purchase_haryana': 'purchase@24h',
       'consume_haryana': 'consume@24h',
       'dispatch_haryana': 'dispatch@24h',
       'accounts_haryana': 'accounts@24h',
       'maintainance_haryana': 'maintainance@24h',
-      'maintenance_haryana': 'maintainance@24h',
-      'security_haryana': 'security@24h'
+      'security_haryana': 'security@24h',
+      'ehs_haryana': 'EHS@24h',
+      'opadmin_haryana': 'opadmin@24h'
     };
 
     const renderTable = (users, label) => {

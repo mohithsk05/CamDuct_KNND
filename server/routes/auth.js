@@ -31,9 +31,24 @@ router.post('/login', (req, res) => {
   const cleanU = (username || '').trim().toLowerCase();
   const cleanP = (password || '').trim();
 
+  // Resolve department aliases to canonical user accounts
+  const USER_ALIASES = {
+    'ehs': 'ehs_maalur',
+    'opadmin': 'opadmin_maalur',
+    'operation': 'opadmin_maalur',
+    'operation_admin': 'opadmin_maalur',
+    'operation_maalur': 'opadmin_maalur',
+    'operation_haryana': 'opadmin_haryana',
+    'maintainance': 'maintainance_maalur',
+    'maintenance': 'maintainance_maalur',
+    'maintenance_maalur': 'maintainance_maalur',
+    'maintenance_haryana': 'maintainance_haryana',
+  };
+  const lookupU = USER_ALIASES[cleanU] || cleanU;
+
   const user = db
     .prepare('SELECT * FROM users WHERE username = ? AND role != ?')
-    .get(cleanU, 'gate');
+    .get(lookupU, 'gate');
 
   if (!user) return res.status(401).json({ error: 'Invalid credentials' });
 
