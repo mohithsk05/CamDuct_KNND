@@ -543,3 +543,76 @@ table td[style*="text-align: right"] {
 .subtab-tag-facility_utilities { background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa; }
 .subtab-tag-logistics_site { background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
 .subtab-tag-petty_cash_drawer { background: #f3e8ff; color: #6b21a8; border: 1px solid #e9d5ff; }
+
+/* ─── Accounts Payable Editable Status Dropdown & Payment Modal ────────────── */
+.ap-status-select {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.15s ease;
+  border: 1.5px solid transparent;
+  display: inline-block;
+  text-align: center;
+  appearance: auto;
+}
+
+.ap-status-select.ap-status-paid {
+  background: #f0fdf4;
+  color: #15803d;
+  border-color: #86efac;
+  box-shadow: 0 1px 2px rgba(22, 163, 74, 0.1);
+}
+
+.ap-status-select.ap-status-pending {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.1);
+}
+
+.ap-status-select.ap-status-partial {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+  box-shadow: 0 1px 2px rgba(245, 158, 11, 0.1);
+}
+
+.ap-status-select:hover {
+  filter: brightness(0.97);
+  box-shadow: 0 2px 5px rgba(0,0,0,0.08);
+}
+
+.btn-pay-type-option {
+  padding: 10px 8px;
+  border-radius: 8px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+  user-select: none;
+  outline: none;
+}
+
+.btn-pay-type-option * {
+  pointer-events: none;
+}
+
+.btn-pay-type-option:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+.btn-pay-type-option.active {
+  border: 2px solid #2563eb !important;
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25) !important;
+}
+

@@ -692,19 +692,28 @@
                 <tr
                   style="background:#f1f5f9; border-bottom:2px solid #cbd5e1; color:#475569; font-weight:700; font-size:0.76rem; text-transform:uppercase;">
                   <th style="padding:12px 14px;">SI NO</th>
-                  <th style="padding:12px 14px;">Date</th>
-                  <th style="padding:12px 14px;">Voucher No.</th>
+                  <th style="padding:12px 14px;">Date of Payment</th>
+                  <th style="padding:12px 14px;">Ref. No.</th>
+                  <th style="padding:12px 14px;">PO. No.</th>
                   <th style="padding:12px 14px;">Supplier / Vendor Name</th>
-                  <th style="padding:12px 14px;">Voucher Type</th>
-                  <th style="padding:12px 14px;">Reference Details</th>
-                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:130px;">Amount Paid (₹)
+                  <th style="padding:12px 14px;">Category</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap;">Ordered</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap;">Received</th>
+                  <th style="padding:12px 14px; text-align:center; white-space:nowrap;">Pending</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:140px;"
+                    title="Total bill amount">Total to Pay / Opening (₹)
                   </th>
-                  <th style="padding:12px 14px; text-align:center;">Mode</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:130px;"
+                    title="Amount paid in this transaction">Amount Paid (₹)
+                  </th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:140px;"
+                    title="Remaining balance to be paid">Balance to Pay (₹)
+                  </th>
                 </tr>
               </thead>
               <tbody id="paid-data-tbody">
                 <tr>
-                  <td colspan="8" style="text-align:center; padding:36px; color:#64748b;">Loading Amount Paid Data...
+                  <td colspan="12" style="text-align:center; padding:36px; color:#64748b;">Loading Amount Paid Data...
                   </td>
                 </tr>
               </tbody>
@@ -1323,11 +1332,182 @@
     </div>
   </div>
 
+  <!-- ─── Accounts Payable: Record Payment Modal ──────────────────────────────── -->
+  <div class="modal-overlay hidden" id="modal-ap-payment"
+    style="position:fixed; inset:0; background:rgba(15,23,42,0.65); backdrop-filter:blur(5px); z-index:1200; display:flex; align-items:center; justify-content:center; padding:16px;">
+    <div class="modal-card"
+      style="background:#ffffff; border-radius:14px; box-shadow:0 24px 50px rgba(0,0,0,0.25); width:95vw; max-width:620px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; border:1px solid #cbd5e1;">
+
+      <!-- Modal Header -->
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 22px; background:#0f172a; color:#ffffff;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:36px; height:36px; border-radius:8px; background:linear-gradient(135deg, #10b981, #059669); display:flex; align-items:center; justify-content:center; font-size:1.25rem;">
+            💸
+          </div>
+          <div>
+            <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:#ffffff;">Record Supplier Payment</h3>
+            <p style="margin:2px 0 0; font-size:0.78rem; color:#94a3b8;" id="ap-pay-modal-subtitle">Update payment status and post entry to Accounts Paid</p>
+          </div>
+        </div>
+        <button type="button" id="close-ap-payment-modal" onclick="window.closeAPPaymentModal()"
+          style="background:transparent; border:none; font-size:1.4rem; color:#94a3b8; cursor:pointer; padding:4px 8px; line-height:1;"
+          title="Close">✕</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div style="padding:22px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:18px;">
+        
+        <!-- Bill Overview Summary Card -->
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px 18px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+            <div>
+              <div style="font-size:0.74rem; font-weight:700; color:#64748b; text-transform:uppercase;">Supplier / Vendor</div>
+              <div style="font-size:1.02rem; font-weight:800; color:#0f172a;" id="ap-pay-supplier-name">—</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:0.74rem; font-weight:700; color:#64748b; text-transform:uppercase;">PO / Ref No.</div>
+              <div style="font-size:0.95rem; font-weight:800; color:#2563eb;" id="ap-pay-ref-no">—</div>
+            </div>
+          </div>
+          
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; padding-top:10px; border-top:1px dashed #cbd5e1;">
+            <div>
+              <div style="font-size:0.72rem; color:#64748b; font-weight:600;">Total Bill Amount</div>
+              <div style="font-size:0.95rem; font-weight:800; color:#0f172a;" id="ap-pay-total-amount">₹ 0.00</div>
+            </div>
+            <div>
+              <div style="font-size:0.72rem; color:#64748b; font-weight:600;">Already Paid</div>
+              <div style="font-size:0.95rem; font-weight:800; color:#15803d;" id="ap-pay-already-paid">₹ 0.00</div>
+            </div>
+            <div>
+              <div style="font-size:0.72rem; color:#b45309; font-weight:700;">Balance to Pay</div>
+              <div style="font-size:1.05rem; font-weight:900; color:#b45309;" id="ap-pay-balance-amount">₹ 0.00</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Payment Type Selection (Full Payment, Half Payment, Remaining) -->
+        <div>
+          <label style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:8px;">
+            Select Payment Option:
+          </label>
+          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;" id="ap-pay-type-group">
+            <button type="button" class="btn-pay-type-option active" data-type="full" id="btn-pay-type-full"
+              onclick="window.selectPaymentType('full')">
+              <div style="font-size:1.1rem; margin-bottom:2px;">💰</div>
+              <div>Full Payment</div>
+              <div style="font-size:0.70rem; font-weight:500; opacity:0.85; margin-top:2px;">Pay full balance</div>
+            </button>
+            <button type="button" class="btn-pay-type-option" data-type="half" id="btn-pay-type-half"
+              onclick="window.selectPaymentType('half')">
+              <div style="font-size:1.1rem; margin-bottom:2px;">🌓</div>
+              <div>Half Payment</div>
+              <div style="font-size:0.70rem; font-weight:500; opacity:0.85; margin-top:2px;">Enter custom part</div>
+            </button>
+            <button type="button" class="btn-pay-type-option" data-type="remaining" id="btn-pay-type-remaining"
+              onclick="window.selectPaymentType('remaining')">
+              <div style="font-size:1.1rem; margin-bottom:2px;">⏳</div>
+              <div>Remaining</div>
+              <div style="font-size:0.70rem; font-weight:500; opacity:0.85; margin-top:2px;">Pay rest / half of rest</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Payment Amount Input -->
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label for="ap-pay-amount-input" style="font-size:0.82rem; font-weight:700; color:#334155;">
+              Amount to Pay (₹):
+            </label>
+            <div style="display:flex; gap:6px;">
+              <button type="button" id="btn-quick-half" onclick="window.quickAPPayment(0.5)"
+                style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:5px; padding:2px 8px; font-size:0.72rem; font-weight:700; color:#475569; cursor:pointer;">
+                50% (Half)
+              </button>
+              <button type="button" id="btn-quick-full" onclick="window.quickAPPayment(1.0)"
+                style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:5px; padding:2px 8px; font-size:0.72rem; font-weight:700; color:#475569; cursor:pointer;">
+                100% (Full)
+              </button>
+            </div>
+          </div>
+          <div style="position:relative;">
+            <span style="position:absolute; left:12px; top:50%; transform:translateY(-50%); font-weight:800; color:#64748b; font-size:0.95rem;">₹</span>
+            <input type="number" id="ap-pay-amount-input" step="0.01" min="0.01"
+              style="width:100%; box-sizing:border-box; padding:10px 12px 10px 28px; border-radius:8px; border:1.5px solid #cbd5e1; font-size:1.1rem; font-weight:800; color:#0f172a; outline:none;"
+              placeholder="0.00" required>
+          </div>
+          <!-- Live Preview of Balance after this Payment -->
+          <div id="ap-pay-preview-box"
+            style="margin-top:8px; padding:8px 12px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; font-size:0.78rem; font-weight:700; color:#15803d; display:flex; justify-content:space-between; align-items:center;">
+            <span>Remaining balance after payment:</span>
+            <span id="ap-pay-preview-balance" style="font-size:0.88rem; font-weight:800;">₹ 0.00</span>
+          </div>
+        </div>
+
+        <!-- Date of Payment & Payment Mode -->
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div>
+            <label for="ap-pay-date-input" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
+              📅 Date of Payment:
+            </label>
+            <input type="date" id="ap-pay-date-input" required
+              style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:600; color:#0f172a; outline:none;">
+          </div>
+          <div>
+            <label for="ap-pay-mode-select" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
+              Payment Mode:
+            </label>
+            <select id="ap-pay-mode-select"
+              style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:600; color:#0f172a; outline:none; background:#ffffff;">
+              <option value="Bank Transfer (NEFT/RTGS)">Bank Transfer (NEFT/RTGS)</option>
+              <option value="Cheque">Cheque</option>
+              <option value="UPI / Online">UPI / Online</option>
+              <option value="Cash">Cash</option>
+              <option value="Advance Adjustment">Advance Adjustment</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Reference / Voucher / Notes -->
+        <div>
+          <label for="ap-pay-notes-input" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
+            Payment Reference / Notes:
+          </label>
+          <input type="text" id="ap-pay-notes-input" placeholder="e.g. UTR No / Cheque No / Remarks"
+            style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; color:#0f172a; outline:none;">
+        </div>
+
+        <!-- Validation message alert box if any -->
+        <div id="ap-pay-error-box" class="hidden"
+          style="padding:8px 12px; background:#fef2f2; border:1px solid #fca5a5; border-radius:6px; color:#dc2626; font-size:0.80rem; font-weight:700;">
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 22px; background:#f8fafc; border-top:1px solid #e2e8f0;">
+        <div id="ap-pay-type-hint" style="font-size:0.75rem; color:#64748b; font-weight:600;">
+          Settling full balance
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button type="button" id="cancel-ap-payment-btn" onclick="window.closeAPPaymentModal()"
+            style="padding:8px 16px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#475569; font-weight:700; font-size:0.85rem; cursor:pointer;">
+            Cancel
+          </button>
+          <button type="button" id="confirm-ap-payment-btn" onclick="window.submitAPPayment()"
+            style="padding:8px 20px; border-radius:8px; border:none; background:linear-gradient(135deg, #10b981, #059669); color:#ffffff; font-weight:700; font-size:0.85rem; cursor:pointer; box-shadow:0 2px 4px rgba(16,185,129,0.25); display:inline-flex; align-items:center; gap:6px;">
+            <span>✓ Confirm Payment</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
   <div id="toast-container" class="toast-container"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="/js/auth.js"></script>
-  <script src="/js/accounts.js"></script>
+  <script src="/js/accounts.js?v=20261116_4"></script>
 </body>
 
 </html>

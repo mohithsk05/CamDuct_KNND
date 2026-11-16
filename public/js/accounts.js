@@ -41,7 +41,7 @@ function formatINR(val, decimals = 2) {
 }
 
 function formatCurrency(val, decimals = 2) {
-  return `₹&nbsp;${formatINR(val, decimals)}`;
+  return `₹ ${formatINR(val, decimals)}`;
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -203,6 +203,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   checkPlanningRequests();
   setupExportFilters();
   setupMaintenanceSummaryHandlers();
+  setupAPPaymentModal();
   recordAccountsTabHistory(activeMainTab, activeSubTab);
 
   // Restore active tab and subtab from URL or storage
@@ -1169,8 +1170,24 @@ function renderAPTable() {
   const startIdx = (apCurrentPage - 1) * ACCOUNTS_PAGE_SIZE;
   const pagedList = activeList.slice(startIdx, startIdx + ACCOUNTS_PAGE_SIZE);
 
+  window.apItemCache = window.apItemCache || new Map();
+
   if (tbody) {
     tbody.innerHTML = pagedList.map((r, idx) => {
+      const globalIdx = startIdx + idx;
+      if (!r.id) {
+        r.id = r.igr_id ? `igr_${r.igr_id}` : (r.po_no ? `po_${String(r.po_no).replace(/[^a-zA-Z0-9]/g, '_')}_${globalIdx}` : `ap_${globalIdx}`);
+      }
+      window.apItemCache.set(String(r.id), r);
+      if (r.po_no && r.po_no !== '—') {
+        window.apItemCache.set(String(r.po_no).trim(), r);
+        window.apItemCache.set(`po_${String(r.po_no).trim().toLowerCase()}`, r);
+      }
+      if (r.ref_no && r.ref_no !== '—') {
+        window.apItemCache.set(String(r.ref_no).trim(), r);
+        window.apItemCache.set(`ref_${String(r.ref_no).trim().toLowerCase()}`, r);
+      }
+      window.apItemCache.set(`row_${globalIdx}`, r);
       // Linked PO Number cell
       const poNo = (r.po_no || '').trim();
       let poCellHtml = '<span style="color:#94a3b8; font-weight:600;">—</span>';
@@ -1273,74 +1290,54 @@ function renderAPTable() {
         }
       }
 
-      // Status badge: Advanced Payment (with amount), Complete Payment, or Partial Payment
-      let statusBadgeHtml = '';
+      // Editable Status dropdown: Paid or Not Paid (with popup for Full, Half, and Remaining)
+      const isFullyPaid = Number(r.pending_amount) <= 0 && Number(r.opening_amount) > 0;
+      const isPartiallyPaid = Number(r.total_paid) > 0 && Number(r.pending_amount) > 0;
 
-      let paidLabel = 'Advance Paid';
-      if (r.source === 'igr' && !r.po_no) {
-        paidLabel = 'Paid in IGR';
-      } else if (r.source === 'po' || (r.po_no && !r.igr_id)) {
-        paidLabel = 'Paid in PO';
-      } else if (r.po_no && r.igr_id) {
-        paidLabel = 'Paid in PO / IGR';
-      }
+      const openingAmtVal = parseFloat(r.opening_amount || r.total_amount || 0);
+      const balanceAmtVal = parseFloat(r.pending_amount !== undefined ? r.pending_amount : (r.balance_amount || 0));
+      const paidAmtVal = parseFloat(r.total_paid || r.advance_paid || 0);
+      const safeId = escapeHtml(r.id);
+      const safePo = escapeHtml(r.po_no || '');
+      const safeRef = escapeHtml(r.ref_no || '');
+      const safeSup = escapeHtml(r.supplier_name || '');
+      const safeUnit = escapeHtml(r.item_unit || '');
 
-      if (r.is_advance || (r.payment_terms && /advance/i.test(r.payment_terms))) {
-        const advPaidVal = r.advance_paid || (parseFloat(String(r.advance_amount || '').replace(/[^0-9.]/g, '')) || 0);
-        const advDisplay = advPaidVal > 0 ? formatCurrency(advPaidVal) : (r.advance_amount || '');
-        const isZero = Number(r.pending_amount) <= 0;
+      const selectDataAttrs = `data-id="${safeId}" data-po="${safePo}" data-ref="${safeRef}" data-supplier="${safeSup}" data-opening="${openingAmtVal}" data-balance="${balanceAmtVal}" data-paid="${paidAmtVal}" data-ordered="${parseFloat(r.ordered_qty || 0)}" data-received="${parseFloat(r.received_qty || 0)}" data-pending="${parseFloat(r.pending_item_balance || 0)}" data-unit="${safeUnit}" data-igr="${r.igr_id || ''}" data-idx="${globalIdx}"`;
 
-        if (isZero && (Number(r.opening_amount) > 0 || advPaidVal > 0)) {
-          statusBadgeHtml = `
-            <div style="display:inline-flex; flex-direction:column; align-items:center; gap:3px;">
-              <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
-                <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#16a34a;"></span>
-                Complete Payment
-              </span>
-              <span style="font-size:0.71rem; font-weight:700; color:#15803d;">${paidLabel}: ${advDisplay} (100%)</span>
-            </div>
-          `;
-        } else {
-          statusBadgeHtml = `
-            <div style="display:inline-flex; flex-direction:column; align-items:center; gap:3px;">
-              <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#fffbeb; color:#b45309; border:1px solid #fde68a; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 2px rgba(245,158,11,0.08); white-space:nowrap;">
-                <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#f59e0b;"></span>
-                Partial Payment
-              </span>
-              <div style="font-size:0.72rem; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:1px; line-height:1.3; margin-top:1px;">
-                <span style="color:#6d28d9; white-space:nowrap;">${paidLabel}: ${advDisplay}</span>
-                <span style="color:#b45309; font-weight:800; white-space:nowrap;">Bal to Pay: ${formatCurrency(r.pending_amount)}</span>
-              </div>
-            </div>
-          `;
-        }
-      } else if (Number(r.pending_amount) <= 0) {
-        statusBadgeHtml = `
-          <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
-            <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#16a34a;"></span>
-            Complete Payment
-          </span>
+      let statusDropdownHtml = '';
+      if (isFullyPaid) {
+        statusDropdownHtml = `
+          <div style="display:inline-flex; flex-direction:column; align-items:center; gap:3px;">
+            <select class="ap-status-select ap-status-paid" ${selectDataAttrs} onchange="window.handleAPStatusChange('${safeId}', this.value, this)" title="Status: Paid (Click to change)">
+              <option value="paid" selected>✓ Paid</option>
+              <option value="not_paid">Not Paid (Reset)</option>
+            </select>
+            <span style="font-size:0.71rem; font-weight:700; color:#15803d;">Fully Settled</span>
+          </div>
         `;
-      } else if (Number(r.pending_amount) < Number(r.opening_amount) && Number(r.pending_amount) > 0) {
-        statusBadgeHtml = `
-          <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#fffbeb; color:#b45309; border:1px solid #fde68a; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 2px rgba(245,158,11,0.08); white-space:nowrap;">
-            <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#f59e0b;"></span>
-            Partial Payment
-          </span>
-        `;
-      } else if (isOverdue) {
-        statusBadgeHtml = `
-          <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#fef2f2; color:#dc2626; border:1px solid #fca5a5; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 3px rgba(220,38,38,0.12); white-space:nowrap;">
-            <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#dc2626;"></span>
-            Pending Payment
-          </span>
+      } else if (isPartiallyPaid) {
+        statusDropdownHtml = `
+          <div style="display:inline-flex; flex-direction:column; align-items:center; gap:3px;">
+            <select class="ap-status-select ap-status-partial" ${selectDataAttrs} onchange="window.handleAPStatusChange('${safeId}', this.value, this)" title="Partially paid. Click to pay remaining or reset">
+              <option value="not_paid" selected>• Pending (Partial)</option>
+              <option value="paid">💸 Paid (Remaining)</option>
+              <option value="reset">↺ Reset Payments</option>
+            </select>
+            <div style="font-size:0.70rem; font-weight:700; color:#b45309; line-height:1.2; text-align:center;">
+              Paid: ${formatCurrency(r.total_paid)}<br>Bal: ${formatCurrency(r.pending_amount)}
+            </div>
+          </div>
         `;
       } else {
-        statusBadgeHtml = `
-          <span style="font-size:0.75rem; font-weight:800; padding:4px 12px; border-radius:12px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
-            <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#2563eb;"></span>
-            Pending Payment
-          </span>
+        statusDropdownHtml = `
+          <div style="display:inline-flex; flex-direction:column; align-items:center; gap:3px;">
+            <select class="ap-status-select ap-status-pending" ${selectDataAttrs} onchange="window.handleAPStatusChange('${safeId}', this.value, this)" title="Click to record payment">
+              <option value="not_paid" selected>• Not Paid</option>
+              <option value="paid">💸 Paid</option>
+            </select>
+            ${isOverdue ? `<span style="font-size:0.70rem; font-weight:700; color:#dc2626;">Overdue</span>` : ''}
+          </div>
         `;
       }
 
@@ -1401,7 +1398,7 @@ function renderAPTable() {
           <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${openingAmtHtml}</td>
           <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${pendingPayableHtml}</td>
           <td style="padding:11px 14px; text-align:center;">${dueDaysHtml}</td>
-          <td style="padding:11px 14px; text-align:center;">${statusBadgeHtml}</td>
+          <td style="padding:11px 14px; text-align:center;">${statusDropdownHtml}</td>
         </tr>
       `;
     }).join('');
@@ -1439,6 +1436,17 @@ async function loadPayableData() {
 
     const payload = await res.json();
     const list = payload.data || [];
+
+    // Ensure every record has a unique, deterministic ID
+    list.forEach((r, idx) => {
+      if (!r.id) {
+        if (r.igr_id) r.id = `igr_${r.igr_id}`;
+        else if (r.po_no && r.po_no !== '—') r.id = `po_${String(r.po_no).replace(/[^a-zA-Z0-9]/g, '_')}`;
+        else if (r.ref_no && r.ref_no !== '—') r.id = `ref_${String(r.ref_no).replace(/[^a-zA-Z0-9]/g, '_')}`;
+        else r.id = `ap_row_${idx}`;
+      }
+    });
+
     subtabDataCounts.ap = list.length;
     allPayableList = list;
 
@@ -1546,6 +1554,17 @@ async function loadPayableData() {
     // Guarantee that records without ordered & pending data are excluded from view
     allPayableList = allPayableList.filter(r => (r.ordered_qty !== undefined && Number(r.ordered_qty) > 0) && (r.po_no && r.po_no !== '—'));
     subtabDataCounts.ap = allPayableList.length;
+
+    // Build and sync global lookup cache
+    window.apItemCache = window.apItemCache || new Map();
+    allPayableList.forEach((r, idx) => {
+      if (!r.id) {
+        r.id = r.igr_id ? `igr_${r.igr_id}` : (r.po_no ? `po_${String(r.po_no).replace(/[^a-zA-Z0-9]/g, '_')}_${idx}` : `ap_${idx}`);
+      }
+      window.apItemCache.set(String(r.id), r);
+      if (r.po_no && r.po_no !== '—') window.apItemCache.set(`po_${r.po_no.trim().toLowerCase()}`, r);
+      if (r.ref_no && r.ref_no !== '—') window.apItemCache.set(`ref_${r.ref_no.trim().toLowerCase()}`, r);
+    });
 
     populatePartyDropdown('ap', allPayableList);
     renderAPTable();
@@ -1815,7 +1834,7 @@ function renderBillingTable() {
 
 async function loadPaidData() {
   const tbody = document.getElementById('paid-data-tbody');
-  if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:36px; color:#64748b;">Loading Amount Paid Data...</td></tr>`;
+  if (tbody) tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:36px; color:#64748b;">Loading Amount Paid Data...</td></tr>`;
 
   try {
     const month = getActiveMonth();
@@ -1837,7 +1856,7 @@ async function loadPaidData() {
 
     const res = await apiFetch(url);
     if (!res || !res.ok) {
-      if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Amount Paid data</td></tr>`;
+      if (tbody) tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Amount Paid data</td></tr>`;
       return;
     }
 
@@ -1850,7 +1869,7 @@ async function loadPaidData() {
     renderPaidTable();
   } catch (e) {
     console.error('Error loading paid data:', e);
-    if (tbody) tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:36px; color:#ef4444;">Error loading Amount Paid</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:36px; color:#ef4444;">Error loading Amount Paid</td></tr>`;
   }
 }
 
@@ -1870,12 +1889,12 @@ function renderPaidTable() {
   const partyVal = partyEl ? partyEl.value : '';
 
   const list = allPaidList.filter(r => {
-    if (!isRowInDateRange(r.date, fromDate, toDate, r)) return false;
+    if (!isRowInDateRange(r.payment_date || r.date, fromDate, toDate, r)) return false;
     if (!isRowMatchingParty(r.supplier_name, partyVal)) return false;
     return true;
   });
 
-  const totalPaid = list.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+  const totalPaid = list.reduce((sum, r) => sum + (parseFloat(r.amount_paid !== undefined ? r.amount_paid : r.amount) || 0), 0);
   const totalSuppliers = new Set(list.map(r => r.supplier_name).filter(Boolean)).size;
 
   if (statAmount) statAmount.innerHTML = formatCurrency(totalPaid);
@@ -1899,10 +1918,10 @@ function renderPaidTable() {
 
     if (tbody) tbody.innerHTML = `
       <tr>
-        <td colspan="8" style="text-align:center; padding:48px 24px; color:#64748b;">
+        <td colspan="12" style="text-align:center; padding:48px 24px; color:#64748b;">
           <div style="font-size:2.4rem; margin-bottom:8px;">💸</div>
           <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Payment Entries for ${timeLabel}</div>
-          <p style="margin:4px 0 0; font-size:0.85rem;">Adjust your From/To date filters or supplier selection, or upload an Amount Paid Tally sheet.</p>
+          <p style="margin:4px 0 0; font-size:0.85rem;">Recorded payments from Accounts Payable and uploaded Tally sheets will appear here.</p>
         </td>
       </tr>
     `;
@@ -1913,18 +1932,90 @@ function renderPaidTable() {
   const pagedList = list.slice(startIdx, startIdx + ACCOUNTS_PAGE_SIZE);
 
   if (tbody) {
-    tbody.innerHTML = pagedList.map((r, idx) => `
-      <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-        <td style="padding:11px 14px; font-weight:700; color:#475569;">${startIdx + idx + 1}</td>
-        <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
-        <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.voucher_no || '—')}</td>
-        <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.supplier_name || '—')}</td>
-        <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#eff6ff; color:#1d4ed8; padding:2px 8px; border-radius:6px; font-size:0.75rem; border:1px solid #bfdbfe;">${escapeHtml(r.voucher_type || 'Payment')}</span></td>
-        <td style="padding:11px 14px; color:#475569; font-size:0.8rem;">${escapeHtml(r.ref_no || '—')}</td>
-        <td style="padding:11px 14px; text-align:right; font-weight:800; color:#0f172a; white-space:nowrap;">${formatCurrency(r.amount)}</td>
-        <td style="padding:11px 14px; text-align:center; color:#64748b; font-size:0.8rem;">${escapeHtml(r.payment_mode || 'Bank/Cash')}</td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = pagedList.map((r, idx) => {
+      // Linked PO
+      const poNo = (r.po_no || '').trim();
+      let poCellHtml = '<span style="color:#94a3b8; font-weight:600;">—</span>';
+      if (poNo && poNo !== '—' && poNo !== '-') {
+        poCellHtml = `
+          <button type="button" class="btn-po-link" onclick="window.viewPurchaseOrder('${escapeHtml(poNo)}')"
+            style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:4px 10px; border-radius:6px; font-size:0.78rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.15s;"
+            onmouseover="this.style.background='#dbeafe'; this.style.borderColor='#93c5fd';"
+            onmouseout="this.style.background='#eff6ff'; this.style.borderColor='#bfdbfe';"
+            title="Click to view Purchase Order ${escapeHtml(poNo)}">
+            <span>📋</span>
+            <span>${escapeHtml(poNo)}</span>
+          </button>
+        `;
+      }
+
+      // Item quantities: Ordered, Received, Pending
+      let orderedHtml = '<span style="color:#94a3b8; font-weight:600;">—</span>';
+      let receivedHtml = '<span style="color:#94a3b8; font-weight:600;">—</span>';
+      let pendingHtml = '<span style="color:#94a3b8; font-weight:600;">—</span>';
+
+      if (r.ordered_qty && r.ordered_qty > 0) {
+        const unitLabel = r.item_unit ? ` <span style="font-size:0.72rem; font-weight:500; color:#64748b;">${escapeHtml(r.item_unit)}</span>` : '';
+        const rawUnitStr = r.item_unit ? ` ${escapeHtml(r.item_unit)}` : '';
+        orderedHtml = `<span style="font-weight:700; color:#0f172a; font-size:0.84rem;">${Number(r.ordered_qty).toLocaleString('en-IN')}${unitLabel}</span>`;
+        receivedHtml = `<span style="font-weight:700; color:#15803d; font-size:0.84rem;">${Number(r.received_qty || 0).toLocaleString('en-IN')}${unitLabel}</span>`;
+        if (r.pending_item_balance > 0) {
+          pendingHtml = `
+            <div style="font-weight:800; color:#b45309; font-size:0.83rem; display:inline-flex; align-items:center; justify-content:center; gap:4px;">
+              <span>📦</span>
+              <span>${Number(r.pending_item_balance).toLocaleString('en-IN')}${rawUnitStr}</span>
+            </div>
+          `;
+        } else {
+          pendingHtml = `
+            <div style="font-weight:700; color:#15803d; font-size:0.81rem; display:inline-flex; align-items:center; justify-content:center; gap:4px;">
+              <span>✓</span>
+              <span>All Received</span>
+            </div>
+          `;
+        }
+      }
+
+      const payDate = r.payment_date || (r.date ? r.date.split(' ')[0] : '—');
+      const totPay = r.total_amount || r.opening_amount || 0;
+      const amtPaid = (r.amount_paid !== undefined && r.amount_paid !== null) ? r.amount_paid : (r.amount || 0);
+      const balRem = (r.balance_remaining !== undefined && r.balance_remaining !== null)
+        ? r.balance_remaining
+        : Math.max(0, totPay - amtPaid);
+
+      let paymentBadge = '';
+      if (r.payment_type === 'full') {
+        paymentBadge = '<span style="margin-left:6px; font-size:0.68rem; background:#f0fdf4; color:#16a34a; border:1px solid #bbf7d0; border-radius:4px; padding:1px 5px; font-weight:700;">Full</span>';
+      } else if (r.payment_type === 'half') {
+        paymentBadge = '<span style="margin-left:6px; font-size:0.68rem; background:#fffbeb; color:#b45309; border:1px solid #fde68a; border-radius:4px; padding:1px 5px; font-weight:700;">Half / Partial</span>';
+      } else if (r.payment_type === 'remaining') {
+        paymentBadge = '<span style="margin-left:6px; font-size:0.68rem; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; border-radius:4px; padding:1px 5px; font-weight:700;">Remaining</span>';
+      }
+
+      return `
+        <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+          <td style="padding:11px 14px; font-weight:700; color:#475569;">${startIdx + idx + 1}</td>
+          <td style="padding:11px 14px; white-space:nowrap; color:#0f172a; font-weight:600;">
+            <span>📅 ${escapeHtml(payDate)}</span>
+          </td>
+          <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.ref_no || r.voucher_no || '—')}</td>
+          <td style="padding:11px 14px; white-space:nowrap;">${poCellHtml}</td>
+          <td style="padding:11px 14px; font-weight:700; color:#0f172a;">
+            ${escapeHtml(r.supplier_name || '—')}
+            ${paymentBadge}
+          </td>
+          <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.75rem;">${escapeHtml(r.category || 'Suppliers')}</span></td>
+          <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${orderedHtml}</td>
+          <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${receivedHtml}</td>
+          <td style="padding:11px 14px; text-align:center; white-space:nowrap;">${pendingHtml}</td>
+          <td style="padding:11px 14px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${formatCurrency(totPay)}</td>
+          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#15803d; white-space:nowrap;">${formatCurrency(amtPaid)}</td>
+          <td style="padding:11px 14px; text-align:right; font-weight:800; color:${balRem <= 0 ? '#16a34a' : '#b45309'}; white-space:nowrap;">
+            ${balRem <= 0 ? '<span style="color:#16a34a;">₹ 0.00 <span style="font-size:0.72rem; font-weight:600;">(Settled)</span></span>' : formatCurrency(balRem)}
+          </td>
+        </tr>
+      `;
+    }).join('');
   }
   if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars(); /* renderPaidTable top scrollbar */
 }
@@ -3061,4 +3152,451 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 8. ACCOUNTS PAYABLE: RECORD PAYMENT MODAL & STATUS DROPDOWN HANDLER
+// ═════════════════════════════════════════════════════════════════════════════
+
+let currentPayableItem = null;
+let currentSelectEl = null;
+let currentPaymentType = 'full'; // 'full', 'half', 'remaining'
+
+function setupAPPaymentModal() {
+  const modal = document.getElementById('modal-ap-payment');
+  const closeBtn = document.getElementById('close-ap-payment-modal');
+  const cancelBtn = document.getElementById('cancel-ap-payment-btn');
+  const confirmBtn = document.getElementById('confirm-ap-payment-btn');
+  const amountInput = document.getElementById('ap-pay-amount-input');
+  const quickHalfBtn = document.getElementById('btn-quick-half');
+  const quickFullBtn = document.getElementById('btn-quick-full');
+
+  if (closeBtn) closeBtn.onclick = closeAPPaymentModal;
+  if (cancelBtn) cancelBtn.onclick = closeAPPaymentModal;
+
+  if (modal) {
+    modal.onclick = (e) => {
+      if (e.target === modal) closeAPPaymentModal();
+    };
+  }
+
+  ['full', 'half', 'remaining'].forEach(type => {
+    const btn = document.getElementById(`btn-pay-type-${type}`);
+    if (btn) {
+      btn.onclick = () => window.selectPaymentType(type);
+    }
+  });
+
+  if (quickHalfBtn) {
+    quickHalfBtn.onclick = () => window.quickAPPayment(0.5);
+  }
+
+  if (quickFullBtn) {
+    quickFullBtn.onclick = () => window.quickAPPayment(1.0);
+  }
+
+  if (amountInput) {
+    amountInput.oninput = recalculatePaymentPreview;
+    amountInput.onchange = recalculatePaymentPreview;
+  }
+
+  if (confirmBtn) {
+    confirmBtn.onclick = submitAPPayment;
+  }
+}
+
+function selectPaymentType(type, updateInput = true) {
+  currentPaymentType = type;
+
+  const btnFull = document.getElementById('btn-pay-type-full');
+  const btnHalf = document.getElementById('btn-pay-type-half');
+  const btnRem = document.getElementById('btn-pay-type-remaining');
+  const amountInput = document.getElementById('ap-pay-amount-input');
+  const hintEl = document.getElementById('ap-pay-type-hint');
+
+  const btnList = [
+    { el: btnFull, key: 'full' },
+    { el: btnHalf, key: 'half' },
+    { el: btnRem, key: 'remaining' }
+  ];
+
+  btnList.forEach(({ el, key }) => {
+    if (!el) return;
+    const isAct = (key === type);
+    el.classList.toggle('active', isAct);
+    if (isAct) {
+      el.style.setProperty('border', '2px solid #2563eb', 'important');
+      el.style.setProperty('background', '#eff6ff', 'important');
+      el.style.setProperty('color', '#1d4ed8', 'important');
+      el.style.setProperty('box-shadow', '0 0 0 3px rgba(37,99,235,0.25)', 'important');
+    } else {
+      el.style.setProperty('border', '1.5px solid #cbd5e1', 'important');
+      el.style.setProperty('background', '#ffffff', 'important');
+      el.style.setProperty('color', '#475569', 'important');
+      el.style.setProperty('box-shadow', 'none', 'important');
+    }
+  });
+
+  if (!currentPayableItem || !amountInput) return;
+
+  const currentBal = parseFloat(currentPayableItem.pending_amount !== undefined ? currentPayableItem.pending_amount : currentPayableItem.balance_amount) || 0;
+
+  if (type === 'full') {
+    if (updateInput) amountInput.value = currentBal;
+    amountInput.readOnly = false;
+    if (hintEl) hintEl.textContent = 'Settling full remaining balance. Status will become Paid.';
+  } else if (type === 'half') {
+    if (updateInput) amountInput.value = Math.round((currentBal * 0.5) * 100) / 100;
+    amountInput.readOnly = false;
+    amountInput.focus();
+    amountInput.select();
+    if (hintEl) hintEl.textContent = 'Enter half or partial amount. Remaining balance will stay Pending.';
+  } else if (type === 'remaining') {
+    if (updateInput) amountInput.value = currentBal;
+    amountInput.readOnly = false;
+    amountInput.focus();
+    amountInput.select();
+    if (hintEl) hintEl.textContent = 'Enter remaining amount or half of remaining. Can keep updating until settled.';
+  }
+
+  recalculatePaymentPreview();
+}
+
+function quickAPPayment(fraction) {
+  if (!currentPayableItem) return;
+  const bal = parseFloat(currentPayableItem.pending_amount !== undefined ? currentPayableItem.pending_amount : currentPayableItem.balance_amount) || 0;
+  const amountInput = document.getElementById('ap-pay-amount-input');
+  if (amountInput) {
+    const val = fraction === 1 ? bal : Math.round((bal * fraction) * 100) / 100;
+    amountInput.value = val;
+    selectPaymentType(fraction === 1 ? 'full' : (currentPayableItem.total_paid > 0 ? 'remaining' : 'half'), false);
+    recalculatePaymentPreview();
+  }
+}
+
+function recalculatePaymentPreview() {
+  const amountInput = document.getElementById('ap-pay-amount-input');
+  const previewBalance = document.getElementById('ap-pay-preview-balance');
+  const previewBox = document.getElementById('ap-pay-preview-box');
+  const errorBox = document.getElementById('ap-pay-error-box');
+  const confirmBtn = document.getElementById('confirm-ap-payment-btn');
+
+  if (!currentPayableItem || !amountInput) return;
+
+  const currentBal = parseFloat(currentPayableItem.pending_amount !== undefined ? currentPayableItem.pending_amount : currentPayableItem.balance_amount) || 0;
+  const enteredVal = parseFloat(amountInput.value);
+
+  if (isNaN(enteredVal) || enteredVal <= 0) {
+    if (errorBox) {
+      errorBox.textContent = 'Please enter a valid payment amount greater than ₹ 0.';
+      errorBox.classList.remove('hidden');
+    }
+    if (previewBox) previewBox.style.display = 'none';
+    if (confirmBtn) confirmBtn.disabled = true;
+    return;
+  }
+
+  if (enteredVal > currentBal + 0.01) {
+    if (errorBox) {
+      errorBox.textContent = `Amount cannot exceed current balance of ₹ ${formatINR(currentBal, 2)}.`;
+      errorBox.classList.remove('hidden');
+    }
+    if (previewBox) previewBox.style.display = 'none';
+    if (confirmBtn) confirmBtn.disabled = true;
+    return;
+  }
+
+  // Valid
+  if (errorBox) errorBox.classList.add('hidden');
+  if (confirmBtn) confirmBtn.disabled = false;
+
+  const newBal = Math.max(0, currentBal - enteredVal);
+  if (previewBalance) {
+    if (newBal <= 0) {
+      previewBalance.innerHTML = `<span style="color:#15803d;">₹ 0.00 (✓ Fully Settled — Status: Paid)</span>`;
+    } else {
+      previewBalance.innerHTML = `<span style="color:#b45309;">₹ ${formatINR(newBal, 2)} (⏳ Status: Pending)</span>`;
+    }
+  }
+  if (previewBox) previewBox.style.display = 'flex';
+}
+
+function openAPPaymentModal(item, selectEl) {
+  currentPayableItem = item;
+  currentSelectEl = selectEl;
+
+  setupAPPaymentModal();
+
+  const modal = document.getElementById('modal-ap-payment');
+  if (!modal) return;
+
+  const supNameEl = document.getElementById('ap-pay-supplier-name');
+  const refNoEl = document.getElementById('ap-pay-ref-no');
+  const totalAmtEl = document.getElementById('ap-pay-total-amount');
+  const alreadyPaidEl = document.getElementById('ap-pay-already-paid');
+  const balanceAmtEl = document.getElementById('ap-pay-balance-amount');
+  const dateInput = document.getElementById('ap-pay-date-input');
+  const notesInput = document.getElementById('ap-pay-notes-input');
+
+  const totAmt = parseFloat(item.total_amount || item.opening_amount || 0);
+  const paidAmt = parseFloat(item.total_paid || item.advance_paid || 0);
+  const balAmt = parseFloat(item.pending_amount !== undefined ? item.pending_amount : item.balance_amount) || 0;
+
+  if (supNameEl) supNameEl.textContent = item.supplier_name || '—';
+  if (refNoEl) refNoEl.textContent = item.po_no || item.ref_no || '—';
+  if (totalAmtEl) totalAmtEl.textContent = `₹ ${formatINR(totAmt, 2)}`;
+  if (alreadyPaidEl) alreadyPaidEl.textContent = `₹ ${formatINR(paidAmt, 2)}`;
+  if (balanceAmtEl) balanceAmtEl.textContent = `₹ ${formatINR(balAmt, 2)}`;
+
+  if (dateInput) {
+    dateInput.value = new Date().toISOString().split('T')[0];
+  }
+  if (notesInput) {
+    notesInput.value = '';
+  }
+
+  // If already partially paid, default to 'remaining'; otherwise default to 'full'
+  const defaultType = paidAmt > 0 ? 'remaining' : 'full';
+  selectPaymentType(defaultType, true);
+
+  modal.classList.remove('hidden');
+}
+
+// Expose handlers globally on window
+window.setupAPPaymentModal = setupAPPaymentModal;
+window.selectPaymentType = selectPaymentType;
+window.quickAPPayment = quickAPPayment;
+window.openAPPaymentModal = openAPPaymentModal;
+window.closeAPPaymentModal = closeAPPaymentModal;
+window.submitAPPayment = submitAPPayment;
+
+function closeAPPaymentModal() {
+  const modal = document.getElementById('modal-ap-payment');
+  if (modal) modal.classList.add('hidden');
+
+  if (currentSelectEl && currentPayableItem) {
+    const isFullyPaid = Number(currentPayableItem.pending_amount) <= 0;
+    currentSelectEl.value = isFullyPaid ? 'paid' : 'not_paid';
+  }
+
+  currentPayableItem = null;
+  currentSelectEl = null;
+}
+
+async function submitAPPayment() {
+  if (!currentPayableItem) return;
+
+  const amountInput = document.getElementById('ap-pay-amount-input');
+  const dateInput = document.getElementById('ap-pay-date-input');
+  const modeSelect = document.getElementById('ap-pay-mode-select');
+  const notesInput = document.getElementById('ap-pay-notes-input');
+  const confirmBtn = document.getElementById('confirm-ap-payment-btn');
+
+  const amt = parseFloat(amountInput ? amountInput.value : '');
+  const currentBal = parseFloat(currentPayableItem.pending_amount !== undefined ? currentPayableItem.pending_amount : currentPayableItem.balance_amount) || 0;
+
+  if (isNaN(amt) || amt <= 0) {
+    showToast('Please enter a valid payment amount > 0', 'warning');
+    return;
+  }
+  if (amt > currentBal + 0.01) {
+    showToast(`Amount cannot exceed current balance of ${formatCurrency(currentBal)}`, 'error');
+    return;
+  }
+
+  const payDate = (dateInput && dateInput.value) ? dateInput.value : new Date().toISOString().split('T')[0];
+  const payMode = modeSelect ? modeSelect.value : 'Bank Transfer (NEFT/RTGS)';
+  const payNotes = notesInput ? notesInput.value.trim() : '';
+
+  if (confirmBtn) {
+    confirmBtn.disabled = true;
+    confirmBtn.innerHTML = '<span>Saving...</span>';
+  }
+
+  try {
+    const payload = {
+      payable_id: currentPayableItem.id,
+      po_no: currentPayableItem.po_no || '',
+      igr_id: currentPayableItem.igr_id || null,
+      ref_no: currentPayableItem.ref_no || '',
+      supplier_name: currentPayableItem.supplier_name || '',
+      category: currentPayableItem.category || 'Suppliers',
+      ordered_qty: currentPayableItem.ordered_qty || 0,
+      received_qty: currentPayableItem.received_qty || 0,
+      pending_item_balance: currentPayableItem.pending_item_balance || 0,
+      item_unit: currentPayableItem.item_unit || '',
+      total_amount: currentPayableItem.total_amount || currentPayableItem.opening_amount || 0,
+      payment_type: currentPaymentType,
+      payment_amount: amt,
+      payment_date: payDate,
+      payment_mode: payMode,
+      payment_notes: payNotes,
+      branch: currentBranch
+    };
+
+    const res = await apiFetch('/accounts/record-payment', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res || !res.ok) {
+      let errMsg = '';
+      try {
+        const errData = await res.json();
+        errMsg = errData.error || errData.message;
+      } catch (_) {
+        try {
+          const txt = await res.text();
+          if (txt && !txt.includes('<!DOCTYPE') && !txt.includes('<html')) errMsg = txt;
+        } catch (__) {}
+      }
+      if (!errMsg && res) {
+        if (res.status === 404) {
+          errMsg = 'Backend payment route not loaded (404). Please restart your Node server in your terminal (press Ctrl+C then run node server/app.js).';
+        } else {
+          errMsg = `Server error (${res.status}: ${res.statusText || 'Failed'})`;
+        }
+      }
+      throw new Error(errMsg || 'Failed to record payment');
+    }
+
+    const data = await res.json();
+    showToast(data.message || `Payment of ${formatCurrency(amt)} recorded successfully!`, 'success');
+
+    closeAPPaymentModal();
+
+    // Reload both Accounts Payable and Amount Paid tables
+    await loadPayableData();
+    await loadPaidData();
+  } catch (err) {
+    console.error('Submit payment error:', err);
+    showToast(err.message || 'Error recording payment', 'error');
+    if (confirmBtn) {
+      confirmBtn.disabled = false;
+      confirmBtn.innerHTML = '<span>✓ Confirm Payment</span>';
+    }
+  }
+}
+
+window.handleAPStatusChange = async function(payableId, newStatus, selectEl) {
+  let item = null;
+
+  // 1. By ID from window.apItemCache
+  if (window.apItemCache && payableId) {
+    item = window.apItemCache.get(String(payableId));
+  }
+
+  // 2. By ID in allPayableList
+  if (!item && payableId && Array.isArray(allPayableList)) {
+    item = allPayableList.find(r => r.id && String(r.id) === String(payableId));
+  }
+
+  // 3. By select element data-id
+  if (!item && selectEl && selectEl.dataset.id) {
+    const dId = String(selectEl.dataset.id);
+    item = (window.apItemCache && window.apItemCache.get(dId)) ||
+           (Array.isArray(allPayableList) && allPayableList.find(r => r.id && String(r.id) === dId));
+  }
+
+  // 4. By PO number
+  const poNo = selectEl ? (selectEl.dataset.po || '').trim() : '';
+  if (!item && poNo && poNo !== '—' && poNo !== '-') {
+    const cleanPo = poNo.toLowerCase();
+    item = (window.apItemCache && window.apItemCache.get(`po_${cleanPo}`)) ||
+           (window.apItemCache && window.apItemCache.get(poNo)) ||
+           (Array.isArray(allPayableList) && allPayableList.find(r => (r.po_no || '').trim().toLowerCase() === cleanPo));
+  }
+
+  // 5. By Ref & Supplier
+  const refNo = selectEl ? (selectEl.dataset.ref || '').trim() : '';
+  const supName = selectEl ? (selectEl.dataset.supplier || '').trim() : '';
+  if (!item && refNo && refNo !== '—') {
+    const cleanRef = refNo.toLowerCase();
+    item = (window.apItemCache && window.apItemCache.get(`ref_${cleanRef}`)) ||
+           (window.apItemCache && window.apItemCache.get(refNo)) ||
+           (Array.isArray(allPayableList) && allPayableList.find(r => (r.ref_no || '').trim().toLowerCase() === cleanRef));
+  }
+  if (!item && supName) {
+    const cleanSup = supName.toLowerCase();
+    item = Array.isArray(allPayableList) && allPayableList.find(r => (r.supplier_name || '').trim().toLowerCase() === cleanSup);
+  }
+
+  // 6. By Index
+  if (!item && selectEl && selectEl.dataset.idx !== undefined) {
+    const idx = parseInt(selectEl.dataset.idx, 10);
+    if (!isNaN(idx)) {
+      item = (window.apItemCache && window.apItemCache.get(`row_${idx}`)) ||
+             (Array.isArray(allPayableList) && allPayableList[idx]);
+    }
+  }
+
+  // 7. Bulletproof Fallback: Synthesize item directly from select element datasets so popup ALWAYS opens
+  if (!item && selectEl) {
+    const balVal = parseFloat(selectEl.dataset.balance || 0);
+    const totVal = parseFloat(selectEl.dataset.opening || balVal);
+    const paidVal = parseFloat(selectEl.dataset.paid || Math.max(0, totVal - balVal));
+    item = {
+      id: selectEl.dataset.id || payableId || `ap_synth_${Date.now()}`,
+      po_no: selectEl.dataset.po || '',
+      ref_no: selectEl.dataset.ref || '',
+      supplier_name: selectEl.dataset.supplier || 'Supplier',
+      category: 'Suppliers',
+      opening_amount: totVal,
+      total_amount: totVal,
+      balance_amount: balVal,
+      pending_amount: balVal,
+      total_paid: paidVal,
+      advance_paid: 0,
+      ordered_qty: parseFloat(selectEl.dataset.ordered || 0),
+      received_qty: parseFloat(selectEl.dataset.received || 0),
+      pending_item_balance: parseFloat(selectEl.dataset.pending || 0),
+      item_unit: selectEl.dataset.unit || '',
+      igr_id: selectEl.dataset.igr || null
+    };
+    if (window.apItemCache) window.apItemCache.set(String(item.id), item);
+  }
+
+  if (!item) {
+    showToast('Payable record not found', 'error');
+    if (selectEl) selectEl.value = 'not_paid';
+    return;
+  }
+
+  if (newStatus === 'paid') {
+    openAPPaymentModal(item, selectEl);
+  } else if (newStatus === 'not_paid' || newStatus === 'reset') {
+    if (Number(item.total_paid) > 0) {
+      const confirmReset = confirm(`Are you sure you want to reset payments for ${item.supplier_name || 'this supplier'} (${item.po_no || item.ref_no || ''})?\n\nThis will remove recorded payments from Accounts Paid and restore the original balance.`);
+      if (!confirmReset) {
+        if (selectEl) selectEl.value = Number(item.pending_amount) <= 0 ? 'paid' : 'not_paid';
+        return;
+      }
+      try {
+        const res = await apiFetch('/accounts/reset-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            payable_id: item.id,
+            po_no: item.po_no || '',
+            igr_id: item.igr_id || null,
+            ref_no: item.ref_no || '',
+            supplier_name: item.supplier_name || '',
+            branch: currentBranch
+          })
+        });
+        if (!res || !res.ok) throw new Error('Failed to reset payments');
+        showToast(`Payments reset successfully for ${item.supplier_name}`, 'success');
+        await loadPayableData();
+        await loadPaidData();
+      } catch (err) {
+        console.error('Reset payment error:', err);
+        showToast(err.message || 'Error resetting payments', 'error');
+        if (selectEl) selectEl.value = Number(item.pending_amount) <= 0 ? 'paid' : 'not_paid';
+      }
+    } else {
+      if (selectEl) selectEl.value = 'not_paid';
+    }
+  }
+};
+
 

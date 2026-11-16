@@ -272,6 +272,33 @@ function getPayableData() {
       matchedPO = poList.find(p => cleanAlphaNum(p.po_no) === targetPoNo);
     }
 
+    // Assign stable, unique ID for every payable entry
+    const cleanSup = cleanStr(item.supplier_name);
+    const cleanRef = cleanAlphaNum(item.ref_no);
+    const cleanPo = cleanAlphaNum(item.po_no);
+    if (!item.id) {
+      if (item.igr_id) item.id = `igr_${item.igr_id}`;
+      else if (cleanPo) item.id = `po_${cleanPo}`;
+      else item.id = `ap_${cleanRef}_${cleanSup}`;
+    }
+
+    // Match any recorded payments in accounts_paid for this payable entry
+    const allPaidRecords = db.data.accounts_paid || [];
+    const matchingPayments = allPaidRecords.filter(p => {
+      if (p.payable_id && String(p.payable_id) === String(item.id)) return true;
+      if (item.igr_id && p.igr_id && String(p.igr_id) === String(item.igr_id)) return true;
+      const pPo = cleanAlphaNum(p.po_no);
+      if (cleanPo && pPo && cleanPo === pPo) return true;
+      const pRef = cleanAlphaNum(p.ref_no);
+      const pSup = cleanStr(p.supplier_name);
+      if (cleanRef && pRef && cleanRef === pRef && cleanSup && pSup && (cleanSup === pSup || cleanSup.includes(pSup) || pSup.includes(cleanSup))) return true;
+      return false;
+    });
+
+    const recordedPaidAmt = matchingPayments.reduce((sum, p) => sum + (parseFloat(p.amount_paid !== undefined ? p.amount_paid : p.amount) || 0), 0);
+    item.recorded_paid = recordedPaidAmt;
+    item.payment_records = matchingPayments;
+
 
     let poOrderedQty = 0;
     let poUnit = '';
@@ -350,14 +377,14 @@ function getPayableData() {
     item.total_amount = totalToPay;
     item.opening_amount = totalToPay;
 
-    // Calculate remaining balance to be paid after accounting for advance paid in PO or IGR
-    if (isAdvance && advancePaidNum > 0) {
-      const balanceToPay = Math.max(0, totalToPay - advancePaidNum);
-      item.balance_amount = balanceToPay;
-      item.pending_amount = balanceToPay;
-    } else {
-      item.balance_amount = Number(item.pending_amount) || totalToPay;
-    }
+    // Total paid so far = advance paid in PO or IGR + payments recorded in accounts_paid
+    const totalPaidSoFar = advancePaidNum + (item.recorded_paid || 0);
+    item.total_paid = totalPaidSoFar;
+
+    // Calculate remaining balance to be paid
+    const balanceToPay = Math.max(0, totalToPay - totalPaidSoFar);
+    item.balance_amount = balanceToPay;
+    item.pending_amount = balanceToPay;
 
     let creditDays = 30;
     if (item.due_days && typeof item.due_days === 'number' && item.due_days > 0 && !item.is_overdue) {
@@ -400,24 +427,19 @@ function getPayableData() {
     item.is_overdue = (diffDays < 0 && (Number(item.pending_amount) > 0));
     item.overdue_days = diffDays < 0 ? Math.abs(diffDays) : 0;
 
-    // Status logic: Complete Payment, Partial Payment, or Pending
-    if (isAdvance) {
-      item.status_type = 'advance';
-      if (item.pending_amount <= 0 && totalToPay > 0) {
-        item.status = 'Complete Payment';
-        item.status_display = `Complete Payment (Adv: ₹${advancePaidNum})`;
-      } else {
-        item.status = 'Partial Payment';
-        item.status_display = `Partial Payment: Paid ₹${advancePaidNum} | Bal ₹${item.pending_amount}`;
-      }
-    } else if (Number(item.pending_amount) <= 0) {
-      item.status = 'Complete Payment';
+    // Status logic: Paid (Complete), Pending (Partial Payment), or Pending Payment
+    if (balanceToPay <= 0 && totalToPay > 0) {
+      item.status = 'Paid';
       item.status_type = 'complete';
-      item.status_display = 'Complete Payment';
-    } else if (Number(item.pending_amount) < Number(item.opening_amount) && Number(item.pending_amount) > 0) {
-      item.status = 'Partial Payment';
+      item.status_display = 'Paid';
+    } else if (totalPaidSoFar > 0) {
+      item.status = 'Pending';
       item.status_type = 'partial';
-      item.status_display = 'Partial Payment';
+      item.status_display = `Partially Paid (Paid: ₹${totalPaidSoFar.toLocaleString('en-IN')} | Bal: ₹${balanceToPay.toLocaleString('en-IN')})`;
+    } else if (isAdvance) {
+      item.status_type = 'advance';
+      item.status = 'Pending Payment';
+      item.status_display = `Pending Payment (Adv: ₹${advancePaidNum})`;
     } else {
       item.status = item.is_overdue ? 'Pending Payment (Overdue)' : 'Pending Payment';
       item.status_type = 'pending';
@@ -1139,6 +1161,179 @@ router.get('/po-details/:po_no', auth, (req, res) => {
     res.status(404).json({ error: `Purchase Order '${poNo}' not found.` });
   } catch (err) {
     console.error('GET /api/accounts/po-details error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/accounts/record-payment — Record a payment against an Accounts Payable bill
+router.post('/record-payment', auth, (req, res) => {
+  try {
+    syncWithDiskIfCleared();
+    if (!db.data.accounts_paid) db.data.accounts_paid = [];
+    if (!db.data.accounts_payable) db.data.accounts_payable = [];
+
+    const {
+      payable_id,
+      po_no,
+      igr_id,
+      ref_no,
+      supplier_name,
+      category,
+      ordered_qty,
+      received_qty,
+      pending_item_balance,
+      item_unit,
+      total_amount,
+      payment_type, // 'full', 'half', 'remaining'
+      payment_amount,
+      payment_date,
+      payment_mode,
+      payment_notes,
+      branch
+    } = req.body;
+
+    const amt = parseFloat(payment_amount);
+    if (isNaN(amt) || amt <= 0) {
+      return res.status(400).json({ error: 'Payment amount must be greater than 0' });
+    }
+
+    const payDate = payment_date || new Date().toISOString().split('T')[0];
+    const targetBranch = (branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
+
+    // Check current balance from getPayableData
+    const allPayables = getPayableData();
+    const cleanStr = s => String(s || '').trim().toLowerCase();
+    const cleanAlphaNum = s => cleanStr(s).replace(/[^a-z0-9]/g, '');
+
+    const targetItem = allPayables.find(item => {
+      if (payable_id && String(item.id) === String(payable_id)) return true;
+      if (po_no && cleanAlphaNum(item.po_no) === cleanAlphaNum(po_no)) return true;
+      if (igr_id && String(item.igr_id) === String(igr_id)) return true;
+      if (ref_no && cleanAlphaNum(item.ref_no) === cleanAlphaNum(ref_no) && cleanStr(item.supplier_name) === cleanStr(supplier_name)) return true;
+      return false;
+    });
+
+    const currentBal = targetItem ? (parseFloat(targetItem.pending_amount !== undefined ? targetItem.pending_amount : targetItem.balance_amount) || 0) : amt;
+    if (amt > currentBal + 0.5) {
+      return res.status(400).json({
+        error: `Payment amount (₹${amt.toLocaleString('en-IN', { minimumFractionDigits: 2 })}) cannot exceed current balance (₹${currentBal.toLocaleString('en-IN', { minimumFractionDigits: 2 })})`
+      });
+    }
+
+    const newBalance = Math.max(0, currentBal - amt);
+    const totAmt = parseFloat(total_amount) || (targetItem ? (parseFloat(targetItem.total_amount || targetItem.opening_amount) || 0) : currentBal);
+
+    const paymentRecord = {
+      id: `PAY-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      voucher_no: `PAY/${new Date().getFullYear()}/${String(db.data.accounts_paid.length + 1).padStart(4, '0')}`,
+      voucher_type: 'Payment',
+      payable_id: payable_id || (targetItem ? targetItem.id : ''),
+      date: payDate,
+      payment_date: payDate,
+      month: getMonthNameFromDate(payDate),
+      year: payDate.split('-')[0],
+      po_no: po_no || (targetItem ? targetItem.po_no : '') || '',
+      igr_id: igr_id || (targetItem ? targetItem.igr_id : null) || null,
+      ref_no: ref_no || (targetItem ? targetItem.ref_no : '') || '',
+      supplier_name: supplier_name || (targetItem ? targetItem.supplier_name : '') || 'Unknown Supplier',
+      category: category || (targetItem ? targetItem.category : '') || 'Suppliers',
+      ordered_qty: Number(ordered_qty !== undefined ? ordered_qty : (targetItem ? targetItem.ordered_qty : 0)) || 0,
+      received_qty: Number(received_qty !== undefined ? received_qty : (targetItem ? targetItem.received_qty : 0)) || 0,
+      pending_item_balance: Number(pending_item_balance !== undefined ? pending_item_balance : (targetItem ? targetItem.pending_item_balance : 0)) || 0,
+      item_unit: item_unit || (targetItem ? targetItem.item_unit : '') || '',
+      total_amount: totAmt,
+      opening_amount: totAmt,
+      amount: amt,
+      amount_paid: amt,
+      balance_remaining: newBalance,
+      payment_type: payment_type || (newBalance <= 0 ? 'full' : 'half'),
+      payment_mode: payment_mode || 'Bank Transfer (NEFT/RTGS)',
+      payment_notes: payment_notes || '',
+      branch: targetBranch,
+      created_at: new Date().toISOString(),
+      created_by: req.user ? (req.user.username || req.user.name) : 'accounts_user'
+    };
+
+    db.data.accounts_paid.push(paymentRecord);
+
+    // Also update raw accounts_payable if item exists there
+    const rawMatch = db.data.accounts_payable.find(ap => {
+      if (payable_id && String(ap.id) === String(payable_id)) return true;
+      if (po_no && cleanAlphaNum(ap.po_no) === cleanAlphaNum(po_no)) return true;
+      if (ref_no && cleanAlphaNum(ap.ref_no) === cleanAlphaNum(ref_no)) return true;
+      return false;
+    });
+    if (rawMatch) {
+      rawMatch.pending_amount = newBalance;
+      rawMatch.balance_amount = newBalance;
+      rawMatch.status = newBalance <= 0 ? 'Paid' : 'Pending';
+    }
+
+    db.saveData();
+
+    res.json({
+      success: true,
+      payment: paymentRecord,
+      new_balance: newBalance,
+      status: newBalance <= 0 ? 'Paid' : 'Pending',
+      message: `Payment of ₹${amt.toLocaleString('en-IN', { minimumFractionDigits: 2 })} recorded successfully.`
+    });
+  } catch (err) {
+    console.error('POST /api/accounts/record-payment error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/accounts/reset-payment — Reset recorded payments for a payable bill
+router.post('/reset-payment', auth, (req, res) => {
+  try {
+    syncWithDiskIfCleared();
+    if (!db.data.accounts_paid) db.data.accounts_paid = [];
+
+    const { payable_id, po_no, ref_no, supplier_name } = req.body;
+    const cleanStr = s => String(s || '').trim().toLowerCase();
+    const cleanAlphaNum = s => cleanStr(s).replace(/[^a-z0-9]/g, '');
+
+    const targetPayableId = String(payable_id || '').trim();
+    const targetPo = cleanAlphaNum(po_no);
+    const targetRef = cleanAlphaNum(ref_no);
+    const targetSup = cleanStr(supplier_name);
+
+    const initialLen = db.data.accounts_paid.length;
+    db.data.accounts_paid = db.data.accounts_paid.filter(p => {
+      if (targetPayableId && p.payable_id && String(p.payable_id) === targetPayableId) return false;
+      const pPo = cleanAlphaNum(p.po_no);
+      if (targetPo && pPo && targetPo === pPo) return false;
+      const pRef = cleanAlphaNum(p.ref_no);
+      const pSup = cleanStr(p.supplier_name);
+      if (targetRef && pRef && targetRef === pRef && targetSup && pSup && (targetSup === pSup || targetSup.includes(pSup) || pSup.includes(targetSup))) return false;
+      return true;
+    });
+
+    const removedCount = initialLen - db.data.accounts_paid.length;
+
+    // If exists in accounts_payable, restore pending_amount to opening_amount
+    const rawMatch = (db.data.accounts_payable || []).find(ap => {
+      if (targetPayableId && String(ap.id) === targetPayableId) return true;
+      if (targetPo && cleanAlphaNum(ap.po_no) === targetPo) return true;
+      if (targetRef && cleanAlphaNum(ap.ref_no) === targetRef) return true;
+      return false;
+    });
+    if (rawMatch) {
+      rawMatch.pending_amount = rawMatch.opening_amount || rawMatch.total_amount || 0;
+      rawMatch.balance_amount = rawMatch.pending_amount;
+      rawMatch.status = 'Pending';
+    }
+
+    db.saveData();
+
+    res.json({
+      success: true,
+      removed_count: removedCount,
+      message: `Reset ${removedCount} payment record(s) successfully.`
+    });
+  } catch (err) {
+    console.error('POST /api/accounts/reset-payment error:', err);
     res.status(500).json({ error: err.message });
   }
 });
