@@ -191,26 +191,6 @@
       "created_at": "2026-11-03T08:29:54.020Z"
     },
     {
-      "id": 22,
-      "username": "operation_haryana",
-      "password": "$2a$10$gHk/rAZCxCov1Ry8qVczROwJASfmIm8Op2mrnq.UVxXn2fjTKw0t.",
-      "role": "operation_admin",
-      "branch": "haryana",
-      "full_name": "Operation & Administration - Haryana",
-      "plain_password": "operation@24h",
-      "created_at": "2026-11-03T08:29:54.105Z"
-    },
-    {
-      "id": 24,
-      "username": "maintenance_haryana",
-      "password": "$2a$10$fBn3SsDkn.w63yDoZvxVkOEmFP2sNgA4E23epknk36j9YD.Vwrwra",
-      "role": "maintainance",
-      "branch": "haryana",
-      "full_name": "Maintainance - Haryana",
-      "plain_password": "maintainance@24h",
-      "created_at": "2026-11-03T08:29:54.265Z"
-    },
-    {
       "id": 31,
       "username": "ehs_maalur",
       "password": "$2a$10$igvZANSLv5HDBNpaTrqBU.2xM4Rd5puG/LMFM6sxd9REdnwmhnpke",
@@ -231,16 +211,6 @@
       "created_at": "2026-11-06T11:39:37.488Z"
     },
     {
-      "id": 34,
-      "username": "operation_maalur",
-      "password": "$2a$10$HhaRBImPiD9b5GeVckOlqe150nY6ywpIdreC0B9T85ErSjuFVzqXe",
-      "role": "maintainance",
-      "branch": "maalur",
-      "full_name": "Operation & Administration - Maalur",
-      "plain_password": "operation@24",
-      "created_at": "2026-11-13T05:20:47.779Z"
-    },
-    {
       "id": 35,
       "username": "opadmin_maalur",
       "password": "$2a$10$WjDh156QG5bCB3IXq7arDOFsv0EGIdy8FleVMsDs.g3OTG5zSl3Ia",
@@ -249,76 +219,6 @@
       "full_name": "Operation & Administration - Maalur",
       "plain_password": "opadmin@24",
       "created_at": "2026-11-13T06:05:58.196Z"
-    },
-    {
-      "id": 36,
-      "username": "opadmin",
-      "password": "$2a$10$/Vc6QXxlnnNJWj6XAVmsi..2ovbbXP7t723cXZv1OlwR75htfxHte",
-      "role": "operation_admin",
-      "branch": "maalur",
-      "full_name": "Operation & Administration - Maalur",
-      "plain_password": "opadmin@24",
-      "created_at": "2026-11-13T06:05:58.278Z"
-    },
-    {
-      "id": 37,
-      "username": "operation",
-      "password": "$2a$10$TKkPvau95TPHJtY5/3hsKudnBk5veRzgpLh0Ay1pqqN0PyjW2U9dW",
-      "role": "operation_admin",
-      "branch": "maalur",
-      "full_name": "Operation & Administration - Maalur",
-      "plain_password": "operation@24",
-      "created_at": "2026-11-13T06:05:58.354Z"
-    },
-    {
-      "id": 38,
-      "username": "operation_admin",
-      "password": "$2a$10$dF053t2K1iUra6eVDJfkbONDo2ZGtwARnJT8cDbO0f80dgU97tDiq",
-      "role": "operation_admin",
-      "branch": "maalur",
-      "full_name": "Operation & Administration - Maalur",
-      "plain_password": "opadmin@24",
-      "created_at": "2026-11-13T06:05:58.429Z"
-    },
-    {
-      "id": 39,
-      "username": "maintenance_maalur",
-      "password": "$2a$10$G7e9PdEKQ4h/MJ4YYk3qPef2RUMRSoTbyY0V3KaHNWSMswiMscvIK",
-      "role": "maintainance",
-      "branch": "maalur",
-      "full_name": "Maintainance - Maalur",
-      "plain_password": "maintainance@24",
-      "created_at": "2026-11-13T06:05:58.514Z"
-    },
-    {
-      "id": 40,
-      "username": "maintainance",
-      "password": "$2a$10$fVKh1WifL60Q1aoPNTjrB.xogVaaaYAkaKwZJeFUcsfG9glQNYrn.",
-      "role": "maintainance",
-      "branch": "maalur",
-      "full_name": "Maintainance - Maalur",
-      "plain_password": "maintainance@24",
-      "created_at": "2026-11-13T06:05:58.611Z"
-    },
-    {
-      "id": 41,
-      "username": "maintenance",
-      "password": "$2a$10$egX6qASbVnMOhABfm6PDY.f0EeiHqX42QZ6afCbMwb2syv4t.bWv2",
-      "role": "maintainance",
-      "branch": "maalur",
-      "full_name": "Maintainance - Maalur",
-      "plain_password": "maintainance@24",
-      "created_at": "2026-11-13T06:05:58.746Z"
-    },
-    {
-      "id": 42,
-      "username": "EHS",
-      "password": "$2a$10$O1rCQLQRgaTVm3TCD1h.5ewDfm7MUP5A8dX18Vkn3PB0z.iGNizdC",
-      "role": "ehs",
-      "branch": "maalur",
-      "full_name": "Environment, Health & Safety (EH&S)",
-      "plain_password": "EHS@24",
-      "created_at": "2026-11-13T06:05:58.882Z"
     }
   ],
   "projects": [
