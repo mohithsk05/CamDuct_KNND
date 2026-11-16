@@ -1932,22 +1932,108 @@ async function viewInspectionDetails(inspId) {
 
 // ─── 8. CONSUMABLES & PART REPLACEMENTS MODULE ─────────────────────────────
 
+// Helper: Get clean collapsed preview without awkward mid-word cutoffs
+function getRemarksPreview(clean, maxLength = 50) {
+  // If it's a Work Order repair with failed issues header
+  if (clean.startsWith('Work Order repair (') && clean.includes(':')) {
+    const colonIdx = clean.indexOf(':');
+    const header = clean.slice(0, colonIdx).trim();
+    return header + ')...';
+  }
+
+  if (clean.length <= maxLength) return clean;
+
+  // Clean cut at word boundary
+  let cut = clean.slice(0, maxLength);
+  const lastSpace = cut.lastIndexOf(' ');
+  if (lastSpace > maxLength * 0.5) {
+    cut = cut.slice(0, lastSpace);
+  }
+  return cut.replace(/[;,.\s]+$/, '') + '...';
+}
+
+// Helper: Format expanded remarks with clean line-by-line structure
+function formatExpandedRemarks(clean) {
+  // 1. Work Order repair inspection failure format
+  if (clean.startsWith('Work Order repair (') && clean.endsWith(')')) {
+    const inner = clean.slice('Work Order repair ('.length, -1).trim();
+    const colonIdx = inner.indexOf(':');
+    if (colonIdx !== -1) {
+      const headerText = inner.slice(0, colonIdx).trim();
+      const itemsText = inner.slice(colonIdx + 1).trim();
+      const items = itemsText.split(';').map(s => s.trim()).filter(Boolean);
+
+      if (items.length > 0) {
+        return `
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:3px solid #0f766e; border-radius:6px; padding:8px 10px; font-size:0.78rem; text-align:left; line-height:1.45;">
+            <div style="font-weight:700; color:#0f766e; margin-bottom:6px; display:flex; align-items:center; gap:5px;">
+              <span>🔧</span> <span>Work Order Repair — ${escapeHtml(headerText)}:</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:4px; padding-left:4px;">
+              ${items.map((it, idx) => `
+                <div style="display:flex; align-items:flex-start; gap:6px;">
+                  <span style="color:#0f766e; font-weight:700; font-size:0.75rem; min-width:18px;">${idx + 1}.</span>
+                  <span style="color:#1e293b; font-weight:500;">${escapeHtml(it)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+    }
+  }
+
+  // 2. Multiple items separated by semicolons or newlines
+  const lines = clean.split(/[;\n]+/).map(s => s.trim()).filter(Boolean);
+  if (lines.length > 1) {
+    return `
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:3px solid #0f766e; border-radius:6px; padding:8px 10px; font-size:0.78rem; text-align:left; line-height:1.45;">
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          ${lines.map(line => `
+            <div style="display:flex; align-items:flex-start; gap:6px;">
+              <span style="color:#0f766e; font-size:0.75rem; font-weight:bold;">•</span>
+              <span style="color:#1e293b; font-weight:500;">${escapeHtml(line)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // 3. Fallback for single continuous text
+  return `
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:3px solid #0f766e; border-radius:6px; padding:8px 10px; font-size:0.78rem; color:#1e293b; line-height:1.45; text-align:left;">
+      ${escapeHtml(clean)}
+    </div>
+  `;
+}
+
 // Helper: Render text with inline Read More / Read Less toggle
-function renderRemarksWithReadMore(text, maxLength = 45) {
+function renderRemarksWithReadMore(text, maxLength = 48) {
   if (!text || text === '—' || text === '-') return '—';
   const clean = String(text).trim();
-  if (clean.length <= maxLength) {
+  const hasMultipleItems = clean.includes(';') || clean.includes('\n');
+  if (clean.length <= maxLength && !hasMultipleItems) {
     return escapeHtml(clean);
   }
-  const preview = clean.slice(0, maxLength);
+
+  const preview = getRemarksPreview(clean, maxLength);
+  const expandedHtml = formatExpandedRemarks(clean);
   const uniqueId = 'rmk_' + Math.random().toString(36).substring(2, 10);
 
   return `
-    <span class="remarks-toggle-wrap" id="${uniqueId}">
-      <span class="remarks-short">${escapeHtml(preview)}... </span>
-      <span class="remarks-full" style="display:none;">${escapeHtml(clean)} </span>
-      <button type="button" class="btn-read-more" style="background:none; border:none; padding:0; color:#0f766e; font-weight:700; font-size:0.75rem; cursor:pointer; text-decoration:underline; display:inline;" onclick="toggleReadMore('${uniqueId}')">Read More</button>
-    </span>
+    <div class="remarks-toggle-wrap" id="${uniqueId}" style="min-width:180px;">
+      <div class="remarks-short" style="display:block; font-size:0.8rem; color:#475569; line-height:1.4;">
+        <span>${escapeHtml(preview)}</span>
+        <button type="button" class="btn-read-more" style="background:none; border:none; padding:0 3px; color:#0f766e; font-weight:700; font-size:0.75rem; cursor:pointer; text-decoration:underline; display:inline;" onclick="toggleReadMore('${uniqueId}')">Read More</button>
+      </div>
+      <div class="remarks-full" style="display:none; margin-top:4px;">
+        ${expandedHtml}
+        <div style="margin-top:6px; padding-top:4px; border-top:1px dashed #cbd5e1; text-align:right;">
+          <button type="button" class="btn-read-less" style="background:none; border:none; padding:0 4px; color:#0f766e; font-weight:700; font-size:0.75rem; cursor:pointer; text-decoration:underline;" onclick="toggleReadMore('${uniqueId}')">▲ Read Less</button>
+        </div>
+      </div>
+    </div>
   `;
 }
 
@@ -1956,18 +2042,15 @@ function toggleReadMore(wrapId) {
   if (!wrap) return;
   const shortEl = wrap.querySelector('.remarks-short');
   const fullEl = wrap.querySelector('.remarks-full');
-  const btn = wrap.querySelector('.btn-read-more');
-  if (!shortEl || !fullEl || !btn) return;
+  if (!shortEl || !fullEl) return;
 
   const isExpanded = fullEl.style.display !== 'none';
   if (isExpanded) {
     fullEl.style.display = 'none';
-    shortEl.style.display = 'inline';
-    btn.textContent = 'Read More';
+    shortEl.style.display = 'block';
   } else {
-    fullEl.style.display = 'inline';
+    fullEl.style.display = 'block';
     shortEl.style.display = 'none';
-    btn.textContent = 'Read Less';
   }
 }
 window.toggleReadMore = toggleReadMore;
