@@ -983,7 +983,7 @@ function populatePartyDropdown(subtab, list) {
 
   const partyKeyMap = {
     'ap': 'supplier_name',
-    'ar': 'customer_name',
+    'ar': 'party_name',
     'billing': 'party_name',
     'paid': 'supplier_name',
     'received': 'customer_name',
@@ -1589,7 +1589,7 @@ async function loadPayableData() {
 
 async function loadReceivableData() {
   const tbody = document.getElementById('ar-data-tbody');
-  if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:36px; color:#64748b;">Loading Accounts Receivable...</td></tr>`;
+  if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:36px; color:#64748b;">Loading Accounts Receivable...</td></tr>`;
 
   try {
     const month = getActiveMonth();
@@ -1611,7 +1611,7 @@ async function loadReceivableData() {
 
     const res = await apiFetch(url);
     if (!res || !res.ok) {
-      if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Accounts Receivable data</td></tr>`;
+      if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Accounts Receivable data</td></tr>`;
       return;
     }
 
@@ -1624,7 +1624,7 @@ async function loadReceivableData() {
     renderARTable();
   } catch (e) {
     console.error('Error loading receivable data:', e);
-    if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:36px; color:#ef4444;">Error loading Accounts Receivable</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:36px; color:#ef4444;">Error loading Accounts Receivable</td></tr>`;
   }
 }
 
@@ -1645,16 +1645,19 @@ function renderARTable() {
 
   const list = allReceivableList.filter(r => {
     if (!isRowInDateRange(r.date, fromDate, toDate, r)) return false;
-    if (!isRowMatchingParty(r.customer_name, partyVal)) return false;
+    if (!isRowMatchingParty(r.party_name || r.customer_name, partyVal)) return false;
     return true;
   });
 
-  const totalReceivable = list.reduce((sum, r) => sum + (parseFloat(r.pending_amount) || 0), 0);
-  const totalBills = list.length;
-  const totalClients = new Set(list.map(r => r.customer_name).filter(Boolean)).size;
+  const totalReceivable = list.reduce((sum, r) => sum + (parseFloat(r.amount !== undefined ? r.amount : (r.pending_amount || r.total || 0)) || 0), 0);
+  const totalInvoices = list.reduce((sum, r) => sum + (r.invoices_count || 1), 0);
+  const totalClients = new Set(list.map(r => (r.party_name || r.customer_name || '').trim()).filter(Boolean)).size;
 
   if (statAmount) statAmount.innerHTML = formatCurrency(totalReceivable);
-  if (statBills) statBills.textContent = String(totalBills);
+  if (statBills) {
+    statBills.textContent = String(totalInvoices);
+    statBills.title = `${totalInvoices} Invoices across ${list.length} site allocations`;
+  }
   if (statClients) statClients.textContent = String(totalClients);
 
   arCurrentPage = renderGenericPagination({
@@ -1674,10 +1677,10 @@ function renderARTable() {
 
     if (tbody) tbody.innerHTML = `
       <tr>
-        <td colspan="9" style="text-align:center; padding:48px 24px; color:#64748b;">
+        <td colspan="6" style="text-align:center; padding:48px 24px; color:#64748b;">
           <div style="font-size:2.4rem; margin-bottom:8px;">📥</div>
           <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Accounts Receivable for ${timeLabel}</div>
-          <p style="margin:4px 0 0; font-size:0.85rem;">Adjust your From/To date filters or client selection, or upload a Receivable Tally sheet.</p>
+          <p style="margin:4px 0 0; font-size:0.85rem;">No receivable invoices found in billing data for this period.</p>
         </td>
       </tr>
     `;
@@ -1691,17 +1694,21 @@ function renderARTable() {
     tbody.innerHTML = pagedList.map((r, idx) => `
       <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
         <td style="padding:11px 14px; font-weight:700; color:#475569;">${startIdx + idx + 1}</td>
-        <td style="padding:11px 14px; white-space:nowrap; color:#334155;">${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}</td>
-        <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.ref_no || '—')}</td>
-        <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.customer_name || '—')}</td>
-        <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.75rem;">${escapeHtml(r.category || 'Customers')}</span></td>
-        <td style="padding:11px 14px; text-align:right; color:#64748b; white-space:nowrap;">${formatCurrency(r.opening_amount)}</td>
-        <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8; white-space:nowrap;">${formatCurrency(r.pending_amount)}</td>
-        <td style="padding:11px 14px; text-align:center; color:#2563eb; font-weight:700;">${r.due_days ? `${r.due_days}d` : '—'}</td>
-        <td style="padding:11px 14px; text-align:center;">
-          <span style="font-size:0.75rem; font-weight:800; padding:3px 10px; border-radius:12px; background:${r.pending_amount > 0 ? '#eff6ff' : '#f0fdf4'}; color:${r.pending_amount > 0 ? '#1d4ed8' : '#15803d'}; border:1px solid ${r.pending_amount > 0 ? '#bfdbfe' : '#bbf7d0'};">
-            ${escapeHtml(r.status || 'Pending')}
+        <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.otf_no || r.otf || '—')}</td>
+        <td style="padding:11px 14px; font-weight:700; color:#0f172a;">
+          ${escapeHtml(r.invoice_no || r.invoice || r.ref_no || '—')}
+          ${r.is_carried_forward ? `<span style="margin-left:6px; font-size:0.68rem; background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:4px; padding:1px 5px; font-weight:700;" title="Carried forward from ${escapeHtml(r.origin_month || '')} ${escapeHtml(r.origin_year || '')}">B/F</span>` : ''}
+          ${r.invoices_count > 1 ? `<span style="margin-left:6px; font-size:0.68rem; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; border-radius:4px; padding:1px 5px; font-weight:600;" title="${r.invoices_count} invoices consolidated for this site">${r.invoices_count} inv</span>` : ''}
+        </td>
+        <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.party_name || r.customer_name || '—')}</td>
+        <td style="padding:11px 14px; color:#334155;">
+          <span style="display:inline-flex; align-items:center; gap:5px; font-weight:600; color:#0f172a; background:#f8fafc; border:1px solid #e2e8f0; padding:2px 8px; border-radius:6px; font-size:0.80rem;">
+            <span>📍</span>
+            <span>${escapeHtml(r.site || '—')}</span>
           </span>
+        </td>
+        <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8; white-space:nowrap; font-size:0.92rem;">
+          ${formatCurrency(r.amount !== undefined ? r.amount : (r.pending_amount || r.total || 0))}
         </td>
       </tr>
     `).join('');

@@ -594,7 +594,143 @@ function checkAndGeneratePayableDueNotifications() {
 function getReceivableData() {
   syncWithDiskIfCleared();
   if (!db.data.accounts_receivable) db.data.accounts_receivable = [];
-  return db.data.accounts_receivable;
+  if (!db.data.accounts_received) db.data.accounts_received = [];
+
+  // Derive Accounts Receivable directly from Billing Data (Tally Sales Register)
+  // Group by Party Name and Site: if it's the same site and party name, add the amount and show the total amount to be received
+  const billingList = getBillingData();
+  const sitePartyMap = new Map();
+
+  billingList.forEach((b, idx) => {
+    const invNo = String(b.invoice_no || '').trim();
+    const otfNo = String(b.otf || '').trim();
+    const party = String(b.party_name || b.customer_name || 'Unknown Client').trim();
+    const site = String(b.site || '—').trim();
+    const branch = (b.branch || 'maalur').toLowerCase().trim();
+    const month = b.month || (b.date ? getMonthNameFromDate(b.date) : 'September');
+    let year = b.year;
+    if (!year && b.date) {
+      const match = String(b.date).match(/\b(20\d\d)\b/);
+      if (match) year = match[1];
+    }
+    if (!year) year = String(new Date().getFullYear());
+
+    // Group by branch + party name (case-insensitive) + site (case-insensitive)
+    const partyKey = party.toLowerCase();
+    const siteKey = site.toLowerCase();
+    const groupKey = `${branch}___${partyKey}___${siteKey}`;
+
+    if (!sitePartyMap.has(groupKey)) {
+      sitePartyMap.set(groupKey, {
+        id: `ar_site_${branch}_${partyKey.replace(/[^a-z0-9]/g, '_')}_${siteKey.replace(/[^a-z0-9]/g, '_')}`,
+        otf_set: new Set(),
+        invoice_set: new Set(),
+        party_name: party,
+        customer_name: party,
+        site: site,
+        amount: 0,
+        opening_amount: 0,
+        pending_amount: 0,
+        total_amount: 0,
+        date: b.date || '',
+        month: month,
+        year: String(year),
+        branch: branch,
+        category: 'Customers',
+        items_count: 0,
+        items: [],
+        source: 'billing'
+      });
+    }
+
+    const rec = sitePartyMap.get(groupKey);
+    if (otfNo && otfNo !== '—') rec.otf_set.add(otfNo);
+    if (invNo && invNo !== '—') rec.invoice_set.add(invNo);
+
+    const itemTotal = parseFloat(b.total) || 0;
+    rec.amount += itemTotal;
+    rec.opening_amount += itemTotal;
+    rec.pending_amount += itemTotal;
+    rec.total_amount += itemTotal;
+    rec.items_count += 1;
+    rec.items.push(b);
+    if (!rec.date && b.date) rec.date = b.date;
+  });
+
+  const billingReceivables = Array.from(sitePartyMap.values()).map(r => {
+    r.otf_no = Array.from(r.otf_set).join(', ') || '—';
+    r.otf = r.otf_no;
+    r.invoice_no = Array.from(r.invoice_set).join(', ') || '—';
+    r.invoice = r.invoice_no;
+    r.ref_no = r.invoice_no !== '—' ? r.invoice_no : r.otf_no;
+    r.invoices_count = r.invoice_set.size;
+    r.invoices_list = Array.from(r.invoice_set);
+    delete r.otf_set;
+    delete r.invoice_set;
+    return r;
+  });
+
+  // Also include any custom manual uploads from accounts_receivable if not duplicate
+  const manualReceivables = (db.data.accounts_receivable || []).filter(mr => {
+    const mParty = String(mr.party_name || mr.customer_name || '').trim().toLowerCase();
+    const mSite = String(mr.site || '—').trim().toLowerCase();
+    return !sitePartyMap.has(`${(mr.branch || 'maalur').toLowerCase()}___${mParty}___${mSite}`);
+  }).map((mr, idx) => ({
+    id: mr.id || `ar_man_${idx}`,
+    otf_no: mr.otf_no || mr.otf || '—',
+    otf: mr.otf_no || mr.otf || '—',
+    invoice_no: mr.invoice_no || mr.ref_no || '—',
+    invoice: mr.invoice_no || mr.ref_no || '—',
+    ref_no: mr.ref_no || mr.invoice_no || '—',
+    party_name: mr.party_name || mr.customer_name || 'Unknown Client',
+    customer_name: mr.customer_name || mr.party_name || 'Unknown Client',
+    site: mr.site || '—',
+    amount: parseFloat(mr.pending_amount) || parseFloat(mr.opening_amount) || 0,
+    opening_amount: parseFloat(mr.opening_amount) || parseFloat(mr.pending_amount) || 0,
+    pending_amount: parseFloat(mr.pending_amount) || parseFloat(mr.opening_amount) || 0,
+    total_amount: parseFloat(mr.opening_amount) || parseFloat(mr.pending_amount) || 0,
+    date: mr.date || '',
+    month: mr.month || getMonthNameFromDate(mr.date),
+    year: String(mr.year || (mr.date ? mr.date.split('-')[0] : new Date().getFullYear())),
+    branch: (mr.branch || 'maalur').toLowerCase(),
+    category: mr.category || 'Customers',
+    items_count: 1,
+    invoices_count: 1,
+    source: 'upload'
+  }));
+
+  const allList = [...billingReceivables, ...manualReceivables];
+
+  // Match against accounts_received collections
+  const allReceived = db.data.accounts_received || [];
+  allList.forEach((inv, idx) => {
+    inv.si_no = idx + 1;
+    const invList = (inv.invoices_list || [inv.invoice_no]).map(i => String(i).replace(/[^a-z0-9]/gi, '').toLowerCase());
+    const partyClean = String(inv.party_name || '').trim().toLowerCase();
+    const siteClean = String(inv.site || '').trim().toLowerCase();
+
+    const matchingReceived = allReceived.filter(rc => {
+      const rcInv = String(rc.invoice_no || rc.ref_no || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+      const rcParty = String(rc.party_name || rc.customer_name || '').trim().toLowerCase();
+      const rcSite = String(rc.site || '').trim().toLowerCase();
+
+      if (rcInv && invList.includes(rcInv)) return true;
+      if (partyClean && rcParty && (partyClean === rcParty || partyClean.includes(rcParty) || rcParty.includes(partyClean))) {
+        if (siteClean !== '—' && rcSite && rcSite !== '—') {
+          return siteClean === rcSite || siteClean.includes(rcSite) || rcSite.includes(siteClean);
+        }
+        return true;
+      }
+      return false;
+    });
+
+    const totalCollected = matchingReceived.reduce((sum, rc) => sum + (parseFloat(rc.amount) || 0), 0);
+    inv.total_received = totalCollected;
+    inv.pending_amount = Math.max(0, inv.opening_amount - totalCollected);
+    inv.status = inv.pending_amount <= 0 && inv.opening_amount > 0 ? 'Received' : (totalCollected > 0 ? 'Partial' : 'Pending');
+  });
+
+  return allList;
 }
 function getPaidData() {
   syncWithDiskIfCleared();
@@ -997,12 +1133,12 @@ function isReceivableUnpaid(item) {
   if (!item) return false;
   const pAmt = (item.pending_amount !== undefined && item.pending_amount !== null && !isNaN(item.pending_amount))
     ? parseFloat(item.pending_amount)
-    : (parseFloat(item.opening_amount) || 0);
+    : (parseFloat(item.amount) || parseFloat(item.opening_amount) || 0);
 
   if (pAmt <= 0) return false;
 
   const s = String(item.status || '').toLowerCase().trim();
-  if (s === 'complete payment' || s === 'fully paid' || s === 'settled' || s === 'completed' || s === 'paid' || s === 'fully received') {
+  if (s === 'complete payment' || s === 'fully paid' || s === 'settled' || s === 'completed' || s === 'paid' || s === 'fully received' || s === 'received') {
     return false;
   }
   return true;
@@ -1572,9 +1708,9 @@ router.get('/receivable-data', auth, (req, res) => {
     const { month, year, branch, from_date, to_date } = req.query;
     let list = filterReceivableList(getReceivableData(), { month, year, branch, from_date, to_date, party: req.query.party });
 
-    const totalReceivable = list.reduce((sum, item) => sum + (parseFloat(item.pending_amount) || parseFloat(item.opening_amount) || 0), 0);
+    const totalReceivable = list.reduce((sum, item) => sum + (parseFloat(item.amount !== undefined ? item.amount : (item.pending_amount || item.total || 0)) || 0), 0);
     const totalBills = list.length;
-    const uniqueClients = new Set(list.map(i => i.customer_name).filter(Boolean)).size;
+    const uniqueClients = new Set(list.map(i => (i.party_name || i.customer_name || '').trim()).filter(Boolean)).size;
 
     res.json({
       count: list.length,
@@ -2175,13 +2311,11 @@ router.get('/download-report', auth, (req, res) => {
       fileName = `${prefix}_Receivable_Statement.xlsx`;
       exportRows = list.map((r, idx) => ({
         'SI NO': idx + 1,
-        'Date': r.date || '',
-        'Ref. No.': r.ref_no || '',
-        'Client / Customer Name': r.customer_name || '',
-        'Opening Amount': r.opening_amount || 0,
-        'Pending Amount (₹)': r.pending_amount || 0,
-        'Due Days': r.due_days || 0,
-        'Status': r.status || 'Pending'
+        'OTF no': r.otf_no || r.otf || '',
+        'Invoice': r.invoice_no || r.invoice || r.ref_no || '',
+        'Party name': r.party_name || r.customer_name || '',
+        'Site': r.site || '—',
+        'Amount': parseFloat(r.amount !== undefined ? r.amount : (r.pending_amount || r.total || 0)) || 0
       }));
     } else if (type === 'paid') {
       let payableList = filterPayableList(getPayableData(), { month, year, branch, from_date, to_date, party });
