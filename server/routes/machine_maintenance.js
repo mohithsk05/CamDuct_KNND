@@ -1725,9 +1725,9 @@ router.get('/dashboard-stats', auth, (req, res) => {
 // GET /api/machine-maintenance/consumables
 router.get('/consumables', auth, (req, res) => {
   try {
-    initMachineMaintenanceDB();
+    if (!db.data.maintenance_consumables) db.data.maintenance_consumables = [];
     const { branch, machine_tag, search, month, year } = req.query;
-    let list = db.data.maintenance_consumables || [];
+    let list = (db.data.maintenance_consumables || []).slice();
 
     if (branch && branch !== 'all') {
       list = list.filter(c => (c.branch || 'maalur').toLowerCase() === branch.toLowerCase());
@@ -1770,11 +1770,52 @@ router.get('/consumables', auth, (req, res) => {
 // GET /api/machine-maintenance/consumables/machine/:tagNumber (Previous parts replaced history for this machine)
 router.get('/consumables/machine/:tagNumber', auth, (req, res) => {
   try {
-    initMachineMaintenanceDB();
-    const tag = (req.params.tagNumber || '').trim().toUpperCase();
+    if (!db.data.maintenance_consumables) db.data.maintenance_consumables = [];
+    const rawTag = req.params.tagNumber || '';
+    const tag = decodeURIComponent(rawTag).trim().toUpperCase();
+
+    // 1. All standalone consumables logged for this machine
     const list = (db.data.maintenance_consumables || [])
       .filter(c => (c.machine_tag || '').toUpperCase() === tag)
-      .sort((a, b) => new Date(b.date || b.created_at) - new Date(a.date || a.created_at));
+      .map(c => ({
+        id: c.id,
+        consumable_no: c.consumable_no,
+        date: c.date || (c.created_at ? c.created_at.split('T')[0] : '—'),
+        part_name: c.part_name,
+        part_code: c.part_code || '',
+        qty: c.qty || 1,
+        unit: c.unit || 'NOS',
+        unit_cost: c.unit_cost || 0,
+        total_cost: c.total_cost || 0,
+        replaced_by: c.replaced_by || 'Maintenance Team',
+        remarks: c.remarks || 'Routine Replacement',
+        source: 'Consumables Log'
+      }));
+
+    // 2. Also include any spare parts replaced during work orders for this machine
+    const workOrders = db.data.maintenance_work_orders || [];
+    workOrders.forEach(w => {
+      if ((w.machine_tag || '').toUpperCase() === tag) {
+        (w.spare_parts_used || []).forEach(p => {
+          list.push({
+            id: `wo-${w.id}-${p.part_name || p.name || 'part'}`,
+            consumable_no: w.work_order_no || `WO-${w.id}`,
+            date: w.repaired_at ? w.repaired_at.split('T')[0] : (w.created_at ? w.created_at.split('T')[0] : '—'),
+            part_name: p.part_name || p.name || 'Spare Part',
+            part_code: p.part_code || '',
+            qty: p.qty || 1,
+            unit: p.unit || 'NOS',
+            unit_cost: p.rate || p.unit_cost || 0,
+            total_cost: (p.qty || 1) * (p.rate || p.unit_cost || 0),
+            replaced_by: w.assigned_technician || 'Technician',
+            remarks: `Work Order repair (${w.issue_description || 'Fixed'})`,
+            source: 'Work Order'
+          });
+        });
+      }
+    });
+
+    list.sort((a, b) => new Date(b.date) - new Date(a.date));
 
     const machine = (db.data.machine_registry || []).find(m => (m.tag_number || '').toUpperCase() === tag);
 
@@ -1794,7 +1835,8 @@ router.get('/consumables/machine/:tagNumber', auth, (req, res) => {
 // POST /api/machine-maintenance/consumables (Add new consumable / part replaced entry - Maintenance only)
 router.post('/consumables', auth, requireMaintenanceEntry, (req, res) => {
   try {
-    initMachineMaintenanceDB();
+    if (!db.data.maintenance_consumables) db.data.maintenance_consumables = [];
+    if (!db.data.autoInc.maintenance_consumables) db.data.autoInc.maintenance_consumables = 1;
     const {
       tag_number,
       machine_name,
@@ -1898,7 +1940,7 @@ router.post('/consumables', auth, requireMaintenanceEntry, (req, res) => {
 // DELETE /api/machine-maintenance/consumables/:id
 router.delete('/consumables/:id', auth, requireMaintenanceEntry, (req, res) => {
   try {
-    initMachineMaintenanceDB();
+    if (!db.data.maintenance_consumables) db.data.maintenance_consumables = [];
     const id = parseInt(req.params.id);
     const idx = (db.data.maintenance_consumables || []).findIndex(c => c.id === id);
     if (idx === -1) {

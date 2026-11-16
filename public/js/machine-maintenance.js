@@ -1941,32 +1941,40 @@ async function loadConsumablesTab() {
     // Ensure spare parts catalog is loaded for pricing and names
     if (!currentSparePartsCatalog || currentSparePartsCatalog.length === 0) {
       try {
-        const spRes = await apiFetch(`/api/machine-maintenance/spare-parts?branch=${currentBranch}`);
+        const spRes = await Promise.race([
+          apiFetch(`/api/machine-maintenance/spare-parts?branch=${currentBranch}`),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))
+        ]);
         if (spRes && spRes.ok) {
           const spData = await spRes.json();
           currentSparePartsCatalog = spData.catalog || [];
         }
       } catch (e) {
-        console.error('Error fetching spare parts:', e);
+        console.warn('Spare parts catalog fetch note:', e);
       }
     }
 
-    const res = await apiFetch(`/api/machine-maintenance/consumables?branch=${currentBranch}&month=${encodeURIComponent(selectedFilterMonth)}&year=${encodeURIComponent(selectedFilterYear)}`);
+    const res = await Promise.race([
+      apiFetch(`/api/machine-maintenance/consumables?branch=${currentBranch}&month=${encodeURIComponent(selectedFilterMonth)}&year=${encodeURIComponent(selectedFilterYear)}`),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3500))
+    ]);
+
     if (res && res.ok) {
       const data = await res.json();
-      allConsumables = data.consumables || [];
+      allConsumables = Array.isArray(data.consumables) ? data.consumables : [];
     } else {
       allConsumables = [];
     }
-
-    // Populate filter machine dropdown
-    populateConsumablesFilterMachineDropdown();
-
-    // Render table and stats
-    filterAndRenderConsumables();
   } catch (err) {
-    console.error('Error loading consumables:', err);
-    tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:24px; color:#dc2626;">Failed to load consumables: ${escapeHtml(err.message)}</td></tr>`;
+    console.warn('Consumables fetch fallback:', err);
+    if (!Array.isArray(allConsumables)) allConsumables = [];
+  } finally {
+    try {
+      populateConsumablesFilterMachineDropdown();
+    } catch (e) {
+      console.error('Filter dropdown error:', e);
+    }
+    filterAndRenderConsumables();
   }
 }
 
@@ -2156,14 +2164,13 @@ async function populateConsumablesTagDropdown(preselectedTag = null) {
   const list = masterMachinesList.length > 0 ? masterMachinesList : allMachines;
   sel.innerHTML = '<option value="">-- Choose Machine Tag Number --</option>' +
     list.map(m => {
-      const label = `${m.tag_number} — ${m.name}${m.make ? ` (${m.make})` : ''}`;
       const isSel = preselectedTag && m.tag_number.toUpperCase() === preselectedTag.toUpperCase() ? 'selected' : '';
-      return `<option value="${escapeHtml(m.tag_number)}" ${isSel}>${escapeHtml(label)}</option>`;
+      return `<option value="${escapeHtml(m.tag_number)}" ${isSel}>${escapeHtml(m.tag_number)}</option>`;
     }).join('');
 
   if (!consTagSearchDropdown) {
     consTagSearchDropdown = initSearchableDropdown('cons-tag-number', {
-      searchPlaceholder: 'Type tag number or machine name...',
+      searchPlaceholder: 'Search machine tag number...',
       onChange: (val) => onConsTagNumberChange(val)
     });
   } else {
@@ -2255,53 +2262,70 @@ async function loadMachinePreviousHistory(tagNumber) {
   }
 
   box.style.display = 'block';
-  content.innerHTML = '<div style="padding:8px 0; font-size:0.78rem; color:#64748b;"><span class="spinner"></span> Loading previous parts history for this machine...</div>';
+
+  function renderHistoryTable(history) {
+    if (!history || history.length === 0) {
+      content.innerHTML = `
+        <div style="font-size:0.8rem; color:#64748b; font-style:italic; padding:6px 0;">
+          No previous parts replaced logged for <strong>${escapeHtml(tagNumber)}</strong> yet. This will be the first recorded part replacement.
+        </div>
+      `;
+      return;
+    }
+
+    content.innerHTML = `
+      <table style="width:100%; border-collapse:collapse; font-size:0.78rem; background:#fff; border-radius:6px; overflow:hidden; border:1px solid #bbf7d0;">
+        <thead>
+          <tr style="background:#dcfce7; color:#14532d; font-weight:700; text-align:left; border-bottom:1px solid #bbf7d0;">
+            <th style="padding:6px 10px; width:85px;">Date</th>
+            <th style="padding:6px 10px;">Part Replaced</th>
+            <th style="padding:6px 10px; width:65px; text-align:center;">Qty</th>
+            <th style="padding:6px 10px; width:120px;">Replaced By</th>
+            <th style="padding:6px 10px;">Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${history.map(item => `
+            <tr style="border-bottom:1px solid #f0fdf4;">
+              <td style="padding:6px 10px; font-weight:700; color:#1e293b;">${escapeHtml(item.date || (item.created_at ? item.created_at.split('T')[0] : '—'))}</td>
+              <td style="padding:6px 10px; font-weight:600; color:#0f766e;">${escapeHtml(item.part_name || '—')}</td>
+              <td style="padding:6px 10px; text-align:center; font-weight:700;">${item.qty || 1} ${escapeHtml(item.unit || '')}</td>
+              <td style="padding:6px 10px; color:#475569;">${escapeHtml(item.replaced_by || '—')}</td>
+              <td style="padding:6px 10px; color:#64748b;">${escapeHtml(item.remarks || 'Routine replacement')}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  // Check if records already exist in allConsumables in memory for instant display
+  const localMatches = (allConsumables || []).filter(c => (c.machine_tag || '').toUpperCase() === tagNumber.toUpperCase());
+  if (localMatches.length > 0) {
+    renderHistoryTable(localMatches);
+  } else {
+    content.innerHTML = '<div style="padding:8px 0; font-size:0.78rem; color:#64748b;"><span class="spinner"></span> Loading previous parts history for this machine...</div>';
+  }
 
   try {
-    const res = await apiFetch(`/api/machine-maintenance/consumables/machine/${encodeURIComponent(tagNumber)}`);
+    const res = await Promise.race([
+      apiFetch(`/api/machine-maintenance/consumables/machine/${encodeURIComponent(tagNumber)}`),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))
+    ]);
+
     if (res && res.ok) {
       const data = await res.json();
       const history = data.history || [];
-
-      if (history.length === 0) {
-        content.innerHTML = `
-          <div style="font-size:0.8rem; color:#64748b; font-style:italic; padding:6px 0;">
-            No previous parts replaced logged for <strong>${escapeHtml(tagNumber)}</strong> yet. This will be the first recorded part replacement.
-          </div>
-        `;
-        return;
-      }
-
-      content.innerHTML = `
-        <table style="width:100%; border-collapse:collapse; font-size:0.78rem; background:#fff; border-radius:6px; overflow:hidden; border:1px solid #bbf7d0;">
-          <thead>
-            <tr style="background:#dcfce7; color:#14532d; font-weight:700; text-align:left; border-bottom:1px solid #bbf7d0;">
-              <th style="padding:6px 10px; width:85px;">Date</th>
-              <th style="padding:6px 10px;">Part Replaced</th>
-              <th style="padding:6px 10px; width:65px; text-align:center;">Qty</th>
-              <th style="padding:6px 10px; width:120px;">Replaced By</th>
-              <th style="padding:6px 10px;">Remarks</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${history.map(item => `
-              <tr style="border-bottom:1px solid #f0fdf4;">
-                <td style="padding:6px 10px; font-weight:700; color:#1e293b;">${escapeHtml(item.date || (item.created_at ? item.created_at.split('T')[0] : '—'))}</td>
-                <td style="padding:6px 10px; font-weight:600; color:#0f766e;">${escapeHtml(item.part_name || '—')}</td>
-                <td style="padding:6px 10px; text-align:center; font-weight:700;">${item.qty || 1} ${escapeHtml(item.unit || '')}</td>
-                <td style="padding:6px 10px; color:#475569;">${escapeHtml(item.replaced_by || '—')}</td>
-                <td style="padding:6px 10px; color:#64748b;">${escapeHtml(item.remarks || 'Routine replacement')}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      `;
+      renderHistoryTable(history);
     } else {
-      content.innerHTML = '<div style="font-size:0.8rem; color:#64748b;">No previous history found.</div>';
+      if (localMatches.length === 0) {
+        renderHistoryTable([]);
+      }
     }
   } catch (err) {
-    console.error('Error fetching machine history:', err);
-    content.innerHTML = `<div style="font-size:0.8rem; color:#dc2626;">Failed to load previous history: ${escapeHtml(err.message)}</div>`;
+    if (localMatches.length === 0) {
+      renderHistoryTable([]);
+    }
   }
 }
 
