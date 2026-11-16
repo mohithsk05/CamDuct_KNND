@@ -377,7 +377,7 @@
       "entry_id": "930",
       "message": "🚨 Overdue Payment Alert: Payment of ₹24,190 to Urja Sealant Pvt Ltd (Ref: 930, PO: PO-0075/2026-27) was due on 2026-10-23 and is 23d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T06:22:53.138Z",
+      "expires_at": "2026-11-23T07:49:48.009Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -395,7 +395,7 @@
       "entry_id": "930",
       "message": "🚨 Overdue Payment Alert: Payment of ₹24,190 to Urja Sealant Pvt Ltd (Ref: 930, PO: PO-0075/2026-27) was due on 2026-10-23 and is 23d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T06:22:53.138Z",
+      "expires_at": "2026-11-23T07:49:48.009Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -413,7 +413,7 @@
       "entry_id": "HA2209",
       "message": "🚨 Overdue Payment Alert: Payment of ₹50,000 to Aloukik Agencies (Ref: HA2209, PO: PO-0086/2026-27) was due on 2026-09-05 and is 71d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T06:22:53.138Z",
+      "expires_at": "2026-11-23T07:49:48.009Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -431,7 +431,7 @@
       "entry_id": "HA2209",
       "message": "🚨 Overdue Payment Alert: Payment of ₹50,000 to Aloukik Agencies (Ref: HA2209, PO: PO-0086/2026-27) was due on 2026-09-05 and is 71d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T06:22:53.138Z",
+      "expires_at": "2026-11-23T07:49:48.009Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -449,7 +449,7 @@
       "entry_id": "645",
       "message": "🚨 Overdue Payment Alert: Payment of ₹1,33,930 to Sneha Enterprise Self Adhesive Tapes (Ref: 645, PO: PO-0077/2026-27) was due on 2026-11-04 and is 11d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T06:22:53.138Z",
+      "expires_at": "2026-11-23T07:49:48.009Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -467,7 +467,7 @@
       "entry_id": "645",
       "message": "🚨 Overdue Payment Alert: Payment of ₹1,33,930 to Sneha Enterprise Self Adhesive Tapes (Ref: 645, PO: PO-0077/2026-27) was due on 2026-11-04 and is 11d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T06:22:53.138Z",
+      "expires_at": "2026-11-23T07:49:48.009Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -485,7 +485,7 @@
       "entry_id": "1870",
       "message": "🚨 Overdue Payment Alert: Payment of ₹3,823.2 to Izzy Agencies (Ref: 1870, PO: PO-0076/2026-27) was due on 2026-11-05 and is 10d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T06:22:53.138Z",
+      "expires_at": "2026-11-23T07:49:48.009Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -503,7 +503,7 @@
       "entry_id": "1870",
       "message": "🚨 Overdue Payment Alert: Payment of ₹3,823.2 to Izzy Agencies (Ref: 1870, PO: PO-0076/2026-27) was due on 2026-11-05 and is 10d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-23T06:22:53.138Z",
+      "expires_at": "2026-11-23T07:49:48.009Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -2081,7 +2081,7 @@
       "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Maalur Branch has not been performed on schedule (2026-W47-NEW-WEEK). Last resolved: 2026-11-12. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-11-23T04:51:02.802Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-11-16T04:51:02.802Z"
     },
     {
@@ -2138,7 +2138,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Maalur Branch has not been performed on schedule (2026-W47). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-11-23T04:51:02.802Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-11-16T04:51:02.802Z"
     },
     {
@@ -2195,7 +2195,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Maalur Branch has not been performed on schedule (2026-W47). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-11-23T04:51:02.802Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-11-16T04:51:02.802Z"
     },
     {

@@ -15,10 +15,14 @@ let currentMachineChecklist = null;
 let selectedMachineForInsp = null;
 let currentSparePartsCatalog = [];
 let currentSparePos = [];
+let allConsumables = [];
 
 let regFilterMakeDropdown = null;
 let inspMachineDropdown = null;
 let configMachineDropdown = null;
+let consTagSearchDropdown = null;
+let consPartSearchDropdown = null;
+let consFilterMachineDropdown = null;
 
 let tabHistory = ['dashboard'];
 let selectedFilterMonth = 'November';
@@ -184,6 +188,8 @@ function applyRolePermissions() {
     'btn-submit-inspection',
     'btn-add-spare-part',
     'btn-spare-po-entry',
+    'btn-add-consumable',
+    'btn-mch-add-consumable',
     'tab-btn-inspection' // Admin & Manager do not have Inspection Checklist tab
   ];
 
@@ -415,6 +421,7 @@ function loadActiveTabData() {
   else if (currentTab === 'schedule') loadSchedulesList();
   else if (currentTab === 'work-orders') loadWorkOrdersList();
   else if (currentTab === 'spare-parts') loadSparePartsTab();
+  else if (currentTab === 'consumables') loadConsumablesTab();
 }
 
 // ─── 1. DASHBOARD STATS ───────────────────────────────────────────────────
@@ -567,7 +574,7 @@ async function loadMachinesList() {
         <tr class="${rowClass}">
           <td style="text-align:center; font-weight:600; color:#64748b;">${m.sl_no || (idx + 1)}</td>
           <td>
-            <span class="machine-tag-link" onclick="viewMachineDetails('${escapeHtml(m.tag_number)}')">
+            <span class="machine-tag-link" onclick="openMachineConsumablesModal('${escapeHtml(m.tag_number)}')" title="Click to view Consumables & Parts Replaced for ${escapeHtml(m.tag_number)}">
               ${escapeHtml(m.tag_number)}
             </span>
           </td>
@@ -1923,9 +1930,703 @@ async function viewInspectionDetails(inspId) {
   }
 }
 
+// ─── 8. CONSUMABLES & PART REPLACEMENTS MODULE ─────────────────────────────
+
+// Helper: Render text with inline Read More / Read Less toggle
+function renderRemarksWithReadMore(text, maxLength = 45) {
+  if (!text || text === '—' || text === '-') return '—';
+  const clean = String(text).trim();
+  if (clean.length <= maxLength) {
+    return escapeHtml(clean);
+  }
+  const preview = clean.slice(0, maxLength);
+  const uniqueId = 'rmk_' + Math.random().toString(36).substring(2, 10);
+
+  return `
+    <span class="remarks-toggle-wrap" id="${uniqueId}">
+      <span class="remarks-short">${escapeHtml(preview)}... </span>
+      <span class="remarks-full" style="display:none;">${escapeHtml(clean)} </span>
+      <button type="button" class="btn-read-more" style="background:none; border:none; padding:0; color:#0f766e; font-weight:700; font-size:0.75rem; cursor:pointer; text-decoration:underline; display:inline;" onclick="toggleReadMore('${uniqueId}')">Read More</button>
+    </span>
+  `;
+}
+
+function toggleReadMore(wrapId) {
+  const wrap = document.getElementById(wrapId);
+  if (!wrap) return;
+  const shortEl = wrap.querySelector('.remarks-short');
+  const fullEl = wrap.querySelector('.remarks-full');
+  const btn = wrap.querySelector('.btn-read-more');
+  if (!shortEl || !fullEl || !btn) return;
+
+  const isExpanded = fullEl.style.display !== 'none';
+  if (isExpanded) {
+    fullEl.style.display = 'none';
+    shortEl.style.display = 'inline';
+    btn.textContent = 'Read More';
+  } else {
+    fullEl.style.display = 'inline';
+    shortEl.style.display = 'none';
+    btn.textContent = 'Read Less';
+  }
+}
+window.toggleReadMore = toggleReadMore;
+
+async function loadConsumablesTab() {
+  const tbody = document.getElementById('consumables-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="12" style="text-align:center; padding:32px;"><span class="spinner"></span> Loading Consumables Log...</td></tr>';
+
+  try {
+    // Ensure spare parts catalog is loaded for pricing and names
+    if (!currentSparePartsCatalog || currentSparePartsCatalog.length === 0) {
+      try {
+        const spRes = await Promise.race([
+          apiFetch(`/api/machine-maintenance/spare-parts?branch=${currentBranch}`),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))
+        ]);
+        if (spRes && spRes.ok) {
+          const spData = await spRes.json();
+          currentSparePartsCatalog = spData.catalog || [];
+        }
+      } catch (e) {
+        console.warn('Spare parts catalog fetch note:', e);
+      }
+    }
+
+    const res = await Promise.race([
+      apiFetch(`/api/machine-maintenance/consumables?branch=${currentBranch}&month=${encodeURIComponent(selectedFilterMonth)}&year=${encodeURIComponent(selectedFilterYear)}`),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3500))
+    ]);
+
+    if (res && res.ok) {
+      const data = await res.json();
+      allConsumables = Array.isArray(data.consumables) ? data.consumables : [];
+    } else {
+      allConsumables = [];
+    }
+  } catch (err) {
+    console.warn('Consumables fetch fallback:', err);
+    if (!Array.isArray(allConsumables)) allConsumables = [];
+  } finally {
+    try {
+      populateConsumablesFilterMachineDropdown();
+    } catch (e) {
+      console.error('Filter dropdown error:', e);
+    }
+    filterAndRenderConsumables();
+  }
+}
+
+function populateConsumablesFilterMachineDropdown() {
+  const sel = document.getElementById('consumables-filter-machine');
+  if (!sel) return;
+  const currentVal = sel.value || 'all';
+  const list = masterMachinesList.length > 0 ? masterMachinesList : allMachines;
+
+  sel.innerHTML = '<option value="all">All Machines (Master Catalog)</option>' +
+    list.map(m => `<option value="${escapeHtml(m.tag_number)}">${escapeHtml(m.tag_number)} — ${escapeHtml(m.name)}</option>`).join('');
+
+  sel.value = currentVal;
+  if (!consFilterMachineDropdown) {
+    consFilterMachineDropdown = initSearchableDropdown('consumables-filter-machine', {
+      searchPlaceholder: 'Search machine tag...',
+      onChange: () => filterAndRenderConsumables()
+    });
+  } else {
+    consFilterMachineDropdown.update();
+  }
+}
+
+function filterAndRenderConsumables() {
+  const tbody = document.getElementById('consumables-tbody');
+  if (!tbody) return;
+
+  const searchVal = (document.getElementById('consumables-search-input')?.value || '').toLowerCase().trim();
+  const machineVal = (document.getElementById('consumables-filter-machine')?.value || 'all').toUpperCase().trim();
+
+  let filtered = allConsumables.filter(c => {
+    if (machineVal !== 'ALL' && (c.machine_tag || '').toUpperCase() !== machineVal) {
+      return false;
+    }
+    if (searchVal) {
+      const hay = [
+        c.consumable_no,
+        c.machine_tag,
+        c.machine_name,
+        c.part_name,
+        c.part_code,
+        c.part_category,
+        c.replaced_by,
+        c.remarks
+      ].filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(searchVal)) return false;
+    }
+    return true;
+  });
+
+  // Update top metrics
+  const totalEntries = filtered.length;
+  const totalCost = filtered.reduce((sum, c) => sum + (c.total_cost || 0), 0);
+  const uniqueMachines = new Set(filtered.map(c => c.machine_tag).filter(Boolean)).size;
+
+  const setEl = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
+
+  setEl('cons-stat-total-entries', totalEntries);
+  setEl('cons-stat-total-cost', `₹${totalCost.toLocaleString('en-IN')}`);
+  setEl('cons-stat-machines-count', uniqueMachines);
+  setEl('cons-stat-spares-count', (currentSparePartsCatalog || []).length);
+  setEl('cons-count-label', `${filtered.length} entries`);
+  setEl('badge-total-consumables', allConsumables.length);
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="12" style="text-align:center; padding:36px; color:#64748b;">
+          <div style="font-size:2rem; margin-bottom:8px;">🛢️</div>
+          <p style="margin:0; font-size:0.9rem; font-weight:600;">No consumable or part replacement entries found.</p>
+          <p style="margin:4px 0 0; font-size:0.8rem; color:#94a3b8;">Click "+ Add Consumable Entry" to record parts replaced on any machine.</p>
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  const isMaintainance = currentUser && (currentUser.role === 'maintainance' || currentUser.role === 'maintenance');
+
+  tbody.innerHTML = filtered.map((c, idx) => {
+    const dateFormatted = c.date || (c.created_at ? c.created_at.split('T')[0] : '—');
+    const actionsHtml = `
+      <button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px; font-size:0.75rem;" title="View all consumables for ${escapeHtml(c.machine_tag)}" onclick="openMachineConsumablesModal('${escapeHtml(c.machine_tag)}')">
+        👁️ History
+      </button>
+      ${isMaintainance ? `
+        <button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px; font-size:0.75rem; color:#dc2626;" title="Delete entry" onclick="deleteConsumableEntry(${c.id})">
+          🗑️
+        </button>
+      ` : ''}
+    `;
+
+    return `
+      <tr>
+        <td style="text-align:center; font-weight:600; color:#64748b;">${idx + 1}</td>
+        <td style="font-weight:600; color:#1e293b; font-size:0.82rem;">${escapeHtml(dateFormatted)}</td>
+        <td>
+          <span class="machine-tag-link" onclick="openMachineConsumablesModal('${escapeHtml(c.machine_tag)}')" title="Click to view history for ${escapeHtml(c.machine_tag)}">
+            ${escapeHtml(c.machine_tag)}
+          </span>
+        </td>
+        <td style="font-weight:600; color:#0f172a;">${escapeHtml(c.machine_name || '—')}</td>
+        <td>
+          <div style="font-weight:700; color:#0f766e;">${escapeHtml(c.part_name || '—')}</div>
+          ${c.part_code ? `<div style="font-family:monospace; font-size:0.75rem; color:#64748b;">Code: ${escapeHtml(c.part_code)}</div>` : ''}
+        </td>
+        <td>
+          <span style="font-size:0.75rem; background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:4px; font-weight:600;">
+            ${escapeHtml(c.part_category || 'Mechanical')}
+          </span>
+        </td>
+        <td style="text-align:center; font-weight:700; color:#0f172a;">
+          ${c.qty || 1} <span style="font-size:0.75rem; color:#64748b; font-weight:500;">${escapeHtml(c.unit || 'NOS')}</span>
+        </td>
+        <td style="text-align:right; font-size:0.82rem; color:#475569;">
+          ₹${(c.unit_cost || 0).toLocaleString('en-IN')}
+        </td>
+        <td style="text-align:right; font-weight:700; color:#0f766e;">
+          ₹${(c.total_cost || 0).toLocaleString('en-IN')}
+        </td>
+        <td style="font-size:0.82rem; color:#334155;">
+          ${escapeHtml(c.replaced_by || 'Maintenance Team')}
+        </td>
+        <td style="font-size:0.8rem; color:#64748b; max-width:280px; line-height:1.4;">
+          ${renderRemarksWithReadMore(c.remarks || '—', 45)}
+        </td>
+        <td style="text-align:center;">
+          <div style="display:flex; justify-content:center; gap:4px;">
+            ${actionsHtml}
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function openAddConsumableModal(preselectedTag = null) {
+  const form = document.getElementById('form-add-consumable');
+  if (form) form.reset();
+
+  // Date auto-selected to today (Requirement 3), flexible to change
+  const today = new Date().toISOString().split('T')[0];
+  const dateInput = document.getElementById('cons-date');
+  if (dateInput) dateInput.value = today;
+
+  // Pre-fill technician name
+  const techInput = document.getElementById('cons-replaced-by');
+  if (techInput) techInput.value = (currentUser && (currentUser.full_name || currentUser.username)) || 'Maintenance Team';
+
+  // Default quantity & unit
+  const qtyInput = document.getElementById('cons-qty');
+  if (qtyInput) qtyInput.value = 1;
+  const unitInput = document.getElementById('cons-unit');
+  if (unitInput) unitInput.value = 'NOS';
+  const unitCostInput = document.getElementById('cons-unit-cost');
+  if (unitCostInput) unitCostInput.value = '';
+  updateConsumableTotalCost();
+
+  // Populate Machine Tag Number dropdown from Machine Register (Requirement 1)
+  await populateConsumablesTagDropdown(preselectedTag);
+
+  // Populate Parts Replaced dropdown from Spare Parts catalog (Requirement 2)
+  await populateConsumablesPartsDropdown();
+
+  // If preselected, trigger change logic
+  if (preselectedTag) {
+    const tagSel = document.getElementById('cons-tag-number');
+    if (tagSel) {
+      tagSel.value = preselectedTag;
+      onConsTagNumberChange(preselectedTag);
+      if (consTagSearchDropdown) consTagSearchDropdown.update();
+    }
+  } else {
+    onConsTagNumberChange('');
+  }
+
+  openModal('modal-add-consumable');
+}
+
+async function populateConsumablesTagDropdown(preselectedTag = null) {
+  const sel = document.getElementById('cons-tag-number');
+  if (!sel) return;
+
+  const list = masterMachinesList.length > 0 ? masterMachinesList : allMachines;
+  sel.innerHTML = '<option value="">-- Choose Machine Tag Number --</option>' +
+    list.map(m => {
+      const isSel = preselectedTag && m.tag_number.toUpperCase() === preselectedTag.toUpperCase() ? 'selected' : '';
+      return `<option value="${escapeHtml(m.tag_number)}" ${isSel}>${escapeHtml(m.tag_number)}</option>`;
+    }).join('');
+
+  if (!consTagSearchDropdown) {
+    consTagSearchDropdown = initSearchableDropdown('cons-tag-number', {
+      searchPlaceholder: 'Search machine tag number...',
+      onChange: (val) => onConsTagNumberChange(val)
+    });
+  } else {
+    consTagSearchDropdown.update();
+  }
+}
+
+async function populateConsumablesPartsDropdown() {
+  const sel = document.getElementById('cons-part-name');
+  if (!sel) return;
+
+  // Ensure spare parts loaded
+  if (!currentSparePartsCatalog || currentSparePartsCatalog.length === 0) {
+    try {
+      const res = await apiFetch(`/api/machine-maintenance/spare-parts?branch=${currentBranch}`);
+      if (res && res.ok) {
+        const d = await res.json();
+        currentSparePartsCatalog = d.catalog || [];
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  const catalog = currentSparePartsCatalog || [];
+  sel.innerHTML = '<option value="">-- Select from Spare Parts Catalog --</option>' +
+    catalog.map(p => {
+      const codeStr = p.code ? `[${p.code}] ` : '';
+      const catStr = p.category ? ` (${p.category})` : '';
+      return `<option value="${escapeHtml(p.code || p.name)}" data-name="${escapeHtml(p.name)}" data-code="${escapeHtml(p.code || '')}" data-category="${escapeHtml(p.category || 'Mechanical')}" data-unit="${escapeHtml(p.unit || 'NOS')}" data-cost="${p.unit_cost || 0}">${escapeHtml(codeStr + p.name + catStr)}</option>`;
+    }).join('') +
+    '<option value="custom">➕ [Other / Custom Part] Enter Manually...</option>';
+
+  if (!consPartSearchDropdown) {
+    consPartSearchDropdown = initSearchableDropdown('cons-part-name', {
+      searchPlaceholder: 'Search spare parts by name or code...',
+      onChange: (val) => onConsPartChange(val)
+    });
+  } else {
+    consPartSearchDropdown.update();
+  }
+}
+
+function onConsTagNumberChange(selectedTag) {
+  const tagTrim = (selectedTag || '').trim().toUpperCase();
+  const list = masterMachinesList.length > 0 ? masterMachinesList : allMachines;
+  const m = list.find(item => (item.tag_number || '').toUpperCase() === tagTrim);
+
+  const nameInput = document.getElementById('cons-machine-name');
+  const makeEl = document.getElementById('cons-machine-make');
+  const locEl = document.getElementById('cons-machine-location');
+  const deptEl = document.getElementById('cons-machine-dept');
+  const metaBar = document.getElementById('cons-machine-meta-bar');
+  const badge = document.getElementById('cons-machine-badge');
+
+  if (m) {
+    // Requirement 1: automatically selects machine name extracted from machine register tab
+    if (nameInput) nameInput.value = m.name || m.tag_number;
+    if (makeEl) makeEl.textContent = m.make || '—';
+    if (locEl) locEl.textContent = m.location || '—';
+    if (deptEl) deptEl.textContent = m.department || 'Production';
+    if (metaBar) metaBar.style.display = 'block';
+    if (badge) {
+      badge.style.display = 'inline-block';
+      badge.textContent = m.status || 'Operational';
+      badge.className = `status-pill ${(m.status || 'operational').toLowerCase().replace(/\s+/g, '-')}`;
+    }
+
+    // Requirement 4: Load and display previous parts replaced history (VIEW ONLY!)
+    loadMachinePreviousHistory(tagTrim);
+  } else {
+    if (nameInput) nameInput.value = '';
+    if (metaBar) metaBar.style.display = 'none';
+    if (badge) badge.style.display = 'none';
+
+    const historyBox = document.getElementById('cons-previous-history-box');
+    if (historyBox) historyBox.style.display = 'none';
+  }
+}
+
+async function loadMachinePreviousHistory(tagNumber) {
+  const box = document.getElementById('cons-previous-history-box');
+  const content = document.getElementById('cons-previous-history-content');
+  if (!box || !content) return;
+
+  if (!tagNumber) {
+    box.style.display = 'none';
+    return;
+  }
+
+  box.style.display = 'block';
+
+  function renderHistoryTable(history) {
+    if (!history || history.length === 0) {
+      content.innerHTML = `
+        <div style="font-size:0.8rem; color:#64748b; font-style:italic; padding:6px 0;">
+          No previous parts replaced logged for <strong>${escapeHtml(tagNumber)}</strong> yet. This will be the first recorded part replacement.
+        </div>
+      `;
+      return;
+    }
+
+    content.innerHTML = `
+      <table style="width:100%; border-collapse:collapse; font-size:0.78rem; background:#fff; border-radius:6px; overflow:hidden; border:1px solid #bbf7d0;">
+        <thead>
+          <tr style="background:#dcfce7; color:#14532d; font-weight:700; text-align:left; border-bottom:1px solid #bbf7d0;">
+            <th style="padding:6px 10px; width:85px;">Date</th>
+            <th style="padding:6px 10px;">Part Replaced</th>
+            <th style="padding:6px 10px; width:65px; text-align:center;">Qty</th>
+            <th style="padding:6px 10px; width:120px;">Replaced By</th>
+            <th style="padding:6px 10px;">Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${history.map(item => `
+            <tr style="border-bottom:1px solid #f0fdf4;">
+              <td style="padding:6px 10px; font-weight:700; color:#1e293b;">${escapeHtml(item.date || (item.created_at ? item.created_at.split('T')[0] : '—'))}</td>
+              <td style="padding:6px 10px; font-weight:600; color:#0f766e;">${escapeHtml(item.part_name || '—')}</td>
+              <td style="padding:6px 10px; text-align:center; font-weight:700;">${item.qty || 1} ${escapeHtml(item.unit || '')}</td>
+              <td style="padding:6px 10px; color:#475569;">${escapeHtml(item.replaced_by || '—')}</td>
+              <td style="padding:6px 10px; color:#64748b; line-height:1.4;">${renderRemarksWithReadMore(item.remarks || 'Routine replacement', 45)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  // Check if records already exist in allConsumables in memory for instant display
+  const localMatches = (allConsumables || []).filter(c => (c.machine_tag || '').toUpperCase() === tagNumber.toUpperCase());
+  if (localMatches.length > 0) {
+    renderHistoryTable(localMatches);
+  } else {
+    content.innerHTML = '<div style="padding:8px 0; font-size:0.78rem; color:#64748b;"><span class="spinner"></span> Loading previous parts history for this machine...</div>';
+  }
+
+  try {
+    const res = await Promise.race([
+      apiFetch(`/api/machine-maintenance/consumables/machine/${encodeURIComponent(tagNumber)}`),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000))
+    ]);
+
+    if (res && res.ok) {
+      const data = await res.json();
+      const history = data.history || [];
+      renderHistoryTable(history);
+    } else {
+      if (localMatches.length === 0) {
+        renderHistoryTable([]);
+      }
+    }
+  } catch (err) {
+    if (localMatches.length === 0) {
+      renderHistoryTable([]);
+    }
+  }
+}
+
+function onConsPartChange(selectedVal) {
+  const customWrap = document.getElementById('cons-custom-part-wrap');
+  const customInput = document.getElementById('cons-custom-part-name');
+  const sel = document.getElementById('cons-part-name');
+
+  if (selectedVal === 'custom') {
+    if (customWrap) customWrap.style.display = 'block';
+    if (customInput) {
+      customInput.required = true;
+      customInput.focus();
+    }
+    return;
+  }
+
+  if (customWrap) customWrap.style.display = 'none';
+  if (customInput) customInput.required = false;
+
+  const opt = sel ? sel.options[sel.selectedIndex] : null;
+  if (opt && opt.value && opt.value !== 'custom') {
+    const unit = opt.dataset.unit || 'NOS';
+    const cost = parseFloat(opt.dataset.cost) || 0;
+
+    const unitSel = document.getElementById('cons-unit');
+    if (unitSel) unitSel.value = unit;
+
+    const costInput = document.getElementById('cons-unit-cost');
+    if (costInput && (!costInput.value || parseFloat(costInput.value) === 0)) {
+      costInput.value = cost;
+    }
+    updateConsumableTotalCost();
+  }
+}
+
+function updateConsumableTotalCost() {
+  const qty = parseFloat(document.getElementById('cons-qty')?.value) || 0;
+  const rate = parseFloat(document.getElementById('cons-unit-cost')?.value) || 0;
+  const total = +(qty * rate).toFixed(2);
+  const totalEl = document.getElementById('cons-total-cost');
+  if (totalEl) totalEl.value = `₹${total.toLocaleString('en-IN')}`;
+}
+
+async function submitAddConsumable(event) {
+  event.preventDefault();
+  const btn = document.getElementById('btn-save-consumable');
+  if (btn) btn.disabled = true;
+
+  try {
+    const tag = (document.getElementById('cons-tag-number')?.value || '').trim();
+    if (!tag) {
+      showToast('Please select a Machine Tag Number', 'error');
+      if (btn) btn.disabled = false;
+      return;
+    }
+
+    const mName = document.getElementById('cons-machine-name')?.value || tag;
+    const partSel = document.getElementById('cons-part-name');
+    const selectedPartVal = partSel ? partSel.value : '';
+
+    let partName = '';
+    let partCode = '';
+    let partCat = 'Mechanical';
+    let unit = (document.getElementById('cons-unit')?.value || 'NOS').toUpperCase();
+
+    if (selectedPartVal === 'custom') {
+      partName = (document.getElementById('cons-custom-part-name')?.value || '').trim();
+      if (!partName) {
+        showToast('Please enter the custom part description', 'error');
+        if (btn) btn.disabled = false;
+        return;
+      }
+    } else {
+      const opt = partSel ? partSel.options[partSel.selectedIndex] : null;
+      if (!opt || !opt.value) {
+        showToast('Please select a Part Replaced from the Spare Parts list', 'error');
+        if (btn) btn.disabled = false;
+        return;
+      }
+      partName = opt.dataset.name || opt.textContent.replace(/^\[[^\]]+\]\s*/, '').replace(/\s*\([^)]+\)$/, '').trim();
+      partCode = opt.dataset.code || '';
+      partCat = opt.dataset.category || 'Mechanical';
+      if (opt.dataset.unit) unit = opt.dataset.unit.toUpperCase();
+    }
+
+    const dateVal = document.getElementById('cons-date')?.value || new Date().toISOString().split('T')[0];
+    const qtyVal = parseFloat(document.getElementById('cons-qty')?.value) || 1;
+    const unitCostVal = parseFloat(document.getElementById('cons-unit-cost')?.value) || 0;
+    const replacedByVal = document.getElementById('cons-replaced-by')?.value || (currentUser && currentUser.full_name) || 'Maintenance Team';
+    const remarksVal = document.getElementById('cons-remarks')?.value || '';
+
+    const payload = {
+      tag_number: tag,
+      machine_name: mName,
+      part_code: partCode,
+      part_name: partName,
+      part_category: partCat,
+      date: dateVal,
+      qty: qtyVal,
+      unit: unit,
+      unit_cost: unitCostVal,
+      replaced_by: replacedByVal,
+      remarks: remarksVal,
+      branch: currentBranch
+    };
+
+    const res = await apiFetch('/api/machine-maintenance/consumables', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+
+    if (!res || !res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Failed to save consumable entry');
+    }
+
+    const savedData = await res.json();
+    showToast(`Saved consumable replacement: ${partName} on ${tag}`, 'success');
+    closeModal('modal-add-consumable');
+
+    // Refresh consumables, register, and dashboard
+    loadConsumablesTab();
+    loadMachinesList();
+    loadDashboardStats();
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function deleteConsumableEntry(id) {
+  if (!confirm('Are you sure you want to delete this consumable entry?')) return;
+  try {
+    const res = await apiFetch(`/api/machine-maintenance/consumables/${id}`, {
+      method: 'DELETE'
+    });
+    if (!res || !res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Failed to delete');
+    }
+    showToast('Consumable entry deleted successfully', 'success');
+    loadConsumablesTab();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// Requirement 6: When clicking tag number in Machine Register tab, open that machine's consumables history modal!
+async function openMachineConsumablesModal(tagNumber) {
+  if (!tagNumber) return;
+  const tagTrim = tagNumber.trim().toUpperCase();
+
+  const titleTagEl = document.getElementById('mch-cons-view-tag');
+  const titleNameEl = document.getElementById('mch-cons-view-name');
+  const titleMakeEl = document.getElementById('mch-cons-view-make');
+  const titleLocEl = document.getElementById('mch-cons-view-loc');
+  const countEl = document.getElementById('mch-cons-view-count');
+  const costEl = document.getElementById('mch-cons-view-cost');
+  const statusEl = document.getElementById('mch-cons-view-status');
+  const tbody = document.getElementById('mch-cons-view-tbody');
+  const addBtn = document.getElementById('btn-mch-add-consumable');
+
+  const list = masterMachinesList.length > 0 ? masterMachinesList : allMachines;
+  const m = list.find(item => (item.tag_number || '').toUpperCase() === tagTrim) || {};
+
+  if (titleTagEl) titleTagEl.textContent = tagTrim;
+  if (titleNameEl) titleNameEl.textContent = m.name || tagTrim;
+  if (titleMakeEl) titleMakeEl.textContent = m.make || '—';
+  if (titleLocEl) titleLocEl.textContent = m.location || '—';
+
+  if (statusEl) {
+    const st = m.status || 'Operational';
+    statusEl.textContent = st;
+    statusEl.className = `status-pill ${st.toLowerCase().replace(/\s+/g, '-')}`;
+  }
+
+  // Connect "+ Add Entry" button inside the modal to pre-populate this machine
+  if (addBtn) {
+    addBtn.onclick = () => {
+      closeModal('modal-machine-consumables-view');
+      openAddConsumableModal(tagTrim);
+    };
+    const isMaintainance = currentUser && (currentUser.role === 'maintainance' || currentUser.role === 'maintenance');
+    addBtn.style.display = isMaintainance ? 'inline-flex' : 'none';
+  }
+
+  if (tbody) {
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:24px;"><span class="spinner"></span> Loading machine consumables history...</td></tr>';
+  }
+
+  openModal('modal-machine-consumables-view');
+
+  try {
+    const res = await apiFetch(`/api/machine-maintenance/consumables/machine/${encodeURIComponent(tagTrim)}`);
+    if (res && res.ok) {
+      const data = await res.json();
+      const history = data.history || [];
+
+      if (countEl) countEl.textContent = history.length;
+      if (costEl) costEl.textContent = `₹${(data.total_cost || 0).toLocaleString('en-IN')}`;
+
+      if (tbody) {
+        if (history.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="10" style="text-align:center; padding:32px; color:#64748b;">
+                <div style="font-size:1.8rem; margin-bottom:6px;">🛢️</div>
+                <p style="margin:0; font-size:0.86rem; font-weight:600;">No consumables or parts replacement entries logged for this machine yet.</p>
+                <p style="margin:4px 0 0; font-size:0.78rem; color:#94a3b8;">Click "+ Add Entry" above to log the first part replacement for ${escapeHtml(tagTrim)}.</p>
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = history.map((h, idx) => {
+          const dStr = h.date || (h.created_at ? h.created_at.split('T')[0] : '—');
+          return `
+            <tr>
+              <td style="text-align:center; font-weight:600; color:#64748b;">${idx + 1}</td>
+              <td style="font-weight:700; color:#1e293b; font-size:0.82rem;">${escapeHtml(dStr)}</td>
+              <td style="font-weight:700; color:#0f766e;">${escapeHtml(h.part_name || '—')}</td>
+              <td style="font-family:monospace; font-size:0.75rem; color:#64748b;">${escapeHtml(h.part_code || '—')}</td>
+              <td><span style="font-size:0.75rem; background:#f1f5f9; padding:2px 8px; border-radius:4px; font-weight:600;">${escapeHtml(h.part_category || 'Mechanical')}</span></td>
+              <td style="text-align:center; font-weight:700;">${h.qty || 1} <span style="font-size:0.75rem; color:#64748b;">${escapeHtml(h.unit || 'NOS')}</span></td>
+              <td style="text-align:right;">₹${(h.unit_cost || 0).toLocaleString('en-IN')}</td>
+              <td style="text-align:right; font-weight:700; color:#0f766e;">₹${(h.total_cost || 0).toLocaleString('en-IN')}</td>
+              <td style="font-size:0.82rem;">${escapeHtml(h.replaced_by || '—')}</td>
+              <td style="font-size:0.8rem; color:#64748b; max-width:280px; line-height:1.4;">${renderRemarksWithReadMore(h.remarks || '—', 45)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    } else {
+      if (tbody) tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:24px; color:#dc2626;">Failed to load history</td></tr>';
+    }
+  } catch (err) {
+    if (tbody) tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:24px; color:#dc2626;">Error: ${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
 // ─── EVENT HANDLERS & FORMS ───────────────────────────────────────────────
 
 function setupEventHandlers() {
+  // Consumables Search, Filter & Add Entry Handlers
+  document.getElementById('consumables-search-input')?.addEventListener('input', debounce(() => {
+    filterAndRenderConsumables();
+  }, 250));
+
+  document.getElementById('consumables-filter-machine')?.addEventListener('change', () => {
+    filterAndRenderConsumables();
+  });
+
+  document.getElementById('btn-add-consumable')?.addEventListener('click', () => openAddConsumableModal());
+  document.getElementById('form-add-consumable')?.addEventListener('submit', submitAddConsumable);
+
+  document.getElementById('cons-qty')?.addEventListener('input', updateConsumableTotalCost);
+  document.getElementById('cons-unit-cost')?.addEventListener('input', updateConsumableTotalCost);
+
   // Machine filters
   const searchInput = document.getElementById('reg-search-input');
   if (searchInput) searchInput.addEventListener('input', debounce(loadMachinesList, 300));
