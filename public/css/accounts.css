@@ -544,8 +544,8 @@ table td[style*="text-align: right"] {
 .subtab-tag-logistics_site { background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
 .subtab-tag-petty_cash_drawer { background: #f3e8ff; color: #6b21a8; border: 1px solid #e9d5ff; }
 
-/* ─── Accounts Payable Editable Status Dropdown & Payment Modal ────────────── */
-.ap-status-select {
+/* ─── Accounts Payable & Receivable Editable Status Dropdown & Payment/Receipt Modal ────────────── */
+.ap-status-select, .ar-status-select {
   font-size: 0.78rem;
   font-weight: 700;
   padding: 5px 12px;
@@ -559,28 +559,28 @@ table td[style*="text-align: right"] {
   appearance: auto;
 }
 
-.ap-status-select.ap-status-paid {
+.ap-status-select.ap-status-paid, .ar-status-select.ap-status-paid {
   background: #f0fdf4;
   color: #15803d;
   border-color: #86efac;
   box-shadow: 0 1px 2px rgba(22, 163, 74, 0.1);
 }
 
-.ap-status-select.ap-status-pending {
+.ap-status-select.ap-status-pending, .ar-status-select.ap-status-pending {
   background: #eff6ff;
   color: #1d4ed8;
   border-color: #bfdbfe;
   box-shadow: 0 1px 2px rgba(37, 99, 235, 0.1);
 }
 
-.ap-status-select.ap-status-partial {
+.ap-status-select.ap-status-partial, .ar-status-select.ap-status-partial {
   background: #fffbeb;
   color: #b45309;
   border-color: #fde68a;
   box-shadow: 0 1px 2px rgba(245, 158, 11, 0.1);
 }
 
-.ap-status-select:hover {
+.ap-status-select:hover, .ar-status-select:hover {
   filter: brightness(0.97);
   box-shadow: 0 2px 5px rgba(0,0,0,0.08);
 }

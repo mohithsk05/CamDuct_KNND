@@ -65,7 +65,7 @@ function renderGenericPagination({
   currentPage = 1,
   totalItems = 0,
   pageSize = ACCOUNTS_PAGE_SIZE,
-  onPageChange = (newPage) => {}
+  onPageChange = (newPage) => { }
 }) {
   const totalPages = Math.ceil(totalItems / pageSize) || 1;
   let validPage = currentPage;
@@ -173,7 +173,7 @@ function syncAccountsURLState(options = {}) {
     } else {
       window.history.replaceState({ tab: activeMainTab, subtab: activeSubTab, branch: currentBranch }, '', targetUrl);
     }
-  } catch (e) {}
+  } catch (e) { }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -204,7 +204,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   try { setupExportFilters(); } catch (e) { console.error('setupExportFilters error:', e); }
   try { setupMaintenanceSummaryHandlers(); } catch (e) { console.error('setupMaintenanceSummaryHandlers error:', e); }
   try { setupAPPaymentModal(); } catch (e) { console.error('setupAPPaymentModal error:', e); }
-  try { recordAccountsTabHistory(activeMainTab, activeSubTab); } catch (e) {}
+  try { recordAccountsTabHistory(activeMainTab, activeSubTab); } catch (e) { }
 
   // Restore active tab and subtab from URL or storage
   const initialTab = urlParams.get('tab') || sessionStorage.getItem('accounts_active_tab') || localStorage.getItem('accounts_active_tab') || 'ledger';
@@ -340,7 +340,7 @@ function setupUI() {
       balanceCurrentPage = 1;
       showToast(`Filtered by ${selectedMonth === 'all' ? 'All Months' : selectedMonth}`, 'info');
       refreshActiveSubtabData();
-  if (typeof window.initAllTopScrollbars === "function") setTimeout(window.initAllTopScrollbars, 50); /* subtab top scrollbar */
+      if (typeof window.initAllTopScrollbars === "function") setTimeout(window.initAllTopScrollbars, 50); /* subtab top scrollbar */
 
       const tallyModal = document.getElementById('uploaded-tally-modal');
       if (tallyModal && !tallyModal.classList.contains('hidden')) {
@@ -656,7 +656,7 @@ function setupAllSubtabHandlers() {
   // Balance view toggles
   const togglePaid = document.getElementById('balance-toggle-paid');
   const toggleReceived = document.getElementById('balance-toggle-received');
-    const headerDownloadOutstandingBtn = document.getElementById('header-download-outstanding-btn');
+  const headerDownloadOutstandingBtn = document.getElementById('header-download-outstanding-btn');
   if (headerDownloadOutstandingBtn) {
     headerDownloadOutstandingBtn.addEventListener('click', () => {
       downloadReportFile('outstanding', null, headerDownloadOutstandingBtn);
@@ -748,9 +748,9 @@ function hasSubtabData(downloadType) {
     if (tbody) {
       const text = tbody.innerText || tbody.textContent || '';
       if (text.includes('No Accounts Payable') || text.includes('No Advanced Payments') || text.includes('No Pending Payments') || text.includes('No Overdue Payments') || text.includes('No Accounts Receivable') ||
-          text.includes('No Billing Data') || text.includes('No Payment Entries') ||
-          text.includes('No Receipt Entries') || text.includes('No balance entries') ||
-          text.includes('No entries') || text.includes('No data')) {
+        text.includes('No Billing Data') || text.includes('No Payment Entries') ||
+        text.includes('No Receipt Entries') || text.includes('No balance entries') ||
+        text.includes('No entries') || text.includes('No data')) {
         return false;
       }
       const trs = tbody.querySelectorAll('tr');
@@ -835,7 +835,7 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
       try {
         const errJson = await res.json();
         if (errJson && errJson.error) errMsg = errJson.error;
-      } catch (e) {}
+      } catch (e) { }
       showToast(errMsg, 'error');
       return;
     }
@@ -883,7 +883,7 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    setTimeout(() => { try { URL.revokeObjectURL(objectUrl); } catch(e){} }, 60000);
+    setTimeout(() => { try { URL.revokeObjectURL(objectUrl); } catch (e) { } }, 60000);
 
     showToast(`✅ ${fileName} downloaded successfully!`, 'success');
   } catch (err) {
@@ -1611,7 +1611,7 @@ async function loadReceivableData() {
 
     const res = await apiFetch(url);
     if (!res || !res.ok) {
-      if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Accounts Receivable data</td></tr>`;
+      if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Accounts Receivable data</td></tr>`;
       return;
     }
 
@@ -1620,11 +1620,18 @@ async function loadReceivableData() {
     subtabDataCounts.ar = list.length;
     allReceivableList = list;
 
+    // Cache items for interactive status dropdown and receipt modal
+    window.arItemCache = new Map();
+    list.forEach((r, idx) => {
+      if (!r.id) r.id = `ar_row_${idx}`;
+      window.arItemCache.set(String(r.id), r);
+    });
+
     populatePartyDropdown('ar', allReceivableList);
     renderARTable();
   } catch (e) {
     console.error('Error loading receivable data:', e);
-    if (tbody) tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:36px; color:#ef4444;">Error loading Accounts Receivable</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:36px; color:#ef4444;">Error loading Accounts Receivable</td></tr>`;
   }
 }
 
@@ -1649,7 +1656,7 @@ function renderARTable() {
     return true;
   });
 
-  const totalReceivable = list.reduce((sum, r) => sum + (parseFloat(r.amount !== undefined ? r.amount : (r.pending_amount || r.total || 0)) || 0), 0);
+  const totalReceivable = list.reduce((sum, r) => sum + (parseFloat(r.pending_amount !== undefined ? r.pending_amount : (r.amount || r.total || 0)) || 0), 0);
   const totalInvoices = list.reduce((sum, r) => sum + (r.invoices_count || 1), 0);
   const totalClients = new Set(list.map(r => (r.party_name || r.customer_name || '').trim()).filter(Boolean)).size;
 
@@ -1677,7 +1684,7 @@ function renderARTable() {
 
     if (tbody) tbody.innerHTML = `
       <tr>
-        <td colspan="6" style="text-align:center; padding:48px 24px; color:#64748b;">
+        <td colspan="7" style="text-align:center; padding:48px 24px; color:#64748b;">
           <div style="font-size:2.4rem; margin-bottom:8px;">📥</div>
           <div style="font-weight:700; color:#0f172a; font-size:1rem;">No Accounts Receivable for ${timeLabel}</div>
           <p style="margin:4px 0 0; font-size:0.85rem;">No receivable invoices found in billing data for this period.</p>
@@ -1691,26 +1698,107 @@ function renderARTable() {
   const pagedList = list.slice(startIdx, startIdx + ACCOUNTS_PAGE_SIZE);
 
   if (tbody) {
-    tbody.innerHTML = pagedList.map((r, idx) => `
-      <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-        <td style="padding:11px 14px; font-weight:700; color:#475569;">${startIdx + idx + 1}</td>
-        <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.otf_no || r.otf || '—')}</td>
-        <td style="padding:11px 14px; font-weight:700; color:#0f172a;">
-          ${escapeHtml(r.invoice_no || r.invoice || r.ref_no || '—')}
-          ${r.invoices_count > 1 ? `<span style="margin-left:6px; font-size:0.68rem; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; border-radius:4px; padding:1px 5px; font-weight:600;" title="${r.invoices_count} invoices consolidated for this site">${r.invoices_count} inv</span>` : ''}
-        </td>
-        <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.party_name || r.customer_name || '—')}</td>
-        <td style="padding:11px 14px; color:#334155;">
-          <span style="display:inline-flex; align-items:center; gap:5px; font-weight:600; color:#0f172a; background:#f8fafc; border:1px solid #e2e8f0; padding:2px 8px; border-radius:6px; font-size:0.80rem;">
-            <span>📍</span>
-            <span>${escapeHtml(r.site || '—')}</span>
+    tbody.innerHTML = pagedList.map((r, idx) => {
+      const globalIdx = startIdx + idx;
+      const isFullyReceived = Number(r.pending_amount) <= 0 && Number(r.opening_amount || r.total_amount || r.amount) > 0;
+      const isPartiallyReceived = Number(r.total_received) > 0 && Number(r.pending_amount) > 0;
+
+      const openingAmtVal = parseFloat(r.opening_amount || r.total_amount || r.amount || 0);
+      const balanceAmtVal = parseFloat(r.pending_amount !== undefined ? r.pending_amount : openingAmtVal);
+      const receivedAmtVal = parseFloat(r.total_received || 0);
+      const safeId = escapeHtml(r.id || `ar_row_${globalIdx}`);
+      const safeParty = escapeHtml(r.party_name || r.customer_name || '');
+      const safeSite = escapeHtml(r.site || '');
+      const safeInv = escapeHtml(r.invoice_no || r.invoice || r.ref_no || '');
+      const safeOtf = escapeHtml(r.otf_no || r.otf || '');
+
+      const selectDataAttrs = `data-id="${safeId}" data-party="${safeParty}" data-site="${safeSite}" data-invoice="${safeInv}" data-otf="${safeOtf}" data-opening="${openingAmtVal}" data-balance="${balanceAmtVal}" data-received="${receivedAmtVal}" data-idx="${globalIdx}"`;
+
+      let statusDropdownHtml = '';
+      if (isFullyReceived) {
+        statusDropdownHtml = `
+          <div style="display:inline-flex; flex-direction:column; align-items:center; gap:3px;">
+            <select class="ar-status-select ap-status-paid" ${selectDataAttrs} onchange="window.handleARStatusChange('${safeId}', this.value, this)" title="Status: Received (Click to change)">
+              <option value="received" selected>✓ Received</option>
+              <option value="not_received">Not Received (Reset)</option>
+            </select>
+            <span style="font-size:0.71rem; font-weight:700; color:#15803d;">Fully Received</span>
+          </div>
+        `;
+      } else if (isPartiallyReceived) {
+        statusDropdownHtml = `
+          <div style="display:inline-flex; flex-direction:column; align-items:center; gap:3px;">
+            <select class="ar-status-select ap-status-partial" ${selectDataAttrs} onchange="window.handleARStatusChange('${safeId}', this.value, this)" title="Partially received. Click to receive remaining or reset">
+              <option value="not_received" selected>• Partial Received</option>
+              <option value="received">💰 Received (Remaining)</option>
+              <option value="half_received">🌓 Half Received</option>
+              <option value="reset">↺ Reset Receipts</option>
+            </select>
+            <div style="font-size:0.70rem; font-weight:700; color:#b45309; line-height:1.2; text-align:center;">
+              Recvd: ${formatCurrency(r.total_received)}<br>Bal: ${formatCurrency(r.pending_amount)}
+            </div>
+          </div>
+        `;
+      } else {
+        statusDropdownHtml = `
+          <div style="display:inline-flex; flex-direction:column; align-items:center; gap:3px;">
+            <select class="ar-status-select ap-status-pending" ${selectDataAttrs} onchange="window.handleARStatusChange('${safeId}', this.value, this)" title="Click to record receipt">
+              <option value="not_received" selected>• Not Received</option>
+              <option value="received">💰 Received</option>
+              <option value="half_received">🌓 Half Received</option>
+            </select>
+          </div>
+        `;
+      }
+
+      let amountHtml = '';
+      if (r.total_received > 0) {
+        const isSettled = Number(r.pending_amount) <= 0;
+        amountHtml = `
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;">
+            <span style="font-weight:800; color:${isSettled ? '#16a34a' : '#1d4ed8'}; font-size:0.92rem;">
+              ${formatCurrency(r.pending_amount)}
+            </span>
+            <span style="font-size:0.70rem; color:#64748b; font-weight:700;">
+              Total: ${formatCurrency(openingAmtVal)}
+            </span>
+            <div style="font-size:0.68rem; color:#059669; font-weight:800; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:4px; padding:1px 6px; margin-top:1px;">
+              <span>✓ Recvd: ${formatCurrency(r.total_received)}</span>
+            </div>
+          </div>
+        `;
+      } else {
+        amountHtml = `
+          <span style="font-weight:800; color:#1d4ed8; font-size:0.92rem;">
+            ${formatCurrency(openingAmtVal)}
           </span>
-        </td>
-        <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8; white-space:nowrap; font-size:0.92rem;">
-          ${formatCurrency(r.amount !== undefined ? r.amount : (r.pending_amount || r.total || 0))}
-        </td>
-      </tr>
-    `).join('');
+        `;
+      }
+
+      return `
+        <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+          <td style="padding:11px 14px; font-weight:700; color:#475569;">${globalIdx + 1}</td>
+          <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.otf_no || r.otf || '—')}</td>
+          <td style="padding:11px 14px; font-weight:700; color:#0f172a;">
+            ${escapeHtml(r.invoice_no || r.invoice || r.ref_no || '—')}
+            ${r.invoices_count > 1 ? `<span style="margin-left:6px; font-size:0.68rem; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; border-radius:4px; padding:1px 5px; font-weight:600;" title="${r.invoices_count} invoices consolidated for this site">${r.invoices_count} inv</span>` : ''}
+          </td>
+          <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.party_name || r.customer_name || '—')}</td>
+          <td style="padding:11px 14px; color:#334155;">
+            <span style="display:inline-flex; align-items:center; gap:5px; font-weight:600; color:#0f172a; background:#f8fafc; border:1px solid #e2e8f0; padding:2px 8px; border-radius:6px; font-size:0.80rem;">
+              <span>📍</span>
+              <span>${escapeHtml(r.site || '—')}</span>
+            </span>
+          </td>
+          <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8; white-space:nowrap; font-size:0.92rem;">
+            ${amountHtml}
+          </td>
+          <td style="padding:11px 14px; text-align:center;">
+            ${statusDropdownHtml}
+          </td>
+        </tr>
+      `;
+    }).join('');
   }
   if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars(); /* renderARTable top scrollbar */
 }
@@ -2870,16 +2958,16 @@ function renderPODocument(item) {
   const poItems = Array.isArray(item.items) && item.items.length > 0
     ? item.items
     : [{
-        item_index: 1,
-        make: item.make || 'Standard',
-        raw_material: item.raw_material || item.item_description || 'Material',
-        hsn_code: item.hsn_code || '-',
-        item_description: item.item_description || item.raw_material || '',
-        qty: item.qty || 1,
-        unit: item.unit || 'NOS',
-        rate: item.rate || basicAmt,
-        basic: item.basic || basicAmt
-      }];
+      item_index: 1,
+      make: item.make || 'Standard',
+      raw_material: item.raw_material || item.item_description || 'Material',
+      hsn_code: item.hsn_code || '-',
+      item_description: item.item_description || item.raw_material || '',
+      qty: item.qty || 1,
+      unit: item.unit || 'NOS',
+      rate: item.rate || basicAmt,
+      basic: item.basic || basicAmt
+    }];
 
   const totalTaxAmt = cgstAmt + sgstAmt + igstAmt;
   const totalTaxPct = taxableVal > 0 && totalTaxAmt > 0 ? Math.round((totalTaxAmt / taxableVal) * 100) : 18;
@@ -3618,7 +3706,7 @@ async function submitAPPayment() {
         try {
           const txt = await res.text();
           if (txt && !txt.includes('<!DOCTYPE') && !txt.includes('<html')) errMsg = txt;
-        } catch (__) {}
+        } catch (__) { }
       }
       if (!errMsg && res) {
         if (res.status === 404) {
@@ -3648,7 +3736,7 @@ async function submitAPPayment() {
   }
 }
 
-window.handleAPStatusChange = async function(payableId, newStatus, selectEl) {
+window.handleAPStatusChange = async function (payableId, newStatus, selectEl) {
   let item = null;
 
   // 1. By ID from window.apItemCache
@@ -3665,7 +3753,7 @@ window.handleAPStatusChange = async function(payableId, newStatus, selectEl) {
   if (!item && selectEl && selectEl.dataset.id) {
     const dId = String(selectEl.dataset.id);
     item = (window.apItemCache && window.apItemCache.get(dId)) ||
-           (Array.isArray(allPayableList) && allPayableList.find(r => r.id && String(r.id) === dId));
+      (Array.isArray(allPayableList) && allPayableList.find(r => r.id && String(r.id) === dId));
   }
 
   // 4. By PO number
@@ -3673,8 +3761,8 @@ window.handleAPStatusChange = async function(payableId, newStatus, selectEl) {
   if (!item && poNo && poNo !== '—' && poNo !== '-') {
     const cleanPo = poNo.toLowerCase();
     item = (window.apItemCache && window.apItemCache.get(`po_${cleanPo}`)) ||
-           (window.apItemCache && window.apItemCache.get(poNo)) ||
-           (Array.isArray(allPayableList) && allPayableList.find(r => (r.po_no || '').trim().toLowerCase() === cleanPo));
+      (window.apItemCache && window.apItemCache.get(poNo)) ||
+      (Array.isArray(allPayableList) && allPayableList.find(r => (r.po_no || '').trim().toLowerCase() === cleanPo));
   }
 
   // 5. By Ref & Supplier
@@ -3683,8 +3771,8 @@ window.handleAPStatusChange = async function(payableId, newStatus, selectEl) {
   if (!item && refNo && refNo !== '—') {
     const cleanRef = refNo.toLowerCase();
     item = (window.apItemCache && window.apItemCache.get(`ref_${cleanRef}`)) ||
-           (window.apItemCache && window.apItemCache.get(refNo)) ||
-           (Array.isArray(allPayableList) && allPayableList.find(r => (r.ref_no || '').trim().toLowerCase() === cleanRef));
+      (window.apItemCache && window.apItemCache.get(refNo)) ||
+      (Array.isArray(allPayableList) && allPayableList.find(r => (r.ref_no || '').trim().toLowerCase() === cleanRef));
   }
   if (!item && supName) {
     const cleanSup = supName.toLowerCase();
@@ -3696,7 +3784,7 @@ window.handleAPStatusChange = async function(payableId, newStatus, selectEl) {
     const idx = parseInt(selectEl.dataset.idx, 10);
     if (!isNaN(idx)) {
       item = (window.apItemCache && window.apItemCache.get(`row_${idx}`)) ||
-             (Array.isArray(allPayableList) && allPayableList[idx]);
+        (Array.isArray(allPayableList) && allPayableList[idx]);
     }
   }
 
@@ -3768,5 +3856,373 @@ window.handleAPStatusChange = async function(payableId, newStatus, selectEl) {
     }
   }
 };
+
+// ═════════════════════════════════════════════════════════════════════════════
+// ACCOUNTS RECEIVABLE: RECEIPT MODAL & STATUS CHANGE HANDLER
+// ═════════════════════════════════════════════════════════════════════════════
+
+let currentReceivableItem = null;
+let currentARSelectEl = null;
+let currentReceiptType = 'full'; // 'full' | 'half' | 'remaining'
+if (!window.arItemCache) window.arItemCache = new Map();
+
+function setupARReceiptModal() {
+  const modal = document.getElementById('modal-ar-receipt');
+  const amountInput = document.getElementById('ar-rec-amount-input');
+
+  if (amountInput && !amountInput.dataset.arBound) {
+    amountInput.dataset.arBound = 'true';
+    amountInput.addEventListener('input', () => {
+      recalculateReceiptPreview();
+    });
+  }
+
+  if (modal && !modal.dataset.arBound) {
+    modal.dataset.arBound = 'true';
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeARReceiptModal();
+    });
+  }
+}
+
+function selectReceiptType(type, updateInput = true) {
+  currentReceiptType = type;
+
+  // Update UI active states
+  const group = document.getElementById('ar-rec-type-group');
+  if (group) {
+    group.querySelectorAll('.btn-pay-type-option').forEach(btn => {
+      if (btn.getAttribute('data-type') === type) {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
+      }
+    });
+  }
+
+  const hintEl = document.getElementById('ar-rec-type-hint');
+  if (hintEl) {
+    if (type === 'full') hintEl.textContent = 'Receiving full balance';
+    else if (type === 'half') hintEl.textContent = 'Receiving 50% / custom partial amount';
+    else if (type === 'remaining') hintEl.textContent = 'Receiving remaining balance';
+  }
+
+  if (!updateInput || !currentReceivableItem) return;
+
+  const currentBal = parseFloat(currentReceivableItem.pending_amount !== undefined ? currentReceivableItem.pending_amount : (currentReceivableItem.balance_amount || currentReceivableItem.amount)) || 0;
+  const amountInput = document.getElementById('ar-rec-amount-input');
+  if (!amountInput) return;
+
+  if (type === 'full') {
+    amountInput.value = currentBal > 0 ? currentBal : '';
+  } else if (type === 'half') {
+    const half = Math.round((currentBal * 0.5) * 100) / 100;
+    amountInput.value = half > 0 ? half : '';
+  } else if (type === 'remaining') {
+    amountInput.value = currentBal > 0 ? currentBal : '';
+  }
+
+  recalculateReceiptPreview();
+}
+
+function quickARReceipt(fraction) {
+  if (!currentReceivableItem) return;
+  const bal = parseFloat(currentReceivableItem.pending_amount !== undefined ? currentReceivableItem.pending_amount : (currentReceivableItem.balance_amount || currentReceivableItem.amount)) || 0;
+  const amountInput = document.getElementById('ar-rec-amount-input');
+  if (amountInput) {
+    const val = fraction === 1 ? bal : Math.round((bal * fraction) * 100) / 100;
+    amountInput.value = val;
+    selectReceiptType(fraction === 1 ? 'full' : (currentReceivableItem.total_received > 0 ? 'remaining' : 'half'), false);
+    recalculateReceiptPreview();
+  }
+}
+
+function recalculateReceiptPreview() {
+  const amountInput = document.getElementById('ar-rec-amount-input');
+  const previewBalance = document.getElementById('ar-rec-preview-balance');
+  const previewBox = document.getElementById('ar-rec-preview-box');
+  const errorBox = document.getElementById('ar-rec-error-box');
+  const confirmBtn = document.getElementById('confirm-ar-receipt-btn');
+
+  if (!currentReceivableItem || !amountInput) return;
+
+  const currentBal = parseFloat(currentReceivableItem.pending_amount !== undefined ? currentReceivableItem.pending_amount : (currentReceivableItem.balance_amount || currentReceivableItem.amount)) || 0;
+  const enteredVal = parseFloat(amountInput.value);
+
+  if (isNaN(enteredVal) || enteredVal <= 0) {
+    if (errorBox) {
+      errorBox.textContent = 'Please enter a valid receipt amount greater than ₹ 0.';
+      errorBox.classList.remove('hidden');
+    }
+    if (previewBox) previewBox.style.display = 'none';
+    if (confirmBtn) confirmBtn.disabled = true;
+    return;
+  }
+
+  if (enteredVal > currentBal + 0.01) {
+    if (errorBox) {
+      errorBox.textContent = `Amount cannot exceed current balance of ₹ ${formatINR(currentBal, 2)}.`;
+      errorBox.classList.remove('hidden');
+    }
+    if (previewBox) previewBox.style.display = 'none';
+    if (confirmBtn) confirmBtn.disabled = true;
+    return;
+  }
+
+  // Valid
+  if (errorBox) errorBox.classList.add('hidden');
+  if (confirmBtn) confirmBtn.disabled = false;
+
+  const newBal = Math.max(0, currentBal - enteredVal);
+  if (previewBalance) {
+    if (newBal <= 0) {
+      previewBalance.innerHTML = `<span style="color:#15803d;">₹ 0.00 (✓ Fully Received — Status: Received)</span>`;
+    } else {
+      previewBalance.innerHTML = `<span style="color:#b45309;">₹ ${formatINR(newBal, 2)} (⏳ Status: Pending)</span>`;
+    }
+  }
+  if (previewBox) previewBox.style.display = 'flex';
+}
+
+function openARReceiptModal(item, selectEl, preferredType = 'full') {
+  currentReceivableItem = item;
+  currentARSelectEl = selectEl;
+
+  setupARReceiptModal();
+
+  const modal = document.getElementById('modal-ar-receipt');
+  if (!modal) return;
+
+  const partyNameEl = document.getElementById('ar-rec-party-name');
+  const siteBadgeEl = document.getElementById('ar-rec-site-badge');
+  const invoiceNoEl = document.getElementById('ar-rec-invoice-no');
+  const totalAmtEl = document.getElementById('ar-rec-total-amount');
+  const alreadyRecEl = document.getElementById('ar-rec-already-received');
+  const balanceAmtEl = document.getElementById('ar-rec-balance-amount');
+  const dateInput = document.getElementById('ar-rec-date-input');
+  const notesInput = document.getElementById('ar-rec-notes-input');
+
+  const totAmt = parseFloat(item.opening_amount || item.total_amount || item.amount || 0);
+  const recvdAmt = parseFloat(item.total_received || 0);
+  const balAmt = parseFloat(item.pending_amount !== undefined ? item.pending_amount : (item.balance_amount || item.amount)) || 0;
+
+  if (partyNameEl) partyNameEl.textContent = item.party_name || item.customer_name || '—';
+  if (siteBadgeEl) siteBadgeEl.textContent = `📍 Site: ${item.site || '—'}`;
+  if (invoiceNoEl) invoiceNoEl.textContent = item.invoice_no || item.invoice || item.otf_no || '—';
+  if (totalAmtEl) totalAmtEl.textContent = `₹ ${formatINR(totAmt, 2)}`;
+  if (alreadyRecEl) alreadyRecEl.textContent = `₹ ${formatINR(recvdAmt, 2)}`;
+  if (balanceAmtEl) balanceAmtEl.textContent = `₹ ${formatINR(balAmt, 2)}`;
+
+  if (dateInput) {
+    dateInput.value = new Date().toISOString().split('T')[0];
+  }
+  if (notesInput) {
+    notesInput.value = '';
+  }
+
+  // Pre-select type based on trigger ('half' or 'full')
+  selectReceiptType(preferredType, true);
+
+  modal.classList.remove('hidden');
+}
+
+function closeARReceiptModal() {
+  const modal = document.getElementById('modal-ar-receipt');
+  if (modal) modal.classList.add('hidden');
+
+  if (currentARSelectEl && currentReceivableItem) {
+    const isFullyReceived = Number(currentReceivableItem.pending_amount) <= 0;
+    currentARSelectEl.value = isFullyReceived ? 'received' : 'not_received';
+  }
+
+  currentReceivableItem = null;
+  currentARSelectEl = null;
+}
+
+async function submitARReceipt() {
+  if (!currentReceivableItem) return;
+
+  const amountInput = document.getElementById('ar-rec-amount-input');
+  const dateInput = document.getElementById('ar-rec-date-input');
+  const modeSelect = document.getElementById('ar-rec-mode-select');
+  const notesInput = document.getElementById('ar-rec-notes-input');
+  const confirmBtn = document.getElementById('confirm-ar-receipt-btn');
+
+  const amt = parseFloat(amountInput ? amountInput.value : '');
+  const currentBal = parseFloat(currentReceivableItem.pending_amount !== undefined ? currentReceivableItem.pending_amount : (currentReceivableItem.balance_amount || currentReceivableItem.amount)) || 0;
+
+  if (isNaN(amt) || amt <= 0) {
+    showToast('Please enter a valid receipt amount > 0', 'warning');
+    return;
+  }
+  if (amt > currentBal + 0.01) {
+    showToast(`Amount cannot exceed current balance of ${formatCurrency(currentBal)}`, 'error');
+    return;
+  }
+
+  const recDate = (dateInput && dateInput.value) ? dateInput.value : new Date().toISOString().split('T')[0];
+  const recMode = modeSelect ? modeSelect.value : 'Bank Transfer (NEFT/RTGS)';
+  const recNotes = notesInput ? notesInput.value.trim() : '';
+
+  if (confirmBtn) {
+    confirmBtn.disabled = true;
+    confirmBtn.innerHTML = '<span>Saving...</span>';
+  }
+
+  try {
+    const payload = {
+      receivable_id: currentReceivableItem.id,
+      party_name: currentReceivableItem.party_name || currentReceivableItem.customer_name || '',
+      site: currentReceivableItem.site || '—',
+      invoice_no: currentReceivableItem.invoice_no || currentReceivableItem.invoice || '',
+      otf_no: currentReceivableItem.otf_no || currentReceivableItem.otf || '',
+      total_amount: currentReceivableItem.opening_amount || currentReceivableItem.total_amount || currentReceivableItem.amount || 0,
+      receipt_type: currentReceiptType,
+      receipt_amount: amt,
+      receipt_date: recDate,
+      payment_mode: recMode,
+      payment_notes: recNotes,
+      branch: currentBranch
+    };
+
+    const res = await apiFetch('/accounts/record-receipt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res || !res.ok) {
+      let errMsg = '';
+      try {
+        const errData = await res.json();
+        errMsg = errData.error || errData.message;
+      } catch (_) {
+        try {
+          const txt = await res.text();
+          if (txt && !txt.includes('<!DOCTYPE') && !txt.includes('<html')) errMsg = txt;
+        } catch (__) {}
+      }
+      throw new Error(errMsg || 'Failed to record receipt');
+    }
+
+    const data = await res.json();
+    showToast(data.message || `Receipt of ${formatCurrency(amt)} recorded successfully!`, 'success');
+
+    closeARReceiptModal();
+
+    // Reload both Accounts Receivable and Amount Received tables
+    await loadReceivableData();
+    await loadReceivedData();
+  } catch (err) {
+    console.error('Submit receipt error:', err);
+    showToast(err.message || 'Error recording receipt', 'error');
+    if (confirmBtn) {
+      confirmBtn.disabled = false;
+      confirmBtn.innerHTML = '<span>✓ Confirm Receipt</span>';
+    }
+  }
+}
+
+window.handleARStatusChange = async function(receivableId, newStatus, selectEl) {
+  let item = null;
+
+  // 1. By ID from window.arItemCache
+  if (window.arItemCache && receivableId) {
+    item = window.arItemCache.get(String(receivableId));
+  }
+
+  // 2. By ID in allReceivableList
+  if (!item && receivableId && Array.isArray(allReceivableList)) {
+    item = allReceivableList.find(r => r.id && String(r.id) === String(receivableId));
+  }
+
+  // 3. By select element data-id
+  if (!item && selectEl && selectEl.dataset.id) {
+    const dId = String(selectEl.dataset.id);
+    item = (window.arItemCache && window.arItemCache.get(dId)) ||
+           (Array.isArray(allReceivableList) && allReceivableList.find(r => r.id && String(r.id) === dId));
+  }
+
+  // 4. By Party and Site
+  const partyName = selectEl ? (selectEl.dataset.party || '').trim().toLowerCase() : '';
+  const siteName = selectEl ? (selectEl.dataset.site || '').trim().toLowerCase() : '';
+  if (!item && partyName) {
+    item = Array.isArray(allReceivableList) && allReceivableList.find(r => {
+      const p = (r.party_name || r.customer_name || '').trim().toLowerCase();
+      const s = (r.site || '').trim().toLowerCase();
+      return p === partyName && (siteName === '' || siteName === '—' || s === siteName);
+    });
+  }
+
+  // 5. Fallback Synthesize
+  if (!item && selectEl) {
+    const balVal = parseFloat(selectEl.dataset.balance || 0);
+    const totVal = parseFloat(selectEl.dataset.opening || balVal);
+    const recVal = parseFloat(selectEl.dataset.received || Math.max(0, totVal - balVal));
+    item = {
+      id: selectEl.dataset.id || receivableId || `ar_synth_${Date.now()}`,
+      party_name: selectEl.dataset.party || 'Customer',
+      customer_name: selectEl.dataset.party || 'Customer',
+      site: selectEl.dataset.site || '—',
+      invoice_no: selectEl.dataset.invoice || '—',
+      otf_no: selectEl.dataset.otf || '—',
+      opening_amount: totVal,
+      total_amount: totVal,
+      balance_amount: balVal,
+      pending_amount: balVal,
+      total_received: recVal
+    };
+    if (window.arItemCache) window.arItemCache.set(String(item.id), item);
+  }
+
+  if (!item) {
+    showToast('Receivable record not found', 'error');
+    if (selectEl) selectEl.value = 'not_received';
+    return;
+  }
+
+  if (newStatus === 'received') {
+    openARReceiptModal(item, selectEl, 'full');
+  } else if (newStatus === 'half_received') {
+    openARReceiptModal(item, selectEl, 'half');
+  } else if (newStatus === 'not_received' || newStatus === 'reset') {
+    if (Number(item.total_received) > 0) {
+      const confirmReset = confirm(`Are you sure you want to reset recorded receipts for ${item.party_name || 'this customer'} (${item.site || ''})?\n\nThis will remove recorded receipts from Amount Received and restore the original balance.`);
+      if (!confirmReset) {
+        if (selectEl) selectEl.value = Number(item.pending_amount) <= 0 ? 'received' : 'not_received';
+        return;
+      }
+      try {
+        const res = await apiFetch('/accounts/reset-receipt', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            receivable_id: item.id,
+            party_name: item.party_name || '',
+            site: item.site || '',
+            branch: currentBranch
+          })
+        });
+        if (!res || !res.ok) throw new Error('Failed to reset receipts');
+        showToast(`Receipts reset successfully for ${item.party_name}`, 'success');
+        await loadReceivableData();
+        await loadReceivedData();
+      } catch (err) {
+        console.error('Reset receipt error:', err);
+        showToast(err.message || 'Error resetting receipts', 'error');
+        if (selectEl) selectEl.value = Number(item.pending_amount) <= 0 ? 'received' : 'not_received';
+      }
+    } else {
+      if (selectEl) selectEl.value = 'not_received';
+    }
+  }
+};
+
+window.setupARReceiptModal = setupARReceiptModal;
+window.selectReceiptType = selectReceiptType;
+window.quickARReceipt = quickARReceipt;
+window.openARReceiptModal = openARReceiptModal;
+window.closeARReceiptModal = closeARReceiptModal;
+window.submitARReceipt = submitARReceipt;
 
 

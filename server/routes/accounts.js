@@ -710,6 +710,7 @@ function getReceivableData() {
     const siteClean = String(inv.site || '').trim().toLowerCase();
 
     const matchingReceived = allReceived.filter(rc => {
+      if (rc.receivable_id && inv.id && String(rc.receivable_id) === String(inv.id)) return true;
       const rcInv = String(rc.invoice_no || rc.ref_no || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
       const rcParty = String(rc.party_name || rc.customer_name || '').trim().toLowerCase();
       const rcSite = String(rc.site || '').trim().toLowerCase();
@@ -727,6 +728,8 @@ function getReceivableData() {
     const totalCollected = matchingReceived.reduce((sum, rc) => sum + (parseFloat(rc.amount) || 0), 0);
     inv.total_received = totalCollected;
     inv.pending_amount = Math.max(0, inv.opening_amount - totalCollected);
+    inv.balance_amount = inv.pending_amount;
+    inv.amount = inv.pending_amount;
     inv.status = inv.pending_amount <= 0 && inv.opening_amount > 0 ? 'Received' : (totalCollected > 0 ? 'Partial' : 'Pending');
   });
 
@@ -1787,6 +1790,178 @@ router.post('/upload-receivable', auth, upload.single('tally_file'), (req, res) 
   }
 });
 
+// POST /api/accounts/record-receipt — Record received customer payment and post to accounts_received
+router.post('/record-receipt', auth, (req, res) => {
+  try {
+    syncWithDiskIfCleared();
+    if (!db.data.accounts_received) db.data.accounts_received = [];
+
+    const {
+      receivable_id,
+      party_name,
+      customer_name,
+      site,
+      invoice_no,
+      otf_no,
+      total_amount,
+      receipt_type,
+      receipt_amount,
+      receipt_date,
+      payment_mode,
+      payment_notes,
+      branch
+    } = req.body;
+
+    const amt = parseFloat(receipt_amount);
+    if (isNaN(amt) || amt <= 0) {
+      return res.status(400).json({ error: 'Please provide a valid receipt amount greater than 0' });
+    }
+
+    const receiveDate = receipt_date || new Date().toISOString().split('T')[0];
+    const targetBranch = (branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
+
+    // Check current balance from getReceivableData()
+    const allReceivables = getReceivableData();
+    const cleanStr = s => String(s || '').trim().toLowerCase();
+
+    const targetItem = allReceivables.find(item => {
+      if (receivable_id && String(item.id) === String(receivable_id)) return true;
+      if (cleanStr(item.party_name || item.customer_name) === cleanStr(party_name || customer_name)) {
+        if (site && site !== '—' && item.site && item.site !== '—') {
+          return cleanStr(item.site) === cleanStr(site);
+        }
+        return true;
+      }
+      return false;
+    });
+
+    const currentBal = targetItem ? (parseFloat(targetItem.pending_amount !== undefined ? targetItem.pending_amount : targetItem.amount) || 0) : amt;
+    if (amt > currentBal + 0.5) {
+      return res.status(400).json({
+        error: `Receipt amount (₹${amt.toLocaleString('en-IN', { minimumFractionDigits: 2 })}) cannot exceed current balance (₹${currentBal.toLocaleString('en-IN', { minimumFractionDigits: 2 })})`
+      });
+    }
+
+    const newBalance = Math.max(0, currentBal - amt);
+    const totAmt = parseFloat(total_amount) || (targetItem ? (parseFloat(targetItem.opening_amount || targetItem.total_amount || targetItem.amount) || 0) : currentBal);
+    const resolvedParty = party_name || customer_name || (targetItem ? targetItem.party_name : '') || 'Client';
+    const resolvedSite = site || (targetItem ? targetItem.site : '') || '—';
+    const resolvedInvoice = invoice_no || (targetItem ? targetItem.invoice_no : '') || '';
+    const resolvedOtf = otf_no || (targetItem ? targetItem.otf_no : '') || '';
+
+    const receiptRecord = {
+      id: `REC-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      voucher_no: `REC/${new Date().getFullYear()}/${String(db.data.accounts_received.length + 1).padStart(4, '0')}`,
+      voucher_type: 'Receipt',
+      receivable_id: receivable_id || (targetItem ? targetItem.id : ''),
+      date: receiveDate,
+      payment_date: receiveDate,
+      month: getMonthNameFromDate(receiveDate),
+      year: receiveDate.split('-')[0],
+      invoice_no: resolvedInvoice,
+      otf_no: resolvedOtf,
+      ref_no: resolvedInvoice || resolvedOtf || 'REC',
+      customer_name: resolvedParty,
+      party_name: resolvedParty,
+      site: resolvedSite,
+      category: 'Customers',
+      opening_amount: totAmt,
+      total_amount: totAmt,
+      amount: amt,
+      amount_received: amt,
+      balance_remaining: newBalance,
+      receipt_type: receipt_type || (newBalance <= 0 ? 'full' : 'half'),
+      payment_mode: payment_mode || 'Bank Transfer (NEFT/RTGS)',
+      payment_notes: payment_notes || '',
+      branch: targetBranch,
+      created_at: new Date().toISOString(),
+      created_by: req.user ? (req.user.username || req.user.name) : 'accounts_user'
+    };
+
+    db.data.accounts_received.push(receiptRecord);
+
+    // If item exists in raw accounts_receivable, update pending_amount and status
+    const rawMatch = (db.data.accounts_receivable || []).find(ar => {
+      if (receivable_id && String(ar.id) === String(receivable_id)) return true;
+      if (cleanStr(ar.party_name || ar.customer_name) === cleanStr(resolvedParty) && cleanStr(ar.site) === cleanStr(resolvedSite)) return true;
+      return false;
+    });
+    if (rawMatch) {
+      rawMatch.pending_amount = newBalance;
+      rawMatch.balance_amount = newBalance;
+      rawMatch.status = newBalance <= 0 ? 'Received' : 'Pending';
+    }
+
+    db.saveData();
+
+    res.json({
+      success: true,
+      receipt: receiptRecord,
+      new_balance: newBalance,
+      status: newBalance <= 0 ? 'Received' : 'Pending',
+      message: `Receipt of ₹${amt.toLocaleString('en-IN', { minimumFractionDigits: 2 })} recorded successfully.`
+    });
+  } catch (err) {
+    console.error('POST /api/accounts/record-receipt error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/accounts/reset-receipt — Reset recorded receipts for a receivable party/site
+router.post('/reset-receipt', auth, (req, res) => {
+  try {
+    syncWithDiskIfCleared();
+    if (!db.data.accounts_received) db.data.accounts_received = [];
+
+    const { receivable_id, party_name, site, branch } = req.body;
+    const cleanStr = s => String(s || '').trim().toLowerCase();
+
+    const targetId = String(receivable_id || '').trim();
+    const targetParty = cleanStr(party_name);
+    const targetSite = cleanStr(site);
+
+    const initialLen = db.data.accounts_received.length;
+    db.data.accounts_received = db.data.accounts_received.filter(rc => {
+      if (targetId && rc.receivable_id && String(rc.receivable_id) === targetId) return false;
+      const rcParty = cleanStr(rc.party_name || rc.customer_name);
+      const rcSite = cleanStr(rc.site);
+      if (targetParty && rcParty && (targetParty === rcParty || targetParty.includes(rcParty) || rcParty.includes(targetParty))) {
+        if (targetSite && targetSite !== '—' && rcSite && rcSite !== '—') {
+          if (targetSite === rcSite || targetSite.includes(rcSite) || rcSite.includes(targetSite)) return false;
+        } else {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const removedCount = initialLen - db.data.accounts_received.length;
+
+    // If exists in accounts_receivable, restore pending_amount to opening_amount
+    const rawMatch = (db.data.accounts_receivable || []).find(ar => {
+      if (targetId && String(ar.id) === targetId) return true;
+      if (targetParty && cleanStr(ar.party_name || ar.customer_name) === targetParty) return true;
+      return false;
+    });
+    if (rawMatch) {
+      rawMatch.pending_amount = rawMatch.opening_amount || rawMatch.total_amount || 0;
+      rawMatch.balance_amount = rawMatch.pending_amount;
+      rawMatch.status = 'Pending';
+    }
+
+    db.saveData();
+
+    res.json({
+      success: true,
+      removed_count: removedCount,
+      message: `Reset ${removedCount} receipt record(s) successfully.`
+    });
+  } catch (err) {
+    console.error('POST /api/accounts/reset-receipt error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ═════════════════════════════════════════════════════════════════════════════
 // 4. AMOUNT PAID ROUTES
 // ═════════════════════════════════════════════════════════════════════════════
@@ -2315,7 +2490,8 @@ router.get('/download-report', auth, (req, res) => {
         'Invoice': r.invoice_no || r.invoice || r.ref_no || '',
         'Party name': r.party_name || r.customer_name || '',
         'Site': r.site || '—',
-        'Amount': parseFloat(r.amount !== undefined ? r.amount : (r.pending_amount || r.total || 0)) || 0
+        'Amount': parseFloat(r.amount !== undefined ? r.amount : (r.pending_amount || r.total || 0)) || 0,
+        'Status': r.status || (r.pending_amount <= 0 ? 'Received' : 'Pending')
       }));
     } else if (type === 'paid') {
       let payableList = filterPayableList(getPayableData(), { month, year, branch, from_date, to_date, party });
