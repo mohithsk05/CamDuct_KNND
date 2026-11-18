@@ -1697,7 +1697,6 @@ function renderARTable() {
         <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.otf_no || r.otf || '—')}</td>
         <td style="padding:11px 14px; font-weight:700; color:#0f172a;">
           ${escapeHtml(r.invoice_no || r.invoice || r.ref_no || '—')}
-          ${r.is_carried_forward ? `<span style="margin-left:6px; font-size:0.68rem; background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:4px; padding:1px 5px; font-weight:700;" title="Carried forward from ${escapeHtml(r.origin_month || '')} ${escapeHtml(r.origin_year || '')}">B/F</span>` : ''}
           ${r.invoices_count > 1 ? `<span style="margin-left:6px; font-size:0.68rem; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; border-radius:4px; padding:1px 5px; font-weight:600;" title="${r.invoices_count} invoices consolidated for this site">${r.invoices_count} inv</span>` : ''}
         </td>
         <td style="padding:11px 14px; font-weight:700; color:#0f172a;">${escapeHtml(r.party_name || r.customer_name || '—')}</td>
