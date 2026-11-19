@@ -780,12 +780,140 @@ function parseTallyReceived(filePathOrBuffer) {
   return parsedRows;
 }
 
+/**
+ * Extract complete invoice-level voucher commercial summaries from a Tally Sales Register sheet
+ * Captures OTF, Invoice No, Basic Amount, GST, Total, Round Off, Grand Total, Transport Bill,
+ * Transporter Name, Customer PO No. & Date, and Contact Details.
+ */
+function extractBillingVouchersFromSheet(filePathOrBuffer) {
+  try {
+    const wb = (typeof filePathOrBuffer === 'string')
+      ? XLSX.readFile(filePathOrBuffer)
+      : XLSX.read(filePathOrBuffer, { type: 'buffer' });
+
+    const sheetName = wb.SheetNames[0];
+    const sheet = wb.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+    if (!rows || rows.length < 2) return [];
+
+    let hIdx = -1;
+    for (let i = 0; i < Math.min(20, rows.length); i++) {
+      const rStr = (rows[i] || []).map(c => String(c || '').toLowerCase());
+      if (rStr.some(c => (c.includes('particulars') && c.includes('voucher')) || rStr.includes('particulars'))) {
+        hIdx = i;
+        break;
+      }
+    }
+    if (hIdx === -1) hIdx = 10;
+
+    const headers = (rows[hIdx] || []).map(c => String(c || '').trim().toLowerCase());
+    const dtIdx = headers.findIndex(h => h.includes('date'));
+    const pIdx = headers.findIndex(h => h.includes('particulars'));
+    const bNameIdx = headers.findIndex(h => h.includes('buyer') && !h.includes('address'));
+    const bAddrIdx = headers.findIndex(h => h.includes('buyer address'));
+    const cNameIdx = headers.findIndex(h => h.includes('consignee') && !h.includes('address'));
+    const cAddrIdx = headers.findIndex(h => h.includes('consignee address'));
+    const vIdx = headers.findIndex(h => h.includes('voucher'));
+    const orderIdx = headers.findIndex(h => h.includes('order no'));
+    const despIdx = headers.findIndex(h => h.includes('despatch through'));
+    const destIdx = headers.findIndex(h => h.includes('destination'));
+    const grossIdx = headers.findIndex(h => h.includes('gross total'));
+    const valIdx = headers.findIndex(h => h.includes('value'));
+    const salesGstIdx = headers.findIndex(h => h.includes('sales gst'));
+    const freightIdx = headers.findIndex(h => h.includes('freight'));
+    const cgstIdx = headers.findIndex(h => h.includes('cgst'));
+    const sgstIdx = headers.findIndex(h => h.includes('sgst'));
+    const igstIdx = headers.findIndex(h => h.includes('igst'));
+    const roIdx = headers.findIndex(h => h.includes('round off'));
+
+    const results = [];
+    for (let r = hIdx + 1; r < rows.length; r++) {
+      const row = rows[r] || [];
+      const vNo = cleanStr(row[vIdx]);
+      if (vNo && !vNo.toLowerCase().includes('voucher') && !vNo.toLowerCase().includes('total')) {
+        const pStr = cleanStr(row[pIdx]);
+        const { otf, partyName } = extractOtfAndParty(pStr);
+        const buyer = cleanStr(row[bNameIdx]);
+        const buyerAddr = cleanStr(row[bAddrIdx]);
+        const consignee = cleanStr(row[cNameIdx]);
+        const consigneeAddr = cleanStr(row[cAddrIdx]);
+        const site = extractSite(consignee, consigneeAddr, partyName);
+
+        const orderRaw = cleanStr(row[orderIdx]);
+        let poNo = orderRaw;
+        let poDateRaw = '';
+        const dtMatch = orderRaw.match(/^(.*?)(?:\s+(?:dt\.?|dated)\s*([0-9A-Za-z\-\/\.]+))?$/i);
+        if (dtMatch) {
+          poNo = dtMatch[1].trim();
+          if (dtMatch[2]) poDateRaw = dtMatch[2].trim();
+        }
+
+        const basic = parseFloat(row[valIdx] || row[salesGstIdx] || 0) || 0;
+        const cgst = parseFloat(row[cgstIdx] || 0) || 0;
+        const sgst = parseFloat(row[sgstIdx] || 0) || 0;
+        const igst = parseFloat(row[igstIdx] || 0) || 0;
+        const tax = cgst + sgst + igst;
+        const transport = parseFloat(row[freightIdx] || 0) || 0;
+        const roundOff = parseFloat(row[roIdx] || 0) || 0;
+        const grandTotal = parseFloat(row[grossIdx] || (basic + tax + transport + roundOff)) || 0;
+
+        const rawDt = row[dtIdx];
+        const parsedDt = parseDateAndMonth(rawDt, sheetName);
+
+        let poDateFormatted = '';
+        if (poDateRaw) {
+          const parsedPoDt = parseDateAndMonth(poDateRaw, sheetName);
+          if (parsedPoDt && parsedPoDt.dateStr && parsedPoDt.dateStr.includes('-')) {
+            poDateFormatted = parsedPoDt.dateStr.split(' ')[0];
+          }
+        }
+
+        let contactDetails = consigneeAddr || buyerAddr || '';
+
+        results.push({
+          invoice_no: vNo,
+          otf_no: otf,
+          otf: otf,
+          party_name: partyName,
+          customer_name: partyName,
+          buyer_name: buyer || partyName,
+          site: site,
+          customer_po_no: poNo,
+          customer_po_date: poDateFormatted,
+          raw_po_text: orderRaw,
+          invoice_date: parsedDt.dateStr.split(' ')[0],
+          month: parsedDt.month,
+          year: parsedDt.year,
+          basic_amount: basic,
+          cgst,
+          sgst,
+          igst,
+          tax_amount: tax,
+          with_gst: basic + tax,
+          total: basic + tax,
+          round_off: roundOff,
+          grand_total: grandTotal,
+          transport_bill: transport,
+          transporter_name: cleanStr(row[despIdx]) || 'By Road',
+          destination: cleanStr(row[destIdx]),
+          contact_details: contactDetails
+        });
+      }
+    }
+    return results;
+  } catch (err) {
+    console.error('extractBillingVouchersFromSheet error:', err);
+    return [];
+  }
+}
+
 module.exports = {
   parseTallySheet,
   parseTallyPayable,
   parseTallyReceivable,
   parseTallyPaid,
   parseTallyReceived,
+  extractBillingVouchersFromSheet,
   parseItemDetails,
   extractOtfAndParty,
   extractSite,

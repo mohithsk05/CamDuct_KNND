@@ -91,6 +91,8 @@ if (fs.existsSync(DATA_FILE)) {
     if (!data.accounts_paid) data.accounts_paid = [];
     if (!data.uploaded_tally_sheets) data.uploaded_tally_sheets = [];
     if (!data.accounts_payable) data.accounts_payable = [];
+    if (!data.commercial_data_sheet) data.commercial_data_sheet = [];
+    if (!data.autoInc.commercial_data_sheet) data.autoInc.commercial_data_sheet = 1;
     
     // Ensure plain_password field exists for existing users
     if (Array.isArray(data.users)) {

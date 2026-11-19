@@ -193,6 +193,9 @@
           <button class="accounts-subtab-btn" data-subtab="balance" id="subtab-btn-balance">
             <span>⚖️ Balance</span>
           </button>
+          <button class="accounts-subtab-btn" data-subtab="commercial" id="subtab-btn-commercial">
+            <span>📑 Commercial Data Sheet</span>
+          </button>
         </div>
       </div>
     </div>
@@ -959,6 +962,119 @@
         </div>
       </div>
 
+      <!-- 1g. Commercial Data Sheet Subpanel -->
+      <div class="accounts-subpanel hidden" id="subpanel-commercial">
+        <div class="accounts-card">
+          <div class="accounts-card-header"
+            style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+            <div class="accounts-card-title" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+              <div class="accounts-card-icon">📑</div>
+              <div>
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                  <h3 style="margin:0;">Commercial Data Sheet</h3>
+                  <button class="btn btn-primary btn-sm" id="btn-add-commercial-entry" type="button"
+                    onclick="window.openCommercialEntryModal()"
+                    style="display:inline-flex; align-items:center; gap:6px; font-weight:700; font-size:0.84rem; padding:7px 16px; border-radius:8px; background:linear-gradient(135deg, #1d4ed8, #2563eb); color:#ffffff; cursor:pointer; border:none; box-shadow:0 2px 4px rgba(37,99,235,0.25);">
+                    <span>+ Add Entry</span>
+                  </button>
+                </div>
+                <p style="margin:4px 0 0 0;">Customer purchase orders, billing invoice details, GST totals, transport charges &amp; payment terms</p>
+              </div>
+            </div>
+
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <input type="text" id="commercial-search-input" placeholder="🔍 Search PO, Project, Site, Invoice..."
+                style="font-size:0.82rem; padding:7px 12px; border:1px solid #cbd5e1; border-radius:8px; min-width:220px; outline:none; background:#ffffff;">
+              <div class="inventory-subtabs-download-group" id="commercial-download-group" style="margin:0;">
+                <div class="export-date-field">
+                  <label for="commercial-export-from-date">📅 From:</label>
+                  <input type="date" id="commercial-export-from-date" title="Select From Date">
+                </div>
+                <div class="export-date-field">
+                  <label for="commercial-export-to-date">To:</label>
+                  <input type="date" id="commercial-export-to-date" title="Select To Date">
+                </div>
+                <button class="btn-export-excel" id="download-commercial-btn" type="button"
+                  title="Download Commercial Data Sheet (.xlsx)">
+                  <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round"
+                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  <span>Download Excel (.xlsx)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic KPI Cards for Commercial Data Sheet -->
+          <div
+            style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin:20px 0; padding:0 4px;">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
+              <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Commercial Entries</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#2563eb; margin-top:4px;" id="stat-commercial-count">0</div>
+            </div>
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
+              <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Grand Value</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px; white-space:nowrap;" id="stat-commercial-grand-total">₹ 0.00</div>
+            </div>
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
+              <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Basic Amount</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#16a34a; margin-top:4px; white-space:nowrap;" id="stat-commercial-basic">₹ 0.00</div>
+            </div>
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
+              <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Transport Charges</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#d97706; margin-top:4px; white-space:nowrap;" id="stat-commercial-transport">₹ 0.00</div>
+            </div>
+          </div>
+
+          <!-- Top Pagination -->
+          <div style="display:flex; justify-content:flex-end; align-items:center; margin-bottom:12px;">
+            <div id="commercial-pagination-top" style="display:inline-flex; align-items:center;"></div>
+          </div>
+
+          <!-- Commercial Data Table -->
+          <div class="top-scrollbar-wrap"><div class="top-scrollbar-inner"></div></div>
+          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
+            <table style="width:100%; border-collapse:collapse; font-size:0.83rem; text-align:left;">
+              <thead>
+                <tr style="background:#f1f5f9; border-bottom:2px solid #cbd5e1; color:#475569; font-weight:700; font-size:0.75rem; text-transform:uppercase;">
+                  <th style="padding:12px 14px; width:45px; text-align:center;">SI NO</th>
+                  <th style="padding:12px 14px; white-space:nowrap;">Customer PO &amp; Date</th>
+                  <th style="padding:12px 14px; white-space:nowrap;">Date of Entry</th>
+                  <th style="padding:12px 14px;">Project Name</th>
+                  <th style="padding:12px 14px;">Site</th>
+                  <th style="padding:12px 14px;">Zone</th>
+                  <th style="padding:12px 14px;">Category</th>
+                  <th style="padding:12px 14px; white-space:nowrap;">OTF No</th>
+                  <th style="padding:12px 14px; white-space:nowrap;">Invoice No</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap;">Basic (₹)</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap;">With GST (₹)</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap;">Total (₹)</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap;">Round Off (₹)</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap;">Grand Total (₹)</th>
+                  <th style="padding:12px 14px; text-align:right; white-space:nowrap;">Transport Bill (₹)</th>
+                  <th style="padding:12px 14px;">Transporter</th>
+                  <th style="padding:12px 14px;">Contact Details</th>
+                  <th style="padding:12px 14px;">Payment Details</th>
+                  <th style="padding:12px 14px; text-align:center; min-width:90px;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="commercial-data-tbody">
+                <tr>
+                  <td colspan="19" style="text-align:center; padding:36px; color:#64748b;">Loading Commercial Data Sheet...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Bottom Pagination Bar -->
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
+            <div style="font-size:0.82rem; color:#64748b; font-weight:500;">Showing 50 records per page</div>
+            <div id="commercial-pagination-bottom"></div>
+          </div>
+        </div>
+      </div>
+
     </div>
 
 
@@ -1670,11 +1786,296 @@
     </div>
   </div>
 
+  <!-- ─── Commercial Data Sheet: Add / Edit Entry Modal ──────────────────────── -->
+  <div class="modal-overlay hidden" id="modal-commercial-entry"
+    style="position:fixed; inset:0; background:rgba(15,23,42,0.65); backdrop-filter:blur(5px); z-index:1200; display:flex; align-items:center; justify-content:center; padding:16px;">
+    <div class="modal-card"
+      style="background:#ffffff; border-radius:14px; box-shadow:0 24px 50px rgba(0,0,0,0.25); width:95vw; max-width:880px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; border:1px solid #cbd5e1;">
+
+      <!-- Modal Header -->
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 24px; background:linear-gradient(135deg, #1e293b, #0f172a); color:#ffffff;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="width:38px; height:38px; border-radius:8px; background:linear-gradient(135deg, #2563eb, #1d4ed8); display:flex; align-items:center; justify-content:center; font-size:1.3rem;">
+            📑
+          </div>
+          <div>
+            <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:#ffffff;" id="comm-modal-title">Commercial Data Sheet — Add Entry</h3>
+            <p style="margin:2px 0 0; font-size:0.78rem; color:#94a3b8;">Record customer PO, linked billing vouchers, amounts &amp; payment terms</p>
+          </div>
+        </div>
+        <button type="button" id="close-commercial-entry-modal" onclick="window.closeCommercialEntryModal()"
+          style="background:transparent; border:none; font-size:1.4rem; color:#94a3b8; cursor:pointer; padding:4px 8px; line-height:1;"
+          title="Close">✕</button>
+      </div>
+
+      <!-- Modal Body -->
+      <form id="commercial-entry-form" onsubmit="window.submitCommercialEntry(event)" style="margin:0; display:flex; flex-direction:column; flex:1; overflow:hidden;">
+        <input type="hidden" id="comm-entry-id" value="">
+        <div style="padding:22px 24px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:18px;">
+
+          <!-- SECTION 1: PO & Entry Details -->
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px;">
+            <div style="font-size:0.80rem; font-weight:800; color:#1e40af; text-transform:uppercase; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
+              <span>📌</span> Section 1: Customer PO &amp; Entry Date
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+              <div>
+                <label for="comm-cust-po-no" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                  Customer PO Number:
+                </label>
+                <input type="text" id="comm-cust-po-no" placeholder="e.g. PO/2026/089"
+                  style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:600; color:#0f172a; outline:none;">
+              </div>
+              <div>
+                <label for="comm-cust-po-date" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                  Customer PO Date:
+                </label>
+                <input type="date" id="comm-cust-po-date"
+                  style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; color:#0f172a; outline:none;">
+              </div>
+              <div>
+                <label for="comm-entry-date" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                  Date of Entry: <span style="color:#ef4444;">*</span>
+                </label>
+                <input type="date" id="comm-entry-date" required
+                  style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; outline:none;">
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 2: Project, Site, Zone, Category -->
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+              <div style="font-size:0.80rem; font-weight:800; color:#1e40af; text-transform:uppercase; display:flex; align-items:center; gap:6px;">
+                <span>🏗️</span> Section 2: Project &amp; Location Classification
+              </div>
+              <span style="font-size:0.75rem; color:#64748b; font-weight:600;">
+                Selecting Project &amp; Site auto-populates billing voucher data
+              </span>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+              <div>
+                <label for="comm-project-name" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                  Project Name: <span style="color:#ef4444;">*</span>
+                </label>
+                <input type="text" id="comm-project-name" list="comm-project-datalist" placeholder="Choose or type Project Name" required
+                  oninput="window.onCommercialProjectOrSiteChange()"
+                  style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1.5px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; outline:none; background:#ffffff;">
+                <datalist id="comm-project-datalist"></datalist>
+              </div>
+              <div>
+                <label for="comm-site-input" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                  Site: <span style="color:#ef4444;">*</span>
+                </label>
+                <input type="text" id="comm-site-input" list="comm-site-datalist" placeholder="Choose or type Site" required
+                  oninput="window.onCommercialProjectOrSiteChange()"
+                  style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1.5px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; outline:none; background:#ffffff;">
+                <datalist id="comm-site-datalist"></datalist>
+              </div>
+              <div>
+                <label for="comm-zone-input" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                  Zone:
+                </label>
+                <input type="text" id="comm-zone-input" placeholder="e.g. KA, TN, North"
+                  style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; color:#0f172a; outline:none; background:#ffffff;">
+              </div>
+              <div>
+                <label for="comm-category-select" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                  Category:
+                </label>
+                <select id="comm-category-select"
+                  style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:600; color:#0f172a; outline:none; background:#ffffff;">
+                  <option value="Ducting">Ducting</option>
+                  <option value="Installation">Installation</option>
+                  <option value="Accessories">Accessories</option>
+                  <option value="Maintenance">Maintenance</option>
+                  <option value="Trading">Trading</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 3: Automatically Pulled Billing / Tally Data -->
+          <div style="background:#eff6ff; border:1.5px solid #bfdbfe; border-radius:10px; padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+              <div style="font-size:0.80rem; font-weight:800; color:#1d4ed8; text-transform:uppercase; display:flex; align-items:center; gap:6px;">
+                <span>⚡</span> Section 3: Billing Data &amp; Tally Sheet Auto-Fill
+              </div>
+              <div id="comm-autofill-indicator" style="font-size:0.75rem; font-weight:700; color:#15803d; background:#dcfce7; padding:3px 10px; border-radius:12px; border:1px solid #86efac; display:none;">
+                ✓ Tally voucher matched &amp; auto-filled
+              </div>
+            </div>
+
+            <!-- Matching Voucher Picker (if multiple invoices exist for project/site) -->
+            <div id="comm-matching-voucher-group" style="display:none; margin-bottom:14px; background:#ffffff; border:1px solid #93c5fd; border-radius:8px; padding:10px 14px;">
+              <label for="comm-matched-voucher-select" style="display:block; font-size:0.78rem; font-weight:700; color:#1e40af; margin-bottom:4px;">
+                Select from matching Billing Tally Vouchers:
+              </label>
+              <select id="comm-matched-voucher-select" onchange="window.onCommercialSelectMatchedVoucher(this.value)"
+                style="width:100%; box-sizing:border-box; padding:6px 10px; border-radius:6px; border:1px solid #60a5fa; font-size:0.82rem; font-weight:600; color:#0f172a; outline:none; background:#f0f9ff;">
+              </select>
+            </div>
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+              <div>
+                <label for="comm-otf-no" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                  OTF No:
+                </label>
+                <input type="text" id="comm-otf-no" placeholder="OTF No"
+                  style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
+              </div>
+              <div>
+                <label for="comm-invoice-no" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                  Invoice Number:
+                </label>
+                <input type="text" id="comm-invoice-no" placeholder="Invoice Number"
+                  style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#2563eb; background:#ffffff;">
+              </div>
+              <div>
+                <label for="comm-basic-amount" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                  Basic Amount (₹):
+                </label>
+                <input type="number" step="0.01" id="comm-basic-amount" placeholder="0.00" oninput="window.calcCommercialTotals()"
+                  style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
+              </div>
+              <div>
+                <label for="comm-tax-amount" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                  GST Tax Amount (₹):
+                </label>
+                <input type="number" step="0.01" id="comm-tax-amount" placeholder="0.00" oninput="window.calcCommercialTotals()"
+                  style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
+              </div>
+              <div>
+                <label for="comm-with-gst" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                  With GST (₹):
+                </label>
+                <input type="number" step="0.01" id="comm-with-gst" placeholder="0.00" oninput="window.calcCommercialTotals()"
+                  style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
+              </div>
+              <div>
+                <label for="comm-total" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                  Total (₹):
+                </label>
+                <input type="number" step="0.01" id="comm-total" placeholder="0.00" oninput="window.calcCommercialTotals()"
+                  style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
+              </div>
+              <div>
+                <label for="comm-round-off" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                  Round Off (₹):
+                </label>
+                <input type="number" step="0.01" id="comm-round-off" placeholder="0.00" oninput="window.calcCommercialTotals()"
+                  style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
+              </div>
+              <div>
+                <label for="comm-grand-total" style="display:block; font-size:0.78rem; font-weight:700; color:#1e40af; margin-bottom:4px;">
+                  Grand Total (₹):
+                </label>
+                <input type="number" step="0.01" id="comm-grand-total" placeholder="0.00"
+                  style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:2px solid #2563eb; font-size:0.95rem; font-weight:800; color:#1e40af; background:#f0fdf4;">
+              </div>
+            </div>
+
+            <!-- Transport & Contact Details -->
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-top:12px; padding-top:12px; border-top:1px dashed #bfdbfe;">
+              <div>
+                <label for="comm-transport-bill" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                  Transport Bill (₹):
+                </label>
+                <input type="number" step="0.01" id="comm-transport-bill" placeholder="0.00" oninput="window.calcCommercialTotals()"
+                  style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
+              </div>
+              <div>
+                <label for="comm-transporter-name" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                  Name of Transporter:
+                </label>
+                <input type="text" id="comm-transporter-name" placeholder="e.g. By Road / VRL / SRS Logistics"
+                  style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; color:#0f172a; background:#ffffff;">
+              </div>
+              <div>
+                <label for="comm-contact-details" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                  Contact Details:
+                </label>
+                <input type="text" id="comm-contact-details" placeholder="Driver / Dispatch / Party contact"
+                  style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; color:#0f172a; background:#ffffff;">
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 4: Payment Details (Against Invoice, Advanced, Credit Period) -->
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px;">
+            <div style="font-size:0.80rem; font-weight:800; color:#1e40af; text-transform:uppercase; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
+              <span>💳</span> Section 4: Payment Details
+            </div>
+            
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+              <div>
+                <label style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:6px;">
+                  Payment Terms: <span style="color:#ef4444;">*</span>
+                </label>
+                <div style="display:flex; gap:8px;" id="comm-payment-terms-group">
+                  <label style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:700; color:#1e293b; background:#ffffff; padding:7px 12px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;">
+                    <input type="radio" name="comm_payment_terms" value="Against Invoice" checked onchange="window.onPaymentTermsChange(this.value)">
+                    <span>Against Invoice</span>
+                  </label>
+                  <label style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:700; color:#1e293b; background:#ffffff; padding:7px 12px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;">
+                    <input type="radio" name="comm_payment_terms" value="Advanced" onchange="window.onPaymentTermsChange(this.value)">
+                    <span>Advanced</span>
+                  </label>
+                  <label style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:700; color:#1e293b; background:#ffffff; padding:7px 12px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;">
+                    <input type="radio" name="comm_payment_terms" value="Credit Period" onchange="window.onPaymentTermsChange(this.value)">
+                    <span>Credit Period</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Credit Period Duration (visible when Credit Period selected) -->
+              <div id="comm-credit-period-container" style="display:none;">
+                <label for="comm-credit-period-input" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                  Credit Period Duration:
+                </label>
+                <input type="text" id="comm-credit-period-input" placeholder="e.g. 30 Days / 45 Days"
+                  style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:600; color:#0f172a; outline:none; background:#ffffff;">
+              </div>
+
+              <!-- Notes / Remarks -->
+              <div style="grid-column:1 / -1;">
+                <label for="comm-payment-notes" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                  Payment Remarks / Notes:
+                </label>
+                <input type="text" id="comm-payment-notes" placeholder="Optional payment terms notes, PDC, LC, or milestone terms"
+                  style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; color:#0f172a; outline:none; background:#ffffff;">
+              </div>
+            </div>
+          </div>
+
+          <!-- Error Message Alert Box -->
+          <div id="comm-form-error" class="hidden"
+            style="padding:10px 14px; background:#fef2f2; border:1px solid #fca5a5; border-radius:8px; color:#dc2626; font-size:0.82rem; font-weight:700;">
+          </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div style="display:flex; justify-content:flex-end; align-items:center; gap:12px; padding:14px 24px; background:#f8fafc; border-top:1px solid #e2e8f0;">
+          <button type="button" onclick="window.closeCommercialEntryModal()"
+            style="padding:9px 18px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#475569; font-weight:700; font-size:0.85rem; cursor:pointer;">
+            Cancel
+          </button>
+          <button type="submit" id="comm-save-btn"
+            style="padding:9px 24px; border-radius:8px; border:none; background:linear-gradient(135deg, #1d4ed8, #2563eb); color:#ffffff; font-weight:700; font-size:0.85rem; cursor:pointer; box-shadow:0 2px 4px rgba(37,99,235,0.25); display:inline-flex; align-items:center; gap:6px;">
+            <span>✓ Save Entry</span>
+          </button>
+        </div>
+      </form>
+
+    </div>
+  </div>
+
   <div id="toast-container" class="toast-container"></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="/js/auth.js"></script>
-  <script src="/js/accounts.js?v=20261118_2"></script>
+  <script src="/js/accounts.js?v=20261119_1"></script>
 </body>
 
 </html>

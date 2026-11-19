@@ -5,8 +5,8 @@
 let currentUser = null;
 let currentBranch = 'maalur';
 let activeMainTab = 'ledger';
-let activeSubTab = 'ap'; // 'ap' | 'ar' | 'billing' | 'paid' | 'received' | 'balance'
-const VALID_LEDGER_SUBTABS = ['ap', 'ar', 'billing', 'paid', 'received', 'balance'];
+let activeSubTab = 'ap'; // 'ap' | 'ar' | 'billing' | 'paid' | 'received' | 'balance' | 'commercial'
+const VALID_LEDGER_SUBTABS = ['ap', 'ar', 'billing', 'paid', 'received', 'balance', 'commercial'];
 let balanceActiveType = 'paid';
 let accountsTabHistory = [];
 
@@ -55,6 +55,7 @@ let billingCurrentPage = 1;
 let paidCurrentPage = 1;
 let receivedCurrentPage = 1;
 let balanceCurrentPage = 1;
+let commercialCurrentPage = 1;
 
 /**
  * Renders the standard pill pagination widget (matching Purchase, Consumption & Planning)
@@ -119,7 +120,8 @@ const tabMonthFilters = {
   ledger_billing: CURRENT_REALTIME_MONTH,
   ledger_paid: CURRENT_REALTIME_MONTH,
   ledger_received: CURRENT_REALTIME_MONTH,
-  ledger_balance: CURRENT_REALTIME_MONTH
+  ledger_balance: CURRENT_REALTIME_MONTH,
+  ledger_commercial: CURRENT_REALTIME_MONTH
 };
 const tabYearFilters = {
   ledger_ap: CURRENT_REALTIME_YEAR,
@@ -127,7 +129,8 @@ const tabYearFilters = {
   ledger_billing: CURRENT_REALTIME_YEAR,
   ledger_paid: CURRENT_REALTIME_YEAR,
   ledger_received: CURRENT_REALTIME_YEAR,
-  ledger_balance: CURRENT_REALTIME_YEAR
+  ledger_balance: CURRENT_REALTIME_YEAR,
+  ledger_commercial: CURRENT_REALTIME_YEAR
 };
 
 function getActiveFilterKey() {
@@ -338,6 +341,7 @@ function setupUI() {
       paidCurrentPage = 1;
       receivedCurrentPage = 1;
       balanceCurrentPage = 1;
+      commercialCurrentPage = 1;
       showToast(`Filtered by ${selectedMonth === 'all' ? 'All Months' : selectedMonth}`, 'info');
       refreshActiveSubtabData();
       if (typeof window.initAllTopScrollbars === "function") setTimeout(window.initAllTopScrollbars, 50); /* subtab top scrollbar */
@@ -362,6 +366,7 @@ function setupUI() {
       paidCurrentPage = 1;
       receivedCurrentPage = 1;
       balanceCurrentPage = 1;
+      commercialCurrentPage = 1;
       showToast(`Filtered by year ${selectedYear === 'all' ? 'All Years' : selectedYear}`, 'info');
       refreshActiveSubtabData();
 
@@ -437,6 +442,7 @@ function switchSubTab(subtab, options = {}) {
   paidCurrentPage = 1;
   receivedCurrentPage = 1;
   balanceCurrentPage = 1;
+  commercialCurrentPage = 1;
   document.querySelectorAll('.accounts-subtab-btn').forEach(b => {
     b.classList.toggle('active', b.dataset.subtab === subtab);
   });
@@ -500,6 +506,9 @@ function refreshActiveSubtabData() {
       break;
     case 'balance':
       loadBalanceData();
+      break;
+    case 'commercial':
+      loadCommercialData();
       break;
   }
 }
@@ -678,6 +687,13 @@ function setupAllSubtabHandlers() {
     });
   }
 
+  const downloadCommercialBtn = document.getElementById('download-commercial-btn');
+  if (downloadCommercialBtn) {
+    downloadCommercialBtn.addEventListener('click', () => {
+      downloadReportFile('commercial', null, downloadCommercialBtn);
+    });
+  }
+
   if (togglePaid) {
     togglePaid.addEventListener('click', () => {
       balanceActiveType = 'paid';
@@ -711,7 +727,7 @@ function setupAllSubtabHandlers() {
   }
 }
 
-const subtabDataCounts = { ap: 0, ar: 0, billing: 0, paid: 0, received: 0, balance: 0 };
+const subtabDataCounts = { ap: 0, ar: 0, billing: 0, paid: 0, received: 0, balance: 0, commercial: 0 };
 
 function hasSubtabData(downloadType) {
   if (downloadType === 'outstanding') return true;
@@ -724,7 +740,8 @@ function hasSubtabData(downloadType) {
     'billing': 'billing',
     'paid': 'paid',
     'received': 'received',
-    'balance': 'balance'
+    'balance': 'balance',
+    'commercial': 'commercial'
   };
   const key = map[downloadType] || downloadType;
 
@@ -740,7 +757,8 @@ function hasSubtabData(downloadType) {
     'billing': 'billing-data-tbody',
     'paid': 'paid-data-tbody',
     'received': 'received-data-tbody',
-    'balance': 'balance-data-tbody'
+    'balance': 'balance-data-tbody',
+    'commercial': 'commercial-data-tbody'
   };
   const tbodyId = tbodyMap[key];
   if (tbodyId) {
@@ -2413,7 +2431,8 @@ function setupExportFilters() {
     { prefix: 'billing', reload: () => { billingCurrentPage = 1; loadBillingData(); }, render: () => { billingCurrentPage = 1; renderBillingTable(); } },
     { prefix: 'paid', reload: () => { paidCurrentPage = 1; loadPaidData(); }, render: () => { paidCurrentPage = 1; renderPaidTable(); } },
     { prefix: 'received', reload: () => { receivedCurrentPage = 1; loadReceivedData(); }, render: () => { receivedCurrentPage = 1; renderReceivedTable(); } },
-    { prefix: 'balance', reload: () => { balanceCurrentPage = 1; loadBalanceData(); }, render: () => { balanceCurrentPage = 1; renderBalanceTable(); } }
+    { prefix: 'balance', reload: () => { balanceCurrentPage = 1; loadBalanceData(); }, render: () => { balanceCurrentPage = 1; renderBalanceTable(); } },
+    { prefix: 'commercial', reload: () => { commercialCurrentPage = 1; loadCommercialData(); }, render: () => { commercialCurrentPage = 1; renderCommercialTable(); } }
   ];
 
   filterConfigs.forEach(cfg => {
@@ -4224,5 +4243,644 @@ window.quickARReceipt = quickARReceipt;
 window.openARReceiptModal = openARReceiptModal;
 window.closeARReceiptModal = closeARReceiptModal;
 window.submitARReceipt = submitARReceipt;
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 8. COMMERCIAL DATA SHEET LOGIC
+// ═════════════════════════════════════════════════════════════════════════════
+
+let allCommercialList = [];
+let commercialLookupData = { projects: [], sites: [], vouchers: [] };
+let commercialLookupLoaded = false;
+
+async function loadCommercialLookupData() {
+  try {
+    const res = await apiFetch(`/accounts/commercial-lookup?branch=${encodeURIComponent(currentBranch)}`);
+    if (!res || !res.ok) return;
+    const data = await res.json();
+    commercialLookupData = {
+      projects: data.projects || [],
+      sites: data.sites || [],
+      vouchers: data.vouchers || []
+    };
+    commercialLookupLoaded = true;
+
+    // Populate Project datalist
+    const projDatalist = document.getElementById('comm-project-datalist');
+    if (projDatalist) {
+      projDatalist.innerHTML = (data.projects || []).map(p => {
+        const display = p.project_name ? `${p.project_name}${p.place ? ' (' + p.place + ')' : ''}` : (p.place || '');
+        return `<option value="${escapeHtml(p.project_name || '')}">${escapeHtml(display)}</option>`;
+      }).join('');
+    }
+
+    // Populate Site datalist
+    const siteDatalist = document.getElementById('comm-site-datalist');
+    if (siteDatalist) {
+      siteDatalist.innerHTML = (data.sites || []).map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+    }
+  } catch (err) {
+    console.warn('loadCommercialLookupData error:', err);
+  }
+}
+
+async function loadCommercialData() {
+  const tbody = document.getElementById('commercial-data-tbody');
+  if (tbody) tbody.innerHTML = `<tr><td colspan="19" style="text-align:center; padding:36px; color:#64748b;">Loading Commercial Data Sheet...</td></tr>`;
+
+  if (!commercialLookupLoaded) {
+    loadCommercialLookupData();
+  }
+
+  try {
+    const month = getActiveMonth();
+    const year = getActiveYear();
+
+    const fromEl = document.getElementById('commercial-export-from-date');
+    const toEl = document.getElementById('commercial-export-to-date');
+    const searchEl = document.getElementById('commercial-search-input');
+
+    const fromDate = fromEl ? fromEl.value : '';
+    const toDate = toEl ? toEl.value : '';
+    const searchVal = searchEl ? searchEl.value.trim() : '';
+
+    let url = `/accounts/commercial-data?branch=${encodeURIComponent(currentBranch)}`;
+    if (fromDate || toDate) {
+      url += `&month=all&year=all`;
+      if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+      if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+    } else {
+      url += `&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
+    }
+    if (searchVal) {
+      url += `&search=${encodeURIComponent(searchVal)}`;
+    }
+
+    const res = await apiFetch(url);
+    if (!res || !res.ok) {
+      if (tbody) tbody.innerHTML = `<tr><td colspan="19" style="text-align:center; padding:36px; color:#ef4444;">Failed to load Commercial Data Sheet</td></tr>`;
+      return;
+    }
+
+    const payload = await res.json();
+    const list = payload.data || [];
+    allCommercialList = list;
+    subtabDataCounts.commercial = list.length;
+
+    // Update KPI stats
+    const statCount = document.getElementById('stat-commercial-count');
+    const statGrandTotal = document.getElementById('stat-commercial-grand-total');
+    const statBasic = document.getElementById('stat-commercial-basic');
+    const statTransport = document.getElementById('stat-commercial-transport');
+
+    if (statCount) statCount.textContent = list.length.toLocaleString('en-IN');
+    if (statGrandTotal) statGrandTotal.textContent = formatCurrency(payload.total_grand_total || 0);
+    if (statBasic) statBasic.textContent = formatCurrency(payload.total_basic || 0);
+    if (statTransport) statTransport.textContent = formatCurrency(payload.total_transport || 0);
+
+    renderCommercialTable();
+  } catch (err) {
+    console.error('loadCommercialData error:', err);
+    if (tbody) tbody.innerHTML = `<tr><td colspan="19" style="text-align:center; padding:36px; color:#ef4444;">Error loading Commercial Data Sheet</td></tr>`;
+  }
+}
+
+function renderCommercialTable() {
+  const tbody = document.getElementById('commercial-data-tbody');
+  if (!tbody) return;
+
+  const searchEl = document.getElementById('commercial-search-input');
+  const searchVal = searchEl ? searchEl.value.trim().toLowerCase() : '';
+
+  let filteredList = allCommercialList;
+  if (searchVal) {
+    filteredList = filteredList.filter(item => {
+      const full = `${item.customer_po_no || ''} ${item.project_name || ''} ${item.site || ''} ${item.invoice_no || ''} ${item.otf_no || ''} ${item.transporter_name || ''} ${item.category || ''} ${item.payment_terms || ''}`.toLowerCase();
+      return full.includes(searchVal);
+    });
+  }
+
+  const totalItems = filteredList.length;
+  commercialCurrentPage = renderGenericPagination({
+    containerIds: ['commercial-pagination-top', 'commercial-pagination-bottom'],
+    currentPage: commercialCurrentPage,
+    totalItems: totalItems,
+    pageSize: ACCOUNTS_PAGE_SIZE,
+    onPageChange: (newPage) => {
+      commercialCurrentPage = newPage;
+      renderCommercialTable();
+    }
+  });
+
+  if (totalItems === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="19" style="text-align:center; padding:36px; color:#64748b;">
+          No Commercial Data Sheet records found. Click <strong>+ Add Entry</strong> above to create one.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  const startIdx = (commercialCurrentPage - 1) * ACCOUNTS_PAGE_SIZE;
+  const pageItems = filteredList.slice(startIdx, startIdx + ACCOUNTS_PAGE_SIZE);
+
+  tbody.innerHTML = pageItems.map((r, i) => {
+    const si = startIdx + i + 1;
+    const poDateFormatted = r.customer_po_date ? `<div style="font-size:0.73rem; color:#64748b; margin-top:2px;">dt. ${escapeHtml(r.customer_po_date)}</div>` : '';
+    const poCell = r.customer_po_no ? `<div style="font-weight:700; color:#0f172a;">${escapeHtml(r.customer_po_no)}</div>${poDateFormatted}` : '<span style="color:#94a3b8;">—</span>';
+
+    // Payment terms badge
+    let paymentBadgeClass = 'background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;';
+    if (r.payment_terms === 'Advanced') {
+      paymentBadgeClass = 'background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-weight:700;';
+    } else if (r.payment_terms === 'Credit Period') {
+      paymentBadgeClass = 'background:#fff7ed; color:#c2410c; border:1px solid #fed7aa; font-weight:700;';
+    } else {
+      paymentBadgeClass = 'background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-weight:700;';
+    }
+
+    const creditDetail = (r.payment_terms === 'Credit Period' && r.credit_period) ? `<div style="font-size:0.72rem; color:#9a3412; margin-top:2px; font-weight:600;">⏳ ${escapeHtml(r.credit_period)}</div>` : '';
+    const notesDetail = r.payment_notes ? `<div style="font-size:0.71rem; color:#64748b; margin-top:2px; font-style:italic;" title="${escapeHtml(r.payment_notes)}">📝 ${escapeHtml(r.payment_notes.length > 25 ? r.payment_notes.slice(0, 25) + '…' : r.payment_notes)}</div>` : '';
+
+    return `
+      <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s ease;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">
+        <td style="padding:11px 14px; text-align:center; font-weight:600; color:#64748b;">${si}</td>
+        <td style="padding:11px 14px; white-space:nowrap;">${poCell}</td>
+        <td style="padding:11px 14px; white-space:nowrap; font-weight:600; color:#334155;">${escapeHtml(r.entry_date || '—')}</td>
+        <td style="padding:11px 14px; font-weight:700; color:#0f172a; max-width:180px;">${escapeHtml(r.project_name || '—')}</td>
+        <td style="padding:11px 14px; color:#1e40af; font-weight:600;">${escapeHtml(r.site || '—')}</td>
+        <td style="padding:11px 14px; color:#64748b;">${escapeHtml(r.zone || '—')}</td>
+        <td style="padding:11px 14px;"><span class="badge" style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.74rem;">${escapeHtml(r.category || 'Ducting')}</span></td>
+        <td style="padding:11px 14px; font-weight:700; color:#475569; white-space:nowrap;">${escapeHtml(r.otf_no || '—')}</td>
+        <td style="padding:11px 14px; font-weight:700; color:#2563eb; white-space:nowrap;">${escapeHtml(r.invoice_no || '—')}</td>
+        <td style="padding:11px 14px; text-align:right; font-weight:600; color:#0f172a; white-space:nowrap;">${formatCurrency(r.basic_amount || 0)}</td>
+        <td style="padding:11px 14px; text-align:right; font-weight:600; color:#475569; white-space:nowrap;">${formatCurrency(r.with_gst || 0)}</td>
+        <td style="padding:11px 14px; text-align:right; font-weight:700; color:#0f172a; white-space:nowrap;">${formatCurrency(r.total || 0)}</td>
+        <td style="padding:11px 14px; text-align:right; color:#64748b; white-space:nowrap;">${formatCurrency(r.round_off || 0)}</td>
+        <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1d4ed8; white-space:nowrap; background:#eff6ff;">${formatCurrency(r.grand_total || 0)}</td>
+        <td style="padding:11px 14px; text-align:right; font-weight:600; color:#d97706; white-space:nowrap;">${formatCurrency(r.transport_bill || 0)}</td>
+        <td style="padding:11px 14px; color:#334155; font-size:0.80rem;">${escapeHtml(r.transporter_name || '—')}</td>
+        <td style="padding:11px 14px; color:#64748b; font-size:0.80rem; max-width:140px;">${escapeHtml(r.contact_details || '—')}</td>
+        <td style="padding:11px 14px; white-space:nowrap;">
+          <span style="display:inline-block; padding:3px 9px; border-radius:6px; font-size:0.75rem; ${paymentBadgeClass}">
+            ${escapeHtml(r.payment_terms || 'Against Invoice')}
+          </span>
+          ${creditDetail}
+          ${notesDetail}
+        </td>
+        <td style="padding:11px 14px; text-align:center; white-space:nowrap;">
+          <button type="button" onclick="window.editCommercialEntry('${escapeHtml(r.id)}')"
+            style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; padding:4px 8px; font-size:0.78rem; font-weight:700; color:#1e40af; cursor:pointer; margin-right:4px;" title="Edit entry">
+            ✏️
+          </button>
+          <button type="button" onclick="window.deleteCommercialEntry('${escapeHtml(r.id)}')"
+            style="background:#fef2f2; border:1px solid #fca5a5; border-radius:6px; padding:4px 8px; font-size:0.78rem; font-weight:700; color:#dc2626; cursor:pointer;" title="Delete entry">
+            🗑️
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  if (typeof window.initAllTopScrollbars === "function") window.initAllTopScrollbars();
+}
+
+function openCommercialEntryModal(entry = null) {
+  const modal = document.getElementById('modal-commercial-entry');
+  if (!modal) return;
+
+  const titleEl = document.getElementById('comm-modal-title');
+  const errEl = document.getElementById('comm-form-error');
+  if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
+
+  const todayStr = new Date().toISOString().split('T')[0];
+
+  if (entry) {
+    if (titleEl) titleEl.textContent = 'Commercial Data Sheet — Edit Entry';
+    document.getElementById('comm-entry-id').value = entry.id || '';
+    document.getElementById('comm-cust-po-no').value = entry.customer_po_no || '';
+    document.getElementById('comm-cust-po-date').value = entry.customer_po_date || '';
+    document.getElementById('comm-entry-date').value = entry.entry_date || todayStr;
+    document.getElementById('comm-project-name').value = entry.project_name || '';
+    document.getElementById('comm-site-input').value = entry.site || '';
+    document.getElementById('comm-zone-input').value = entry.zone || '';
+    document.getElementById('comm-category-select').value = entry.category || 'Ducting';
+
+    document.getElementById('comm-otf-no').value = entry.otf_no || '';
+    document.getElementById('comm-invoice-no').value = entry.invoice_no || '';
+    document.getElementById('comm-basic-amount').value = entry.basic_amount || '';
+    document.getElementById('comm-tax-amount').value = entry.tax_amount || '';
+    document.getElementById('comm-with-gst').value = entry.with_gst || '';
+    document.getElementById('comm-total').value = entry.total || '';
+    document.getElementById('comm-round-off').value = entry.round_off || '';
+    document.getElementById('comm-grand-total').value = entry.grand_total || '';
+    document.getElementById('comm-transport-bill').value = entry.transport_bill || '';
+    document.getElementById('comm-transporter-name').value = entry.transporter_name || '';
+    document.getElementById('comm-contact-details').value = entry.contact_details || '';
+
+    // Payment terms
+    const pTerm = entry.payment_terms || 'Against Invoice';
+    const radios = document.querySelectorAll('input[name="comm_payment_terms"]');
+    radios.forEach(r => { r.checked = (r.value === pTerm); });
+    onPaymentTermsChange(pTerm);
+    document.getElementById('comm-credit-period-input').value = entry.credit_period || '';
+    document.getElementById('comm-payment-notes').value = entry.payment_notes || '';
+  } else {
+    if (titleEl) titleEl.textContent = 'Commercial Data Sheet — Add Entry';
+    document.getElementById('comm-entry-id').value = '';
+    document.getElementById('comm-cust-po-no').value = '';
+    document.getElementById('comm-cust-po-date').value = '';
+    document.getElementById('comm-entry-date').value = todayStr;
+    document.getElementById('comm-project-name').value = '';
+    document.getElementById('comm-site-input').value = '';
+    document.getElementById('comm-zone-input').value = '';
+    document.getElementById('comm-category-select').value = 'Ducting';
+
+    document.getElementById('comm-otf-no').value = '';
+    document.getElementById('comm-invoice-no').value = '';
+    document.getElementById('comm-basic-amount').value = '';
+    document.getElementById('comm-tax-amount').value = '';
+    document.getElementById('comm-with-gst').value = '';
+    document.getElementById('comm-total').value = '';
+    document.getElementById('comm-round-off').value = '';
+    document.getElementById('comm-grand-total').value = '';
+    document.getElementById('comm-transport-bill').value = '';
+    document.getElementById('comm-transporter-name').value = '';
+    document.getElementById('comm-contact-details').value = '';
+
+    const radios = document.querySelectorAll('input[name="comm_payment_terms"]');
+    radios.forEach(r => { r.checked = (r.value === 'Against Invoice'); });
+    onPaymentTermsChange('Against Invoice');
+    document.getElementById('comm-credit-period-input').value = '';
+    document.getElementById('comm-payment-notes').value = '';
+  }
+
+  // Reset voucher matching indicator & picker
+  const autofillIndicator = document.getElementById('comm-autofill-indicator');
+  if (autofillIndicator) autofillIndicator.style.display = 'none';
+  const voucherGroup = document.getElementById('comm-matching-voucher-group');
+  if (voucherGroup) voucherGroup.style.display = 'none';
+
+  modal.classList.remove('hidden');
+
+  if (!commercialLookupLoaded) {
+    loadCommercialLookupData();
+  }
+}
+
+function closeCommercialEntryModal() {
+  const modal = document.getElementById('modal-commercial-entry');
+  if (modal) modal.classList.add('hidden');
+}
+
+function onCommercialProjectOrSiteChange() {
+  const projInput = (document.getElementById('comm-project-name')?.value || '').trim();
+  const siteInput = (document.getElementById('comm-site-input')?.value || '').trim();
+  const zoneInput = document.getElementById('comm-zone-input');
+
+  const pLower = projInput.toLowerCase();
+  const sLower = siteInput.toLowerCase();
+
+  // 1. Try to auto-populate Site & Zone from selected Project if available
+  if (projInput && commercialLookupData.projects) {
+    const matchedProj = commercialLookupData.projects.find(p => {
+      const pName = (p.project_name || '').toLowerCase();
+      return pName === pLower || (pLower.length >= 3 && pName.includes(pLower));
+    });
+
+    if (matchedProj) {
+      if (!siteInput && matchedProj.place) {
+        document.getElementById('comm-site-input').value = matchedProj.place;
+      }
+      if (zoneInput && (!zoneInput.value || zoneInput.value === '') && matchedProj.zone) {
+        zoneInput.value = matchedProj.zone;
+      }
+    }
+  }
+
+  // 2. Search for matching Billing Tally Vouchers
+  const effectiveSite = (document.getElementById('comm-site-input')?.value || siteInput).trim().toLowerCase();
+  const effectiveProj = projInput.toLowerCase();
+
+  if (!effectiveSite && !effectiveProj) {
+    const vg = document.getElementById('comm-matching-voucher-group');
+    if (vg) vg.style.display = 'none';
+    const ind = document.getElementById('comm-autofill-indicator');
+    if (ind) ind.style.display = 'none';
+    return;
+  }
+
+  const vouchers = commercialLookupData.vouchers || [];
+  const matches = vouchers.filter(v => {
+    const vSite = (v.site || '').toLowerCase();
+    const vParty = (v.party_name || '').toLowerCase();
+    const vOtf = (v.otf_no || '').toLowerCase();
+
+    // Check site match
+    const siteMatches = effectiveSite && (
+      vSite === effectiveSite ||
+      vSite.includes(effectiveSite) ||
+      effectiveSite.includes(vSite)
+    );
+
+    // Check project name match
+    const projMatches = effectiveProj && (
+      vSite.includes(effectiveProj) ||
+      effectiveProj.includes(vSite) ||
+      vParty.includes(effectiveProj) ||
+      effectiveProj.includes(vParty) ||
+      vOtf === effectiveProj
+    );
+
+    return siteMatches || projMatches;
+  });
+
+  const voucherGroup = document.getElementById('comm-matching-voucher-group');
+  const voucherSelect = document.getElementById('comm-matched-voucher-select');
+  const indicator = document.getElementById('comm-autofill-indicator');
+
+  if (matches.length === 1) {
+    // Exactly 1 match: automatically populate!
+    applyCommercialVoucher(matches[0]);
+    if (voucherGroup) voucherGroup.style.display = 'none';
+    if (indicator) {
+      indicator.style.display = 'inline-block';
+      indicator.textContent = `✓ Auto-filled from Voucher #${matches[0].invoice_no} (${matches[0].party_name || ''})`;
+    }
+  } else if (matches.length > 1) {
+    // Multiple matches: show dropdown picker so user can choose
+    if (voucherGroup && voucherSelect) {
+      voucherGroup.style.display = 'block';
+      let html = `<option value="">-- Choose one of ${matches.length} matching Tally Vouchers --</option>`;
+      matches.forEach((v, idx) => {
+        const label = `Inv #${v.invoice_no} | OTF: ${v.otf_no} | ${v.party_name || 'Client'} | Total: ₹${formatINR(v.grand_total || v.total || 0)}`;
+        html += `<option value="${idx}">${escapeHtml(label)}</option>`;
+      });
+      voucherSelect.innerHTML = html;
+      voucherSelect._currentMatches = matches;
+    }
+    if (indicator) {
+      indicator.style.display = 'inline-block';
+      indicator.textContent = `⚡ ${matches.length} matching billing vouchers found`;
+    }
+  } else {
+    if (voucherGroup) voucherGroup.style.display = 'none';
+    if (indicator) indicator.style.display = 'none';
+  }
+}
+
+function onCommercialSelectMatchedVoucher(val) {
+  const select = document.getElementById('comm-matched-voucher-select');
+  if (!select || val === '' || !select._currentMatches) return;
+  const idx = parseInt(val, 10);
+  const v = select._currentMatches[idx];
+  if (v) {
+    applyCommercialVoucher(v);
+    const indicator = document.getElementById('comm-autofill-indicator');
+    if (indicator) {
+      indicator.style.display = 'inline-block';
+      indicator.textContent = `✓ Auto-filled from Voucher #${v.invoice_no}`;
+    }
+  }
+}
+
+function applyCommercialVoucher(v) {
+  if (!v) return;
+
+  if (v.otf_no && v.otf_no !== '—') document.getElementById('comm-otf-no').value = v.otf_no;
+  if (v.invoice_no && v.invoice_no !== '—') document.getElementById('comm-invoice-no').value = v.invoice_no;
+
+  if (v.basic_amount) document.getElementById('comm-basic-amount').value = v.basic_amount;
+  if (v.tax_amount) document.getElementById('comm-tax-amount').value = v.tax_amount;
+  if (v.with_gst) document.getElementById('comm-with-gst').value = v.with_gst;
+  if (v.total) document.getElementById('comm-total').value = v.total;
+  if (v.round_off !== undefined) document.getElementById('comm-round-off').value = v.round_off;
+  if (v.grand_total) document.getElementById('comm-grand-total').value = v.grand_total;
+
+  if (v.transport_bill) document.getElementById('comm-transport-bill').value = v.transport_bill;
+  if (v.transporter_name) document.getElementById('comm-transporter-name').value = v.transporter_name;
+  if (v.contact_details) document.getElementById('comm-contact-details').value = v.contact_details;
+
+  // Auto-fill PO info if available in voucher and empty in form
+  const poInput = document.getElementById('comm-cust-po-no');
+  if (poInput && !poInput.value && v.customer_po_no) {
+    poInput.value = v.customer_po_no;
+  }
+  const poDateInput = document.getElementById('comm-cust-po-date');
+  if (poDateInput && !poDateInput.value && v.customer_po_date) {
+    poDateInput.value = v.customer_po_date;
+  }
+
+  calcCommercialTotals();
+}
+
+function calcCommercialTotals() {
+  const basic = parseFloat(document.getElementById('comm-basic-amount')?.value) || 0;
+  let tax = parseFloat(document.getElementById('comm-tax-amount')?.value);
+  if (isNaN(tax) || tax === 0) {
+    tax = Math.round(basic * 0.18 * 100) / 100;
+    if (document.getElementById('comm-tax-amount') && basic > 0) {
+      document.getElementById('comm-tax-amount').value = tax.toFixed(2);
+    }
+  }
+
+  let withGst = parseFloat(document.getElementById('comm-with-gst')?.value);
+  if (isNaN(withGst) || withGst === 0) {
+    withGst = basic + tax;
+    if (document.getElementById('comm-with-gst')) {
+      document.getElementById('comm-with-gst').value = withGst.toFixed(2);
+    }
+  }
+
+  let total = parseFloat(document.getElementById('comm-total')?.value);
+  if (isNaN(total) || total === 0) {
+    total = withGst;
+    if (document.getElementById('comm-total')) {
+      document.getElementById('comm-total').value = total.toFixed(2);
+    }
+  }
+
+  const roundOff = parseFloat(document.getElementById('comm-round-off')?.value) || 0;
+  const transport = parseFloat(document.getElementById('comm-transport-bill')?.value) || 0;
+
+  const grandTotal = total + transport + roundOff;
+  const grandEl = document.getElementById('comm-grand-total');
+  if (grandEl) {
+    grandEl.value = grandTotal.toFixed(2);
+  }
+}
+
+function onPaymentTermsChange(term) {
+  const container = document.getElementById('comm-credit-period-container');
+  if (container) {
+    container.style.display = (term === 'Credit Period') ? 'block' : 'none';
+  }
+}
+
+async function submitCommercialEntry(e) {
+  if (e && e.preventDefault) e.preventDefault();
+
+  const errEl = document.getElementById('comm-form-error');
+  if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
+
+  const id = document.getElementById('comm-entry-id')?.value;
+  const customer_po_no = document.getElementById('comm-cust-po-no')?.value.trim();
+  const customer_po_date = document.getElementById('comm-cust-po-date')?.value;
+  const entry_date = document.getElementById('comm-entry-date')?.value;
+  const project_name = document.getElementById('comm-project-name')?.value.trim();
+  const site = document.getElementById('comm-site-input')?.value.trim();
+  const zone = document.getElementById('comm-zone-input')?.value.trim();
+  const category = document.getElementById('comm-category-select')?.value;
+
+  const otf_no = document.getElementById('comm-otf-no')?.value.trim();
+  const invoice_no = document.getElementById('comm-invoice-no')?.value.trim();
+  const basic_amount = parseFloat(document.getElementById('comm-basic-amount')?.value) || 0;
+  const tax_amount = parseFloat(document.getElementById('comm-tax-amount')?.value) || 0;
+  const with_gst = parseFloat(document.getElementById('comm-with-gst')?.value) || (basic_amount + tax_amount);
+  const total = parseFloat(document.getElementById('comm-total')?.value) || with_gst;
+  const round_off = parseFloat(document.getElementById('comm-round-off')?.value) || 0;
+  const grand_total = parseFloat(document.getElementById('comm-grand-total')?.value) || (total + round_off);
+  const transport_bill = parseFloat(document.getElementById('comm-transport-bill')?.value) || 0;
+  const transporter_name = document.getElementById('comm-transporter-name')?.value.trim();
+  const contact_details = document.getElementById('comm-contact-details')?.value.trim();
+
+  const paymentTermsRadio = document.querySelector('input[name="comm_payment_terms"]:checked');
+  const payment_terms = paymentTermsRadio ? paymentTermsRadio.value : 'Against Invoice';
+  const credit_period = document.getElementById('comm-credit-period-input')?.value.trim();
+  const payment_notes = document.getElementById('comm-payment-notes')?.value.trim();
+
+  if (!project_name && !site) {
+    if (errEl) {
+      errEl.classList.remove('hidden');
+      errEl.textContent = 'Please provide a Project Name or Site.';
+    }
+    return;
+  }
+
+  const payload = {
+    customer_po_no,
+    customer_po_date,
+    entry_date,
+    project_name,
+    site,
+    zone,
+    category,
+    otf_no,
+    invoice_no,
+    basic_amount,
+    tax_amount,
+    with_gst,
+    total,
+    round_off,
+    grand_total,
+    transport_bill,
+    transporter_name,
+    contact_details,
+    payment_terms,
+    credit_period,
+    payment_notes,
+    branch: currentBranch
+  };
+
+  const saveBtn = document.getElementById('comm-save-btn');
+  const origHtml = saveBtn ? saveBtn.innerHTML : '';
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = '<span>⏳ Saving...</span>';
+  }
+
+  try {
+    const isEdit = Boolean(id);
+    const url = isEdit ? `/accounts/commercial-entry/${encodeURIComponent(id)}` : '/accounts/commercial-entry';
+    const method = isEdit ? 'PUT' : 'POST';
+
+    const res = await apiFetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Failed to save Commercial Entry');
+    }
+
+    showToast(`✅ ${isEdit ? 'Entry updated' : 'Commercial Entry added'} successfully!`, 'success');
+    closeCommercialEntryModal();
+    await loadCommercialData();
+  } catch (err) {
+    console.error('submitCommercialEntry error:', err);
+    if (errEl) {
+      errEl.classList.remove('hidden');
+      errEl.textContent = err.message || 'Error saving commercial entry';
+    }
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = origHtml;
+    }
+  }
+}
+
+function editCommercialEntry(id) {
+  const item = allCommercialList.find(e => String(e.id) === String(id));
+  if (!item) {
+    showToast('Commercial entry not found', 'error');
+    return;
+  }
+  openCommercialEntryModal(item);
+}
+
+async function deleteCommercialEntry(id) {
+  const item = allCommercialList.find(e => String(e.id) === String(id));
+  const desc = item ? `${item.project_name || item.site || ''} (${item.invoice_no || item.customer_po_no || 'Entry'})` : 'this commercial entry';
+  if (!confirm(`Are you sure you want to delete ${desc}?\n\nThis action cannot be undone.`)) {
+    return;
+  }
+
+  try {
+    const res = await apiFetch(`/accounts/commercial-entry/${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Failed to delete entry');
+    }
+    showToast('Commercial entry deleted successfully', 'success');
+    await loadCommercialData();
+  } catch (err) {
+    console.error('deleteCommercialEntry error:', err);
+    showToast(err.message || 'Error deleting commercial entry', 'error');
+  }
+}
+
+// Search input event listener
+document.addEventListener('DOMContentLoaded', () => {
+  const searchInput = document.getElementById('commercial-search-input');
+  if (searchInput) {
+    let timer = null;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        commercialCurrentPage = 1;
+        renderCommercialTable();
+      }, 200);
+    });
+  }
+});
+
+// Window bindings
+window.openCommercialEntryModal = openCommercialEntryModal;
+window.closeCommercialEntryModal = closeCommercialEntryModal;
+window.onCommercialProjectOrSiteChange = onCommercialProjectOrSiteChange;
+window.onCommercialSelectMatchedVoucher = onCommercialSelectMatchedVoucher;
+window.calcCommercialTotals = calcCommercialTotals;
+window.onPaymentTermsChange = onPaymentTermsChange;
+window.submitCommercialEntry = submitCommercialEntry;
+window.editCommercialEntry = editCommercialEntry;
+window.deleteCommercialEntry = deleteCommercialEntry;
+window.loadCommercialData = loadCommercialData;
+window.renderCommercialTable = renderCommercialTable;
 
 

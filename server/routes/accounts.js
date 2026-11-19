@@ -13,7 +13,8 @@ const {
   parseTallyPayable,
   parseTallyReceivable,
   parseTallyPaid,
-  parseTallyReceived
+  parseTallyReceived,
+  extractBillingVouchersFromSheet
 } = require('../utils/tallyParser');
 
 // Upload directory setup
@@ -751,6 +752,11 @@ function getUploadedTallySheets() {
   if (!db.data.autoInc) db.data.autoInc = {};
   if (!db.data.autoInc.uploaded_tally_sheets) db.data.autoInc.uploaded_tally_sheets = 1;
   return db.data.uploaded_tally_sheets;
+}
+function getCommercialData() {
+  syncWithDiskIfCleared();
+  if (!db.data.commercial_data_sheet) db.data.commercial_data_sheet = [];
+  return db.data.commercial_data_sheet;
 }
 
 function saveTallySheetRecord({ file, category, month, year, branch, user, totalItems, totalAmount }) {
@@ -2374,6 +2380,321 @@ router.get('/uploaded-tally-sheets/:id/download', (req, res) => {
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
+// 7b. COMMERCIAL DATA SHEET ROUTES
+// ═════════════════════════════════════════════════════════════════════════════
+
+// GET /api/accounts/commercial-lookup — Auto-lookup projects and billing sheet vouchers
+router.get('/commercial-lookup', auth, (req, res) => {
+  try {
+    const branch = (req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
+
+    // 1. Fetch projects from Planning database
+    let projects = [];
+    try {
+      if (db.prepare) {
+        projects = db.prepare('SELECT id, job_no, project_name, place, zone, customer_name, otf FROM projects ORDER BY created_at DESC').all();
+      } else if (Array.isArray(db.data.projects)) {
+        projects = db.data.projects.map(p => ({
+          id: p.id,
+          job_no: p.job_no,
+          project_name: p.project_name,
+          place: p.place,
+          zone: p.zone,
+          customer_name: p.customer_name,
+          otf: p.otf
+        }));
+      }
+    } catch (e) {
+      console.warn('Could not load projects for commercial lookup:', e.message);
+    }
+
+    // 2. Fetch billing tally sheets to parse vouchers
+    const uploadedSheets = getUploadedTallySheets().filter(s => (s.category || 'billing') === 'billing');
+    const vouchers = [];
+    const seenVouchers = new Set();
+
+    const processSheetPath = (filePath) => {
+      if (!fs.existsSync(filePath)) return;
+      const parsedVouchers = extractBillingVouchersFromSheet(filePath);
+      parsedVouchers.forEach(v => {
+        const key = `${v.invoice_no}_${v.otf_no}_${v.site}`.toLowerCase();
+        if (!seenVouchers.has(key)) {
+          seenVouchers.add(key);
+          vouchers.push(v);
+        }
+      });
+    };
+
+    uploadedSheets.forEach(s => {
+      let tPath = s.file_path;
+      if (!tPath || !fs.existsSync(tPath)) {
+        tPath = path.join(uploadsDir, s.filename);
+      }
+      processSheetPath(tPath);
+    });
+
+    // Also check standard documents directory
+    const fallbackDir = path.join(__dirname, '..', '..', 'Documents', 'Accounts');
+    if (fs.existsSync(fallbackDir)) {
+      const defaultFiles = ['Sept Sales 2026.xls', 'Aug Sales 2026.xls', 'Tally Sales Aug.xls', 'September_2026_Billing_Data.xlsx'];
+      defaultFiles.forEach(df => {
+        processSheetPath(path.join(fallbackDir, df));
+      });
+    }
+
+    // 3. Unique Sites
+    const sitesSet = new Set();
+    vouchers.forEach(v => {
+      if (v.site && v.site !== '—') sitesSet.add(v.site);
+    });
+    projects.forEach(p => {
+      if (p.place) sitesSet.add(p.place);
+      if (p.project_name) sitesSet.add(p.project_name);
+    });
+
+    res.json({
+      success: true,
+      projects,
+      sites: Array.from(sitesSet),
+      vouchers
+    });
+  } catch (err) {
+    console.error('GET /api/accounts/commercial-lookup error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/accounts/commercial-data — List commercial data sheet entries
+router.get('/commercial-data', auth, (req, res) => {
+  try {
+    const { month, year, branch, from_date, to_date, search } = req.query;
+    let list = getCommercialData();
+
+    if (branch && branch !== 'all') {
+      const bLower = branch.toLowerCase().trim();
+      list = list.filter(item => !item.branch || item.branch.toLowerCase().trim() === bLower);
+    }
+
+    if (from_date || to_date) {
+      list = filterAccountsList(list, { from_date, to_date });
+    } else {
+      if (month && month !== 'all') {
+        const mLower = month.toLowerCase().trim();
+        list = list.filter(item => (item.month || '').toLowerCase().trim() === mLower);
+      }
+      if (year && year !== 'all') {
+        list = list.filter(item => String(item.year || item.entry_date || '').includes(year));
+      }
+    }
+
+    if (search) {
+      const sLower = search.toLowerCase().trim();
+      list = list.filter(item => {
+        const fullStr = `${item.customer_po_no || ''} ${item.project_name || ''} ${item.site || ''} ${item.invoice_no || ''} ${item.otf_no || ''} ${item.transporter_name || ''}`.toLowerCase();
+        return fullStr.includes(sLower);
+      });
+    }
+
+    const totalGrandTotal = list.reduce((sum, item) => sum + (parseFloat(item.grand_total) || 0), 0);
+    const totalBasic = list.reduce((sum, item) => sum + (parseFloat(item.basic_amount) || 0), 0);
+    const totalTransport = list.reduce((sum, item) => sum + (parseFloat(item.transport_bill) || 0), 0);
+
+    res.json({
+      success: true,
+      count: list.length,
+      total_grand_total: totalGrandTotal,
+      total_basic: totalBasic,
+      total_transport: totalTransport,
+      data: list
+    });
+  } catch (err) {
+    console.error('GET /api/accounts/commercial-data error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/accounts/commercial-entry — Create commercial entry
+router.post('/commercial-entry', auth, (req, res) => {
+  try {
+    syncWithDiskIfCleared();
+    if (!db.data.commercial_data_sheet) db.data.commercial_data_sheet = [];
+
+    const {
+      customer_po_no,
+      customer_po_date,
+      entry_date,
+      project_name,
+      site,
+      zone,
+      category,
+      otf_no,
+      invoice_no,
+      basic_amount,
+      tax_amount,
+      with_gst,
+      total,
+      round_off,
+      grand_total,
+      transport_bill,
+      transporter_name,
+      contact_details,
+      payment_terms,
+      credit_period,
+      payment_notes,
+      branch
+    } = req.body;
+
+    if (!site && !project_name) {
+      return res.status(400).json({ error: 'Please choose or enter a Project Name or Site.' });
+    }
+
+    const eDate = entry_date || new Date().toISOString().split('T')[0];
+    const month = getMonthNameFromDate(eDate);
+    const year = eDate.split('-')[0] || String(new Date().getFullYear());
+    const targetBranch = (branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
+
+    const basicVal = parseFloat(basic_amount) || 0;
+    const taxVal = parseFloat(tax_amount) || 0;
+    const withGstVal = parseFloat(with_gst) || (basicVal + taxVal);
+    const totVal = parseFloat(total) || withGstVal;
+    const roundOffVal = parseFloat(round_off) || 0;
+    const transVal = parseFloat(transport_bill) || 0;
+    const grandVal = parseFloat(grand_total) || (totVal + transVal + roundOffVal);
+
+    const newEntry = {
+      id: `COMM-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      customer_po_no: customer_po_no || '',
+      customer_po_date: customer_po_date || '',
+      entry_date: eDate,
+      month: month,
+      year: year,
+      project_name: project_name || '',
+      site: site || '',
+      zone: zone || '',
+      category: category || 'Ducting',
+      otf_no: otf_no || '',
+      invoice_no: invoice_no || '',
+      basic_amount: basicVal,
+      tax_amount: taxVal,
+      with_gst: withGstVal,
+      total: totVal,
+      round_off: roundOffVal,
+      grand_total: grandVal,
+      transport_bill: transVal,
+      transporter_name: transporter_name || 'By Road',
+      contact_details: contact_details || '',
+      payment_terms: payment_terms || 'Against Invoice',
+      credit_period: credit_period || '',
+      payment_notes: payment_notes || '',
+      branch: targetBranch,
+      created_at: new Date().toISOString(),
+      created_by: req.user ? (req.user.username || req.user.name) : 'accounts_user'
+    };
+
+    db.data.commercial_data_sheet.unshift(newEntry);
+    db.saveData();
+
+    res.json({
+      success: true,
+      message: 'Commercial Data Sheet entry added successfully!',
+      entry: newEntry
+    });
+  } catch (err) {
+    console.error('POST /api/accounts/commercial-entry error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/accounts/commercial-entry/:id — Update commercial entry
+router.put('/commercial-entry/:id', auth, (req, res) => {
+  try {
+    syncWithDiskIfCleared();
+    if (!db.data.commercial_data_sheet) db.data.commercial_data_sheet = [];
+
+    const id = req.params.id;
+    const idx = db.data.commercial_data_sheet.findIndex(item => String(item.id) === String(id));
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Commercial entry not found' });
+    }
+
+    const entry = db.data.commercial_data_sheet[idx];
+    const eDate = req.body.entry_date || entry.entry_date;
+
+    const basicVal = req.body.basic_amount !== undefined ? parseFloat(req.body.basic_amount) : entry.basic_amount;
+    const taxVal = req.body.tax_amount !== undefined ? parseFloat(req.body.tax_amount) : entry.tax_amount;
+    const withGstVal = req.body.with_gst !== undefined ? parseFloat(req.body.with_gst) : (basicVal + taxVal);
+    const totVal = req.body.total !== undefined ? parseFloat(req.body.total) : withGstVal;
+    const roundOffVal = req.body.round_off !== undefined ? parseFloat(req.body.round_off) : entry.round_off;
+    const transVal = req.body.transport_bill !== undefined ? parseFloat(req.body.transport_bill) : entry.transport_bill;
+    const grandVal = req.body.grand_total !== undefined ? parseFloat(req.body.grand_total) : (totVal + transVal + roundOffVal);
+
+    Object.assign(entry, {
+      customer_po_no: req.body.customer_po_no !== undefined ? req.body.customer_po_no : entry.customer_po_no,
+      customer_po_date: req.body.customer_po_date !== undefined ? req.body.customer_po_date : entry.customer_po_date,
+      entry_date: eDate,
+      month: getMonthNameFromDate(eDate),
+      year: eDate.split('-')[0],
+      project_name: req.body.project_name !== undefined ? req.body.project_name : entry.project_name,
+      site: req.body.site !== undefined ? req.body.site : entry.site,
+      zone: req.body.zone !== undefined ? req.body.zone : entry.zone,
+      category: req.body.category !== undefined ? req.body.category : entry.category,
+      otf_no: req.body.otf_no !== undefined ? req.body.otf_no : entry.otf_no,
+      invoice_no: req.body.invoice_no !== undefined ? req.body.invoice_no : entry.invoice_no,
+      basic_amount: basicVal,
+      tax_amount: taxVal,
+      with_gst: withGstVal,
+      total: totVal,
+      round_off: roundOffVal,
+      grand_total: grandVal,
+      transport_bill: transVal,
+      transporter_name: req.body.transporter_name !== undefined ? req.body.transporter_name : entry.transporter_name,
+      contact_details: req.body.contact_details !== undefined ? req.body.contact_details : entry.contact_details,
+      payment_terms: req.body.payment_terms !== undefined ? req.body.payment_terms : entry.payment_terms,
+      credit_period: req.body.credit_period !== undefined ? req.body.credit_period : entry.credit_period,
+      payment_notes: req.body.payment_notes !== undefined ? req.body.payment_notes : entry.payment_notes,
+      updated_at: new Date().toISOString()
+    });
+
+    db.saveData();
+
+    res.json({
+      success: true,
+      message: 'Commercial entry updated successfully!',
+      entry
+    });
+  } catch (err) {
+    console.error('PUT /api/accounts/commercial-entry/:id error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/accounts/commercial-entry/:id — Delete commercial entry
+router.delete('/commercial-entry/:id', auth, (req, res) => {
+  try {
+    syncWithDiskIfCleared();
+    if (!db.data.commercial_data_sheet) db.data.commercial_data_sheet = [];
+
+    const id = req.params.id;
+    const initialLen = db.data.commercial_data_sheet.length;
+    db.data.commercial_data_sheet = db.data.commercial_data_sheet.filter(item => String(item.id) !== String(id));
+
+    if (db.data.commercial_data_sheet.length === initialLen) {
+      return res.status(404).json({ error: 'Commercial entry not found' });
+    }
+
+    db.saveData();
+
+    res.json({
+      success: true,
+      message: 'Commercial entry deleted successfully.'
+    });
+  } catch (err) {
+    console.error('DELETE /api/accounts/commercial-entry/:id error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
 // 8. GENERAL EXCEL REPORT DOWNLOAD (Billing, AP, AR, Paid, Received, Balance)
 // ═════════════════════════════════════════════════════════════════════════════
 
@@ -2569,6 +2890,45 @@ router.get('/download-report', auth, (req, res) => {
           };
         }
       });
+    } else if (type === 'commercial' || type === 'commercial_data_sheet') {
+      let list = getCommercialData();
+      if (branch && branch !== 'all') {
+        list = list.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
+      }
+      if (from_date || to_date) {
+        list = filterAccountsList(list, { from_date, to_date });
+      } else {
+        if (month && month !== 'all') list = list.filter(item => (item.month || '').toLowerCase() === month.toLowerCase());
+        if (year && year !== 'all') list = list.filter(item => String(item.year || item.entry_date || '').includes(year));
+      }
+
+      sheetTitle = 'Commercial Data Sheet';
+      const prefix = hasDateRange ? dateLabel : (month || 'All');
+      fileName = `${prefix}_Commercial_Data_Sheet.xlsx`;
+
+      exportRows = list.map((r, idx) => ({
+        'SI NO': idx + 1,
+        'Customer PO Number': r.customer_po_no || '',
+        'Customer PO Date': r.customer_po_date || '',
+        'Date of Entry': r.entry_date || '',
+        'Project Name': r.project_name || '',
+        'Site': r.site || '',
+        'Zone': r.zone || '',
+        'Category': r.category || '',
+        'OTF No': r.otf_no || '',
+        'Invoice Number': r.invoice_no || '',
+        'Basic Amount (₹)': parseFloat(r.basic_amount) || 0,
+        'With GST (₹)': parseFloat(r.with_gst) || 0,
+        'Total (₹)': parseFloat(r.total) || 0,
+        'Round Off (₹)': parseFloat(r.round_off) || 0,
+        'Grand Total (₹)': parseFloat(r.grand_total) || 0,
+        'Transport Bill (₹)': parseFloat(r.transport_bill) || 0,
+        'Name of Transporter': r.transporter_name || '',
+        'Contact Details': r.contact_details || '',
+        'Payment Details': r.payment_terms || 'Against Invoice',
+        'Credit Period': r.credit_period || '',
+        'Payment Remarks': r.payment_notes || ''
+      }));
     }
 
     if (!exportRows || exportRows.length === 0) {
