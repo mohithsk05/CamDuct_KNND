@@ -254,6 +254,11 @@ function setupEventListeners() {
   const staffCatSelect = document.getElementById('staff-cat-filter-select');
   if (staffCatSelect) {
     staffCatSelect.addEventListener('change', (e) => {
+      if (e.target.value === '__add_new__') {
+        e.target.value = activeStaffCategory;
+        openStaffAddModal();
+        return;
+      }
       activeStaffCategory = e.target.value;
       activeStaffItemFilter = 'all';
       populateStaffItemSelect();
@@ -265,6 +270,11 @@ function setupEventListeners() {
   const staffItemSelect = document.getElementById('staff-item-filter-select');
   if (staffItemSelect) {
     staffItemSelect.addEventListener('change', (e) => {
+      if (e.target.value === '__add_new__') {
+        e.target.value = activeStaffItemFilter;
+        openStaffAddModal();
+        return;
+      }
       activeStaffItemFilter = e.target.value;
       renderStaffWelfareTable();
     });
@@ -680,6 +690,24 @@ function renderActiveSubtabTable() {
   renderTableRows(tbody, filtered, activeSubtab);
 }
 
+function openStaffAddModal() {
+  const catMap = {
+    all: 'Tea, Coffee & Snacks',
+    tea_coffee_snacks: 'Tea, Coffee & Snacks',
+    meals: 'Meals',
+    drinking_water: 'Drinking Water & Maintenance',
+    safety_gears: 'Safety Gears',
+    first_aid: 'First Aid Kits',
+    rents: 'Factory Rent'
+  };
+  const preCategory = catMap[activeStaffCategory] || 'Tea, Coffee & Snacks';
+  openCreateModal({
+    subtab: 'staff_welfare',
+    category: preCategory
+  });
+}
+window.openStaffAddModal = openStaffAddModal;
+
 function populateStaffCatSelect(catCounts = {}) {
   const select = document.getElementById('staff-cat-filter-select');
   if (!select) return;
@@ -697,7 +725,9 @@ function populateStaffCatSelect(catCounts = {}) {
 
   select.innerHTML = categories.map(c => 
     `<option value="${c.value}" ${c.value === currentVal ? 'selected' : ''}>${c.label}</option>`
-  ).join('');
+  ).join('') + `
+    <option value="__add_new__" style="font-weight:700; color:#1d4ed8;">➕ + Add New Expense / Claim...</option>
+  `;
 }
 
 function populateStaffItemSelect() {
@@ -736,12 +766,15 @@ function populateStaffItemSelect() {
         <option value="factory_rent" ${activeStaffItemFilter === 'factory_rent' ? 'selected' : ''}>🏭 Factory Shed Lease</option>
         <option value="labour_quarters_rent" ${activeStaffItemFilter === 'labour_quarters_rent' ? 'selected' : ''}>🏡 Labour Quarters Rent</option>
       </optgroup>
+      <option value="__add_new__" style="font-weight:700; color:#1d4ed8;">➕ + Add New Item / Expense...</option>
     `;
   } else {
     const pills = STAFF_CATEGORY_ITEM_PILLS[activeStaffCategory] || STAFF_CATEGORY_ITEM_PILLS.all;
     select.innerHTML = pills.map(p => `
       <option value="${p.key}" ${p.key === activeStaffItemFilter ? 'selected' : ''}>${p.label}</option>
-    `).join('');
+    `).join('') + `
+      <option value="__add_new__" style="font-weight:700; color:#1d4ed8;">➕ + Add New Item / Expense...</option>
+    `;
   }
 }
 

@@ -231,6 +231,12 @@
           <button type="button" id="staff-reset-filters-btn" class="btn btn-outline btn-sm" style="height:38px; padding:0 14px; font-size:0.80rem; font-weight:600; border-radius:8px; color:#475569; border-color:#cbd5e1; display:inline-flex; align-items:center; gap:6px;">
             <span>↺</span> Reset Filters
           </button>
+
+          <!-- + Add Staff Expense Button -->
+          <button type="button" id="staff-add-record-btn" class="btn btn-primary btn-sm" onclick="openStaffAddModal()"
+            style="height:38px; padding:0 16px; font-size:0.82rem; font-weight:700; border-radius:8px; background:linear-gradient(135deg, #1d4ed8, #2563eb); border:none; box-shadow:0 2px 4px rgba(37,99,235,0.25); display:inline-flex; align-items:center; gap:6px; color:#ffffff; margin-left:auto; cursor:pointer;">
+            <span>➕</span> + Add Staff Expense
+          </button>
         </div>
       </div>
 
@@ -238,7 +244,13 @@
       <div class="maint-table-container">
         <div class="maint-table-toolbar">
           <input type="text" class="maint-search-input" id="maint-search-staff_welfare" placeholder="🔍 Search staff expenses, chai, meals, vendor, voucher...">
-          <div style="font-size:0.8rem; color:var(--text-muted); font-weight:600;" id="staff-table-count-label">Showing 0 records</div>
+          <div style="display:flex; align-items:center; gap:12px; margin-left:auto;">
+            <div style="font-size:0.8rem; color:var(--text-muted); font-weight:600;" id="staff-table-count-label">Showing 0 records</div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openStaffAddModal()"
+              style="display:inline-flex; align-items:center; gap:6px; font-weight:700; white-space:nowrap; padding:6px 14px; background:linear-gradient(135deg, #1d4ed8, #2563eb); border:none; box-shadow:0 2px 4px rgba(37,99,235,0.25); cursor:pointer;">
+              <span>➕ Add Entry</span>
+            </button>
+          </div>
         </div>
         <table class="maint-table">
           <thead>
