@@ -450,10 +450,11 @@ function parseTallyPayable(filePathOrBuffer) {
     for (let i = 0; i < Math.min(15, rows.length); i++) {
       const r = rows[i] || [];
       const rStr = r.map(c => cleanStr(c).toLowerCase());
-      if (rStr.some(c => c.includes('party') || c.includes('ref') || c.includes('pending') || c.includes('amount'))) {
+      const matchCount = rStr.filter(c => c.includes('party') || c.includes('ref') || c.includes('date') || c.includes('pending') || c.includes('opening') || c.includes('amount')).length;
+      if (matchCount >= 2) {
         headerIdx = i;
         rStr.forEach((h, colIdx) => {
-          if (h.includes('date') && !colMap.date) colMap.date = colIdx;
+          if (h.includes('date') && colMap.date === undefined) colMap.date = colIdx;
           if ((h.includes('ref') || h.includes('bill')) && colMap.ref === undefined) colMap.ref = colIdx;
           if (h.includes('party') || h.includes('supplier') || h.includes('contractor') || h.includes('particulars')) colMap.party = colIdx;
           if (h.includes('opening') && colMap.opening === undefined) colMap.opening = colIdx;
@@ -538,10 +539,11 @@ function parseTallyReceivable(filePathOrBuffer) {
     for (let i = 0; i < Math.min(15, rows.length); i++) {
       const r = rows[i] || [];
       const rStr = r.map(c => cleanStr(c).toLowerCase());
-      if (rStr.some(c => c.includes('party') || c.includes('ref') || c.includes('pending') || c.includes('opening'))) {
+      const matchCount = rStr.filter(c => c.includes('party') || c.includes('ref') || c.includes('date') || c.includes('pending') || c.includes('opening') || c.includes('amount')).length;
+      if (matchCount >= 2) {
         headerIdx = i;
         rStr.forEach((h, colIdx) => {
-          if (h.includes('date') && !colMap.date) colMap.date = colIdx;
+          if (h.includes('date') && colMap.date === undefined) colMap.date = colIdx;
           if ((h.includes('ref') || h.includes('bill') || h.includes('inv')) && colMap.ref === undefined) colMap.ref = colIdx;
           if (h.includes('party') || h.includes('client') || h.includes('customer') || h.includes('particulars')) colMap.party = colIdx;
           if (h.includes('opening') && colMap.opening === undefined) colMap.opening = colIdx;

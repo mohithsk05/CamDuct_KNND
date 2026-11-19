@@ -2755,8 +2755,16 @@ router.get('/download-report', auth, (req, res) => {
         pendingList = (getPayableData() || []).filter(p => (parseFloat(p.pending_amount) || parseFloat(p.opening_amount) || 0) > 0);
       }
 
-      if (!pendingList || pendingList.length === 0) {
-        return res.status(400).json({ error: 'no entry download not possible', no_data: true });
+      // Receivables list for Sundry Debtors
+      let recList = getReceivableData();
+      if (branch && branch.toLowerCase() !== 'all') {
+        recList = recList.filter(item => (item.branch || '').toLowerCase() === branch.toLowerCase());
+      }
+      if (party && party.toLowerCase() !== 'all') {
+        recList = recList.filter(item => (item.party_name || item.customer_name || '').toLowerCase() === party.toLowerCase());
+      }
+      if (from_date || to_date) {
+        recList = filterAccountsList(recList, { from_date, to_date });
       }
 
       const prefix = hasDateRange ? dateLabel : (year && year !== 'all' ? `FY_${year}` : 'Cumulative');
@@ -2764,13 +2772,24 @@ router.get('/download-report', auth, (req, res) => {
 
       const wb = generateOutstandingStatementWorkbook({
         payableList: pendingList,
+        receivableList: recList,
         groupName: party && party !== 'all' ? party : 'Suppliers',
         from_date,
         to_date,
-        branch
+        branch,
+        allSheets: true
       });
 
       const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+
+      // Save synced copy to Documents/Accounts/Generated_Outstanding_Statement.xlsx
+      try {
+        const docOutPath = path.resolve(__dirname, '..', '..', 'Documents', 'Accounts', 'Generated_Outstanding_Statement.xlsx');
+        fs.writeFileSync(docOutPath, buffer);
+      } catch (err) {
+        console.error('Failed to save copy to Documents/Accounts:', err);
+      }
+
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
       return res.send(buffer);
