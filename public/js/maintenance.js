@@ -7,19 +7,58 @@ let currentUser = null;
 let currentBranch = 'maalur';
 let activeSubtab = 'staff_welfare';
 let maintSubtabHistory = ['staff_welfare'];
-let activeStaffInnerTab = 'tea_coffee_snacks';
+let activeStaffCategory = 'all'; // 'all' | 'tea_coffee_snacks' | 'meals' | 'drinking_water' | 'safety_gears' | 'first_aid' | 'rents'
+let activeStaffItemFilter = 'all'; // item pill key ('all', 'chai', 'coffee', etc.)
 let activeMachineInnerTab = 'registry';
 
-const STAFF_INNER_TABS = ['tea_coffee_snacks', 'meals', 'drinking_water', 'safety_gears', 'first_aid', 'rents'];
-
-// Active filter tabs state for each staff subtab (defaults to 'all')
-const activeStaffFilters = {
-  tea_coffee_snacks: 'all',
-  meals: 'all',
-  drinking_water: 'all',
-  safety_gears: 'all',
-  first_aid: 'all',
-  rents: 'all'
+const STAFF_CATEGORY_ITEM_PILLS = {
+  all: [
+    { key: 'all', label: 'All Items' },
+    { key: 'chai', label: '🍵 Chai / Tea' },
+    { key: 'coffee', label: '☕ Filter Coffee' },
+    { key: 'snacks', label: '🍪 Biscuits & Snacks' },
+    { key: 'lunch', label: '🍱 Lunch / Meals' },
+    { key: 'ot_meal', label: '🌙 OT Dinner' },
+    { key: 'water', label: '💧 Water Cans' },
+    { key: 'safety_gears', label: '🦺 Safety PPE' },
+    { key: 'first_aid', label: '🩹 First Aid' },
+    { key: 'rents', label: '🏠 Rents' }
+  ],
+  tea_coffee_snacks: [
+    { key: 'all', label: 'All Items' },
+    { key: 'chai', label: '🍵 Chai / Tea' },
+    { key: 'coffee', label: '☕ Filter Coffee' },
+    { key: 'snacks', label: '🍪 Shift Biscuits' },
+    { key: 'namkeen', label: '🥜 Namkeen / Mixture' }
+  ],
+  meals: [
+    { key: 'all', label: 'All Meals' },
+    { key: 'lunch', label: '🍱 Staff Lunch' },
+    { key: 'ot_meal', label: '🌙 OT Dinners' }
+  ],
+  drinking_water: [
+    { key: 'all', label: 'All Water' },
+    { key: 'water', label: '💧 20L Water Cans' },
+    { key: 'ro_service', label: '🔧 RO Purifier Service' }
+  ],
+  safety_gears: [
+    { key: 'all', label: 'All Safety' },
+    { key: 'helmet', label: '🪖 Safety Helmets' },
+    { key: 'gloves', label: '🧤 Heavy Duty Gloves' },
+    { key: 'safety_shoes', label: '👞 Safety Shoes' },
+    { key: 'goggles', label: '🥽 Welding Goggles' }
+  ],
+  first_aid: [
+    { key: 'all', label: 'All Medical' },
+    { key: 'first_aid_box', label: '🩹 First Aid Box Refill' },
+    { key: 'medicines', label: '💊 Daily Medicines & Pain Relief' },
+    { key: 'burn_spray', label: '🧴 Burn Spray & Antiseptic' }
+  ],
+  rents: [
+    { key: 'all', label: 'All Rents' },
+    { key: 'factory_rent', label: '🏭 Factory Shed Lease' },
+    { key: 'labour_quarters_rent', label: '🏡 Labour Quarters Rent' }
+  ]
 };
 
 function matchesStaffItemFilter(record, filterKey) {
@@ -64,10 +103,16 @@ function matchesStaffItemFilter(record, filterKey) {
       return combined.includes('medicine') || combined.includes('painkiller') || combined.includes('tablet');
     case 'burn_spray':
       return combined.includes('burn') || combined.includes('spray') || combined.includes('antiseptic') || combined.includes('ointment');
+    case 'safety_gears':
+      return record.staff_category === 'safety_gears' || categorizeStaffRecord(record) === 'safety_gears';
+    case 'first_aid':
+      return record.staff_category === 'first_aid' || categorizeStaffRecord(record) === 'first_aid';
+    case 'rents':
+      return record.staff_category === 'rents' || categorizeStaffRecord(record) === 'rents';
     case 'factory_rent':
-      return category === 'factory rent' || combined.includes('factory') || combined.includes('shed');
+      return category.includes('factory rent') || combined.includes('factory') || combined.includes('shed');
     case 'labour_quarters_rent':
-      return category === 'labour quarters rent' || combined.includes('quarter') || combined.includes('labour') || combined.includes('room');
+      return category.includes('labour quarters') || combined.includes('quarter') || combined.includes('labour') || combined.includes('room');
     default:
       return true;
   }
@@ -93,15 +138,6 @@ const SUBTAB_CATEGORIES = {
     { label: '🩹 First Aid Kits & Medical Supplies', value: 'First Aid Kits', staff_category: 'first_aid' },
     { label: '🏭 Factory Rent', value: 'Factory Rent', staff_category: 'rents' },
     { label: '🏡 Labour Quarters Rent', value: 'Labour Quarters Rent', staff_category: 'rents' },
-    { label: '✏️ Other / Custom Category...', value: '__custom__' }
-  ],
-  machine_upkeep: [
-    { label: '⚙️ Machine Consumables & Spares (Nozzles, Electrodes)', value: 'Machine Consumables' },
-    { label: '🔧 Preventive Servicing & Overhaul', value: 'Preventive Servicing' },
-    { label: '🔪 Blade Sharpening & Setting', value: 'Blade Sharpening' },
-    { label: '🛢️ Hydraulic Oils, Lubricants & Greasing', value: 'Lubricants & Greasing' },
-    { label: '🛠️ Breakdown Repairs & Emergency Maintenance', value: 'Breakdown Repairs' },
-    { label: '⚡ External Technician Charges', value: 'Technician Charges' },
     { label: '✏️ Other / Custom Category...', value: '__custom__' }
   ],
   petty_vouchers: [
@@ -209,9 +245,56 @@ function setupUI() {
   document.querySelectorAll('.maint-subtab-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.subtab === activeSubtab);
   });
+
+  renderStaffItemPills();
 }
 
 function setupEventListeners() {
+  // Staff Category Filter Buttons
+  document.querySelectorAll('.staff-cat-filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const cat = btn.dataset.cat;
+      if (!cat) return;
+      activeStaffCategory = cat;
+      activeStaffItemFilter = 'all';
+
+      document.querySelectorAll('.staff-cat-filter-btn').forEach(b => {
+        const isSelected = b === btn;
+        b.classList.toggle('active', isSelected);
+        if (isSelected) {
+          b.style.background = '#0f172a';
+          b.style.color = '#ffffff';
+          b.style.borderColor = '#0f172a';
+          b.style.fontWeight = '700';
+          const badge = b.querySelector('.filter-count-badge');
+          if (badge) {
+            badge.style.background = 'rgba(255, 255, 255, 0.25)';
+            badge.style.color = '#ffffff';
+          }
+        } else {
+          b.style.background = '#ffffff';
+          b.style.color = '#334155';
+          b.style.borderColor = '#cbd5e1';
+          b.style.fontWeight = '600';
+          const badge = b.querySelector('.filter-count-badge');
+          if (badge) {
+            badge.style.background = '#f1f5f9';
+            badge.style.color = '#475569';
+          }
+        }
+      });
+
+      renderStaffItemPills();
+      renderStaffWelfareTable();
+    });
+  });
+
+  // Search input for staff welfare table
+  const searchStaff = document.getElementById('maint-search-staff_welfare');
+  if (searchStaff) {
+    searchStaff.addEventListener('input', () => renderStaffWelfareTable());
+  }
+
   // Back button routing with sub-tab history
   const backBtn = document.getElementById('back-btn');
   if (backBtn) {
@@ -304,7 +387,7 @@ function setupEventListeners() {
         if (titleInput) titleInput.value = 'Factory Shed Lease / Rent Payment';
         const payeeInput = document.getElementById('modal-payee');
         if (payeeInput) payeeInput.value = 'Industrial Estate Landlord';
-        activeStaffInnerTab = 'rents';
+        activeStaffCategory = 'rents';
         return;
       }
 
@@ -314,7 +397,7 @@ function setupEventListeners() {
         if (titleInput) titleInput.value = 'Labour Quarters & Worker Residential Rooms Lease';
         const payeeInput = document.getElementById('modal-payee');
         if (payeeInput) payeeInput.value = 'Quarters Landlord';
-        activeStaffInnerTab = 'rents';
+        activeStaffCategory = 'rents';
         return;
       }
 
@@ -446,19 +529,10 @@ function switchSubtab(subtabKey) {
 }
 
 function switchStaffInnerTab(tabKey) {
-  activeStaffInnerTab = tabKey;
-
-  // Toggle active class on inner tab buttons
-  document.querySelectorAll('.staff-inner-tab').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.staffTab === tabKey);
-  });
-
-  // Show/hide inner panels
-  document.querySelectorAll('.staff-inner-panel').forEach(panel => {
-    panel.classList.toggle('hidden', panel.id !== `staff-panel-${tabKey}`);
-  });
-
-  renderStaffInnerTable(tabKey);
+  const btn = document.querySelector(`.staff-cat-filter-btn[data-cat="${tabKey}"]`);
+  if (btn) {
+    btn.click();
+  }
 }
 
 function switchMachineInnerTab(tabKey) {
@@ -575,21 +649,9 @@ async function loadDrawer() {
 
 // ─── Rendering Methods ──────────────────────────────────────────────────────
 function renderActiveSubtabTable() {
-  // For staff_welfare, use inner tab rendering
+  // For staff_welfare, use consolidated filter and table rendering
   if (activeSubtab === 'staff_welfare') {
-    renderAllStaffInnerBadges();
-    renderStaffInnerTable(activeStaffInnerTab);
-    return;
-  }
-
-  // For machine_upkeep, use inner tab rendering (Registry & Ledger)
-  if (activeSubtab === 'machine_upkeep') {
-    renderMachineBadges();
-    if (activeMachineInnerTab === 'registry') {
-      renderMachineRegistryTable();
-    } else {
-      renderMachineLedgerTable();
-    }
+    renderStaffWelfareTable();
     return;
   }
 
@@ -622,27 +684,186 @@ function renderActiveSubtabTable() {
   renderTableRows(tbody, filtered, activeSubtab);
 }
 
-function renderAllStaffInnerBadges() {
-  const staffRecords = allRecords.filter(r => r.subtab === 'staff_welfare');
-  let totalStaffCount = 0;
+function renderStaffItemPills() {
+  const container = document.getElementById('staff-item-pills-container');
+  if (!container) return;
 
-  STAFF_INNER_TABS.forEach(tab => {
-    const count = staffRecords.filter(r => (r.staff_category || categorizeStaffRecord(r)) === tab).length;
-    const badge = document.getElementById(`badge-inner-${tab}`);
-    if (badge) badge.textContent = count;
-    totalStaffCount += count;
+  const pills = STAFF_CATEGORY_ITEM_PILLS[activeStaffCategory] || STAFF_CATEGORY_ITEM_PILLS.all;
+  container.innerHTML = pills.map(p => {
+    const isActive = activeStaffItemFilter === p.key;
+    return `
+      <button type="button" class="staff-item-pill-btn ${isActive ? 'active' : ''}" data-item-filter="${p.key}">
+        ${p.label}
+      </button>
+    `;
+  }).join('');
+
+  // Attach click listeners to item pills
+  container.querySelectorAll('.staff-item-pill-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeStaffItemFilter = btn.dataset.itemFilter;
+      container.querySelectorAll('.staff-item-pill-btn').forEach(b => {
+        b.classList.toggle('active', b === btn);
+      });
+      renderStaffWelfareTable();
+    });
+  });
+}
+
+function renderStaffWelfareTable() {
+  const tbody = document.getElementById('tbody-staff_welfare');
+  if (!tbody) return;
+
+  const searchInput = document.getElementById('maint-search-staff_welfare');
+  const searchQuery = (searchInput?.value || '').toLowerCase().trim();
+
+  // All records for staff_welfare
+  const staffRecords = allRecords.filter(r => r.subtab === 'staff_welfare');
+
+  // Update category badge counts on the filter buttons
+  const catCounts = {
+    all: staffRecords.length,
+    tea_coffee_snacks: 0,
+    meals: 0,
+    drinking_water: 0,
+    safety_gears: 0,
+    first_aid: 0,
+    rents: 0
+  };
+
+  staffRecords.forEach(r => {
+    const cat = r.staff_category || categorizeStaffRecord(r);
+    if (catCounts[cat] !== undefined) {
+      catCounts[cat]++;
+    }
   });
 
-  // Update main Staff & Workers badge
+  // Update badge elements
+  Object.keys(catCounts).forEach(cat => {
+    const badge = document.getElementById(`badge-cat-${cat}`);
+    if (badge) badge.textContent = catCounts[cat];
+  });
+
+  // Update main tab badge
   const mainBadge = document.querySelector('.maint-subtab-btn[data-subtab="staff_welfare"] .subtab-badge');
-  if (mainBadge) mainBadge.textContent = totalStaffCount;
+  if (mainBadge) mainBadge.textContent = staffRecords.length;
+
+  // Filter records by category and item pill
+  let filtered = staffRecords.filter(r => {
+    const cat = r.staff_category || categorizeStaffRecord(r);
+    if (activeStaffCategory !== 'all' && cat !== activeStaffCategory) {
+      return false;
+    }
+    return matchesStaffItemFilter(r, activeStaffItemFilter);
+  });
+
+  // Filter by search query
+  if (searchQuery) {
+    filtered = filtered.filter(r =>
+      (r.title && r.title.toLowerCase().includes(searchQuery)) ||
+      (r.payee && r.payee.toLowerCase().includes(searchQuery)) ||
+      (r.category && r.category.toLowerCase().includes(searchQuery)) ||
+      (r.job_tag && r.job_tag.toLowerCase().includes(searchQuery)) ||
+      (r.voucher_ref && r.voucher_ref.toLowerCase().includes(searchQuery)) ||
+      (r.payment_mode && r.payment_mode.toLowerCase().includes(searchQuery))
+    );
+  }
+
+  // Update count label and summary badge
+  const countLabel = document.getElementById('staff-table-count-label');
+  if (countLabel) {
+    countLabel.textContent = `Showing ${filtered.length} of ${staffRecords.length} records`;
+  }
+
+  const summaryBadge = document.getElementById('staff-filter-summary-badge');
+  if (summaryBadge) {
+    const catNameMap = {
+      all: 'All Categories',
+      tea_coffee_snacks: 'Tea, Coffee & Snacks',
+      meals: 'Meals',
+      drinking_water: 'Drinking Water & Maint.',
+      safety_gears: 'Safety Gears',
+      first_aid: 'First Aid Kits',
+      rents: 'Rents'
+    };
+    const catText = catNameMap[activeStaffCategory] || 'All Categories';
+    const itemText = activeStaffItemFilter !== 'all' ? ` • ${activeStaffItemFilter.replace(/_/g, ' ')}` : '';
+    summaryBadge.textContent = `${catText}${itemText} (${filtered.length})`;
+  }
+
+  // Render rows
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="10" style="text-align:center; padding:36px; color:var(--text-muted);">
+          <div style="font-size:1.8rem; margin-bottom:8px;">📁</div>
+          No staff expense records found matching current filters in ${currentMonth} ${currentYear}.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(r => {
+    const isCash = (r.payment_mode || '').toLowerCase().includes('cash');
+    const modeBadge = `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:4px; background:${isCash ? '#f0fdf4' : '#eff6ff'}; color:${isCash ? '#15803d' : '#1e40af'}; font-size:0.78rem; font-weight:700;">${isCash ? '💵 Cash' : '🏦 ' + escapeHTML(r.payment_mode || 'Bank')}</span>`;
+
+    const catKey = r.staff_category || categorizeStaffRecord(r);
+    const catLabelMap = {
+      tea_coffee_snacks: '🍵 Tea & Snacks',
+      meals: '🍛 Meals',
+      drinking_water: '💧 Water',
+      safety_gears: '🦺 Safety',
+      first_aid: '🩹 First Aid',
+      rents: '🏠 Rents'
+    };
+    const displayCat = catLabelMap[catKey] || escapeHTML(r.category || 'Staff Welfare');
+
+    return `
+      <tr>
+        <td style="font-weight:600; font-size:0.82rem; white-space:nowrap;">${r.date}</td>
+        <td>
+          <span style="font-weight:700; color:var(--text-primary); display:block;">${escapeHTML(r.title)}</span>
+          <span style="font-size:0.75rem; color:var(--text-muted);">${escapeHTML(r.category)}</span>
+        </td>
+        <td>
+          <span style="font-size:0.75rem; font-weight:700; padding:2px 8px; border-radius:6px; background:#f1f5f9; color:#334155;">
+            ${displayCat}
+          </span>
+        </td>
+        <td style="font-weight:600;">${escapeHTML(r.payee || '—')}</td>
+        <td>
+          <span class="job-pill">${escapeHTML(r.job_tag || 'Staff General')}</span>
+        </td>
+        <td>${modeBadge}</td>
+        <td style="font-weight:800; color:var(--text-primary); font-size:0.92rem; white-space:nowrap; text-align:right;">
+          ${formatCurrency(r.amount)}
+        </td>
+        <td style="text-align:center;">
+          ${r.proof_file ? `
+            <a href="${r.proof_file}" target="_blank" class="btn btn-outline btn-xs" style="font-size:0.72rem; padding:2px 8px; font-weight:700; border-color:#93c5fd; color:#1d4ed8;" title="View Attached Receipt">
+              📄 Proof
+            </a>
+          ` : '<span style="color:#cbd5e1; font-size:0.75rem;">—</span>'}
+        </td>
+        <td style="text-align:center;">
+          <span style="display:inline-flex; align-items:center; font-size:0.76rem; font-weight:700; color:#475569; background:#f8fafc; border:1px solid #e2e8f0; padding:2px 8px; border-radius:6px; letter-spacing:0.3px;">
+            ${escapeHTML(r.voucher_ref || ('VCH-' + r.id))}
+          </span>
+        </td>
+        <td style="white-space:nowrap; text-align:right;">
+          <button class="btn btn-outline btn-xs" onclick="deleteRecord(${r.id})" style="padding:3px 8px; font-size:0.72rem; color:#ef4444; border-color:#fca5a5; font-weight:600;" title="Delete Record">✕ Delete</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
 }
 
 function categorizeStaffRecord(r) {
   const staffCat = r.staff_category;
   if (staffCat === 'tea_coffee' || staffCat === 'snacks' || staffCat === 'tea_coffee_snacks') return 'tea_coffee_snacks';
   if (staffCat === 'rents') return 'rents';
-  if (STAFF_INNER_TABS.includes(staffCat)) return staffCat;
+  if (staffCat === 'meals' || staffCat === 'drinking_water' || staffCat === 'safety_gears' || staffCat === 'first_aid') return staffCat;
 
   // Infer staff_category from item key or category text if not set
   const item = (r.item_key || '').toLowerCase();
@@ -656,41 +877,6 @@ function categorizeStaffRecord(r) {
   if (cat.includes('helmet') || cat.includes('glove') || cat.includes('shoe') || cat.includes('goggle') || cat.includes('safety')) return 'safety_gears';
   if (cat.includes('first aid') || cat.includes('medicine') || cat.includes('bandage') || cat.includes('burn') || cat.includes('antiseptic')) return 'first_aid';
   return 'tea_coffee_snacks'; // default fallback
-}
-
-function renderStaffInnerTable(tabKey) {
-  const tbody = document.getElementById(`tbody-staff-${tabKey}`);
-  if (!tbody) return;
-
-  const searchQuery = (document.getElementById(`maint-search-${tabKey}`)?.value || '').toLowerCase().trim();
-  const activeFilter = activeStaffFilters[tabKey] || 'all';
-
-  let filtered = allRecords.filter(r => {
-    if (r.subtab !== 'staff_welfare') return false;
-    const cat = r.staff_category || categorizeStaffRecord(r);
-    if (cat !== tabKey) return false;
-    return matchesStaffItemFilter(r, activeFilter);
-  });
-
-  if (searchQuery) {
-    filtered = filtered.filter(r => 
-      (r.title && r.title.toLowerCase().includes(searchQuery)) ||
-      (r.payee && r.payee.toLowerCase().includes(searchQuery)) ||
-      (r.category && r.category.toLowerCase().includes(searchQuery)) ||
-      (r.voucher_ref && r.voucher_ref.toLowerCase().includes(searchQuery))
-    );
-  }
-
-  // Update inner badge
-  const totalSubtabCount = allRecords.filter(r => {
-    if (r.subtab !== 'staff_welfare') return false;
-    return (r.staff_category || categorizeStaffRecord(r)) === tabKey;
-  }).length;
-  const badge = document.getElementById(`badge-inner-${tabKey}`);
-  if (badge) badge.textContent = totalSubtabCount;
-
-  const tabLabel = activeFilter !== 'all' ? `${tabKey.replace(/_/g, ' ')} (${activeFilter.replace(/_/g, ' ')})` : tabKey.replace(/_/g, ' ');
-  renderTableRows(tbody, filtered, tabLabel);
 }
 
 function renderTableRows(tbody, filtered, label) {
@@ -1302,6 +1488,7 @@ function handleModalSubtabChange(presetCategory) {
   } else if (subtab === 'staff_welfare') {
     // If on staff tab, preselect matching subtab category!
     const staffMap = {
+      all: 'Tea, Coffee & Snacks',
       tea_coffee_snacks: 'Tea, Coffee & Snacks',
       meals: 'Meals',
       drinking_water: 'Drinking Water & Maintenance',
@@ -1309,7 +1496,7 @@ function handleModalSubtabChange(presetCategory) {
       first_aid: 'First Aid Kits',
       rents: 'Factory Rent'
     };
-    selectedValue = staffMap[activeStaffInnerTab] || (categories[0] ? categories[0].value : '');
+    selectedValue = staffMap[activeStaffCategory] || (categories[0] ? categories[0].value : '');
   } else if (categories.length > 0) {
     selectedValue = categories[0].value;
   }
@@ -1380,8 +1567,10 @@ async function submitCreateRecord(e) {
           formData.set('staff_category', 'first_aid');
         } else if (catVal.includes('tea') || catVal.includes('coffee') || catVal.includes('snack')) {
           formData.set('staff_category', 'tea_coffee_snacks');
-        } else if (activeStaffInnerTab) {
-          formData.set('staff_category', activeStaffInnerTab);
+        } else if (activeStaffCategory && activeStaffCategory !== 'all') {
+          formData.set('staff_category', activeStaffCategory);
+        } else {
+          formData.set('staff_category', 'tea_coffee_snacks');
         }
       }
     }

@@ -377,7 +377,7 @@
       "entry_id": "930",
       "message": "🚨 Overdue Payment Alert: Payment of ₹24,190 to Urja Sealant Pvt Ltd (Ref: 930, PO: PO-0075/2026-27) was due on 2026-10-23 and is 26d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-26T05:35:49.857Z",
+      "expires_at": "2026-11-26T06:02:39.744Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -395,7 +395,7 @@
       "entry_id": "930",
       "message": "🚨 Overdue Payment Alert: Payment of ₹24,190 to Urja Sealant Pvt Ltd (Ref: 930, PO: PO-0075/2026-27) was due on 2026-10-23 and is 26d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-26T05:35:49.857Z",
+      "expires_at": "2026-11-26T06:02:39.744Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -413,7 +413,7 @@
       "entry_id": "HA2209",
       "message": "🚨 Overdue Payment Alert: Payment of ₹50,000 to Aloukik Agencies (Ref: HA2209, PO: PO-0086/2026-27) was due on 2026-09-05 and is 74d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-26T05:35:49.857Z",
+      "expires_at": "2026-11-26T06:02:39.744Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -431,7 +431,7 @@
       "entry_id": "HA2209",
       "message": "🚨 Overdue Payment Alert: Payment of ₹50,000 to Aloukik Agencies (Ref: HA2209, PO: PO-0086/2026-27) was due on 2026-09-05 and is 74d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-26T05:35:49.857Z",
+      "expires_at": "2026-11-26T06:02:39.744Z",
       "is_read": 1,
       "created_at": "2026-11-03T15:29:59.078Z"
     },
@@ -449,7 +449,7 @@
       "entry_id": "645",
       "message": "🚨 Overdue Payment Alert: Payment of ₹1,33,930 to Sneha Enterprise Self Adhesive Tapes (Ref: 645, PO: PO-0077/2026-27) was due on 2026-11-04 and is 14d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-26T05:35:49.857Z",
+      "expires_at": "2026-11-26T06:02:39.744Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -467,7 +467,7 @@
       "entry_id": "645",
       "message": "🚨 Overdue Payment Alert: Payment of ₹1,33,930 to Sneha Enterprise Self Adhesive Tapes (Ref: 645, PO: PO-0077/2026-27) was due on 2026-11-04 and is 14d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-26T05:35:49.857Z",
+      "expires_at": "2026-11-26T06:02:39.744Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -485,7 +485,7 @@
       "entry_id": "1870",
       "message": "🚨 Overdue Payment Alert: Payment of ₹3,823.2 to Izzy Agencies (Ref: 1870, PO: PO-0076/2026-27) was due on 2026-11-05 and is 13d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-26T05:35:49.857Z",
+      "expires_at": "2026-11-26T06:02:39.744Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -503,7 +503,7 @@
       "entry_id": "1870",
       "message": "🚨 Overdue Payment Alert: Payment of ₹3,823.2 to Izzy Agencies (Ref: 1870, PO: PO-0076/2026-27) was due on 2026-11-05 and is 13d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-11-26T05:35:49.857Z",
+      "expires_at": "2026-11-26T06:02:39.744Z",
       "is_read": 1,
       "created_at": "2026-11-06T04:22:28.958Z"
     },
@@ -19297,5 +19297,35 @@
       "created_at": "2026-11-16T11:10:04.305Z"
     }
   ],
-  "commercial_data_sheet": []
+  "commercial_data_sheet": [
+    {
+      "id": "COMM-1795067135219-873",
+      "customer_po_no": "1234",
+      "customer_po_date": "2026-11-12",
+      "entry_date": "2026-11-19",
+      "month": "November",
+      "year": "2026",
+      "project_name": "BNMIT",
+      "site": "Bangalore",
+      "zone": "KA (Karnataka)",
+      "category": "Ducting",
+      "otf_no": "",
+      "invoice_no": "",
+      "basic_amount": 0,
+      "tax_amount": 0,
+      "with_gst": 0,
+      "total": 0,
+      "round_off": 0,
+      "grand_total": 0,
+      "transport_bill": 0,
+      "transporter_name": "By Road",
+      "contact_details": "",
+      "payment_terms": "Against Invoice",
+      "credit_period": "",
+      "payment_notes": "",
+      "branch": "maalur",
+      "created_at": "2026-11-19T05:45:35.219Z",
+      "created_by": "accounts_maalur"
+    }
+  ]
 }
