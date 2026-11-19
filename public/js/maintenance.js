@@ -246,48 +246,42 @@ function setupUI() {
     btn.classList.toggle('active', btn.dataset.subtab === activeSubtab);
   });
 
-  renderStaffItemPills();
+  populateStaffItemSelect();
 }
 
 function setupEventListeners() {
-  // Staff Category Filter Buttons
-  document.querySelectorAll('.staff-cat-filter-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const cat = btn.dataset.cat;
-      if (!cat) return;
-      activeStaffCategory = cat;
+  // Category dropdown filter
+  const staffCatSelect = document.getElementById('staff-cat-filter-select');
+  if (staffCatSelect) {
+    staffCatSelect.addEventListener('change', (e) => {
+      activeStaffCategory = e.target.value;
       activeStaffItemFilter = 'all';
-
-      document.querySelectorAll('.staff-cat-filter-btn').forEach(b => {
-        const isSelected = b === btn;
-        b.classList.toggle('active', isSelected);
-        if (isSelected) {
-          b.style.background = '#0f172a';
-          b.style.color = '#ffffff';
-          b.style.borderColor = '#0f172a';
-          b.style.fontWeight = '700';
-          const badge = b.querySelector('.filter-count-badge');
-          if (badge) {
-            badge.style.background = 'rgba(255, 255, 255, 0.25)';
-            badge.style.color = '#ffffff';
-          }
-        } else {
-          b.style.background = '#ffffff';
-          b.style.color = '#334155';
-          b.style.borderColor = '#cbd5e1';
-          b.style.fontWeight = '600';
-          const badge = b.querySelector('.filter-count-badge');
-          if (badge) {
-            badge.style.background = '#f1f5f9';
-            badge.style.color = '#475569';
-          }
-        }
-      });
-
-      renderStaffItemPills();
+      populateStaffItemSelect();
       renderStaffWelfareTable();
     });
-  });
+  }
+
+  // Item dropdown filter
+  const staffItemSelect = document.getElementById('staff-item-filter-select');
+  if (staffItemSelect) {
+    staffItemSelect.addEventListener('change', (e) => {
+      activeStaffItemFilter = e.target.value;
+      renderStaffWelfareTable();
+    });
+  }
+
+  // Reset filters button
+  const staffResetBtn = document.getElementById('staff-reset-filters-btn');
+  if (staffResetBtn) {
+    staffResetBtn.addEventListener('click', () => {
+      activeStaffCategory = 'all';
+      activeStaffItemFilter = 'all';
+      const catSelect = document.getElementById('staff-cat-filter-select');
+      if (catSelect) catSelect.value = 'all';
+      populateStaffItemSelect();
+      renderStaffWelfareTable();
+    });
+  }
 
   // Search input for staff welfare table
   const searchStaff = document.getElementById('maint-search-staff_welfare');
@@ -529,10 +523,12 @@ function switchSubtab(subtabKey) {
 }
 
 function switchStaffInnerTab(tabKey) {
-  const btn = document.querySelector(`.staff-cat-filter-btn[data-cat="${tabKey}"]`);
-  if (btn) {
-    btn.click();
-  }
+  activeStaffCategory = tabKey;
+  activeStaffItemFilter = 'all';
+  const sel = document.getElementById('staff-cat-filter-select');
+  if (sel) sel.value = tabKey;
+  populateStaffItemSelect();
+  renderStaffWelfareTable();
 }
 
 function switchMachineInnerTab(tabKey) {
@@ -684,30 +680,69 @@ function renderActiveSubtabTable() {
   renderTableRows(tbody, filtered, activeSubtab);
 }
 
-function renderStaffItemPills() {
-  const container = document.getElementById('staff-item-pills-container');
-  if (!container) return;
+function populateStaffCatSelect(catCounts = {}) {
+  const select = document.getElementById('staff-cat-filter-select');
+  if (!select) return;
 
-  const pills = STAFF_CATEGORY_ITEM_PILLS[activeStaffCategory] || STAFF_CATEGORY_ITEM_PILLS.all;
-  container.innerHTML = pills.map(p => {
-    const isActive = activeStaffItemFilter === p.key;
-    return `
-      <button type="button" class="staff-item-pill-btn ${isActive ? 'active' : ''}" data-item-filter="${p.key}">
-        ${p.label}
-      </button>
+  const currentVal = activeStaffCategory;
+  const categories = [
+    { value: 'all', label: `🌟 All Categories (${catCounts.all || 0})` },
+    { value: 'tea_coffee_snacks', label: `🍵 Tea, Coffee & Snacks (${catCounts.tea_coffee_snacks || 0})` },
+    { value: 'meals', label: `🍛 Meals (${catCounts.meals || 0})` },
+    { value: 'drinking_water', label: `💧 Drinking Water & Maint. (${catCounts.drinking_water || 0})` },
+    { value: 'safety_gears', label: `🦺 Safety Gears (${catCounts.safety_gears || 0})` },
+    { value: 'first_aid', label: `🩹 First Aid Kits (${catCounts.first_aid || 0})` },
+    { value: 'rents', label: `🏠 Rents (${catCounts.rents || 0})` }
+  ];
+
+  select.innerHTML = categories.map(c => 
+    `<option value="${c.value}" ${c.value === currentVal ? 'selected' : ''}>${c.label}</option>`
+  ).join('');
+}
+
+function populateStaffItemSelect() {
+  const select = document.getElementById('staff-item-filter-select');
+  if (!select) return;
+
+  if (activeStaffCategory === 'all') {
+    select.innerHTML = `
+      <option value="all" ${activeStaffItemFilter === 'all' ? 'selected' : ''}>🌟 All Items</option>
+      <optgroup label="🍵 Tea, Coffee &amp; Snacks">
+        <option value="chai" ${activeStaffItemFilter === 'chai' ? 'selected' : ''}>🍵 Chai / Tea</option>
+        <option value="coffee" ${activeStaffItemFilter === 'coffee' ? 'selected' : ''}>☕ Filter Coffee</option>
+        <option value="snacks" ${activeStaffItemFilter === 'snacks' ? 'selected' : ''}>🍪 Shift Biscuits</option>
+        <option value="namkeen" ${activeStaffItemFilter === 'namkeen' ? 'selected' : ''}>🥜 Namkeen / Mixture</option>
+      </optgroup>
+      <optgroup label="🍛 Meals">
+        <option value="lunch" ${activeStaffItemFilter === 'lunch' ? 'selected' : ''}>🍱 Staff Lunch</option>
+        <option value="ot_meal" ${activeStaffItemFilter === 'ot_meal' ? 'selected' : ''}>🌙 OT Dinners</option>
+      </optgroup>
+      <optgroup label="💧 Drinking Water &amp; Maintenance">
+        <option value="water" ${activeStaffItemFilter === 'water' ? 'selected' : ''}>💧 20L Water Cans</option>
+        <option value="ro_service" ${activeStaffItemFilter === 'ro_service' ? 'selected' : ''}>🔧 RO Purifier Service</option>
+      </optgroup>
+      <optgroup label="🦺 Safety Gears">
+        <option value="helmet" ${activeStaffItemFilter === 'helmet' ? 'selected' : ''}>🪖 Safety Helmets</option>
+        <option value="gloves" ${activeStaffItemFilter === 'gloves' ? 'selected' : ''}>🧤 Heavy Duty Gloves</option>
+        <option value="safety_shoes" ${activeStaffItemFilter === 'safety_shoes' ? 'selected' : ''}>👞 Safety Shoes</option>
+        <option value="goggles" ${activeStaffItemFilter === 'goggles' ? 'selected' : ''}>🥽 Welding Goggles</option>
+      </optgroup>
+      <optgroup label="🩹 First Aid Kits">
+        <option value="first_aid_box" ${activeStaffItemFilter === 'first_aid_box' ? 'selected' : ''}>🩹 First Aid Box Refill</option>
+        <option value="medicines" ${activeStaffItemFilter === 'medicines' ? 'selected' : ''}>💊 Daily Medicines</option>
+        <option value="burn_spray" ${activeStaffItemFilter === 'burn_spray' ? 'selected' : ''}>🧴 Burn Spray</option>
+      </optgroup>
+      <optgroup label="🏠 Rents">
+        <option value="factory_rent" ${activeStaffItemFilter === 'factory_rent' ? 'selected' : ''}>🏭 Factory Shed Lease</option>
+        <option value="labour_quarters_rent" ${activeStaffItemFilter === 'labour_quarters_rent' ? 'selected' : ''}>🏡 Labour Quarters Rent</option>
+      </optgroup>
     `;
-  }).join('');
-
-  // Attach click listeners to item pills
-  container.querySelectorAll('.staff-item-pill-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeStaffItemFilter = btn.dataset.itemFilter;
-      container.querySelectorAll('.staff-item-pill-btn').forEach(b => {
-        b.classList.toggle('active', b === btn);
-      });
-      renderStaffWelfareTable();
-    });
-  });
+  } else {
+    const pills = STAFF_CATEGORY_ITEM_PILLS[activeStaffCategory] || STAFF_CATEGORY_ITEM_PILLS.all;
+    select.innerHTML = pills.map(p => `
+      <option value="${p.key}" ${p.key === activeStaffItemFilter ? 'selected' : ''}>${p.label}</option>
+    `).join('');
+  }
 }
 
 function renderStaffWelfareTable() {
@@ -720,7 +755,7 @@ function renderStaffWelfareTable() {
   // All records for staff_welfare
   const staffRecords = allRecords.filter(r => r.subtab === 'staff_welfare');
 
-  // Update category badge counts on the filter buttons
+  // Update category badge counts
   const catCounts = {
     all: staffRecords.length,
     tea_coffee_snacks: 0,
@@ -738,11 +773,8 @@ function renderStaffWelfareTable() {
     }
   });
 
-  // Update badge elements
-  Object.keys(catCounts).forEach(cat => {
-    const badge = document.getElementById(`badge-cat-${cat}`);
-    if (badge) badge.textContent = catCounts[cat];
-  });
+  // Update category select dropdown option labels with live counts
+  populateStaffCatSelect(catCounts);
 
   // Update main tab badge
   const mainBadge = document.querySelector('.maint-subtab-btn[data-subtab="staff_welfare"] .subtab-badge');

@@ -183,9 +183,9 @@
     <!-- ─── SUBPANEL 1: Staff Welfare & Pantry ────────────────────────────── -->
     <div class="maint-subpanel" id="subpanel-staff_welfare">
 
-      <!-- Category Filter Tabs Bar (Primary Filter Bar) -->
+      <!-- Dropdown Filter Toolbar -->
       <div style="background:#ffffff; border:1px solid var(--maint-border); border-radius:12px; padding:16px 20px; margin-bottom:18px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
           <div>
             <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
               <span>🍵</span> Staff Welfare &amp; Workers Hub
@@ -199,50 +199,38 @@
           </div>
         </div>
 
-        <!-- Filter Buttons (Categories) -->
-        <div class="staff-category-filters" id="staff-category-filters-bar" style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="staff-cat-filter-btn active" data-cat="all"
-            style="display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:8px; font-size:0.82rem; font-weight:700; cursor:pointer; border:1.5px solid #0f172a; background:#0f172a; color:#ffffff; transition:all 0.15s ease;">
-            <span>🌟 All Staff &amp; Workers</span>
-            <span class="filter-count-badge" id="badge-cat-all" style="background:rgba(255,255,255,0.25); color:#fff; font-size:0.72rem; padding:1px 7px; border-radius:10px; font-weight:700;">0</span>
-          </button>
-          <button type="button" class="staff-cat-filter-btn" data-cat="tea_coffee_snacks"
-            style="display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:8px; font-size:0.82rem; font-weight:600; cursor:pointer; border:1px solid #cbd5e1; background:#ffffff; color:#334155; transition:all 0.15s ease;">
-            <span>🍵 Tea, Coffee &amp; Snacks</span>
-            <span class="filter-count-badge" id="badge-cat-tea_coffee_snacks" style="background:#f1f5f9; color:#475569; font-size:0.72rem; padding:1px 7px; border-radius:10px; font-weight:700;">0</span>
-          </button>
-          <button type="button" class="staff-cat-filter-btn" data-cat="meals"
-            style="display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:8px; font-size:0.82rem; font-weight:600; cursor:pointer; border:1px solid #cbd5e1; background:#ffffff; color:#334155; transition:all 0.15s ease;">
-            <span>🍛 Meals</span>
-            <span class="filter-count-badge" id="badge-cat-meals" style="background:#f1f5f9; color:#475569; font-size:0.72rem; padding:1px 7px; border-radius:10px; font-weight:700;">0</span>
-          </button>
-          <button type="button" class="staff-cat-filter-btn" data-cat="drinking_water"
-            style="display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:8px; font-size:0.82rem; font-weight:600; cursor:pointer; border:1px solid #cbd5e1; background:#ffffff; color:#334155; transition:all 0.15s ease;">
-            <span>💧 Drinking Water &amp; Maint.</span>
-            <span class="filter-count-badge" id="badge-cat-drinking_water" style="background:#f1f5f9; color:#475569; font-size:0.72rem; padding:1px 7px; border-radius:10px; font-weight:700;">0</span>
-          </button>
-          <button type="button" class="staff-cat-filter-btn" data-cat="safety_gears"
-            style="display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:8px; font-size:0.82rem; font-weight:600; cursor:pointer; border:1px solid #cbd5e1; background:#ffffff; color:#334155; transition:all 0.15s ease;">
-            <span>🦺 Safety Gears</span>
-            <span class="filter-count-badge" id="badge-cat-safety_gears" style="background:#f1f5f9; color:#475569; font-size:0.72rem; padding:1px 7px; border-radius:10px; font-weight:700;">0</span>
-          </button>
-          <button type="button" class="staff-cat-filter-btn" data-cat="first_aid"
-            style="display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:8px; font-size:0.82rem; font-weight:600; cursor:pointer; border:1px solid #cbd5e1; background:#ffffff; color:#334155; transition:all 0.15s ease;">
-            <span>🩹 First Aid Kits</span>
-            <span class="filter-count-badge" id="badge-cat-first_aid" style="background:#f1f5f9; color:#475569; font-size:0.72rem; padding:1px 7px; border-radius:10px; font-weight:700;">0</span>
-          </button>
-          <button type="button" class="staff-cat-filter-btn" data-cat="rents"
-            style="display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:8px; font-size:0.82rem; font-weight:600; cursor:pointer; border:1px solid #cbd5e1; background:#ffffff; color:#334155; transition:all 0.15s ease;">
-            <span>🏠 Rents</span>
-            <span class="filter-count-badge" id="badge-cat-rents" style="background:#f1f5f9; color:#475569; font-size:0.72rem; padding:1px 7px; border-radius:10px; font-weight:700;">0</span>
-          </button>
-        </div>
+        <!-- Filter Dropdowns Row -->
+        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding-top:12px; border-top:1px solid #f1f5f9;">
+          <!-- Category Filter Dropdown -->
+          <div style="display:flex; align-items:center; gap:8px;">
+            <label for="staff-cat-filter-select" style="font-size:0.82rem; font-weight:700; color:#475569; white-space:nowrap; display:flex; align-items:center; gap:4px;">
+              <span>📁</span> Category:
+            </label>
+            <select id="staff-cat-filter-select" class="form-select staff-filter-select" style="min-width:240px; cursor:pointer;">
+              <option value="all">🌟 All Categories (0)</option>
+              <option value="tea_coffee_snacks">🍵 Tea, Coffee &amp; Snacks (0)</option>
+              <option value="meals">🍛 Meals (0)</option>
+              <option value="drinking_water">💧 Drinking Water &amp; Maint. (0)</option>
+              <option value="safety_gears">🦺 Safety Gears (0)</option>
+              <option value="first_aid">🩹 First Aid Kits (0)</option>
+              <option value="rents">🏠 Rents (0)</option>
+            </select>
+          </div>
 
-        <!-- Secondary Sub-Item Quick Filter Pills Bar (Chai, Coffee, Biscuits, Meals, etc.) -->
-        <div id="staff-item-pills-bar" style="margin-top:14px; padding-top:12px; border-top:1px dashed #e2e8f0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span style="font-size:0.76rem; font-weight:700; color:#64748b; margin-right:4px;">Filter item:</span>
-          <!-- Dynamic item filter pills inserted by JavaScript based on active category -->
-          <div id="staff-item-pills-container" style="display:inline-flex; gap:6px; flex-wrap:wrap;"></div>
+          <!-- Item Filter Dropdown -->
+          <div style="display:flex; align-items:center; gap:8px;">
+            <label for="staff-item-filter-select" style="font-size:0.82rem; font-weight:700; color:#475569; white-space:nowrap; display:flex; align-items:center; gap:4px;">
+              <span>🔍</span> Filter Item:
+            </label>
+            <select id="staff-item-filter-select" class="form-select staff-filter-select" style="min-width:220px; cursor:pointer;">
+              <option value="all">All Items</option>
+            </select>
+          </div>
+
+          <!-- Reset Filter Button -->
+          <button type="button" id="staff-reset-filters-btn" class="btn btn-outline btn-sm" style="height:38px; padding:0 14px; font-size:0.80rem; font-weight:600; border-radius:8px; color:#475569; border-color:#cbd5e1; display:inline-flex; align-items:center; gap:6px;">
+            <span>↺</span> Reset Filters
+          </button>
         </div>
       </div>
 
@@ -712,7 +700,7 @@
 
   <script src="/vendor/xlsx/xlsx.full.min.js"></script>
   <script src="/js/auth.js"></script>
-  <script src="/js/maintenance.js?v=20261119_2"></script>
+  <script src="/js/maintenance.js?v=20261119_3"></script>
 </body>
 
 </html>
