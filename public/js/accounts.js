@@ -730,7 +730,7 @@ function setupAllSubtabHandlers() {
 const subtabDataCounts = { ap: 0, ar: 0, billing: 0, paid: 0, received: 0, balance: 0, commercial: 0 };
 
 function hasSubtabData(downloadType) {
-  if (downloadType === 'outstanding') return true;
+  if (downloadType === 'outstanding' || downloadType === 'commercial') return true;
   const map = {
     'outstanding': 'ap',
     'payable': 'ap',
@@ -784,7 +784,7 @@ function hasSubtabData(downloadType) {
 
 async function downloadReportFile(downloadType, balanceType = null, btnElement = null) {
   // Check if there is data present for the selected month/year
-  if (downloadType !== 'outstanding' && !hasSubtabData(downloadType)) {
+  if (downloadType !== 'outstanding' && downloadType !== 'commercial' && !hasSubtabData(downloadType)) {
     showToast('no entry download not possible', 'error');
     return;
   }
@@ -811,7 +811,8 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
       'billing': 'billing',
       'paid': 'paid',
       'received': 'received',
-      'balance': 'balance'
+      'balance': 'balance',
+      'commercial': 'commercial'
     };
     const prefix = subtabPrefixMap[downloadType] || downloadType;
     const fromEl = document.getElementById(`${prefix}-export-from-date`);
@@ -823,7 +824,7 @@ async function downloadReportFile(downloadType, balanceType = null, btnElement =
     const partyVal = partyEl ? partyEl.value : '';
 
     let url = `/accounts/download-report?type=${encodeURIComponent(downloadType)}&branch=${encodeURIComponent(currentBranch)}`;
-    if (downloadType === 'outstanding') {
+    if (downloadType === 'outstanding' || downloadType === 'commercial') {
       url += `&month=all&year=all`;
       if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
       if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;

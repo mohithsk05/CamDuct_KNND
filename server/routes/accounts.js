@@ -8,6 +8,7 @@ const db = require('../db');
 const auth = require('../middleware/auth');
 const { generatePayableStatementWorkbook } = require('../utils/payableStatementGenerator');
 const { generateOutstandingStatementWorkbook } = require('../utils/outstandingStatementGenerator');
+const { generateCommercialStatementWorkbook } = require('../utils/commercialStatementGenerator');
 const {
   parseTallySheet,
   parseTallyPayable,
@@ -69,6 +70,19 @@ function syncWithDiskIfCleared() {
     }
   } catch (e) {
     // Ignore read errors
+  }
+}
+
+function syncCommercialWorkbookFile() {
+  try {
+    const wb = generateCommercialStatementWorkbook();
+    const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    const planPath = path.resolve(__dirname, '..', '..', 'Documents', 'Planning', 'Commercial Data Sheet.xlsx');
+    fs.writeFileSync(planPath, buffer);
+    const accPath = path.resolve(__dirname, '..', '..', 'Documents', 'Accounts', 'Commercial_Data_Sheet.xlsx');
+    fs.writeFileSync(accPath, buffer);
+  } catch (e) {
+    console.warn('Could not sync Commercial Data Sheet file to disk:', e.message);
   }
 }
 
@@ -1331,6 +1345,7 @@ router.post('/upload-tally-sheet', auth, upload.single('tally_file'), (req, res)
     );
     db.data.accounts_billing.push(...formattedRows);
     db.saveData();
+    syncCommercialWorkbookFile();
 
     const totalRev = formattedRows.reduce((sum, r) => sum + r.total, 0);
     saveTallySheetRecord({
@@ -2593,6 +2608,7 @@ router.post('/commercial-entry', auth, (req, res) => {
 
     db.data.commercial_data_sheet.unshift(newEntry);
     db.saveData();
+    syncCommercialWorkbookFile();
 
     res.json({
       success: true,
@@ -2656,6 +2672,7 @@ router.put('/commercial-entry/:id', auth, (req, res) => {
     });
 
     db.saveData();
+    syncCommercialWorkbookFile();
 
     res.json({
       success: true,
@@ -2683,6 +2700,7 @@ router.delete('/commercial-entry/:id', auth, (req, res) => {
     }
 
     db.saveData();
+    syncCommercialWorkbookFile();
 
     res.json({
       success: true,
@@ -2910,44 +2928,32 @@ router.get('/download-report', auth, (req, res) => {
         }
       });
     } else if (type === 'commercial' || type === 'commercial_data_sheet') {
-      let list = getCommercialData();
-      if (branch && branch !== 'all') {
-        list = list.filter(item => !item.branch || item.branch.toLowerCase() === branch.toLowerCase());
-      }
-      if (from_date || to_date) {
-        list = filterAccountsList(list, { from_date, to_date });
-      } else {
-        if (month && month !== 'all') list = list.filter(item => (item.month || '').toLowerCase() === month.toLowerCase());
-        if (year && year !== 'all') list = list.filter(item => String(item.year || item.entry_date || '').includes(year));
-      }
-
-      sheetTitle = 'Commercial Data Sheet';
-      const prefix = hasDateRange ? dateLabel : (month || 'All');
+      const prefix = hasDateRange ? dateLabel : (month && month !== 'all' ? month : (year && year !== 'all' ? `FY_${year}` : 'Cumulative'));
       fileName = `${prefix}_Commercial_Data_Sheet.xlsx`;
 
-      exportRows = list.map((r, idx) => ({
-        'SI NO': idx + 1,
-        'Customer PO Number': r.customer_po_no || '',
-        'Customer PO Date': r.customer_po_date || '',
-        'Date of Entry': r.entry_date || '',
-        'Project Name': r.project_name || '',
-        'Site': r.site || '',
-        'Zone': r.zone || '',
-        'Category': r.category || '',
-        'OTF No': r.otf_no || '',
-        'Invoice Number': r.invoice_no || '',
-        'Basic Amount (₹)': parseFloat(r.basic_amount) || 0,
-        'With GST (₹)': parseFloat(r.with_gst) || 0,
-        'Total (₹)': parseFloat(r.total) || 0,
-        'Round Off (₹)': parseFloat(r.round_off) || 0,
-        'Grand Total (₹)': parseFloat(r.grand_total) || 0,
-        'Transport Bill (₹)': parseFloat(r.transport_bill) || 0,
-        'Name of Transporter': r.transporter_name || '',
-        'Contact Details': r.contact_details || '',
-        'Payment Details': r.payment_terms || 'Against Invoice',
-        'Credit Period': r.credit_period || '',
-        'Payment Remarks': r.payment_notes || ''
-      }));
+      const wb = generateCommercialStatementWorkbook({
+        branch,
+        month,
+        year,
+        from_date,
+        to_date
+      });
+
+      const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+
+      // Save synced copy to Documents/Planning and Documents/Accounts
+      try {
+        const planPath = path.resolve(__dirname, '..', '..', 'Documents', 'Planning', 'Commercial Data Sheet.xlsx');
+        fs.writeFileSync(planPath, buffer);
+        const accPath = path.resolve(__dirname, '..', '..', 'Documents', 'Accounts', 'Commercial_Data_Sheet.xlsx');
+        fs.writeFileSync(accPath, buffer);
+      } catch (err) {
+        console.error('Failed to save synced copy of Commercial Data Sheet:', err);
+      }
+
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      return res.send(buffer);
     }
 
     if (!exportRows || exportRows.length === 0) {
@@ -2971,6 +2977,11 @@ router.get('/download-report', auth, (req, res) => {
 // Backward compatibility download
 router.get('/download-billing-data', auth, (req, res) => {
   req.query.type = 'billing';
+  return router.handle(req, res);
+});
+
+router.get('/download-commercial-data', auth, (req, res) => {
+  req.query.type = 'commercial';
   return router.handle(req, res);
 });
 
