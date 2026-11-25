@@ -8,7 +8,10 @@ const db = require('../db');
 const auth = require('../middleware/auth');
 const { generatePayableStatementWorkbook } = require('../utils/payableStatementGenerator');
 const { generateOutstandingStatementWorkbook } = require('../utils/outstandingStatementGenerator');
-const { generateCommercialStatementWorkbook } = require('../utils/commercialStatementGenerator');
+const { 
+  generateCommercialStatementWorkbook,
+  loadBaselineCommercialRecords 
+} = require('../utils/commercialStatementGenerator');
 const {
   parseTallySheet,
   parseTallyPayable,
@@ -770,7 +773,59 @@ function getUploadedTallySheets() {
 function getCommercialData() {
   syncWithDiskIfCleared();
   if (!db.data.commercial_data_sheet) db.data.commercial_data_sheet = [];
-  return db.data.commercial_data_sheet;
+  if (!db.data.commercial_deleted_ids) db.data.commercial_deleted_ids = [];
+
+  const baseline = loadBaselineCommercialRecords();
+  const deletedSet = new Set(db.data.commercial_deleted_ids || []);
+  const manualList = db.data.commercial_data_sheet || [];
+
+  const manualMap = new Map();
+  const newManuals = [];
+  manualList.forEach(m => {
+    const inv = String(m.invoice_no || '').trim();
+    const otf = String(m.otf_no || '').trim();
+    const key = (inv && otf) 
+      ? `${inv}_${otf}`.toLowerCase() 
+      : (m.key || `po_${String(m.customer_po_no || '').trim()}_${String(m.project_name || '').trim()}_${String(m.site || '').trim()}`.toLowerCase());
+    
+    if (m.id && baseline.some(b => b.id === m.id)) {
+      manualMap.set(m.id, m);
+    } else if (key && key !== 'po__' && baseline.some(b => b.key === key)) {
+      manualMap.set(key, m);
+    } else {
+      newManuals.push(m);
+    }
+  });
+
+  const merged = [];
+  // 1. New manual entries on top
+  newManuals.forEach(m => {
+    if (!deletedSet.has(m.id)) {
+      merged.push({
+        ...m,
+        basic_amount: parseFloat(m.basic_amount) || 0,
+        with_gst: parseFloat(m.with_gst) || parseFloat(m.total) || 0,
+        total: parseFloat(m.total) || parseFloat(m.with_gst) || 0,
+        round_off: parseFloat(m.round_off) || 0,
+        grand_total: parseFloat(m.grand_total) || 0,
+        transport_bill: parseFloat(m.transport_bill) || 0
+      });
+    }
+  });
+
+  // 2. Baseline entries
+  baseline.forEach(b => {
+    if (deletedSet.has(b.id)) return;
+    if (manualMap.has(b.id)) {
+      merged.push({ ...b, ...manualMap.get(b.id) });
+    } else if (manualMap.has(b.key)) {
+      merged.push({ ...b, ...manualMap.get(b.key) });
+    } else {
+      merged.push(b);
+    }
+  });
+
+  return merged;
 }
 
 function saveTallySheetRecord({ file, category, month, year, branch, user, totalItems, totalAmount }) {
@@ -2487,7 +2542,14 @@ router.get('/commercial-data', auth, (req, res) => {
 
     if (branch && branch !== 'all') {
       const bLower = branch.toLowerCase().trim();
-      list = list.filter(item => !item.branch || item.branch.toLowerCase().trim() === bLower);
+      list = list.filter(item => {
+        const itemBranch = (item.branch || '').toLowerCase().trim();
+        if (itemBranch) return itemBranch === bLower;
+        const z = String(item.zone || '').toLowerCase();
+        if (bLower === 'maalur' || bLower === 'bangalore') return z.includes('ka') || z.includes('tn') || z.includes('kl') || z.includes('ap') || !z;
+        if (bLower === 'haryana' || bLower === 'delhi') return z.includes('hr') || z.includes('dl') || z.includes('up');
+        return true;
+      });
     }
 
     if (from_date || to_date) {
@@ -2498,14 +2560,19 @@ router.get('/commercial-data', auth, (req, res) => {
         list = list.filter(item => (item.month || '').toLowerCase().trim() === mLower);
       }
       if (year && year !== 'all') {
-        list = list.filter(item => String(item.year || item.entry_date || '').includes(year));
+        list = list.filter(item => {
+          const yStr = String(item.year || item.entry_date || '');
+          if (yStr.includes(year)) return true;
+          if (year === '2026' && (yStr.includes('2025') || yStr.includes('2026') || yStr.includes('25-26'))) return true;
+          return false;
+        });
       }
     }
 
     if (search) {
       const sLower = search.toLowerCase().trim();
       list = list.filter(item => {
-        const fullStr = `${item.customer_po_no || ''} ${item.project_name || ''} ${item.site || ''} ${item.invoice_no || ''} ${item.otf_no || ''} ${item.transporter_name || ''}`.toLowerCase();
+        const fullStr = `${item.customer_po_no || ''} ${item.project_name || ''} ${item.site || ''} ${item.invoice_no || ''} ${item.otf_no || ''} ${item.transporter_name || ''} ${item.customer_name || ''}`.toLowerCase();
         return fullStr.includes(sLower);
       });
     }
@@ -2628,12 +2695,19 @@ router.put('/commercial-entry/:id', auth, (req, res) => {
     if (!db.data.commercial_data_sheet) db.data.commercial_data_sheet = [];
 
     const id = req.params.id;
-    const idx = db.data.commercial_data_sheet.findIndex(item => String(item.id) === String(id));
-    if (idx === -1) {
-      return res.status(404).json({ error: 'Commercial entry not found' });
+    let idx = db.data.commercial_data_sheet.findIndex(item => String(item.id) === String(id));
+    let entry;
+    if (idx !== -1) {
+      entry = db.data.commercial_data_sheet[idx];
+    } else {
+      const baseline = loadBaselineCommercialRecords();
+      const baseItem = baseline.find(item => String(item.id) === String(id));
+      if (!baseItem) {
+        return res.status(404).json({ error: 'Commercial entry not found' });
+      }
+      entry = { ...baseItem };
+      db.data.commercial_data_sheet.push(entry);
     }
-
-    const entry = db.data.commercial_data_sheet[idx];
     const eDate = req.body.entry_date || entry.entry_date;
 
     const basicVal = req.body.basic_amount !== undefined ? parseFloat(req.body.basic_amount) : entry.basic_amount;
@@ -2690,13 +2764,12 @@ router.delete('/commercial-entry/:id', auth, (req, res) => {
   try {
     syncWithDiskIfCleared();
     if (!db.data.commercial_data_sheet) db.data.commercial_data_sheet = [];
+    if (!db.data.commercial_deleted_ids) db.data.commercial_deleted_ids = [];
 
     const id = req.params.id;
-    const initialLen = db.data.commercial_data_sheet.length;
     db.data.commercial_data_sheet = db.data.commercial_data_sheet.filter(item => String(item.id) !== String(id));
-
-    if (db.data.commercial_data_sheet.length === initialLen) {
-      return res.status(404).json({ error: 'Commercial entry not found' });
+    if (!db.data.commercial_deleted_ids.includes(id)) {
+      db.data.commercial_deleted_ids.push(id);
     }
 
     db.saveData();

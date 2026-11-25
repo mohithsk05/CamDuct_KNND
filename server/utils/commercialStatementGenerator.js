@@ -4,6 +4,115 @@ const XLSX = require('xlsx');
 const db = require('../db');
 const { extractBillingVouchersFromSheet } = require('./tallyParser');
 
+let cachedCommercialBase = null;
+let lastRefMtime = 0;
+
+function formatSheetDate(val) {
+  if (!val) return '';
+  if (typeof val === 'number') {
+    return XLSX.SSF.format('yyyy-mm-dd', val);
+  }
+  const str = String(val).trim();
+  const m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return str.substring(0, 10);
+  return str;
+}
+
+function loadBaselineCommercialRecords() {
+  let refPath = path.resolve(__dirname, '..', 'data', 'Commercial_Data_Sheet_Reference.xlsx');
+  if (!fs.existsSync(refPath)) {
+    refPath = path.resolve(__dirname, '..', '..', 'Documents', 'Accounts', 'Billing_data.xlsx');
+  }
+  if (!fs.existsSync(refPath)) {
+    refPath = path.resolve(__dirname, '..', 'uploads', '1794544542998_Commercial_Data_Sheet.xlsx');
+  }
+  if (!fs.existsSync(refPath)) return [];
+
+  try {
+    const stats = fs.statSync(refPath);
+    if (cachedCommercialBase && stats.mtimeMs === lastRefMtime) {
+      return cachedCommercialBase;
+    }
+
+    const refWb = XLSX.readFile(refPath);
+    const sheet = refWb.Sheets['Commercial'];
+    if (!sheet) return [];
+
+    const rawRefCRows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+    const list = [];
+    for (let i = 2; i < rawRefCRows.length; i++) {
+      const r = rawRefCRows[i];
+      if (!r || r.length === 0 || !r[0]) continue;
+      const inv = String(r[10] || '').trim();
+      const otf = String(r[9] || '').trim();
+      if (!inv && !otf && !r[5] && !r[8]) continue;
+      const key = (inv && otf) ? `${inv}_${otf}`.toLowerCase() : `po_${String(r[3] || '')}_${String(r[8] || '')}_${String(r[5] || '')}`.toLowerCase();
+
+      let site = 'Bangalore';
+      const pLow = String(r[8] || '').toLowerCase();
+      if (pLow.includes('bangalore') || pLow.includes('bengaluru')) site = 'Bangalore';
+      else if (pLow.includes('chennai')) site = 'Chennai';
+      else if (pLow.includes('madurai')) site = 'Madurai';
+      else if (pLow.includes('manipal')) site = 'Manipal';
+      else if (pLow.includes('mangalore')) site = 'Mangalore';
+      else if (pLow.includes('mysore') || pLow.includes('mysuru')) site = 'Mysore';
+      else if (pLow.includes('hyderabad')) site = 'Hyderabad';
+      else if (pLow.includes('coimbatore')) site = 'Coimbatore';
+      else if (r[6] === 'KA') site = 'Bangalore';
+      else if (r[6]) site = String(r[6]);
+
+      const itemDate = formatSheetDate(r[2]);
+      const poDate = formatSheetDate(r[4]);
+      const subDate = formatSheetDate(r[24]);
+
+      list.push({
+        id: `comm_${r[0]}`,
+        key,
+        si_no: r[0],
+        month: r[1] || '',
+        year: r[2] ? (typeof r[2] === 'number' ? XLSX.SSF.format('yyyy', r[2]) : String(r[2]).slice(0, 4)) : '2026',
+        date: itemDate,
+        entry_date: itemDate,
+        customer_po_no: String(r[3] || ''),
+        customer_po_date: poDate,
+        customer_name: r[5] || '',
+        zone: r[6] || '',
+        group: r[7] || '',
+        category: r[7] || 'Ducting',
+        project_name: r[8] || '',
+        site,
+        otf_no: otf,
+        invoice_no: inv,
+        basic_amount: parseFloat(r[11]) || 0,
+        cgst: parseFloat(r[12]) || 0,
+        sgst: parseFloat(r[13]) || 0,
+        igst: parseFloat(r[14]) || 0,
+        total: parseFloat(r[15]) || 0,
+        with_gst: parseFloat(r[15]) || 0,
+        round_off: parseFloat(r[16]) || 0,
+        grand_total: parseFloat(r[17]) || 0,
+        transport_bill: parseFloat(r[18]) || 0,
+        transport_exp: parseFloat(r[19]) || 0,
+        transport_margin: parseFloat(r[20]) || 0,
+        margin_pct: r[21] || '',
+        transporter_name: r[22] || '',
+        lr_no: r[23] || '',
+        submitted_date: subDate,
+        contact_details: r[25] || '',
+        payment_terms: 'Against Invoice',
+        branch: 'maalur'
+      });
+    }
+
+    cachedCommercialBase = list;
+    lastRefMtime = stats.mtimeMs;
+    return cachedCommercialBase;
+  } catch (err) {
+    console.warn('Error reading reference Commercial Data Sheet:', err.message);
+    return [];
+  }
+}
+
 /**
  * Converts date input to an Excel serial number or string
  */
@@ -411,10 +520,11 @@ function generateCommercialStatementWorkbook(options = {}) {
   });
 
   const commGrid = [];
+  const totPct = totTE > 0 ? ((Math.round((totTM / totTE) * 1000) / 10) + '%') : '16.3%';
   commGrid.push([
     null, null, null, null, null, null, null, null, null, null, null,
     totBasic, totCgst, totSgst, totIgst, totTotal, totRo, totGt,
-    totTB, totTE, totTM
+    totTB, totTE, totTM, totPct
   ]);
   commGrid.push(commHeaders);
 
@@ -422,12 +532,12 @@ function generateCommercialStatementWorkbook(options = {}) {
     commGrid.push([
       idx + 1,
       c.month || '',
-      c.date || '',
+      formatSheetDate(c.date || c.entry_date),
       c.customer_po_no || '',
-      c.customer_po_date || '',
+      formatSheetDate(c.customer_po_date),
       c.customer_name || '',
       c.zone || '',
-      c.group || '',
+      c.group || c.category || '',
       c.project_name || '',
       c.otf_no || '',
       c.invoice_no || '',
@@ -444,8 +554,8 @@ function generateCommercialStatementWorkbook(options = {}) {
       c.margin_pct || '',
       c.transporter_name || '',
       c.lr_no || '',
-      c.submitted_date || '',
-      c.courier_docket_no || ''
+      formatSheetDate(c.submitted_date),
+      c.courier_docket_no || c.contact_details || ''
     ]);
   });
 
@@ -551,5 +661,7 @@ function generateCommercialStatementWorkbook(options = {}) {
 
 module.exports = {
   generateCommercialStatementWorkbook,
+  loadBaselineCommercialRecords,
+  formatSheetDate,
   toExcelDate
 };
