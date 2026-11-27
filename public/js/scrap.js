@@ -520,7 +520,6 @@ function renderScrapDetailsView(container) {
             <th style="padding:10px 12px; font-weight:700; min-width:130px;">RAW MATERIAL</th>
             <th style="padding:10px 12px; font-weight:700; text-align:right; min-width:90px; background:#f97316; color:#ffffff;">SCRAP Sqmt</th>
             <th style="padding:10px 12px; font-weight:700; text-align:right; min-width:90px; background:#ea580c; color:#ffffff;">FOLD Sqmt</th>
-            <th style="padding:10px 12px; font-weight:700; text-align:right; min-width:110px; background:#c2410c; color:#ffffff;">CONSUMPTION</th>
             <th style="padding:10px 12px; font-weight:700; text-align:right; min-width:90px; background:#f97316; color:#ffffff;">FOLD Kg</th>
             <th style="padding:10px 12px; font-weight:700; text-align:right; min-width:90px; background:#ea580c; color:#ffffff;">SCRAP Kg</th>
             <th style="padding:10px 12px; font-weight:700; text-align:right; min-width:80px; background:#f97316; color:#ffffff;">SCRAP %</th>
@@ -534,7 +533,6 @@ function renderScrapDetailsView(container) {
             <td colspan="6" style="padding:8px 12px; text-align:right; text-transform:uppercase; font-size:0.75rem; letter-spacing:0.04em;">Summary Totals</td>
             <td style="padding:8px 12px; text-align:right;">${formatNumberWithCommas(sum.total_scrap_sqmt, 1)}</td>
             <td style="padding:8px 12px; text-align:right;">${formatNumberWithCommas(sum.total_fold_sqmt, 1)}</td>
-            <td style="padding:8px 12px; text-align:right;">—</td>
             <td style="padding:8px 12px; text-align:right;">${formatNumberWithCommas(sum.total_fold_kg, 1)}</td>
             <td style="padding:8px 12px; text-align:right;">${formatNumberWithCommas(sum.total_generated_kg, 1)}</td>
             <td style="padding:8px 12px; text-align:right;">${sum.avg_scrap_pct}%</td>
@@ -549,7 +547,7 @@ function renderScrapDetailsView(container) {
   if (pagedList.length === 0) {
     html += `
       <tr>
-        <td colspan="15" style="text-align:center; padding:36px; color:#64748b;">
+        <td colspan="14" style="text-align:center; padding:36px; color:#64748b;">
           <div style="font-size:1.5rem; margin-bottom:6px;">📦</div>
           No scrap consumption records found matching the current search / filters.
         </td>
@@ -571,7 +569,6 @@ function renderScrapDetailsView(container) {
           <td style="padding:8px 12px;"><span class="badge" style="background:#e0e7ff; color:#3730a3; font-size:0.72rem;">${escapeHtml(row.raw_material || '—')}</span></td>
           <td style="padding:8px 12px; text-align:right; font-weight:600; color:#ea580c;">${row.scrap_sqmt !== null && row.scrap_sqmt !== undefined ? Number(row.scrap_sqmt).toFixed(1) : '—'}</td>
           <td style="padding:8px 12px; text-align:right; color:#475569;">${row.fold_sqmt !== null && row.fold_sqmt !== undefined ? Number(row.fold_sqmt).toFixed(1) : '—'}</td>
-          <td style="padding:8px 12px; text-align:right; color:#475569; font-weight:500;">${row.consumption !== null && row.consumption !== undefined ? Number(row.consumption).toFixed(1) : '—'}</td>
           <td style="padding:8px 12px; text-align:right; color:#475569;">${row.fold_kg !== null && row.fold_kg !== undefined ? Number(row.fold_kg).toFixed(1) : '—'}</td>
           <td style="padding:8px 12px; text-align:right; font-weight:700; color:#1e40af;">${row.scrap_kg !== null && row.scrap_kg !== undefined ? Number(row.scrap_kg).toFixed(1) : '—'}</td>
           <td style="padding:8px 12px; text-align:right; color:#475569;">${row.scrap_pct !== null && row.scrap_pct !== undefined ? Number(row.scrap_pct).toFixed(1) : '—'}</td>

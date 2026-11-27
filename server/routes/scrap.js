@@ -419,7 +419,6 @@ router.get('/export-excel', auth, (req, res) => {
         '', '', '', '', '', '',
         Number(sumScrapSqmt.toFixed(0)),
         Number(sumFoldSqmt.toFixed(0)),
-        '',
         Number(sumFoldKg.toFixed(0)),
         Number(sumScrapKg.toFixed(0)),
         15,
@@ -430,7 +429,7 @@ router.get('/export-excel', auth, (req, res) => {
       // Row 1: Column Headers matching Image 1 & 2
       [
         'SI NO', 'PO DATE', 'CUSTOMER NAME', 'PROJECT NAME', 'PRODUCT', 'RAW MATERIAL',
-        'SCRAP Sqmt', 'FOLD Sqmt', 'CONSUMPTION', 'FOLD Kg', 'SCRAP Kg', 'SCRAP %', 'FOLD %', 'USED SCR Kg', 'Act SCRAP Kg'
+        'SCRAP Sqmt', 'FOLD Sqmt', 'FOLD Kg', 'SCRAP Kg', 'SCRAP %', 'FOLD %', 'USED SCR Kg', 'Act SCRAP Kg'
       ]
     ];
 
@@ -444,7 +443,6 @@ router.get('/export-excel', auth, (req, res) => {
         item.raw_material || '',
         item.scrap_sqmt !== null && item.scrap_sqmt !== undefined ? Number(item.scrap_sqmt.toFixed(2)) : '',
         item.fold_sqmt !== null && item.fold_sqmt !== undefined ? Number(item.fold_sqmt.toFixed(2)) : '',
-        item.consumption !== null && item.consumption !== undefined ? Number(item.consumption.toFixed(2)) : '',
         item.fold_kg !== null && item.fold_kg !== undefined ? Number(item.fold_kg.toFixed(2)) : '',
         item.scrap_kg !== null && item.scrap_kg !== undefined ? Number(item.scrap_kg.toFixed(2)) : '',
         item.scrap_pct !== null && item.scrap_pct !== undefined ? Number(item.scrap_pct.toFixed(1)) : '',
