@@ -615,6 +615,13 @@ function openDeptPanel(dept, role, user, options = {}) {
     case 'ehs':
       renderEhsPanel(contentEl, role, user);
       break;
+    case 'scrap':
+      if (typeof renderScrapPanel === 'function') {
+        renderScrapPanel(contentEl, role, user);
+      } else {
+        renderComingSoon(contentEl, info);
+      }
+      break;
     default:
       renderComingSoon(contentEl, info);
   }

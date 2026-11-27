@@ -179,6 +179,22 @@ function setupUI() {
     newEntryBtn.style.display = '';
   }
 
+  // View Scrap Hub button navigation
+  const viewScrapBtn = document.getElementById('btn-view-scrap-hub');
+  if (viewScrapBtn) {
+    viewScrapBtn.addEventListener('click', () => {
+      const br = (currentBranch || (currentUser && currentUser.branch) || 'maalur').toLowerCase();
+      const role = currentUser ? currentUser.role : 'consumption';
+      if (role === 'admin' || (currentUser && currentUser.hasAdminPower)) {
+        window.location.href = `/admin-dashboard.html?branch=${br}&dept=scrap`;
+      } else if (role === 'manager') {
+        window.location.href = `/manager-dashboard.html?branch=${br}&dept=scrap`;
+      } else {
+        window.location.href = `/dept-dashboard.html?branch=${br}&dept=scrap`;
+      }
+    });
+  }
+
   // Back button
   const backBtn = document.getElementById('back-btn');
   if (backBtn) {
@@ -1748,6 +1764,7 @@ function openConsumptionModal(materials, branch, planningProjects = [], editEntr
       scrap_pct: calc.scrap_pct !== null ? Number(calc.scrap_pct.toFixed(2)) : null,
       fold_pct: calc.fold_pct !== null ? Number(calc.fold_pct.toFixed(2)) : null,
       used_scr_kg: calc.used_scr_kg !== null ? Number(calc.used_scr_kg.toFixed(3)) : 0,
+      act_scrap_kg: calc.act_scrap_kg !== null ? Number(calc.act_scrap_kg.toFixed(3)) : (calc.scrap_kg !== null ? Number((calc.scrap_kg - (calc.used_scr_kg || 0)).toFixed(3)) : 0),
       remarks: (document.getElementById('cons-remarks').value || '').trim(),
       coil_number: (document.getElementById('cons-coil-number').value || '').trim()
     };
