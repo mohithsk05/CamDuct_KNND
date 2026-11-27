@@ -25,6 +25,15 @@
   text-align: center;
   border-bottom: 1px solid var(--border-light);
 }
+.login-brand-logo {
+  height: 56px;
+  width: auto;
+  max-width: 90px;
+  object-fit: contain;
+  margin: 0 auto 14px;
+  display: block;
+  filter: drop-shadow(0 4px 12px rgba(37, 99, 235, 0.2));
+}
 .login-brand-icon {
   width: 52px; height: 52px;
   background: var(--accent);

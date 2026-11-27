@@ -14,7 +14,7 @@
   <!-- ─── Topbar ─────────────────────────────────────────────────────────── -->
   <header class="topbar">
     <div class="topbar-logo">
-      <div class="topbar-logo-icon">💼</div>
+      <img src="/images/camduct_cd_logo.png" alt="CamDuct Logo" class="topbar-logo-img">
       <div>
         <div class="topbar-title">CamDuct KNND</div>
         <div class="topbar-subtitle">Accounts Department</div>
@@ -33,22 +33,26 @@
           <div class="notif-panel-header">
             <h4 style="font-size:0.82rem;">🔔 Alerts &amp; Notifications</h4>
             <div class="notif-header-actions">
-            <button class="mark-all-read-box-btn" id="mark-all-read" type="button"><span>✓</span> Mark All Read</button>
-            <button class="notif-resize-btn" id="notif-resize-btn" type="button" title="Maximize">
-              <svg class="notif-resize-icon-max" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
-              </svg>
-              <svg class="notif-resize-icon-min hidden" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>
-              </svg>
-            </button>
-            <button class="notif-close-btn" id="notif-close-btn" type="button" title="Cancel / Close">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-            </button>
-          </div>
+              <button class="mark-all-read-box-btn" id="mark-all-read" type="button"><span>✓</span> Mark All
+                Read</button>
+              <button class="notif-resize-btn" id="notif-resize-btn" type="button" title="Maximize">
+                <svg class="notif-resize-icon-max" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
+                <svg class="notif-resize-icon-min hidden" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+                </svg>
+              </button>
+              <button class="notif-close-btn" id="notif-close-btn" type="button" title="Cancel / Close">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
           </div>
           <div class="notif-list" id="notif-list">
             <div class="empty-state" style="padding:24px 16px;">
@@ -140,7 +144,9 @@
                 <option value="2040">2040</option>
               </select>
             </div>
-            <button class="btn-export-excel" id="header-download-outstanding-btn" type="button" title="Download Outstanding Statement (.xlsx) in Tally format" style="background:#0f766e; border:1px solid #0d635c; color:#ffffff; font-weight:600; padding:6px 14px; border-radius:8px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; box-shadow:0 1px 3px rgba(15,118,110,0.25); height:38px;">
+            <button class="btn-export-excel" id="header-download-outstanding-btn" type="button"
+              title="Download Outstanding Statement (.xlsx) in Tally format"
+              style="background:#0f766e; border:1px solid #0d635c; color:#ffffff; font-weight:600; padding:6px 14px; border-radius:8px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; box-shadow:0 1px 3px rgba(15,118,110,0.25); height:38px;">
               <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                 <path stroke-linecap="round" stroke-linejoin="round"
                   d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -254,7 +260,9 @@
                   </svg>
                   <span>Download Excel (.xlsx)</span>
                 </button>
-                <button class="btn-export-excel" id="download-outstanding-btn" type="button" title="Download Outstanding Statement (.xlsx) in Tally format" style="background:#0f766e; border-color:#0f766e;">
+                <button class="btn-export-excel" id="download-outstanding-btn" type="button"
+                  title="Download Outstanding Statement (.xlsx) in Tally format"
+                  style="background:#0f766e; border-color:#0f766e;">
                   <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                     <path stroke-linecap="round" stroke-linejoin="round"
                       d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -331,8 +339,11 @@
           </div>
 
           <!-- Table Container -->
-          <div class="top-scrollbar-wrap"><div class="top-scrollbar-inner"></div></div>
-          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
+          <div class="top-scrollbar-wrap">
+            <div class="top-scrollbar-inner"></div>
+          </div>
+          <div
+            style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
             <table style="width:100%; border-collapse:collapse; font-size:0.85rem; text-align:left;">
               <thead>
                 <tr
@@ -364,7 +375,8 @@
             </table>
           </div>
           <!-- Bottom Pagination Bar -->
-          <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
             <div style="font-size:0.82rem; color:#64748b; font-weight:500;">Showing 50 records per page</div>
             <div id="ap-pagination-bottom"></div>
           </div>
@@ -452,8 +464,11 @@
           </div>
 
           <!-- Table Container -->
-          <div class="top-scrollbar-wrap"><div class="top-scrollbar-inner"></div></div>
-          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
+          <div class="top-scrollbar-wrap">
+            <div class="top-scrollbar-inner"></div>
+          </div>
+          <div
+            style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
             <table style="width:100%; border-collapse:collapse; font-size:0.85rem; text-align:left;">
               <thead>
                 <tr
@@ -476,7 +491,8 @@
             </table>
           </div>
           <!-- Bottom Pagination Bar -->
-          <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
             <div style="font-size:0.82rem; color:#64748b; font-weight:500;">Showing 50 records per page</div>
             <div id="ar-pagination-bottom"></div>
           </div>
@@ -569,8 +585,11 @@
           </div>
 
           <!-- Billing Data Table Container -->
-          <div class="top-scrollbar-wrap"><div class="top-scrollbar-inner"></div></div>
-          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
+          <div class="top-scrollbar-wrap">
+            <div class="top-scrollbar-inner"></div>
+          </div>
+          <div
+            style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
             <table style="width:100%; border-collapse:collapse; font-size:0.85rem; text-align:left;">
               <thead>
                 <tr
@@ -598,7 +617,8 @@
             </table>
           </div>
           <!-- Bottom Pagination Bar -->
-          <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
             <div style="font-size:0.82rem; color:#64748b; font-weight:500;">Showing 50 records per page</div>
             <div id="billing-pagination-bottom"></div>
           </div>
@@ -687,8 +707,11 @@
           </div>
 
           <!-- Table Container -->
-          <div class="top-scrollbar-wrap"><div class="top-scrollbar-inner"></div></div>
-          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
+          <div class="top-scrollbar-wrap">
+            <div class="top-scrollbar-inner"></div>
+          </div>
+          <div
+            style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
             <table style="width:100%; border-collapse:collapse; font-size:0.85rem; text-align:left;">
               <thead>
                 <tr
@@ -722,7 +745,8 @@
             </table>
           </div>
           <!-- Bottom Pagination Bar -->
-          <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
             <div style="font-size:0.82rem; color:#64748b; font-weight:500;">Showing 50 records per page</div>
             <div id="paid-pagination-bottom"></div>
           </div>
@@ -811,8 +835,11 @@
           </div>
 
           <!-- Table Container -->
-          <div class="top-scrollbar-wrap"><div class="top-scrollbar-inner"></div></div>
-          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
+          <div class="top-scrollbar-wrap">
+            <div class="top-scrollbar-inner"></div>
+          </div>
+          <div
+            style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
             <table style="width:100%; border-collapse:collapse; font-size:0.85rem; text-align:left;">
               <thead>
                 <tr
@@ -837,7 +864,8 @@
             </table>
           </div>
           <!-- Bottom Pagination Bar -->
-          <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
             <div style="font-size:0.82rem; color:#64748b; font-weight:500;">Showing 50 records per page</div>
             <div id="received-pagination-bottom"></div>
           </div>
@@ -933,8 +961,11 @@
           </div>
 
           <!-- Table Container -->
-          <div class="top-scrollbar-wrap"><div class="top-scrollbar-inner"></div></div>
-          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
+          <div class="top-scrollbar-wrap">
+            <div class="top-scrollbar-inner"></div>
+          </div>
+          <div
+            style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
             <table style="width:100%; border-collapse:collapse; font-size:0.85rem; text-align:left;">
               <thead>
                 <tr
@@ -958,7 +989,8 @@
             </table>
           </div>
           <!-- Bottom Pagination Bar -->
-          <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
             <div style="font-size:0.82rem; color:#64748b; font-weight:500;">Showing 50 records per page</div>
             <div id="balance-pagination-bottom"></div>
           </div>
@@ -981,7 +1013,8 @@
                     <span>+ Add Entry</span>
                   </button>
                 </div>
-                <p style="margin:4px 0 0 0;">Customer purchase orders, billing invoice details, GST totals, transport charges &amp; payment terms</p>
+                <p style="margin:4px 0 0 0;">Customer purchase orders, billing invoice details, GST totals, transport
+                  charges &amp; payment terms</p>
               </div>
             </div>
 
@@ -1013,20 +1046,28 @@
           <div
             style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin:20px 0; padding:0 4px;">
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
-              <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Commercial Entries</div>
-              <div style="font-size:1.45rem; font-weight:800; color:#2563eb; margin-top:4px;" id="stat-commercial-count">0</div>
+              <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Commercial
+                Entries</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#2563eb; margin-top:4px;"
+                id="stat-commercial-count">0</div>
             </div>
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
-              <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Grand Value</div>
-              <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px; white-space:nowrap;" id="stat-commercial-grand-total">₹ 0.00</div>
+              <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Grand
+                Value</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#0f172a; margin-top:4px; white-space:nowrap;"
+                id="stat-commercial-grand-total">₹ 0.00</div>
             </div>
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
-              <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Basic Amount</div>
-              <div style="font-size:1.45rem; font-weight:800; color:#16a34a; margin-top:4px; white-space:nowrap;" id="stat-commercial-basic">₹ 0.00</div>
+              <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Basic
+                Amount</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#16a34a; margin-top:4px; white-space:nowrap;"
+                id="stat-commercial-basic">₹ 0.00</div>
             </div>
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px 20px;">
-              <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Transport Charges</div>
-              <div style="font-size:1.45rem; font-weight:800; color:#d97706; margin-top:4px; white-space:nowrap;" id="stat-commercial-transport">₹ 0.00</div>
+              <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Transport
+                Charges</div>
+              <div style="font-size:1.45rem; font-weight:800; color:#d97706; margin-top:4px; white-space:nowrap;"
+                id="stat-commercial-transport">₹ 0.00</div>
             </div>
           </div>
 
@@ -1036,11 +1077,15 @@
           </div>
 
           <!-- Commercial Data Table -->
-          <div class="top-scrollbar-wrap"><div class="top-scrollbar-inner"></div></div>
-          <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
+          <div class="top-scrollbar-wrap">
+            <div class="top-scrollbar-inner"></div>
+          </div>
+          <div
+            style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:12px 12px 0 0; border-bottom:none; background:#ffffff;">
             <table style="width:100%; border-collapse:collapse; font-size:0.83rem; text-align:left;">
               <thead>
-                <tr style="background:#f1f5f9; border-bottom:2px solid #cbd5e1; color:#475569; font-weight:700; font-size:0.75rem; text-transform:uppercase;">
+                <tr
+                  style="background:#f1f5f9; border-bottom:2px solid #cbd5e1; color:#475569; font-weight:700; font-size:0.75rem; text-transform:uppercase;">
                   <th style="padding:12px 14px; width:45px; text-align:center;">SI NO</th>
                   <th style="padding:12px 14px; white-space:nowrap;">Customer PO &amp; Date</th>
                   <th style="padding:12px 14px; white-space:nowrap;">Date of Entry</th>
@@ -1064,14 +1109,16 @@
               </thead>
               <tbody id="commercial-data-tbody">
                 <tr>
-                  <td colspan="19" style="text-align:center; padding:36px; color:#64748b;">Loading Commercial Data Sheet...</td>
+                  <td colspan="19" style="text-align:center; padding:36px; color:#64748b;">Loading Commercial Data
+                    Sheet...</td>
                 </tr>
               </tbody>
             </table>
           </div>
 
           <!-- Bottom Pagination Bar -->
-          <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:#ffffff; border:1px solid #e2e8f0; border-top:none; border-radius:0 0 12px 12px; flex-wrap:wrap; gap:10px;">
             <div style="font-size:0.82rem; color:#64748b; font-weight:500;">Showing 50 records per page</div>
             <div id="commercial-pagination-bottom"></div>
           </div>
@@ -1084,22 +1131,30 @@
     <!-- ─── 2. Maintenance & Overheads Summary Panel (Accounts View) ─────── -->
     <div class="accounts-content-panel hidden" id="panel-maintenance">
       <div class="accounts-card" style="padding:24px;">
-        <div class="accounts-card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
+        <div class="accounts-card-header"
+          style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">
           <div class="accounts-card-title" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
-            <div class="accounts-card-icon" style="background:#eff6ff; color:#1d4ed8; font-size:1.5rem; width:46px; height:46px; border-radius:10px; display:flex; align-items:center; justify-content:center; border:1px solid #bfdbfe;">🛠️</div>
+            <div class="accounts-card-icon"
+              style="background:#eff6ff; color:#1d4ed8; font-size:1.5rem; width:46px; height:46px; border-radius:10px; display:flex; align-items:center; justify-content:center; border:1px solid #bfdbfe;">
+              🛠️</div>
             <div>
               <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-                <h3 style="margin:0; font-size:1.15rem; color:#0f172a;">Maintenance &amp; Operational Overheads Summary</h3>
-                <span id="acc-maint-period-pill" style="font-size:0.75rem; font-weight:700; background:#f1f5f9; color:#475569; padding:3px 10px; border-radius:12px; border:1px solid #cbd5e1;">All Months 2026</span>
+                <h3 style="margin:0; font-size:1.15rem; color:#0f172a;">Maintenance &amp; Operational Overheads Summary
+                </h3>
+                <span id="acc-maint-period-pill"
+                  style="font-size:0.75rem; font-weight:700; background:#f1f5f9; color:#475569; padding:3px 10px; border-radius:12px; border:1px solid #cbd5e1;">All
+                  Months 2026</span>
               </div>
               <p style="margin:4px 0 0 0; color:#64748b; font-size:0.82rem;">
-                Consolidated financial summary of plant maintenance, staff welfare, machine upkeep, utilities, logistics &amp; petty cash logged by Maintenance.
+                Consolidated financial summary of plant maintenance, staff welfare, machine upkeep, utilities, logistics
+                &amp; petty cash logged by Maintenance.
               </p>
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
             <button class="btn btn-outline btn-sm" id="acc-maint-portal-btn" type="button"
-              style="display:inline-flex; align-items:center; gap:6px; font-weight:700; font-size:0.82rem; padding:8px 14px; border-radius:8px; border-color:#94a3b8; color:#1e293b; background:#ffffff; cursor:pointer;" title="Open full Maintenance Hub">
+              style="display:inline-flex; align-items:center; gap:6px; font-weight:700; font-size:0.82rem; padding:8px 14px; border-radius:8px; border-color:#94a3b8; color:#1e293b; background:#ffffff; cursor:pointer;"
+              title="Open full Maintenance Hub">
               <span>🔗 Full Maintenance Hub ↗</span>
             </button>
             <button class="btn btn-primary btn-sm" id="acc-maint-export-btn" type="button"
@@ -1147,9 +1202,11 @@
 
         <!-- Subtabs Financial Summary Section -->
         <div style="margin-top:24px; margin-bottom:28px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
             <div>
-              <h4 style="margin:0; font-size:1.02rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:8px;">
+              <h4
+                style="margin:0; font-size:1.02rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:8px;">
                 <span>📋</span> Breakdown by Maintenance Subtab / Module
               </h4>
               <p style="margin:2px 0 0 0; font-size:0.78rem; color:#64748b;">
@@ -1158,7 +1215,9 @@
             </div>
           </div>
 
-          <div class="top-scrollbar-wrap"><div class="top-scrollbar-inner"></div></div>
+          <div class="top-scrollbar-wrap">
+            <div class="top-scrollbar-inner"></div>
+          </div>
           <div class="acc-maint-table-wrap">
             <table class="acc-maint-summary-table">
               <thead>
@@ -1187,9 +1246,11 @@
 
         <!-- Detailed Itemized Expense Register -->
         <div style="margin-top:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:12px;">
+          <div
+            style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:12px;">
             <div>
-              <h4 style="margin:0; font-size:1.02rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:8px;">
+              <h4
+                style="margin:0; font-size:1.02rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:8px;">
                 <span>📖</span> Itemized Maintenance Expense Register
               </h4>
               <p style="margin:2px 0 0 0; font-size:0.78rem; color:#64748b;">
@@ -1199,7 +1260,8 @@
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
               <input type="text" id="acc-maint-search" placeholder="🔍 Search description, vendor, job, voucher..."
                 style="font-size:0.82rem; padding:6px 12px; border:1px solid #cbd5e1; border-radius:6px; min-width:240px; outline:none;">
-              <select id="acc-maint-subtab-filter" style="font-size:0.82rem; font-weight:600; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer;">
+              <select id="acc-maint-subtab-filter"
+                style="font-size:0.82rem; font-weight:600; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer;">
                 <option value="all">All 6 Subtabs</option>
                 <option value="staff_welfare">🍵 Staff &amp; Workers Welfare</option>
                 <option value="machine_upkeep">⚙️ Machine &amp; Tooling</option>
@@ -1207,7 +1269,8 @@
                 <option value="facility_utilities">🏢 Facility &amp; Utilities</option>
                 <option value="logistics_site">🚚 Logistics &amp; Transport</option>
               </select>
-              <select id="acc-maint-mode-filter" style="font-size:0.82rem; font-weight:600; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer;">
+              <select id="acc-maint-mode-filter"
+                style="font-size:0.82rem; font-weight:600; padding:6px 10px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer;">
                 <option value="all">All Payment Modes</option>
                 <option value="Cash">Cash</option>
                 <option value="UPI">UPI</option>
@@ -1216,7 +1279,9 @@
             </div>
           </div>
 
-          <div class="top-scrollbar-wrap"><div class="top-scrollbar-inner"></div></div>
+          <div class="top-scrollbar-wrap">
+            <div class="top-scrollbar-inner"></div>
+          </div>
           <div class="acc-maint-table-wrap">
             <table class="acc-maint-summary-table">
               <thead>
@@ -1242,7 +1307,8 @@
               </tbody>
             </table>
           </div>
-          <div id="acc-maint-register-count" style="margin-top:10px; font-size:0.8rem; color:#64748b; font-weight:600; text-align:right;">
+          <div id="acc-maint-register-count"
+            style="margin-top:10px; font-size:0.8rem; color:#64748b; font-weight:600; text-align:right;">
             Showing 0 expense records
           </div>
         </div>
@@ -1275,8 +1341,10 @@
       </div>
 
       <div style="padding:20px 24px; overflow-y:auto; flex:1;">
-        <div class="top-scrollbar-wrap"><div class="top-scrollbar-inner"></div></div>
-          <div id="planning-requests-table-wrapper" style="overflow-x:auto;">
+        <div class="top-scrollbar-wrap">
+          <div class="top-scrollbar-inner"></div>
+        </div>
+        <div id="planning-requests-table-wrapper" style="overflow-x:auto;">
           <table style="width:100%; border-collapse:collapse; font-size:0.88rem; text-align:left;">
             <thead>
               <tr
@@ -1333,8 +1401,10 @@
       </div>
 
       <div style="padding:20px 24px; overflow-y:auto; flex:1;">
-        <div class="top-scrollbar-wrap"><div class="top-scrollbar-inner"></div></div>
-          <div id="uploaded-tally-table-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
+        <div class="top-scrollbar-wrap">
+          <div class="top-scrollbar-inner"></div>
+        </div>
+        <div id="uploaded-tally-table-wrapper" style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
           <table style="width:100%; border-collapse:collapse; font-size:0.88rem; text-align:left;">
             <thead>
               <tr
@@ -1454,14 +1524,17 @@
       style="background:#ffffff; border-radius:14px; box-shadow:0 24px 50px rgba(0,0,0,0.25); width:95vw; max-width:620px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; border:1px solid #cbd5e1;">
 
       <!-- Modal Header -->
-      <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 22px; background:#0f172a; color:#ffffff;">
+      <div
+        style="display:flex; align-items:center; justify-content:space-between; padding:16px 22px; background:#0f172a; color:#ffffff;">
         <div style="display:flex; align-items:center; gap:12px;">
-          <div style="width:36px; height:36px; border-radius:8px; background:linear-gradient(135deg, #10b981, #059669); display:flex; align-items:center; justify-content:center; font-size:1.25rem;">
+          <div
+            style="width:36px; height:36px; border-radius:8px; background:linear-gradient(135deg, #10b981, #059669); display:flex; align-items:center; justify-content:center; font-size:1.25rem;">
             💸
           </div>
           <div>
             <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:#ffffff;">Record Supplier Payment</h3>
-            <p style="margin:2px 0 0; font-size:0.78rem; color:#94a3b8;" id="ap-pay-modal-subtitle">Update payment status and post entry to Accounts Paid</p>
+            <p style="margin:2px 0 0; font-size:0.78rem; color:#94a3b8;" id="ap-pay-modal-subtitle">Update payment
+              status and post entry to Accounts Paid</p>
           </div>
         </div>
         <button type="button" id="close-ap-payment-modal" onclick="window.closeAPPaymentModal()"
@@ -1471,21 +1544,25 @@
 
       <!-- Modal Body -->
       <div style="padding:22px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:18px;">
-        
+
         <!-- Bill Overview Summary Card -->
         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px 18px;">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <div
+            style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
             <div>
-              <div style="font-size:0.74rem; font-weight:700; color:#64748b; text-transform:uppercase;">Supplier / Vendor</div>
+              <div style="font-size:0.74rem; font-weight:700; color:#64748b; text-transform:uppercase;">Supplier /
+                Vendor</div>
               <div style="font-size:1.02rem; font-weight:800; color:#0f172a;" id="ap-pay-supplier-name">—</div>
             </div>
             <div style="text-align:right;">
-              <div style="font-size:0.74rem; font-weight:700; color:#64748b; text-transform:uppercase;">PO / Ref No.</div>
+              <div style="font-size:0.74rem; font-weight:700; color:#64748b; text-transform:uppercase;">PO / Ref No.
+              </div>
               <div style="font-size:0.95rem; font-weight:800; color:#2563eb;" id="ap-pay-ref-no">—</div>
             </div>
           </div>
-          
-          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; padding-top:10px; border-top:1px dashed #cbd5e1;">
+
+          <div
+            style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; padding-top:10px; border-top:1px dashed #cbd5e1;">
             <div>
               <div style="font-size:0.72rem; color:#64748b; font-weight:600;">Total Bill Amount</div>
               <div style="font-size:0.95rem; font-weight:800; color:#0f172a;" id="ap-pay-total-amount">₹ 0.00</div>
@@ -1523,7 +1600,8 @@
               onclick="window.selectPaymentType('remaining')">
               <div style="font-size:1.1rem; margin-bottom:2px;">⏳</div>
               <div>Remaining</div>
-              <div style="font-size:0.70rem; font-weight:500; opacity:0.85; margin-top:2px;">Pay rest / half of rest</div>
+              <div style="font-size:0.70rem; font-weight:500; opacity:0.85; margin-top:2px;">Pay rest / half of rest
+              </div>
             </button>
           </div>
         </div>
@@ -1546,7 +1624,8 @@
             </div>
           </div>
           <div style="position:relative;">
-            <span style="position:absolute; left:12px; top:50%; transform:translateY(-50%); font-weight:800; color:#64748b; font-size:0.95rem;">₹</span>
+            <span
+              style="position:absolute; left:12px; top:50%; transform:translateY(-50%); font-weight:800; color:#64748b; font-size:0.95rem;">₹</span>
             <input type="number" id="ap-pay-amount-input" step="0.01" min="0.01"
               style="width:100%; box-sizing:border-box; padding:10px 12px 10px 28px; border-radius:8px; border:1.5px solid #cbd5e1; font-size:1.1rem; font-weight:800; color:#0f172a; outline:none;"
               placeholder="0.00" required>
@@ -1562,14 +1641,16 @@
         <!-- Date of Payment & Payment Mode -->
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
           <div>
-            <label for="ap-pay-date-input" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
+            <label for="ap-pay-date-input"
+              style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
               📅 Date of Payment:
             </label>
             <input type="date" id="ap-pay-date-input" required
               style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:600; color:#0f172a; outline:none;">
           </div>
           <div>
-            <label for="ap-pay-mode-select" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
+            <label for="ap-pay-mode-select"
+              style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
               Payment Mode:
             </label>
             <select id="ap-pay-mode-select"
@@ -1585,7 +1666,8 @@
 
         <!-- Reference / Voucher / Notes -->
         <div>
-          <label for="ap-pay-notes-input" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
+          <label for="ap-pay-notes-input"
+            style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
             Payment Reference / Notes:
           </label>
           <input type="text" id="ap-pay-notes-input" placeholder="e.g. UTR No / Cheque No / Remarks"
@@ -1599,7 +1681,8 @@
       </div>
 
       <!-- Modal Footer -->
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 22px; background:#f8fafc; border-top:1px solid #e2e8f0;">
+      <div
+        style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 22px; background:#f8fafc; border-top:1px solid #e2e8f0;">
         <div id="ap-pay-type-hint" style="font-size:0.75rem; color:#64748b; font-weight:600;">
           Settling full balance
         </div>
@@ -1625,14 +1708,17 @@
       style="background:#ffffff; border-radius:14px; box-shadow:0 24px 50px rgba(0,0,0,0.25); width:95vw; max-width:620px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; border:1px solid #cbd5e1;">
 
       <!-- Modal Header -->
-      <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 22px; background:#0f172a; color:#ffffff;">
+      <div
+        style="display:flex; align-items:center; justify-content:space-between; padding:16px 22px; background:#0f172a; color:#ffffff;">
         <div style="display:flex; align-items:center; gap:12px;">
-          <div style="width:36px; height:36px; border-radius:8px; background:linear-gradient(135deg, #3b82f6, #1d4ed8); display:flex; align-items:center; justify-content:center; font-size:1.25rem;">
+          <div
+            style="width:36px; height:36px; border-radius:8px; background:linear-gradient(135deg, #3b82f6, #1d4ed8); display:flex; align-items:center; justify-content:center; font-size:1.25rem;">
             📥
           </div>
           <div>
             <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:#ffffff;">Record Customer Receipt</h3>
-            <p style="margin:2px 0 0; font-size:0.78rem; color:#94a3b8;" id="ar-rec-modal-subtitle">Update collection status and post entry to Amount Received</p>
+            <p style="margin:2px 0 0; font-size:0.78rem; color:#94a3b8;" id="ar-rec-modal-subtitle">Update collection
+              status and post entry to Amount Received</p>
           </div>
         </div>
         <button type="button" id="close-ar-receipt-modal" onclick="window.closeARReceiptModal()"
@@ -1642,22 +1728,27 @@
 
       <!-- Modal Body -->
       <div style="padding:22px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:18px;">
-        
+
         <!-- Customer & Bill Overview Card -->
         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:14px 18px;">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <div
+            style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
             <div>
-              <div style="font-size:0.74rem; font-weight:700; color:#64748b; text-transform:uppercase;">Customer / Party Name</div>
+              <div style="font-size:0.74rem; font-weight:700; color:#64748b; text-transform:uppercase;">Customer / Party
+                Name</div>
               <div style="font-size:1.02rem; font-weight:800; color:#0f172a;" id="ar-rec-party-name">—</div>
-              <div style="font-size:0.80rem; font-weight:700; color:#1e40af; margin-top:4px;" id="ar-rec-site-badge">📍 Site: —</div>
+              <div style="font-size:0.80rem; font-weight:700; color:#1e40af; margin-top:4px;" id="ar-rec-site-badge">📍
+                Site: —</div>
             </div>
             <div style="text-align:right;">
-              <div style="font-size:0.74rem; font-weight:700; color:#64748b; text-transform:uppercase;">Invoice / OTF</div>
+              <div style="font-size:0.74rem; font-weight:700; color:#64748b; text-transform:uppercase;">Invoice / OTF
+              </div>
               <div style="font-size:0.95rem; font-weight:800; color:#2563eb;" id="ar-rec-invoice-no">—</div>
             </div>
           </div>
-          
-          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; padding-top:10px; border-top:1px dashed #cbd5e1;">
+
+          <div
+            style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; padding-top:10px; border-top:1px dashed #cbd5e1;">
             <div>
               <div style="font-size:0.72rem; color:#64748b; font-weight:600;">Total Bill Amount</div>
               <div style="font-size:0.95rem; font-weight:800; color:#0f172a;" id="ar-rec-total-amount">₹ 0.00</div>
@@ -1695,7 +1786,8 @@
               onclick="window.selectReceiptType('remaining')">
               <div style="font-size:1.1rem; margin-bottom:2px;">⏳</div>
               <div>Remaining</div>
-              <div style="font-size:0.70rem; font-weight:500; opacity:0.85; margin-top:2px;">Receive rest / part of rest</div>
+              <div style="font-size:0.70rem; font-weight:500; opacity:0.85; margin-top:2px;">Receive rest / part of rest
+              </div>
             </button>
           </div>
         </div>
@@ -1718,7 +1810,8 @@
             </div>
           </div>
           <div style="position:relative;">
-            <span style="position:absolute; left:12px; top:50%; transform:translateY(-50%); font-weight:800; color:#64748b; font-size:0.95rem;">₹</span>
+            <span
+              style="position:absolute; left:12px; top:50%; transform:translateY(-50%); font-weight:800; color:#64748b; font-size:0.95rem;">₹</span>
             <input type="number" id="ar-rec-amount-input" step="0.01" min="0.01"
               style="width:100%; box-sizing:border-box; padding:10px 12px 10px 28px; border-radius:8px; border:1.5px solid #cbd5e1; font-size:1.1rem; font-weight:800; color:#0f172a; outline:none;"
               placeholder="0.00" required>
@@ -1734,14 +1827,16 @@
         <!-- Date of Receipt & Payment Mode -->
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
           <div>
-            <label for="ar-rec-date-input" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
+            <label for="ar-rec-date-input"
+              style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
               📅 Date of Receipt:
             </label>
             <input type="date" id="ar-rec-date-input" required
               style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:600; color:#0f172a; outline:none;">
           </div>
           <div>
-            <label for="ar-rec-mode-select" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
+            <label for="ar-rec-mode-select"
+              style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
               Payment Mode:
             </label>
             <select id="ar-rec-mode-select"
@@ -1756,7 +1851,8 @@
 
         <!-- Reference / Voucher / Notes -->
         <div>
-          <label for="ar-rec-notes-input" style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
+          <label for="ar-rec-notes-input"
+            style="display:block; font-size:0.82rem; font-weight:700; color:#334155; margin-bottom:6px;">
             Receipt Reference / Notes:
           </label>
           <input type="text" id="ar-rec-notes-input" placeholder="e.g. UTR No / Cheque No / Bank Details / Remarks"
@@ -1770,7 +1866,8 @@
       </div>
 
       <!-- Modal Footer -->
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 22px; background:#f8fafc; border-top:1px solid #e2e8f0;">
+      <div
+        style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 22px; background:#f8fafc; border-top:1px solid #e2e8f0;">
         <div id="ar-rec-type-hint" style="font-size:0.75rem; color:#64748b; font-weight:600;">
           Receiving full balance
         </div>
@@ -1796,14 +1893,18 @@
       style="background:#ffffff; border-radius:14px; box-shadow:0 24px 50px rgba(0,0,0,0.25); width:95vw; max-width:880px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; border:1px solid #cbd5e1;">
 
       <!-- Modal Header -->
-      <div style="display:flex; align-items:center; justify-content:space-between; padding:16px 24px; background:linear-gradient(135deg, #1e293b, #0f172a); color:#ffffff;">
+      <div
+        style="display:flex; align-items:center; justify-content:space-between; padding:16px 24px; background:linear-gradient(135deg, #1e293b, #0f172a); color:#ffffff;">
         <div style="display:flex; align-items:center; gap:12px;">
-          <div style="width:38px; height:38px; border-radius:8px; background:linear-gradient(135deg, #2563eb, #1d4ed8); display:flex; align-items:center; justify-content:center; font-size:1.3rem;">
+          <div
+            style="width:38px; height:38px; border-radius:8px; background:linear-gradient(135deg, #2563eb, #1d4ed8); display:flex; align-items:center; justify-content:center; font-size:1.3rem;">
             📑
           </div>
           <div>
-            <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:#ffffff;" id="comm-modal-title">Commercial Data Sheet — Add Entry</h3>
-            <p style="margin:2px 0 0; font-size:0.78rem; color:#94a3b8;">Record customer PO, linked billing vouchers, amounts &amp; payment terms</p>
+            <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:#ffffff;" id="comm-modal-title">Commercial
+              Data Sheet — Add Entry</h3>
+            <p style="margin:2px 0 0; font-size:0.78rem; color:#94a3b8;">Record customer PO, linked billing vouchers,
+              amounts &amp; payment terms</p>
           </div>
         </div>
         <button type="button" id="close-commercial-entry-modal" onclick="window.closeCommercialEntryModal()"
@@ -1812,32 +1913,37 @@
       </div>
 
       <!-- Modal Body -->
-      <form id="commercial-entry-form" onsubmit="window.submitCommercialEntry(event)" style="margin:0; display:flex; flex-direction:column; flex:1; overflow:hidden;">
+      <form id="commercial-entry-form" onsubmit="window.submitCommercialEntry(event)"
+        style="margin:0; display:flex; flex-direction:column; flex:1; overflow:hidden;">
         <input type="hidden" id="comm-entry-id" value="">
         <div style="padding:22px 24px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:18px;">
 
           <!-- SECTION 1: PO & Entry Details -->
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px;">
-            <div style="font-size:0.80rem; font-weight:800; color:#1e40af; text-transform:uppercase; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
+            <div
+              style="font-size:0.80rem; font-weight:800; color:#1e40af; text-transform:uppercase; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
               <span>📌</span> Section 1: Customer PO &amp; Entry Date
             </div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
               <div>
-                <label for="comm-cust-po-no" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                <label for="comm-cust-po-no"
+                  style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
                   Customer PO Number:
                 </label>
                 <input type="text" id="comm-cust-po-no" placeholder="e.g. PO/2026/089"
                   style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:600; color:#0f172a; outline:none;">
               </div>
               <div>
-                <label for="comm-cust-po-date" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                <label for="comm-cust-po-date"
+                  style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
                   Customer PO Date:
                 </label>
                 <input type="date" id="comm-cust-po-date"
                   style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; color:#0f172a; outline:none;">
               </div>
               <div>
-                <label for="comm-entry-date" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                <label for="comm-entry-date"
+                  style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
                   Date of Entry: <span style="color:#ef4444;">*</span>
                 </label>
                 <input type="date" id="comm-entry-date" required
@@ -1848,8 +1954,10 @@
 
           <!-- SECTION 2: Project, Site, Zone, Category -->
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-              <div style="font-size:0.80rem; font-weight:800; color:#1e40af; text-transform:uppercase; display:flex; align-items:center; gap:6px;">
+            <div
+              style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+              <div
+                style="font-size:0.80rem; font-weight:800; color:#1e40af; text-transform:uppercase; display:flex; align-items:center; gap:6px;">
                 <span>🏗️</span> Section 2: Project &amp; Location Classification
               </div>
               <span style="font-size:0.75rem; color:#64748b; font-weight:600;">
@@ -1858,32 +1966,36 @@
             </div>
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
               <div>
-                <label for="comm-project-name" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                <label for="comm-project-name"
+                  style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
                   Project Name: <span style="color:#ef4444;">*</span>
                 </label>
-                <input type="text" id="comm-project-name" list="comm-project-datalist" placeholder="Choose or type Project Name" required
-                  oninput="window.onCommercialProjectOrSiteChange()"
+                <input type="text" id="comm-project-name" list="comm-project-datalist"
+                  placeholder="Choose or type Project Name" required oninput="window.onCommercialProjectOrSiteChange()"
                   style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1.5px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; outline:none; background:#ffffff;">
                 <datalist id="comm-project-datalist"></datalist>
               </div>
               <div>
-                <label for="comm-site-input" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                <label for="comm-site-input"
+                  style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
                   Site: <span style="color:#ef4444;">*</span>
                 </label>
-                <input type="text" id="comm-site-input" list="comm-site-datalist" placeholder="Choose or type Site" required
-                  oninput="window.onCommercialProjectOrSiteChange()"
+                <input type="text" id="comm-site-input" list="comm-site-datalist" placeholder="Choose or type Site"
+                  required oninput="window.onCommercialProjectOrSiteChange()"
                   style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1.5px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; outline:none; background:#ffffff;">
                 <datalist id="comm-site-datalist"></datalist>
               </div>
               <div>
-                <label for="comm-zone-input" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                <label for="comm-zone-input"
+                  style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
                   Zone:
                 </label>
                 <input type="text" id="comm-zone-input" placeholder="e.g. KA, TN, North"
                   style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; color:#0f172a; outline:none; background:#ffffff;">
               </div>
               <div>
-                <label for="comm-category-select" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                <label for="comm-category-select"
+                  style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
                   Category:
                 </label>
                 <select id="comm-category-select"
@@ -1901,18 +2013,23 @@
 
           <!-- SECTION 3: Automatically Pulled Billing / Tally Data -->
           <div style="background:#eff6ff; border:1.5px solid #bfdbfe; border-radius:10px; padding:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-              <div style="font-size:0.80rem; font-weight:800; color:#1d4ed8; text-transform:uppercase; display:flex; align-items:center; gap:6px;">
+            <div
+              style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+              <div
+                style="font-size:0.80rem; font-weight:800; color:#1d4ed8; text-transform:uppercase; display:flex; align-items:center; gap:6px;">
                 <span>⚡</span> Section 3: Billing Data &amp; Tally Sheet Auto-Fill
               </div>
-              <div id="comm-autofill-indicator" style="font-size:0.75rem; font-weight:700; color:#15803d; background:#dcfce7; padding:3px 10px; border-radius:12px; border:1px solid #86efac; display:none;">
+              <div id="comm-autofill-indicator"
+                style="font-size:0.75rem; font-weight:700; color:#15803d; background:#dcfce7; padding:3px 10px; border-radius:12px; border:1px solid #86efac; display:none;">
                 ✓ Tally voucher matched &amp; auto-filled
               </div>
             </div>
 
             <!-- Matching Voucher Picker (if multiple invoices exist for project/site) -->
-            <div id="comm-matching-voucher-group" style="display:none; margin-bottom:14px; background:#ffffff; border:1px solid #93c5fd; border-radius:8px; padding:10px 14px;">
-              <label for="comm-matched-voucher-select" style="display:block; font-size:0.78rem; font-weight:700; color:#1e40af; margin-bottom:4px;">
+            <div id="comm-matching-voucher-group"
+              style="display:none; margin-bottom:14px; background:#ffffff; border:1px solid #93c5fd; border-radius:8px; padding:10px 14px;">
+              <label for="comm-matched-voucher-select"
+                style="display:block; font-size:0.78rem; font-weight:700; color:#1e40af; margin-bottom:4px;">
                 Select from matching Billing Tally Vouchers:
               </label>
               <select id="comm-matched-voucher-select" onchange="window.onCommercialSelectMatchedVoucher(this.value)"
@@ -1922,56 +2039,69 @@
 
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
               <div>
-                <label for="comm-otf-no" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                <label for="comm-otf-no"
+                  style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
                   OTF No:
                 </label>
                 <input type="text" id="comm-otf-no" placeholder="OTF No"
                   style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
               </div>
               <div>
-                <label for="comm-invoice-no" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                <label for="comm-invoice-no"
+                  style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
                   Invoice Number:
                 </label>
                 <input type="text" id="comm-invoice-no" placeholder="Invoice Number"
                   style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#2563eb; background:#ffffff;">
               </div>
               <div>
-                <label for="comm-basic-amount" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                <label for="comm-basic-amount"
+                  style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
                   Basic Amount (₹):
                 </label>
-                <input type="number" step="0.01" id="comm-basic-amount" placeholder="0.00" oninput="window.calcCommercialTotals()"
+                <input type="number" step="0.01" id="comm-basic-amount" placeholder="0.00"
+                  oninput="window.calcCommercialTotals()"
                   style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
               </div>
               <div>
-                <label for="comm-tax-amount" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                <label for="comm-tax-amount"
+                  style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
                   GST Tax Amount (₹):
                 </label>
-                <input type="number" step="0.01" id="comm-tax-amount" placeholder="0.00" oninput="window.calcCommercialTotals()"
+                <input type="number" step="0.01" id="comm-tax-amount" placeholder="0.00"
+                  oninput="window.calcCommercialTotals()"
                   style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
               </div>
               <div>
-                <label for="comm-with-gst" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                <label for="comm-with-gst"
+                  style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
                   With GST (₹):
                 </label>
-                <input type="number" step="0.01" id="comm-with-gst" placeholder="0.00" oninput="window.calcCommercialTotals()"
+                <input type="number" step="0.01" id="comm-with-gst" placeholder="0.00"
+                  oninput="window.calcCommercialTotals()"
                   style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
               </div>
               <div>
-                <label for="comm-total" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                <label for="comm-total"
+                  style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
                   Total (₹):
                 </label>
-                <input type="number" step="0.01" id="comm-total" placeholder="0.00" oninput="window.calcCommercialTotals()"
+                <input type="number" step="0.01" id="comm-total" placeholder="0.00"
+                  oninput="window.calcCommercialTotals()"
                   style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
               </div>
               <div>
-                <label for="comm-round-off" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                <label for="comm-round-off"
+                  style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
                   Round Off (₹):
                 </label>
-                <input type="number" step="0.01" id="comm-round-off" placeholder="0.00" oninput="window.calcCommercialTotals()"
+                <input type="number" step="0.01" id="comm-round-off" placeholder="0.00"
+                  oninput="window.calcCommercialTotals()"
                   style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
               </div>
               <div>
-                <label for="comm-grand-total" style="display:block; font-size:0.78rem; font-weight:700; color:#1e40af; margin-bottom:4px;">
+                <label for="comm-grand-total"
+                  style="display:block; font-size:0.78rem; font-weight:700; color:#1e40af; margin-bottom:4px;">
                   Grand Total (₹):
                 </label>
                 <input type="number" step="0.01" id="comm-grand-total" placeholder="0.00"
@@ -1980,23 +2110,28 @@
             </div>
 
             <!-- Transport & Contact Details -->
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-top:12px; padding-top:12px; border-top:1px dashed #bfdbfe;">
+            <div
+              style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-top:12px; padding-top:12px; border-top:1px dashed #bfdbfe;">
               <div>
-                <label for="comm-transport-bill" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                <label for="comm-transport-bill"
+                  style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
                   Transport Bill (₹):
                 </label>
-                <input type="number" step="0.01" id="comm-transport-bill" placeholder="0.00" oninput="window.calcCommercialTotals()"
+                <input type="number" step="0.01" id="comm-transport-bill" placeholder="0.00"
+                  oninput="window.calcCommercialTotals()"
                   style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; font-weight:700; color:#0f172a; background:#ffffff;">
               </div>
               <div>
-                <label for="comm-transporter-name" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                <label for="comm-transporter-name"
+                  style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
                   Name of Transporter:
                 </label>
                 <input type="text" id="comm-transporter-name" placeholder="e.g. By Road / VRL / SRS Logistics"
                   style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:6px; border:1px solid #cbd5e1; font-size:0.85rem; color:#0f172a; background:#ffffff;">
               </div>
               <div>
-                <label for="comm-contact-details" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
+                <label for="comm-contact-details"
+                  style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
                   Contact Details:
                 </label>
                 <input type="text" id="comm-contact-details" placeholder="Driver / Dispatch / Party contact"
@@ -2007,26 +2142,33 @@
 
           <!-- SECTION 4: Payment Details (Against Invoice, Advanced, Credit Period) -->
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px;">
-            <div style="font-size:0.80rem; font-weight:800; color:#1e40af; text-transform:uppercase; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
+            <div
+              style="font-size:0.80rem; font-weight:800; color:#1e40af; text-transform:uppercase; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
               <span>💳</span> Section 4: Payment Details
             </div>
-            
+
             <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
               <div>
                 <label style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:6px;">
                   Payment Terms: <span style="color:#ef4444;">*</span>
                 </label>
                 <div style="display:flex; gap:8px;" id="comm-payment-terms-group">
-                  <label style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:700; color:#1e293b; background:#ffffff; padding:7px 12px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;">
-                    <input type="radio" name="comm_payment_terms" value="Against Invoice" checked onchange="window.onPaymentTermsChange(this.value)">
+                  <label
+                    style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:700; color:#1e293b; background:#ffffff; padding:7px 12px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;">
+                    <input type="radio" name="comm_payment_terms" value="Against Invoice" checked
+                      onchange="window.onPaymentTermsChange(this.value)">
                     <span>Against Invoice</span>
                   </label>
-                  <label style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:700; color:#1e293b; background:#ffffff; padding:7px 12px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;">
-                    <input type="radio" name="comm_payment_terms" value="Advanced" onchange="window.onPaymentTermsChange(this.value)">
+                  <label
+                    style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:700; color:#1e293b; background:#ffffff; padding:7px 12px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;">
+                    <input type="radio" name="comm_payment_terms" value="Advanced"
+                      onchange="window.onPaymentTermsChange(this.value)">
                     <span>Advanced</span>
                   </label>
-                  <label style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:700; color:#1e293b; background:#ffffff; padding:7px 12px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;">
-                    <input type="radio" name="comm_payment_terms" value="Credit Period" onchange="window.onPaymentTermsChange(this.value)">
+                  <label
+                    style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:700; color:#1e293b; background:#ffffff; padding:7px 12px; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;">
+                    <input type="radio" name="comm_payment_terms" value="Credit Period"
+                      onchange="window.onPaymentTermsChange(this.value)">
                     <span>Credit Period</span>
                   </label>
                 </div>
@@ -2034,7 +2176,8 @@
 
               <!-- Credit Period Duration (visible when Credit Period selected) -->
               <div id="comm-credit-period-container" style="display:none;">
-                <label for="comm-credit-period-input" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                <label for="comm-credit-period-input"
+                  style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
                   Credit Period Duration:
                 </label>
                 <input type="text" id="comm-credit-period-input" placeholder="e.g. 30 Days / 45 Days"
@@ -2043,10 +2186,12 @@
 
               <!-- Notes / Remarks -->
               <div style="grid-column:1 / -1;">
-                <label for="comm-payment-notes" style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
+                <label for="comm-payment-notes"
+                  style="display:block; font-size:0.80rem; font-weight:700; color:#334155; margin-bottom:5px;">
                   Payment Remarks / Notes:
                 </label>
-                <input type="text" id="comm-payment-notes" placeholder="Optional payment terms notes, PDC, LC, or milestone terms"
+                <input type="text" id="comm-payment-notes"
+                  placeholder="Optional payment terms notes, PDC, LC, or milestone terms"
                   style="width:100%; box-sizing:border-box; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; font-size:0.85rem; color:#0f172a; outline:none; background:#ffffff;">
               </div>
             </div>
@@ -2059,7 +2204,8 @@
         </div>
 
         <!-- Modal Footer -->
-        <div style="display:flex; justify-content:flex-end; align-items:center; gap:12px; padding:14px 24px; background:#f8fafc; border-top:1px solid #e2e8f0;">
+        <div
+          style="display:flex; justify-content:flex-end; align-items:center; gap:12px; padding:14px 24px; background:#f8fafc; border-top:1px solid #e2e8f0;">
           <button type="button" onclick="window.closeCommercialEntryModal()"
             style="padding:9px 18px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#475569; font-weight:700; font-size:0.85rem; cursor:pointer;">
             Cancel
