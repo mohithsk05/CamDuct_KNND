@@ -125,9 +125,12 @@ function parseDateInfo(rawDate) {
 
 function getCreditDaysForItem(item) {
   if (item.payment_terms) {
-    const m = String(item.payment_terms).match(/(\d+)\s*day/i);
-    if (m) return parseInt(m[1], 10);
+    const m = String(item.payment_terms).match(/\d+/);
+    if (m) return parseInt(m[0], 10);
   }
+  if (item.credit_days && Number(item.credit_days) > 0) return Number(item.credit_days);
+  if (item.original_due_days && Number(item.original_due_days) > 0) return Number(item.original_due_days);
+  if (typeof item.due_days === 'number' && item.due_days > 0 && !item.is_overdue) return item.due_days;
   return 30;
 }
 
@@ -164,14 +167,16 @@ function generatePayableStatementWorkbook({
   const enrichedItems = validPayables.map(item => {
     const invDateInfo = parseDateInfo(item.date);
     let dueDate = null;
+    const creditDays = getCreditDaysForItem(item);
     if (item.due_date) {
       const p = parseDateInfo(item.due_date);
       if (p.valid) dueDate = p.dateObj;
     }
     if (!dueDate) {
-      const cred = getCreditDaysForItem(item);
-      dueDate = new Date(invDateInfo.dateObj.getTime() + cred * 86400000);
+      dueDate = new Date(invDateInfo.dateObj.getTime() + creditDays * 86400000);
     }
+    const dueDateSerial = dateToExcelSerial(dueDate);
+    const effectiveCreditDays = Math.max(0, dueDateSerial - invDateInfo.serial);
 
     const supName = String(item.supplier_name || '').trim();
     const refNo = String(item.ref_no || `REF-${item.si_no || ''}`).trim();
@@ -209,7 +214,7 @@ function generatePayableStatementWorkbook({
         ? item.pending_amount
         : Math.max(0, openingAmt - totalPaidForItem)
     ) * 100) / 100;
-    const dueByDays = pendingAmt <= 0 ? 0 : Math.max(0, statementSerial - invDateInfo.serial);
+    const dueByDays = pendingAmt <= 0 ? 0 : (dueDateSerial - statementSerial);
 
     return {
       raw: item,
@@ -217,6 +222,7 @@ function generatePayableStatementWorkbook({
       ref_no: refNo,
       invDateInfo,
       dueDate,
+      effectiveCreditDays,
       openingAmt,
       pendingAmt,
       dueByDays,
@@ -351,8 +357,13 @@ function generatePayableStatementWorkbook({
       ws[`E${rowNum}`] = { t: 'n', v: it.openingAmt, z: '#,##0.00', s: dataCellStyle('right') };
       // Col F: Pending amount
       ws[`F${rowNum}`] = { t: 'n', v: it.pendingAmt, z: '#,##0.00', s: dataCellStyle('right') };
-      // Col G: Due by days (real-time TODAY()-A{row} when pending > 0)
-      ws[`G${rowNum}`] = { t: 'n', f: `IF(F${rowNum}<=0,0,TODAY()-A${rowNum})`, v: it.dueByDays, s: dataCellStyle('center') };
+      // Col G: Due by days (real-time remaining days until deadline: (Date + creditDays) - TODAY())
+      ws[`G${rowNum}`] = {
+        t: 'n',
+        f: `IF(F${rowNum}<=0,0,(A${rowNum}+${it.effectiveCreditDays})-TODAY())`,
+        v: it.dueByDays,
+        s: dataCellStyle('center')
+      };
 
       // Cols I+: Weekly paid amounts
       weekList.forEach((w, idx) => {
