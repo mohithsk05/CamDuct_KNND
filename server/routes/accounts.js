@@ -4,6 +4,7 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const XLSX = require('xlsx');
+const XLSXStyle = require('xlsx-js-style');
 const db = require('../db');
 const auth = require('../middleware/auth');
 const { generatePayableStatementWorkbook, writePayableWorkbookBuffer } = require('../utils/payableStatementGenerator');
@@ -2826,23 +2827,104 @@ router.get('/download-report', auth, (req, res) => {
 
     if (type === 'billing') {
       let list = filterAccountsList(getBillingData(), { month, year, branch, from_date, to_date, party });
+      if (!list || list.length === 0) {
+        return res.status(400).json({ error: 'no entry download not possible', no_data: true });
+      }
+
       sheetTitle = 'Billing Data';
       fileName = hasDateRange ? `${dateLabel}_Billing_Data.xlsx` : `${month || 'All'}_Billing_Data.xlsx`;
-      exportRows = list.map((r, idx) => ({
-        'SI NO': idx + 1,
-        'MONTH': r.month || '',
-        'Date': r.date || '',
-        'OTF': r.otf || '',
-        'Invoice No': r.invoice_no || '',
-        'Party Name': r.party_name || '',
-        'Site': r.site || '',
-        'PRODUCT': r.product || '',
-        'RAW MATERIAL': r.raw_material || '',
-        'UNITS': r.units || '',
-        'Qty': r.qty || 0,
-        'Price': r.price || 0,
-        'Total': r.total || 0
-      }));
+
+      const headers = ['SI NO', 'MONTH', 'Date', 'OTF', 'Invoice No', 'Party Name', 'Site', 'PRODUCT', 'RAW MATERIAL', 'UNITS', 'Qty', 'Price', 'Total'];
+      const rows = [headers];
+      list.forEach((r, idx) => {
+        rows.push([
+          idx + 1,
+          r.month || '',
+          r.date || '',
+          r.otf || '',
+          r.invoice_no || '',
+          r.party_name || '',
+          r.site || '',
+          r.product || '',
+          r.raw_material || '',
+          r.units || '',
+          parseFloat(r.qty) || 0,
+          parseFloat(r.price) || 0,
+          parseFloat(r.total) || 0
+        ]);
+      });
+
+      const wb = XLSXStyle.utils.book_new();
+      const ws = XLSXStyle.utils.aoa_to_sheet(rows);
+      const thinBdr = {
+        top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+      };
+
+      const headerColors = [
+        'C00000', // SI NO
+        'C00000', // MONTH
+        '00B050', // Date
+        '00B050', // OTF
+        '00B050', // Invoice No
+        '00B050', // Party Name
+        '00B050', // Site
+        '00B050', // PRODUCT
+        '00B050', // RAW MATERIAL
+        '70AD47', // UNITS
+        '00B050', // Qty
+        '00B050', // Price
+        '00B050'  // Total
+      ];
+
+      for (let c = 0; c < headers.length; c++) {
+        const addr = XLSXStyle.utils.encode_cell({ r: 0, c });
+        if (!ws[addr]) continue;
+        ws[addr].s = {
+          fill: { patternType: 'solid', fgColor: { rgb: headerColors[c] } },
+          font: { bold: true, color: { rgb: c <= 1 ? 'FFFFFF' : '000000' }, sz: 11 },
+          alignment: { horizontal: 'center', vertical: 'center' },
+          border: thinBdr
+        };
+      }
+
+      for (let r = 1; r < rows.length; r++) {
+        for (let c = 0; c < headers.length; c++) {
+          const addr = XLSXStyle.utils.encode_cell({ r, c });
+          if (!ws[addr]) continue;
+          const isNum = c >= 10;
+          ws[addr].s = {
+            font: { color: { rgb: '0F172A' }, sz: 10 },
+            alignment: { horizontal: isNum ? 'right' : (c === 0 || c === 2 || c === 9 ? 'center' : 'left'), vertical: 'center' },
+            border: thinBdr
+          };
+          if (isNum) ws[addr].z = '#,##0.00';
+        }
+      }
+
+      ws['!cols'] = [
+        { wch: 8 },  // SI NO
+        { wch: 12 }, // MONTH
+        { wch: 13 }, // Date
+        { wch: 10 }, // OTF
+        { wch: 14 }, // Invoice No
+        { wch: 30 }, // Party Name
+        { wch: 24 }, // Site
+        { wch: 24 }, // PRODUCT
+        { wch: 22 }, // RAW MATERIAL
+        { wch: 10 }, // UNITS
+        { wch: 12 }, // Qty
+        { wch: 14 }, // Price
+        { wch: 16 }  // Total
+      ];
+
+      XLSXStyle.utils.book_append_sheet(wb, ws, sheetTitle);
+      const buffer = XLSXStyle.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+      return res.send(buffer);
     } else if (type === 'outstanding' || type === 'outstanding_statement') {
       let list = getPayableData();
 
