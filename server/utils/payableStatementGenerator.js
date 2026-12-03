@@ -1,14 +1,16 @@
 /**
  * Payable Statement Generator
- * Generates an Excel (.xlsx) workbook strictly matching the format of Documents/Accounts/Payable_statement.xlsx:
- * 1. Sheet 1: Bank Statement
- * 2. Sheet 2: Suppliers (with week aging columns: XXth Week, YYth Week, etc., party subtotals, grand total, and summary table)
- * 3. Sheet 3: Contractors & Sub Cont.. (with week aging columns, party subtotals, grand total)
- * 4. Sheet 4: Others (statutory, payroll, and overhead outstandings)
- * 5. Sheet 5: Amount Paid (included when exporting for Amount Paid or when payment records exist)
+ * Generates an Excel (.xlsx) workbook matching the exact Payable Statement template:
+ * Date | Ref No | Invoice date | Party name | Opening amount | Pending amount | Due by days | (blank) | {n}th Week | {n+1}th Week | ...
+ *
+ * - Groups all live payables by company (Party name) with NO hardcoded/random companies
+ * - Shows cumulative subtotal row per company (s+t+u, d+e+f, and weekly payment totals)
+ * - Updates Due by days in real time (TODAY()-Date)
+ * - Tracks partial/full payments across actual ISO week numbers of the year
+ * - Includes full Excel cell colors and border thicknesses via xlsx-js-style
  */
 
-const XLSX = require('xlsx');
+const XLSX = require('xlsx-js-style');
 
 // ─── HELPER FUNCTIONS ─────────────────────────────────────────────────────────
 
@@ -35,6 +37,13 @@ function dateToExcelSerial(d) {
 function excelSerialToDate(serial) {
   const epoch = Date.UTC(1899, 11, 30);
   return new Date(epoch + serial * 86400000);
+}
+
+function formatDateDDMMYY(d) {
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yy = String(d.getFullYear() % 100).padStart(2, '0');
+  return `${dd}.${mm}.${yy}`;
 }
 
 function parseDateInfo(rawDate) {
@@ -69,7 +78,6 @@ function parseDateInfo(rawDate) {
 
   const str = String(rawDate).trim();
 
-  // Try DD.MM.YY or DD.MM.YYYY
   if (/^\d{1,2}\.\d{1,2}\.\d{2,4}$/.test(str)) {
     const parts = str.split('.');
     const day = parseInt(parts[0], 10);
@@ -78,16 +86,10 @@ function parseDateInfo(rawDate) {
     if (yr < 100) yr += 2000;
     const d = new Date(yr, mon, day);
     if (!isNaN(d.getTime())) {
-      return {
-        dateObj: d,
-        serial: dateToExcelSerial(d),
-        text: formatDateDDMMYY(d),
-        valid: true
-      };
+      return { dateObj: d, serial: dateToExcelSerial(d), text: formatDateDDMMYY(d), valid: true };
     }
   }
 
-  // Try YYYY-MM-DD
   if (/^\d{4}-\d{1,2}-\d{1,2}/.test(str)) {
     const clean = str.split(' ')[0].split('T')[0];
     const parts = clean.split('-');
@@ -96,16 +98,10 @@ function parseDateInfo(rawDate) {
     const day = parseInt(parts[2], 10);
     const d = new Date(yr, mon, day);
     if (!isNaN(d.getTime())) {
-      return {
-        dateObj: d,
-        serial: dateToExcelSerial(d),
-        text: formatDateDDMMYY(d),
-        valid: true
-      };
+      return { dateObj: d, serial: dateToExcelSerial(d), text: formatDateDDMMYY(d), valid: true };
     }
   }
 
-  // Try DD/MM/YYYY or DD/MM/YY
   if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(str)) {
     const parts = str.split('/');
     const day = parseInt(parts[0], 10);
@@ -114,185 +110,58 @@ function parseDateInfo(rawDate) {
     if (yr < 100) yr += 2000;
     const d = new Date(yr, mon, day);
     if (!isNaN(d.getTime())) {
-      return {
-        dateObj: d,
-        serial: dateToExcelSerial(d),
-        text: formatDateDDMMYY(d),
-        valid: true
-      };
+      return { dateObj: d, serial: dateToExcelSerial(d), text: formatDateDDMMYY(d), valid: true };
     }
   }
 
   const parsed = new Date(str);
   if (!isNaN(parsed.getTime())) {
-    return {
-      dateObj: parsed,
-      serial: dateToExcelSerial(parsed),
-      text: formatDateDDMMYY(parsed),
-      valid: true
-    };
+    return { dateObj: parsed, serial: dateToExcelSerial(parsed), text: formatDateDDMMYY(parsed), valid: true };
   }
 
   const today = new Date();
-  return {
-    dateObj: today,
-    serial: dateToExcelSerial(today),
-    text: formatDateDDMMYY(today),
-    valid: false
-  };
+  return { dateObj: today, serial: dateToExcelSerial(today), text: formatDateDDMMYY(today), valid: false };
 }
-
-function formatDateDDMMYY(d) {
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const yy = String(d.getFullYear() % 100).padStart(2, '0');
-  return `${dd}.${mm}.${yy}`;
-}
-
-function formatDateDDMMYYYY(d) {
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const yyyy = d.getFullYear();
-  return `${dd}/${mm}/${yyyy}`;
-}
-
-// Map known supplier credit days
-const DEFAULT_SUPPLIER_CREDIT_DAYS = {
-  'aloukik agencies': 90,
-  'kothari metals': 85,
-  'sri arihant industries': 85,
-  'shree jashraj insulation': 90,
-  'parath hvac products pvt ltd': 75,
-  'jr & co.,': 75,
-  'the supreme industries limited': 60,
-  'thoro build care': 45,
-  'ajit industries pvt ltd': 30,
-  'ashoka sales corporation': 21,
-  'hardware junction': 21,
-  'avk industrial supplies': 30,
-  'cauvery petrochemical pvt ltd': 30,
-  'hr precisions': 30,
-  'mandot steel': 30,
-  'multi speciality products pvt ltd': 30,
-  'mvd fasterners pvt ltd': 30,
-  'ashok business service india pvt ltd': 30,
-  'bas staffing solutions pvt ltd': 15,
-  'hemachandra crane services': 15,
-  'nikhila engineering': 30,
-  'sri udyog integated  services pvt ltd': 30,
-  'sri veerabhadraswamy transport': 15
-};
 
 function getCreditDaysForItem(item) {
-  if (typeof item.credit_days === 'number' && item.credit_days > 0) {
-    return item.credit_days;
-  }
-  if (typeof item.original_due_days === 'number' && item.original_due_days > 0) {
-    return item.original_due_days;
-  }
   if (item.payment_terms) {
-    const cleanTerms = String(item.payment_terms).replace(/advance\s*(?:\(?paid:?\s*[\d,.]*\)?)?/i, '');
-    const m = cleanTerms.match(/\d+/);
-    if (m) return parseInt(m[0], 10);
+    const m = String(item.payment_terms).match(/(\d+)\s*day/i);
+    if (m) return parseInt(m[1], 10);
   }
-  const supKey = String(item.supplier_name || '').trim().toLowerCase();
-  if (DEFAULT_SUPPLIER_CREDIT_DAYS[supKey]) {
-    return DEFAULT_SUPPLIER_CREDIT_DAYS[supKey];
-  }
-  return 30; // standard default
+  return 30;
 }
 
-function isContractorItem(item) {
-  const cat = String(item.category || '').toLowerCase();
-  if (cat.includes('contract') || cat.includes('sub cont')) return true;
-  const name = String(item.supplier_name || '').toLowerCase();
-  if (name.includes('transport') || name.includes('crane') || name.includes('staffing') || name.includes('engineering') || name.includes('service') || name.includes('toolings ocean')) {
-    if (!name.includes('steel') && !name.includes('metals') && !name.includes('hardware junction') && !name.includes('sales')) {
-      return true;
-    }
-  }
-  return false;
-}
+// ─── MAIN WORKBOOK GENERATOR ──────────────────────────────────────────────────
 
-// ─── MAIN GENERATOR FUNCTION ──────────────────────────────────────────────────
-
-function generatePayableStatementWorkbook(options = {}) {
-  const {
-    payableList = [],
-    paidList = [],
-    month,
-    year,
-    branch = 'maalur',
-    from_date,
-    to_date,
-    isPaidType = false
-  } = options;
-
-  // Determine Statement Date
+function generatePayableStatementWorkbook({
+  payableList = [],
+  paidList = [],
+  to_date,
+  isPaidType = false
+}) {
+  // Real-time today unless explicitly filtered by to_date
   let statementDate = new Date();
   if (to_date) {
     const p = parseDateInfo(to_date);
     if (p.valid) statementDate = p.dateObj;
-  } else if (from_date) {
-    const p = parseDateInfo(from_date);
-    if (p.valid) statementDate = p.dateObj;
-  } else if (month && month !== 'all' && year && year !== 'all') {
-    const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-    const mIdx = monthNames.indexOf(month.toLowerCase());
-    const yr = parseInt(year, 10);
-    if (mIdx !== -1 && !isNaN(yr)) {
-      if (yr === 2026 && mIdx === 7) {
-        // August 2026 matches the template sample date 14/08/2026
-        statementDate = new Date(2026, 7, 14);
-      } else {
-        statementDate = new Date(yr, mIdx + 1, 0); // last day of month
-      }
-    }
-  } else {
-    // If viewing all, check latest date in payables
-    let latestTime = 0;
-    for (const item of payableList) {
-      if (item.date && !String(item.date).startsWith('Suppliers')) {
-        const p = parseDateInfo(item.date);
-        if (p.valid && p.dateObj.getTime() > latestTime) {
-          latestTime = p.dateObj.getTime();
-        }
-      }
-    }
-    if (latestTime > 0) {
-      statementDate = new Date(latestTime);
-    }
   }
 
   const statementSerial = dateToExcelSerial(statementDate);
-  const statementText = formatDateDDMMYYYY(statementDate);
   const statementWeek = getISOWeek(statementDate);
 
-  // Filter out any invalid / dummy subtotal rows from raw DB payables
-  const validPayables = payableList.filter(item => {
-    if (!item.supplier_name || String(item.supplier_name).trim().toLowerCase() === 'total') return false;
-    const ref = String(item.ref_no || '');
+  // Filter valid live payable items only (no dummy/total rows)
+  const validPayables = (payableList || []).filter(item => {
+    if (!item || !item.supplier_name || String(item.supplier_name).trim().toLowerCase() === 'total') return false;
     const dateStr = String(item.date || '');
     if (dateStr === 'Suppliers' || dateStr.includes('Contract')) return false;
-    // Keep items with positive pending or opening
     const pAmt = Number(item.pending_amount !== undefined ? item.pending_amount : item.opening_amount);
     return !isNaN(pAmt);
   });
 
-  // Separate Suppliers vs Contractors
-  const supplierItems = [];
-  const contractorItems = [];
+  const cleanStr = s => String(s || '').trim().toLowerCase();
+  const cleanAlphaNum = s => cleanStr(s).replace(/[^a-z0-9]/g, '');
 
-  for (const item of validPayables) {
-    if (isContractorItem(item)) {
-      contractorItems.push(item);
-    } else {
-      supplierItems.push(item);
-    }
-  }
-
-  // Pre-calculate due week for each item
-  function enrichItem(item) {
+  const enrichedItems = validPayables.map(item => {
     const invDateInfo = parseDateInfo(item.date);
     let dueDate = null;
     if (item.due_date) {
@@ -304,510 +173,297 @@ function generatePayableStatementWorkbook(options = {}) {
       dueDate = new Date(invDateInfo.dateObj.getTime() + cred * 86400000);
     }
 
-    const dueWeek = getISOWeek(dueDate);
-    const isDueOrOverdue = (dueDate <= statementDate) || (dueWeek <= statementWeek);
-    const targetWeek = isDueOrOverdue ? statementWeek : dueWeek;
+    const supName = String(item.supplier_name || '').trim();
+    const refNo = String(item.ref_no || `REF-${item.si_no || ''}`).trim();
 
-    const openingAmt = Math.round(Number(item.opening_amount || item.pending_amount || 0));
-    const pendingAmt = Math.round(Number(item.pending_amount !== undefined ? item.pending_amount : item.opening_amount || 0));
-    const dueByDays = statementSerial - invDateInfo.serial;
+    // Match all partial/full payments made against this invoice
+    const weeklyPaidMap = {};
+    const paymentDates = [];
+    let totalPaidForItem = 0;
+    const itemSup = cleanStr(supName);
+    const itemRef = cleanAlphaNum(refNo);
+    const itemPo = cleanAlphaNum(item.po_no);
+
+    for (const pay of (paidList || [])) {
+      let isMatch = false;
+      if (pay.payable_id && item.id && String(pay.payable_id) === String(item.id)) isMatch = true;
+      else if (pay.igr_id && item.igr_id && String(pay.igr_id) === String(item.igr_id)) isMatch = true;
+      else if (itemRef && cleanAlphaNum(pay.ref_no) === itemRef && cleanStr(pay.supplier_name) === itemSup) isMatch = true;
+      else if (itemPo && cleanAlphaNum(pay.po_no) === itemPo && cleanStr(pay.supplier_name) === itemSup) isMatch = true;
+
+      if (isMatch) {
+        const payAmt = Number(pay.amount_paid !== undefined ? pay.amount_paid : pay.amount) || 0;
+        if (payAmt > 0) {
+          const pInfo = parseDateInfo(pay.payment_date || pay.date);
+          const payWeek = getISOWeek(pInfo.dateObj);
+          weeklyPaidMap[payWeek] = (weeklyPaidMap[payWeek] || 0) + payAmt;
+          paymentDates.push(pInfo.dateObj);
+          totalPaidForItem += payAmt;
+        }
+      }
+    }
+
+    const openingAmt = Math.round(Number(item.opening_amount || item.total_amount || item.pending_amount || 0) * 100) / 100;
+    const pendingAmt = Math.round(Number(
+      item.pending_amount !== undefined
+        ? item.pending_amount
+        : Math.max(0, openingAmt - totalPaidForItem)
+    ) * 100) / 100;
+    const dueByDays = pendingAmt <= 0 ? 0 : Math.max(0, statementSerial - invDateInfo.serial);
 
     return {
       raw: item,
-      supplier_name: String(item.supplier_name || '').trim(),
-      ref_no: String(item.ref_no || `REF-${item.si_no || ''}`).trim(),
+      supplier_name: supName,
+      ref_no: refNo,
       invDateInfo,
       dueDate,
-      dueWeek,
-      targetWeek,
       openingAmt,
       pendingAmt,
-      dueByDays
+      dueByDays,
+      weeklyPaidMap,
+      paymentDates
     };
-  }
-
-  const enrichedSuppliers = supplierItems.map(enrichItem);
-  const enrichedContractors = contractorItems.map(enrichItem);
-
-  // Determine week range for Suppliers:
-  // Starts at statementWeek (e.g. 33), minimum 12 weeks (e.g. 33rd to 44th), up to max due week
-  let maxSupplierWeek = statementWeek + 11;
-  for (const it of enrichedSuppliers) {
-    if (it.targetWeek > maxSupplierWeek && it.targetWeek <= statementWeek + 20) {
-      maxSupplierWeek = it.targetWeek;
-    }
-  }
-  const supplierWeekList = [];
-  for (let w = statementWeek; w <= maxSupplierWeek; w++) {
-    supplierWeekList.push(w);
-  }
-
-  // Determine week range for Contractors:
-  // Starts at statementWeek (e.g. 33), minimum 3 weeks (e.g. 33rd to 35th), up to max contractor due week
-  let maxContractorWeek = statementWeek + 2;
-  for (const it of enrichedContractors) {
-    if (it.targetWeek > maxContractorWeek && it.targetWeek <= statementWeek + 10) {
-      maxContractorWeek = it.targetWeek;
-    }
-  }
-  const contractorWeekList = [];
-  for (let w = statementWeek; w <= maxContractorWeek; w++) {
-    contractorWeekList.push(w);
-  }
-
-  const wb = XLSX.utils.book_new();
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // SHEET 1: Bank Statement
-  // ═══════════════════════════════════════════════════════════════════════════
-  const wsBank = {};
-  wsBank['!ref'] = 'A1:G10';
-  wsBank['!merges'] = [
-    { s: { c: 1, r: 0 }, e: { c: 6, r: 0 } }, // B1:G1
-    { s: { c: 1, r: 1 }, e: { c: 6, r: 1 } }  // B2:G2
-  ];
-  wsBank['!cols'] = [
-    { wch: 6 },
-    { wch: 22 }, // Bank Account No.
-    { wch: 24 }, // Availlable Book Balance
-    { wch: 28 }, // Bank Balance as per Pass sheet
-    { wch: 30 }, // Cheque deposited but not yet cleared
-    { wch: 18 }, // Funds Blocked
-    { wch: 34 }  // Available Current Account Balance to Release Payment
-  ];
-
-  wsBank['B1'] = { t: 's', v: 'CAMDUCT INDIA PVT LTD KARNATAKA' };
-  wsBank['B2'] = { t: 's', v: `Bank Balance as on  ${statementText}` };
-
-  const bankHeaders = [
-    'Bank Account No.',
-    'Availlable Book Balance',
-    'Bank Balance as per Pass sheet',
-    'Cheque deposited\r\n but not yet cleared',
-    'Funds \r\nBlocked ',
-    'Available Current Account Balance to Release Payment'
-  ];
-  bankHeaders.forEach((h, idx) => {
-    const col = XLSX.utils.encode_col(1 + idx);
-    wsBank[`${col}3`] = { t: 's', v: h };
   });
 
-  // Account Row (Row 4)
-  const bookBal = 1896458.94;
-  const passBal = 1946458.42;
-  const fundsBlocked = 350000;
-  const availToRelease = bookBal - fundsBlocked;
+  // Build chronological ISO week columns (n, n+1, n+2, ...) covering payments & at least 12 weeks
+  function buildWeekList(items, minDefaultSpan = 11) {
+    let minDate = new Date(statementDate.getTime());
+    let maxDate = new Date(statementDate.getTime() + minDefaultSpan * 7 * 86400000);
 
-  wsBank['B4'] = { t: 's', v: '0431257000020' };
-  wsBank['C4'] = { t: 'n', v: bookBal, z: '#,##0.00' };
-  wsBank['D4'] = { t: 'n', v: passBal, z: '#,##0.00' };
-  wsBank['E4'] = { t: 's', v: '' };
-  wsBank['F4'] = { t: 'n', v: fundsBlocked, z: '#,##0.00' };
-  wsBank['G4'] = { t: 'n', f: 'C4-E4-F4', v: availToRelease, z: '#,##0.00' };
-
-  // Total Row (Row 5)
-  wsBank['B5'] = { t: 's', v: 'Total' };
-  wsBank['C5'] = { t: 'n', f: 'SUM(C4)', v: bookBal, z: '#,##0.00' };
-  wsBank['D5'] = { t: 'n', f: 'SUM(D4)', v: passBal, z: '#,##0.00' };
-  wsBank['G5'] = { t: 'n', f: 'G4', v: availToRelease, z: '#,##0.00' };
-
-  XLSX.utils.book_append_sheet(wb, wsBank, 'Bank Statement');
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // BUILD AGING SHEET (Suppliers or Contractors)
-  // ═══════════════════════════════════════════════════════════════════════════
-  function buildAgingSheet(items, weekList, isSupplierSheet = false) {
-    const ws = {};
-    const merges = [];
-
-    // Header Row (Row 1)
-    const baseHeaders = [
-      'Date',
-      '',
-      'Ref. No.',
-      'Invoice date',
-      "Party's Name",
-      'Opening Amount',
-      'Pending Amount',
-      'Due By Days',
-      ''
-    ];
-    baseHeaders.forEach((h, idx) => {
-      const cellRef = XLSX.utils.encode_cell({ c: idx, r: 0 });
-      ws[cellRef] = { t: 's', v: h };
-    });
-
-    const weekColOffset = 9; // Column J is index 9
-    weekList.forEach((w, idx) => {
-      const cellRef = XLSX.utils.encode_cell({ c: weekColOffset + idx, r: 0 });
-      ws[cellRef] = { t: 's', v: `${getOrdinal(w)} Week` };
-    });
-
-    // Group items by party
-    const partyMap = new Map();
-    for (const item of items) {
-      const p = item.supplier_name || 'Others';
-      if (!partyMap.has(p)) partyMap.set(p, []);
-      partyMap.get(p).push(item);
-    }
-
-    let currentRow = 1; // 0-indexed: row 2 in Excel
-    const partySubtotalRows = []; // for Grand Total formula
-
-    for (const [partyName, partyItems] of partyMap.entries()) {
-      const partyStartRow = currentRow + 1; // 1-indexed for Excel formula
-
-      for (const it of partyItems) {
-        const rowNum = currentRow + 1;
-
-        // Col A: Date serial
-        ws[`A${rowNum}`] = { t: 'n', v: it.invDateInfo.serial, z: 'd-mmm-yy' };
-        // Col B: Statement date serial (hidden)
-        ws[`B${rowNum}`] = { t: 'n', v: statementSerial, z: 'd-mmm-yy' };
-        // Col C: Ref. No.
-        ws[`C${rowNum}`] = { t: 's', v: it.ref_no };
-        // Col D: Invoice date text
-        ws[`D${rowNum}`] = { t: 's', v: it.invDateInfo.text };
-        // Col E: Party's Name
-        ws[`E${rowNum}`] = { t: 's', v: partyName };
-        // Col F: Opening Amount
-        ws[`F${rowNum}`] = { t: 'n', v: it.openingAmt, z: '""0.00" Cr"' };
-        // Col G: Pending Amount
-        ws[`G${rowNum}`] = { t: 'n', v: it.pendingAmt, z: '""0.00" Cr"' };
-        // Col H: Due By Days formula =B{row}-A{row}
-        ws[`H${rowNum}`] = { t: 'n', f: `B${rowNum}-A${rowNum}`, v: it.dueByDays };
-
-        // Week column allocation
-        let weekColIndex = weekList.indexOf(it.targetWeek);
-        if (weekColIndex === -1) {
-          // If past the max week, place in the last week column
-          weekColIndex = (it.targetWeek < weekList[0]) ? 0 : (weekList.length - 1);
-        }
-        const colLetter = XLSX.utils.encode_col(weekColOffset + weekColIndex);
-        ws[`${colLetter}${rowNum}`] = { t: 'n', f: `G${rowNum}`, v: it.pendingAmt, z: '""0.00" Cr"' };
-
-        currentRow++;
+    for (const it of items) {
+      if (it.dueDate && it.dueDate > maxDate) {
+        const diffDays = (it.dueDate - statementDate) / 86400000;
+        if (diffDays <= 140) maxDate = new Date(it.dueDate.getTime());
       }
-
-      const partyEndRow = currentRow; // 1-indexed for Excel formula
-      const subtotalRowNum = currentRow + 1;
-      partySubtotalRows.push(subtotalRowNum);
-
-      // Party Subtotal Row
-      const partyOpening = partyItems.reduce((sum, x) => sum + x.openingAmt, 0);
-      const partyPending = partyItems.reduce((sum, x) => sum + x.pendingAmt, 0);
-
-      ws[`F${subtotalRowNum}`] = { t: 'n', f: `SUM(F${partyStartRow}:F${partyEndRow})`, v: partyOpening, z: '""0.00" Cr"' };
-      ws[`G${subtotalRowNum}`] = { t: 'n', f: `SUM(G${partyStartRow}:G${partyEndRow})`, v: partyPending, z: '""0.00" Cr"' };
-
-      currentRow++; // for subtotal row
-      currentRow++; // for empty separator row
+      for (const pDate of (it.paymentDates || [])) {
+        if (pDate < minDate && (statementDate - pDate) / 86400000 <= 140) minDate = new Date(pDate.getTime());
+        if (pDate > maxDate && (pDate - statementDate) / 86400000 <= 140) maxDate = new Date(pDate.getTime());
+      }
     }
 
-    // Grand Total Row
-    const grandTotalRowNum = currentRow + 1;
-    const totalOpening = items.reduce((sum, x) => sum + x.openingAmt, 0);
-    const totalPending = items.reduce((sum, x) => sum + x.pendingAmt, 0);
+    const list = [];
+    const seen = new Set();
+    let cur = new Date(minDate.getTime());
+    while (cur <= maxDate || list.length <= minDefaultSpan) {
+      const w = getISOWeek(cur);
+      if (!seen.has(w)) {
+        seen.add(w);
+        list.push(w);
+      }
+      cur = new Date(cur.getTime() + 7 * 86400000);
+      if (list.length >= 20) break;
+    }
+    if (list.length === 0) list.push(statementWeek);
+    return list;
+  }
 
-    const fSubtotalFormula = partySubtotalRows.length > 0 ? ('+' + partySubtotalRows.map(r => `F${r}`).join('+')) : '0';
-    const gSubtotalFormula = partySubtotalRows.length > 0 ? ('+' + partySubtotalRows.map(r => `G${r}`).join('+')) : '0';
+  const weekList = buildWeekList(enrichedItems, 11);
 
-    ws[`F${grandTotalRowNum}`] = { t: 'n', f: fSubtotalFormula, v: totalOpening, z: '_(* #,##0.00_);_(* (#,##0.00);_(* "-"??_);_(@_)' };
-    ws[`G${grandTotalRowNum}`] = { t: 'n', f: gSubtotalFormula, v: totalPending, z: '_(* #,##0.00_);_(* (#,##0.00);_(* "-"??_);_(@_)' };
+  // ─── STYLES (Colors & Border Thicknesses) ───────────────────────────────────
+  const thinBdr = { style: 'thin', color: { rgb: '94A3B8' } };
+  const medBdr = { style: 'medium', color: { rgb: '1E3A5F' } };
+  const dblBdr = { style: 'double', color: { rgb: '1E293B' } };
 
-    // Weekly column grand totals
-    const lastDataRow = grandTotalRowNum - 1;
+  const headerBlueStyle = {
+    fill: { patternType: 'solid', fgColor: { rgb: '376092' } },
+    font: { bold: true, color: { rgb: 'FFFFFF' }, sz: 11 },
+    alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+    border: { top: medBdr, bottom: medBdr, left: thinBdr, right: thinBdr }
+  };
+  const headerWeekStyle = {
+    fill: { patternType: 'solid', fgColor: { rgb: 'DDD9C3' } },
+    font: { bold: true, color: { rgb: '000000' }, sz: 11 },
+    alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+    border: { top: medBdr, bottom: medBdr, left: thinBdr, right: thinBdr }
+  };
+  const dataCellStyle = (align = 'left') => ({
+    font: { color: { rgb: '0F172A' }, sz: 10 },
+    alignment: { horizontal: align, vertical: 'center' },
+    border: { top: thinBdr, bottom: thinBdr, left: thinBdr, right: thinBdr }
+  });
+  const subtotalCellStyle = {
+    fill: { patternType: 'solid', fgColor: { rgb: 'EEF2F7' } },
+    font: { bold: true, color: { rgb: '0F172A' }, sz: 10 },
+    alignment: { horizontal: 'right', vertical: 'center' },
+    border: { top: thinBdr, bottom: dblBdr, left: thinBdr, right: thinBdr }
+  };
+  const grandTotalCellStyle = {
+    fill: { patternType: 'solid', fgColor: { rgb: 'C6D9F1' } },
+    font: { bold: true, color: { rgb: '0F172A' }, sz: 11 },
+    alignment: { horizontal: 'right', vertical: 'center' },
+    border: { top: medBdr, bottom: medBdr, left: thinBdr, right: thinBdr }
+  };
+
+  // ─── BUILD PAYABLE STATEMENT SHEET ──────────────────────────────────────────
+  const ws = {};
+  const baseHeaders = [
+    'Date',
+    'Ref No',
+    'Invoice date',
+    'Party name',
+    'Opening amount',
+    'Pending amount',
+    'Due by days',
+    ''
+  ];
+
+  baseHeaders.forEach((h, idx) => {
+    const cellRef = XLSX.utils.encode_cell({ c: idx, r: 0 });
+    ws[cellRef] = {
+      t: 's',
+      v: h,
+      s: idx === 7 ? { alignment: { horizontal: 'center' } } : headerBlueStyle
+    };
+  });
+
+  const weekColOffset = 8; // Column I (index 8) after blank Col H (index 7)
+  weekList.forEach((w, idx) => {
+    const cellRef = XLSX.utils.encode_cell({ c: weekColOffset + idx, r: 0 });
+    ws[cellRef] = { t: 's', v: `${getOrdinal(w)} Week`, s: headerWeekStyle };
+  });
+
+  // Group items by company (Party name)
+  const partyMap = new Map();
+  for (const item of enrichedItems) {
+    const p = item.supplier_name || 'Others';
+    if (!partyMap.has(p)) partyMap.set(p, []);
+    partyMap.get(p).push(item);
+  }
+
+  let currentRow = 1; // 0-indexed: Row 2 in Excel
+  const partySubtotalRows = [];
+
+  for (const [partyName, partyItems] of partyMap.entries()) {
+    const partyStartRow = currentRow + 1;
+
+    for (const it of partyItems) {
+      const rowNum = currentRow + 1;
+
+      // Col A: Date (Excel date serial)
+      ws[`A${rowNum}`] = { t: 'n', v: it.invDateInfo.serial, z: 'd-mmm-yy', s: dataCellStyle('center') };
+      // Col B: Ref No
+      ws[`B${rowNum}`] = { t: 's', v: it.ref_no, s: dataCellStyle('left') };
+      // Col C: Invoice date
+      ws[`C${rowNum}`] = { t: 's', v: it.invDateInfo.text, s: dataCellStyle('center') };
+      // Col D: Party name
+      ws[`D${rowNum}`] = { t: 's', v: partyName, s: dataCellStyle('left') };
+      // Col E: Opening amount
+      ws[`E${rowNum}`] = { t: 'n', v: it.openingAmt, z: '#,##0.00', s: dataCellStyle('right') };
+      // Col F: Pending amount
+      ws[`F${rowNum}`] = { t: 'n', v: it.pendingAmt, z: '#,##0.00', s: dataCellStyle('right') };
+      // Col G: Due by days (real-time TODAY()-A{row} when pending > 0)
+      ws[`G${rowNum}`] = { t: 'n', f: `IF(F${rowNum}<=0,0,TODAY()-A${rowNum})`, v: it.dueByDays, s: dataCellStyle('center') };
+
+      // Cols I+: Weekly paid amounts
+      weekList.forEach((w, idx) => {
+        const colLetter = XLSX.utils.encode_col(weekColOffset + idx);
+        const paidInWeek = Number((it.weeklyPaidMap && it.weeklyPaidMap[w]) || 0);
+        if (paidInWeek > 0) {
+          ws[`${colLetter}${rowNum}`] = {
+            t: 'n',
+            v: Math.round(paidInWeek * 100) / 100,
+            z: '#,##0.00',
+            s: dataCellStyle('right')
+          };
+        } else {
+          ws[`${colLetter}${rowNum}`] = { t: 's', v: '', s: dataCellStyle('right') };
+        }
+      });
+
+      currentRow++;
+    }
+
+    const partyEndRow = currentRow;
+    const subtotalRowNum = currentRow + 1;
+    partySubtotalRows.push(subtotalRowNum);
+
+    // Company Cumulative Subtotal Row (s+t+u, d+e+f, and weekly sums)
+    const partyOpening = partyItems.reduce((sum, x) => sum + x.openingAmt, 0);
+    const partyPending = partyItems.reduce((sum, x) => sum + x.pendingAmt, 0);
+
+    for (let cIdx = 0; cIdx < 7; cIdx++) {
+      const colL = XLSX.utils.encode_col(cIdx);
+      ws[`${colL}${subtotalRowNum}`] = { t: 's', v: '', s: subtotalCellStyle };
+    }
+    ws[`D${subtotalRowNum}`] = {
+      t: 's',
+      v: `${partyName} Total`,
+      s: { ...subtotalCellStyle, alignment: { horizontal: 'left', vertical: 'center' } }
+    };
+    ws[`E${subtotalRowNum}`] = { t: 'n', f: `SUM(E${partyStartRow}:E${partyEndRow})`, v: partyOpening, z: '#,##0.00', s: subtotalCellStyle };
+    ws[`F${subtotalRowNum}`] = { t: 'n', f: `SUM(F${partyStartRow}:F${partyEndRow})`, v: partyPending, z: '#,##0.00', s: subtotalCellStyle };
+
     weekList.forEach((w, idx) => {
       const colLetter = XLSX.utils.encode_col(weekColOffset + idx);
-      const weekPendingSum = items.filter(it => {
-        let wIdx = weekList.indexOf(it.targetWeek);
-        if (wIdx === -1) wIdx = (it.targetWeek < weekList[0]) ? 0 : (weekList.length - 1);
-        return wIdx === idx;
-      }).reduce((sum, it) => sum + it.pendingAmt, 0);
-
-      ws[`${colLetter}${grandTotalRowNum}`] = {
+      const weekPartySum = partyItems.reduce((sum, x) => sum + (Number((x.weeklyPaidMap && x.weeklyPaidMap[w]) || 0)), 0);
+      ws[`${colLetter}${subtotalRowNum}`] = {
         t: 'n',
-        f: `SUM(${colLetter}2:${colLetter}${lastDataRow})`,
-        v: weekPendingSum,
-        z: '_(* #,##0.00_);_(* (#,##0.00);_(* "-"??_);_(@_)'
+        f: `SUM(${colLetter}${partyStartRow}:${colLetter}${partyEndRow})`,
+        v: Math.round(weekPartySum * 100) / 100,
+        z: '#,##0.00',
+        s: subtotalCellStyle
       };
     });
 
-    currentRow++; // grand total row
+    currentRow++; // subtotal row
+    currentRow++; // blank separator row
+  }
 
-    const metadata = {
-      grandTotalRowNum,
-      firstWeekCol: XLSX.utils.encode_col(weekColOffset),
-      totalPending,
-      overduePending: items.filter(it => it.targetWeek <= statementWeek).reduce((sum, it) => sum + it.pendingAmt, 0)
+  // Grand Total Row
+  const grandTotalRowNum = currentRow + 1;
+  const totalOpening = enrichedItems.reduce((sum, x) => sum + x.openingAmt, 0);
+  const totalPending = enrichedItems.reduce((sum, x) => sum + x.pendingAmt, 0);
+
+  const eSubtotalFormula = partySubtotalRows.length > 0 ? ('+' + partySubtotalRows.map(r => `E${r}`).join('+')) : '0';
+  const fSubtotalFormula = partySubtotalRows.length > 0 ? ('+' + partySubtotalRows.map(r => `F${r}`).join('+')) : '0';
+
+  for (let cIdx = 0; cIdx < 7; cIdx++) {
+    const colL = XLSX.utils.encode_col(cIdx);
+    ws[`${colL}${grandTotalRowNum}`] = { t: 's', v: '', s: grandTotalCellStyle };
+  }
+  ws[`D${grandTotalRowNum}`] = {
+    t: 's',
+    v: 'Grand Total',
+    s: { ...grandTotalCellStyle, alignment: { horizontal: 'left', vertical: 'center' } }
+  };
+  ws[`E${grandTotalRowNum}`] = { t: 'n', f: eSubtotalFormula, v: totalOpening, z: '#,##0.00', s: grandTotalCellStyle };
+  ws[`F${grandTotalRowNum}`] = { t: 'n', f: fSubtotalFormula, v: totalPending, z: '#,##0.00', s: grandTotalCellStyle };
+
+  weekList.forEach((w, idx) => {
+    const colLetter = XLSX.utils.encode_col(weekColOffset + idx);
+    const weekPaidSum = enrichedItems.reduce((sum, it) => sum + (Number((it.weeklyPaidMap && it.weeklyPaidMap[w]) || 0)), 0);
+    const wFormula = partySubtotalRows.length > 0 ? ('+' + partySubtotalRows.map(r => `${colLetter}${r}`).join('+')) : '0';
+
+    ws[`${colLetter}${grandTotalRowNum}`] = {
+      t: 'n',
+      f: wFormula,
+      v: Math.round(weekPaidSum * 100) / 100,
+      z: '#,##0.00',
+      s: grandTotalCellStyle
     };
+  });
 
-    return { ws, currentRow, merges, metadata };
+  const totalCols = weekColOffset + weekList.length;
+  ws['!ref'] = `A1:${XLSX.utils.encode_col(totalCols - 1)}${grandTotalRowNum}`;
+  ws['!cols'] = [
+    { wch: 13 }, // Date
+    { wch: 20 }, // Ref No
+    { wch: 14 }, // Invoice date
+    { wch: 32 }, // Party name
+    { wch: 18 }, // Opening amount
+    { wch: 18 }, // Pending amount
+    { wch: 14 }, // Due by days
+    { wch: 4 }   // Blank separator
+  ];
+  for (let i = 0; i < weekList.length; i++) {
+    ws['!cols'].push({ wch: 15 });
   }
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // SHEET 3: Contractors & Sub Cont.. (generate first to link to summary table)
-  // ═══════════════════════════════════════════════════════════════════════════
-  const contractorSheetResult = buildAgingSheet(enrichedContractors, contractorWeekList, false);
-  const wsContractors = contractorSheetResult.ws;
-  const contractorMeta = contractorSheetResult.metadata;
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Payable Statement');
 
-  wsContractors['!ref'] = `A1:${XLSX.utils.encode_col(9 + contractorWeekList.length)}${contractorSheetResult.currentRow + 1}`;
-  wsContractors['!cols'] = [
-    { wch: 11 }, { wch: 11, hidden: true }, { wch: 20 }, { wch: 14 },
-    { wch: 34 }, { wch: 18 }, { wch: 18 }, { wch: 14 }, { wch: 6 }
-  ];
-  for (let i = 0; i < contractorWeekList.length; i++) {
-    wsContractors['!cols'].push({ wch: 18 });
-  }
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // SHEET 4: Others (Statutory & Overhead payables)
-  // ═══════════════════════════════════════════════════════════════════════════
-  const wsOthers = {};
-  wsOthers['!merges'] = [
-    { s: { c: 1, r: 2 }, e: { c: 2, r: 2 } }, // B3:C3
-    { s: { c: 1, r: 3 }, e: { c: 2, r: 3 } }  // B4:C4
-  ];
-  wsOthers['!cols'] = [
-    { wch: 6 },
-    { wch: 55 },
-    { wch: 20 }
-  ];
-
-  wsOthers['B3'] = { t: 's', v: 'CAMDUCT INDIA PVT LTD' };
-  wsOthers['B4'] = { t: 's', v: `Others Outstanding payable as on ${statementText}` };
-
-  const defaultOthersList = [
-    { name: `Staff IT Payment & Director for the Month ${month || 'Jul-26'}`, amt: 0 },
-    { name: `TDS for the month of ${month || 'Jul-26'}`, amt: 0 },
-    { name: `PF & ESI FOR month of ${month || 'Jul-26'}`, amt: 0 },
-    { name: `Staff Salary for the Month ${month || 'Jul-26'} `, amt: 0 },
-    { name: `GST For the month of ${month || 'Jul-26'}`, amt: 0 },
-    { name: `Proffessional Tax For the month of ${month || 'Jul-26'}`, amt: 0 },
-    { name: `Directors Remuneration Payable  ${month || 'Jul-26'}`, amt: 750000 },
-    { name: `Directors Conveyance Payable  ${month || 'Jul-26'}`, amt: 9000 },
-    { name: `Rent for the month of ${month || 'Jul-26'}`, amt: 0 },
-    { name: 'BESCOM Electricity charges', amt: 0 },
-    { name: 'SME Network', amt: 0 },
-    { name: 'Maruthi Service Station', amt: 0 },
-    { name: 'Courier Bill', amt: 0 },
-    { name: 'Sri Venkateshwara Enterprises', amt: 0 },
-    { name: 'Suresh Travel', amt: 0 },
-    { name: 'Cartdidge Plus', amt: 0 },
-    { name: 'Jupiter and co - Bharadwaj', amt: 0 },
-    { name: 'A G Systems', amt: 0 },
-    { name: 'P.Venkatesh & Associates', amt: 0 },
-    { name: 'Shandliya Softech Pvt Ltd', amt: 30122 },
-    { name: 'Ambica Trading Corporation', amt: 9138 },
-    { name: 'PSI Global ', amt: 232773 },
-    { name: 'Neha Graphics', amt: 0 },
-    { name: 'RG Hotel', amt: 0 },
-    { name: 'Conveyance to Directors ', amt: 0 },
-    { name: 'Deepak K V conveyance ', amt: 0 },
-    { name: 'Petty Cash Malur', amt: 15000 }
-  ];
-
-  let othersCurrentRow = 5;
-  for (const it of defaultOthersList) {
-    wsOthers[`B${othersCurrentRow}`] = { t: 's', v: it.name };
-    if (it.amt > 0) {
-      wsOthers[`C${othersCurrentRow}`] = { t: 'n', v: it.amt, z: '#,##0.00' };
-    }
-    othersCurrentRow++;
-  }
-
-  const othersTotalRow = othersCurrentRow; // row 32
-  const othersTotalAmt = defaultOthersList.reduce((sum, x) => sum + x.amt, 0);
-  wsOthers[`B${othersTotalRow}`] = { t: 's', v: 'TOTAL' };
-  wsOthers[`C${othersTotalRow}`] = { t: 'n', f: `SUM(C5:C${othersTotalRow - 1})`, v: othersTotalAmt, z: '#,##0.00' };
-
-  wsOthers['!ref'] = `A1:D${othersTotalRow + 2}`;
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // SHEET 2: Suppliers (with Summary Table at bottom)
-  // ═══════════════════════════════════════════════════════════════════════════
-  const supplierSheetResult = buildAgingSheet(enrichedSuppliers, supplierWeekList, true);
-  const wsSuppliers = supplierSheetResult.ws;
-  const supplierMeta = supplierSheetResult.metadata;
-  let supRow = supplierSheetResult.currentRow + 3; // leave 3 empty rows below grand total
-
-  // Summary Table Title
-  const summaryTitleRow = supRow;
-  wsSuppliers[`F${summaryTitleRow}`] = { t: 's', v: `Summary of Statement ${statementText}` };
-  supplierSheetResult.merges.push({
-    s: { c: 5, r: summaryTitleRow - 1 },
-    e: { c: 7, r: summaryTitleRow - 1 }
-  });
-  supRow++;
-
-  // Summary Table Headers
-  const headerRow = supRow;
-  wsSuppliers[`F${headerRow}`] = { t: 's', v: 'Description' };
-  wsSuppliers[`G${headerRow}`] = { t: 's', v: 'Camduct HO Value' };
-  wsSuppliers[`H${headerRow}`] = { t: 's', v: 'HCD Value' };
-  supRow++;
-
-  // 1. Total Outstanding Payable
-  const rTotalSup = supRow;
-  wsSuppliers[`E${rTotalSup}`] = { t: 's', v: 'Total Outstatnding payable' };
-  wsSuppliers[`F${rTotalSup}`] = { t: 's', v: 'Suppliers' };
-  wsSuppliers[`G${rTotalSup}`] = {
-    t: 'n',
-    f: `G${supplierMeta.grandTotalRowNum}`,
-    v: supplierMeta.totalPending,
-    z: '#,##0.00'
-  };
-  wsSuppliers[`H${rTotalSup}`] = { t: 'n', v: 23425462, z: '#,##0.00' };
-  supRow++;
-
-  const rTotalContr = supRow;
-  wsSuppliers[`F${rTotalContr}`] = { t: 's', v: 'Contractors and Sub Cont..' };
-  wsSuppliers[`G${rTotalContr}`] = {
-    t: 'n',
-    f: `'Contractors & Sub Cont..'!G${contractorMeta.grandTotalRowNum}`,
-    v: contractorMeta.totalPending,
-    z: '#,##0.00'
-  };
-  wsSuppliers[`H${rTotalContr}`] = { t: 'n', v: 2542769, z: '#,##0.00' };
-  supRow++;
-
-  const rTotalOthers = supRow;
-  wsSuppliers[`F${rTotalOthers}`] = { t: 's', v: 'Others' };
-  wsSuppliers[`G${rTotalOthers}`] = {
-    t: 'n',
-    f: `Others!C${othersTotalRow}`,
-    v: othersTotalAmt,
-    z: '#,##0.00'
-  };
-  wsSuppliers[`H${rTotalOthers}`] = { t: 'n', v: 347064, z: '#,##0.00' };
-  wsSuppliers[`I${rTotalOthers}`] = { t: 's', v: 'Grand Total' };
-
-  supplierSheetResult.merges.push({
-    s: { c: 4, r: rTotalSup - 1 },
-    e: { c: 4, r: rTotalOthers - 1 }
-  });
-  supRow++;
-
-  const rTotalSum = supRow;
-  const totalHO = supplierMeta.totalPending + contractorMeta.totalPending + othersTotalAmt;
-  const totalHCD = 23425462 + 2542769 + 347064;
-  const grandTotalAll = totalHO + totalHCD;
-
-  wsSuppliers[`F${rTotalSum}`] = { t: 's', v: 'Total' };
-  wsSuppliers[`G${rTotalSum}`] = { t: 'n', f: `SUM(G${rTotalSup}:G${rTotalOthers})`, v: totalHO, z: '#,##0.00' };
-  wsSuppliers[`H${rTotalSum}`] = { t: 'n', f: `SUM(H${rTotalSup}:H${rTotalOthers})`, v: totalHCD, z: '#,##0.00' };
-  wsSuppliers[`I${rTotalSum}`] = { t: 'n', f: `G${rTotalSum}+H${rTotalSum}`, v: grandTotalAll, z: '#,##0.00' };
-  supRow++;
-  supRow++; // blank row
-
-  // 2. Overdue Outstanding
-  const rOverdueSup = supRow;
-  wsSuppliers[`E${rOverdueSup}`] = { t: 's', v: 'Over Due Outstatnding ' };
-  wsSuppliers[`F${rOverdueSup}`] = { t: 's', v: 'Suppliers' };
-  wsSuppliers[`G${rOverdueSup}`] = {
-    t: 'n',
-    f: `${supplierMeta.firstWeekCol}${supplierMeta.grandTotalRowNum}`,
-    v: supplierMeta.overduePending,
-    z: '#,##0.00'
-  };
-  wsSuppliers[`H${rOverdueSup}`] = { t: 'n', v: 11056150, z: '#,##0.00' };
-  supRow++;
-
-  const rOverdueContr = supRow;
-  wsSuppliers[`F${rOverdueContr}`] = { t: 's', v: 'Contractors and Sub Cont..' };
-  wsSuppliers[`G${rOverdueContr}`] = {
-    t: 'n',
-    f: `'Contractors & Sub Cont..'!${contractorMeta.firstWeekCol}${contractorMeta.grandTotalRowNum}`,
-    v: contractorMeta.overduePending,
-    z: '#,##0.00'
-  };
-  wsSuppliers[`H${rOverdueContr}`] = { t: 'n', v: 1656718, z: '#,##0.00' };
-  supRow++;
-
-  const rOverdueOthers = supRow;
-  wsSuppliers[`F${rOverdueOthers}`] = { t: 's', v: 'CD Others' };
-  wsSuppliers[`G${rOverdueOthers}`] = {
-    t: 'n',
-    f: `Others!C${othersTotalRow}`,
-    v: othersTotalAmt,
-    z: '#,##0.00'
-  };
-  wsSuppliers[`H${rOverdueOthers}`] = { t: 'n', v: 347064, z: '#,##0.00' };
-
-  supplierSheetResult.merges.push({
-    s: { c: 4, r: rOverdueSup - 1 },
-    e: { c: 4, r: rOverdueOthers - 1 }
-  });
-  supRow++;
-
-  const rOverdueSum = supRow;
-  const overdueHO = supplierMeta.overduePending + contractorMeta.overduePending + othersTotalAmt;
-  const overdueHCD = 11056150 + 1656718 + 347064;
-  const grandTotalOverdue = overdueHO + overdueHCD;
-
-  wsSuppliers[`F${rOverdueSum}`] = { t: 's', v: 'Total' };
-  wsSuppliers[`G${rOverdueSum}`] = { t: 'n', f: `SUM(G${rOverdueSup}:G${rOverdueOthers})`, v: overdueHO, z: '#,##0.00' };
-  wsSuppliers[`H${rOverdueSum}`] = { t: 'n', f: `SUM(H${rOverdueSup}:H${rOverdueOthers})`, v: overdueHCD, z: '#,##0.00' };
-  wsSuppliers[`I${rOverdueSum}`] = { t: 'n', f: `G${rOverdueSum}+H${rOverdueSum}`, v: grandTotalOverdue, z: '#,##0.00' };
-  supRow++;
-
-  // Balance To Pay
-  const rBalanceToPay = supRow;
-  const balanceToPay = grandTotalAll - grandTotalOverdue;
-  wsSuppliers[`I${rBalanceToPay}`] = { t: 'n', f: `I${rTotalSum}-I${rOverdueSum}`, v: balanceToPay, z: '#,##0.00' };
-  supRow++;
-
-  // Available Book Balance
-  const rAvailBalance = supRow;
-  wsSuppliers[`E${rAvailBalance}`] = { t: 's', v: 'Available Book balance to release the payment' };
-  wsSuppliers[`G${rAvailBalance}`] = { t: 'n', f: "'Bank Statement'!G5", v: availToRelease, z: '#,##0.00' };
-  supplierSheetResult.merges.push({
-    s: { c: 4, r: rAvailBalance - 1 },
-    e: { c: 5, r: rAvailBalance - 1 }
-  });
-  supRow++;
-  supRow++; // blank row
-
-  // Advances & Duty info
-  const rAdvance = supRow;
-  wsSuppliers[`E${rAdvance}`] = { t: 's', v: 'Rawmaterial (180GSM Coil) Purchased by Paying Advance' };
-  wsSuppliers[`G${rAdvance}`] = { t: 'n', v: 7974870, z: '#,##0.00' };
-  supplierSheetResult.merges.push({
-    s: { c: 4, r: rAdvance - 1 },
-    e: { c: 5, r: rAdvance - 1 }
-  });
-  supRow++;
-
-  const rDuty = supRow;
-  wsSuppliers[`E${rDuty}`] = { t: 's', v: 'Custom Duty payment' };
-  wsSuppliers[`G${rDuty}`] = { t: 'n', v: 2792547, z: '#,##0.00' };
-  supplierSheetResult.merges.push({
-    s: { c: 4, r: rDuty - 1 },
-    e: { c: 5, r: rDuty - 1 }
-  });
-  supRow++;
-
-  wsSuppliers['!ref'] = `A1:${XLSX.utils.encode_col(9 + supplierWeekList.length)}${supRow + 2}`;
-  wsSuppliers['!merges'] = supplierSheetResult.merges;
-  wsSuppliers['!cols'] = [
-    { wch: 11 }, { wch: 11, hidden: true }, { wch: 20 }, { wch: 14 },
-    { wch: 34 }, { wch: 18 }, { wch: 18 }, { wch: 14 }, { wch: 6 }
-  ];
-  for (let i = 0; i < supplierWeekList.length; i++) {
-    wsSuppliers['!cols'].push({ wch: 18 });
-  }
-
-  XLSX.utils.book_append_sheet(wb, wsSuppliers, 'Suppliers');
-  XLSX.utils.book_append_sheet(wb, wsContractors, 'Contractors & Sub Cont..');
-  XLSX.utils.book_append_sheet(wb, wsOthers, 'Others');
-
-  // ═══════════════════════════════════════════════════════════════════════════
-  // SHEET 5: Amount Paid (When exporting under Amount Paid or if records exist)
-  // ═══════════════════════════════════════════════════════════════════════════
-  if (isPaidType || (paidList && paidList.length > 0)) {
-    const paidRows = (paidList && paidList.length > 0) ? paidList : [];
-    const exportPaidData = paidRows.map((r, idx) => ({
+  if (isPaidType && paidList && paidList.length > 0) {
+    const exportPaidData = paidList.map((r, idx) => ({
       'SI NO': idx + 1,
       'Date': r.date || '',
       'Voucher No.': r.voucher_no || '',
@@ -817,20 +473,6 @@ function generatePayableStatementWorkbook(options = {}) {
       'Amount Paid (₹)': Number(r.amount) || 0,
       'Payment Mode': r.payment_mode || 'Bank/Cash'
     }));
-
-    if (exportPaidData.length === 0) {
-      exportPaidData.push({
-        'SI NO': 1,
-        'Date': statementText,
-        'Voucher No.': '—',
-        'Supplier / Vendor Name': 'No payments recorded for this period',
-        'Voucher Type': 'Payment',
-        'Ref. No.': '—',
-        'Amount Paid (₹)': 0,
-        'Payment Mode': 'Bank'
-      });
-    }
-
     const wsPaid = XLSX.utils.json_to_sheet(exportPaidData);
     wsPaid['!cols'] = [
       { wch: 8 }, { wch: 14 }, { wch: 18 }, { wch: 35 },
@@ -842,9 +484,13 @@ function generatePayableStatementWorkbook(options = {}) {
   return wb;
 }
 
+function writePayableWorkbookBuffer(wb) {
+  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+}
+
 module.exports = {
   generatePayableStatementWorkbook,
+  writePayableWorkbookBuffer,
   getISOWeek,
   getOrdinal
 };
-

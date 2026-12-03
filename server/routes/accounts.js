@@ -6,10 +6,11 @@ const fs = require('fs');
 const XLSX = require('xlsx');
 const db = require('../db');
 const auth = require('../middleware/auth');
-const { generatePayableStatementWorkbook } = require('../utils/payableStatementGenerator');
+const { generatePayableStatementWorkbook, writePayableWorkbookBuffer } = require('../utils/payableStatementGenerator');
 const { generateOutstandingStatementWorkbook } = require('../utils/outstandingStatementGenerator');
 const { 
   generateCommercialStatementWorkbook,
+  writeCommercialWorkbookBuffer,
   loadBaselineCommercialRecords 
 } = require('../utils/commercialStatementGenerator');
 const {
@@ -79,7 +80,7 @@ function syncWithDiskIfCleared() {
 function syncCommercialWorkbookFile() {
   try {
     const wb = generateCommercialStatementWorkbook();
-    const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    const buffer = writeCommercialWorkbookBuffer(wb);
     const planPath = path.resolve(__dirname, '..', '..', 'Documents', 'Planning', 'Commercial Data Sheet.xlsx');
     fs.writeFileSync(planPath, buffer);
     const accPath = path.resolve(__dirname, '..', '..', 'Documents', 'Accounts', 'Commercial_Data_Sheet.xlsx');
@@ -2602,6 +2603,7 @@ router.post('/commercial-entry', auth, (req, res) => {
     if (!db.data.commercial_data_sheet) db.data.commercial_data_sheet = [];
 
     const {
+      customer_name,
       customer_po_no,
       customer_po_date,
       entry_date,
@@ -2653,6 +2655,7 @@ router.post('/commercial-entry', auth, (req, res) => {
 
     const newEntry = {
       id: `COMM-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      customer_name: customer_name || '',
       customer_po_no: customer_po_no || '',
       customer_po_date: customer_po_date || '',
       entry_date: eDate,
@@ -2735,6 +2738,7 @@ router.put('/commercial-entry/:id', auth, (req, res) => {
     const grandVal = req.body.grand_total !== undefined ? parseFloat(req.body.grand_total) : Math.round((withGstVal + roundOffVal) * 100) / 100;
 
     Object.assign(entry, {
+      customer_name: req.body.customer_name !== undefined ? req.body.customer_name : entry.customer_name,
       customer_po_no: req.body.customer_po_no !== undefined ? req.body.customer_po_no : entry.customer_po_no,
       customer_po_date: req.body.customer_po_date !== undefined ? req.body.customer_po_date : entry.customer_po_date,
       entry_date: eDate,
@@ -2891,7 +2895,7 @@ router.get('/download-report', auth, (req, res) => {
         allSheets: true
       });
 
-      const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      const buffer = writePayableWorkbookBuffer(wb);
 
       // Save synced copy to Documents/Accounts/Generated_Outstanding_Statement.xlsx
       try {
@@ -2925,7 +2929,7 @@ router.get('/download-report', auth, (req, res) => {
         isPaidType: false
       });
 
-      const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      const buffer = writePayableWorkbookBuffer(wb);
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
       return res.send(buffer);
@@ -2966,7 +2970,7 @@ router.get('/download-report', auth, (req, res) => {
         isPaidType: true
       });
 
-      const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      const buffer = writePayableWorkbookBuffer(wb);
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
       return res.send(buffer);
@@ -3032,7 +3036,7 @@ router.get('/download-report', auth, (req, res) => {
         to_date
       });
 
-      const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      const buffer = writeCommercialWorkbookBuffer(wb);
 
       // Save synced copy to Documents/Planning and Documents/Accounts
       try {

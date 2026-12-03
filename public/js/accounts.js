@@ -4460,6 +4460,7 @@ function openCommercialEntryModal(entry = null) {
   if (entry) {
     if (titleEl) titleEl.textContent = 'Commercial Data Sheet — Edit Entry';
     document.getElementById('comm-entry-id').value = entry.id || '';
+    document.getElementById('comm-customer-name').value = entry.customer_name || entry.party_name || '';
     document.getElementById('comm-cust-po-no').value = entry.customer_po_no || '';
     document.getElementById('comm-cust-po-date').value = entry.customer_po_date || '';
     document.getElementById('comm-entry-date').value = entry.entry_date || todayStr;
@@ -4491,6 +4492,7 @@ function openCommercialEntryModal(entry = null) {
   } else {
     if (titleEl) titleEl.textContent = 'Commercial Data Sheet — Add Entry';
     document.getElementById('comm-entry-id').value = '';
+    document.getElementById('comm-customer-name').value = '';
     document.getElementById('comm-cust-po-no').value = '';
     document.getElementById('comm-cust-po-date').value = '';
     document.getElementById('comm-entry-date').value = todayStr;
@@ -4662,7 +4664,11 @@ function applyCommercialVoucher(v) {
   if (v.transporter_name) document.getElementById('comm-transporter-name').value = v.transporter_name;
   if (v.contact_details) document.getElementById('comm-contact-details').value = v.contact_details;
 
-  // Auto-fill PO info if available in voucher and empty in form
+  // Auto-fill Customer Name and PO info if available in voucher and empty in form
+  const custInput = document.getElementById('comm-customer-name');
+  if (custInput && !custInput.value && (v.party_name || v.customer_name)) {
+    custInput.value = v.party_name || v.customer_name;
+  }
   const poInput = document.getElementById('comm-cust-po-no');
   if (poInput && !poInput.value && v.customer_po_no) {
     poInput.value = v.customer_po_no;
@@ -4715,6 +4721,7 @@ async function submitCommercialEntry(e) {
   if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
 
   const id = document.getElementById('comm-entry-id')?.value;
+  const customer_name = document.getElementById('comm-customer-name')?.value.trim();
   const customer_po_no = document.getElementById('comm-cust-po-no')?.value.trim();
   const customer_po_date = document.getElementById('comm-cust-po-date')?.value;
   const entry_date = document.getElementById('comm-entry-date')?.value;
@@ -4753,6 +4760,7 @@ async function submitCommercialEntry(e) {
   }
 
   const payload = {
+    customer_name,
     customer_po_no,
     customer_po_date,
     entry_date,

@@ -1,6 +1,6 @@
 const path = require('path');
 const fs = require('fs');
-const XLSX = require('xlsx');
+const XLSX = require('xlsx-js-style');
 const db = require('../db');
 
 let cachedCommercialBase = null;
@@ -283,6 +283,28 @@ function generateCommercialStatementWorkbook(options = {}) {
 
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.aoa_to_sheet(rows);
+
+  // Apply template header color codes (Red: FF0000, Green: 00B050)
+  const redCols = new Set([0, 1, 2, 14, 19]); // Sl.no, Month, Date, Trans Margin, Grand Total
+  const thinBorder = {
+    top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+    bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+    left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+    right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+  };
+
+  for (let c = 0; c < commHeaders.length; c++) {
+    const addr = XLSX.utils.encode_cell({ r: 0, c });
+    if (!ws[addr]) continue;
+    const fillRgb = redCols.has(c) ? 'FF0000' : '00B050';
+    ws[addr].s = {
+      fill: { patternType: 'solid', fgColor: { rgb: fillRgb } },
+      font: { bold: true, color: { rgb: '000000' }, sz: 11 },
+      alignment: { vertical: 'center', horizontal: 'center' },
+      border: thinBorder
+    };
+  }
+
   ws['!cols'] = [
     { wch: 8 },  // Sl.no
     { wch: 12 }, // Month
@@ -313,8 +335,13 @@ function generateCommercialStatementWorkbook(options = {}) {
   return wb;
 }
 
+function writeCommercialWorkbookBuffer(wb) {
+  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+}
+
 module.exports = {
   generateCommercialStatementWorkbook,
+  writeCommercialWorkbookBuffer,
   loadBaselineCommercialRecords,
   formatSheetDate,
   toExcelDate
