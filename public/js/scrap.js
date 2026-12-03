@@ -81,7 +81,7 @@ async function renderScrapPanel(container, role, user) {
           <div>
             <div style="font-size:0.75rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.04em;">Total Scrap Area &amp; Rate</div>
             <div id="stat-scrap-sqmt" style="font-size:1.55rem; font-weight:800; color:#5b21b6; margin-top:4px;">0.00 <span style="font-size:0.85rem; font-weight:600; color:#64748b;">Sqmt</span></div>
-            <div id="stat-scrap-avg-pct" style="font-size:0.75rem; color:#64748b; margin-top:4px;">Scrap: 14.9% • Fold: 16.6%</div>
+            <div id="stat-scrap-avg-pct" style="font-size:0.75rem; color:#64748b; margin-top:4px;">Scrap: 0.0% • Fold: 0.0%</div>
           </div>
           <span style="font-size:1.6rem; opacity:0.85;">📐</span>
         </div>
@@ -442,7 +442,7 @@ function updateScrapStatCards(summary) {
 
   if (elGen) elGen.innerHTML = `${formatNumberWithCommas(summary.total_generated_kg)} <span style="font-size:0.85rem; font-weight:600; color:#64748b;">Kg</span>`;
   if (elSold) elSold.innerHTML = `${formatNumberWithCommas(summary.total_sold_kg)} <span style="font-size:0.85rem; font-weight:600; color:#64748b;">Kg</span>`;
-  if (elRev && summary.total_sold_revenue > 0) elRev.textContent = `₹ ${formatNumberWithCommas(summary.total_sold_revenue)} Total Outflow`;
+  if (elRev) elRev.textContent = summary.total_sold_revenue > 0 ? `₹ ${formatNumberWithCommas(summary.total_sold_revenue)} Total Outflow` : '₹ 0.00 Total Outflow';
   if (elBal) elBal.innerHTML = `${formatNumberWithCommas(summary.balance_kg)} <span style="font-size:0.85rem; font-weight:600; color:#64748b;">Kg</span>`;
   if (elSqmt) elSqmt.innerHTML = `${formatNumberWithCommas(summary.total_scrap_sqmt)} <span style="font-size:0.85rem; font-weight:600; color:#64748b;">Sqmt</span>`;
   if (elAvg) elAvg.textContent = `Scrap: ${summary.avg_scrap_pct}% • Fold: ${summary.avg_fold_pct}%`;

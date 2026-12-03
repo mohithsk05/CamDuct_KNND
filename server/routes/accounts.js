@@ -2612,12 +2612,16 @@ router.post('/commercial-entry', auth, (req, res) => {
       otf_no,
       invoice_no,
       basic_amount,
+      transport_bill,
+      transport_exp,
+      transport_margin,
+      cgst,
+      sgst,
       tax_amount,
       with_gst,
       total,
       round_off,
       grand_total,
-      transport_bill,
       transporter_name,
       contact_details,
       payment_terms,
@@ -2636,12 +2640,16 @@ router.post('/commercial-entry', auth, (req, res) => {
     const targetBranch = (branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
 
     const basicVal = parseFloat(basic_amount) || 0;
-    const taxVal = parseFloat(tax_amount) || 0;
-    const withGstVal = parseFloat(with_gst) || (basicVal + taxVal);
-    const totVal = parseFloat(total) || withGstVal;
-    const roundOffVal = parseFloat(round_off) || 0;
     const transVal = parseFloat(transport_bill) || 0;
-    const grandVal = parseFloat(grand_total) || (totVal + transVal + roundOffVal);
+    const transExpVal = parseFloat(transport_exp) || 0;
+    const transMarginVal = transport_margin !== undefined ? (parseFloat(transport_margin) || 0) : Math.round((transVal - transExpVal) * 100) / 100;
+    const totVal = total !== undefined ? (parseFloat(total) || 0) : Math.round((basicVal + transVal) * 100) / 100;
+    const cgstVal = cgst !== undefined ? (parseFloat(cgst) || 0) : Math.round(totVal * 0.09 * 100) / 100;
+    const sgstVal = sgst !== undefined ? (parseFloat(sgst) || 0) : Math.round(totVal * 0.09 * 100) / 100;
+    const taxVal = tax_amount !== undefined ? (parseFloat(tax_amount) || 0) : Math.round((cgstVal + sgstVal) * 100) / 100;
+    const withGstVal = with_gst !== undefined ? (parseFloat(with_gst) || 0) : Math.round((totVal + taxVal) * 100) / 100;
+    const roundOffVal = parseFloat(round_off) || 0;
+    const grandVal = grand_total !== undefined ? (parseFloat(grand_total) || 0) : Math.round((withGstVal + roundOffVal) * 100) / 100;
 
     const newEntry = {
       id: `COMM-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -2657,12 +2665,16 @@ router.post('/commercial-entry', auth, (req, res) => {
       otf_no: otf_no || '',
       invoice_no: invoice_no || '',
       basic_amount: basicVal,
+      transport_bill: transVal,
+      transport_exp: transExpVal,
+      transport_margin: transMarginVal,
+      total: totVal,
+      cgst: cgstVal,
+      sgst: sgstVal,
       tax_amount: taxVal,
       with_gst: withGstVal,
-      total: totVal,
       round_off: roundOffVal,
       grand_total: grandVal,
-      transport_bill: transVal,
       transporter_name: transporter_name || 'By Road',
       contact_details: contact_details || '',
       payment_terms: payment_terms || 'Against Invoice',
@@ -2710,13 +2722,17 @@ router.put('/commercial-entry/:id', auth, (req, res) => {
     }
     const eDate = req.body.entry_date || entry.entry_date;
 
-    const basicVal = req.body.basic_amount !== undefined ? parseFloat(req.body.basic_amount) : entry.basic_amount;
-    const taxVal = req.body.tax_amount !== undefined ? parseFloat(req.body.tax_amount) : entry.tax_amount;
-    const withGstVal = req.body.with_gst !== undefined ? parseFloat(req.body.with_gst) : (basicVal + taxVal);
-    const totVal = req.body.total !== undefined ? parseFloat(req.body.total) : withGstVal;
-    const roundOffVal = req.body.round_off !== undefined ? parseFloat(req.body.round_off) : entry.round_off;
-    const transVal = req.body.transport_bill !== undefined ? parseFloat(req.body.transport_bill) : entry.transport_bill;
-    const grandVal = req.body.grand_total !== undefined ? parseFloat(req.body.grand_total) : (totVal + transVal + roundOffVal);
+    const basicVal = req.body.basic_amount !== undefined ? parseFloat(req.body.basic_amount) : (entry.basic_amount || 0);
+    const transVal = req.body.transport_bill !== undefined ? parseFloat(req.body.transport_bill) : (entry.transport_bill || 0);
+    const transExpVal = req.body.transport_exp !== undefined ? parseFloat(req.body.transport_exp) : (entry.transport_exp || 0);
+    const transMarginVal = req.body.transport_margin !== undefined ? parseFloat(req.body.transport_margin) : Math.round((transVal - transExpVal) * 100) / 100;
+    const totVal = req.body.total !== undefined ? parseFloat(req.body.total) : Math.round((basicVal + transVal) * 100) / 100;
+    const cgstVal = req.body.cgst !== undefined ? parseFloat(req.body.cgst) : Math.round(totVal * 0.09 * 100) / 100;
+    const sgstVal = req.body.sgst !== undefined ? parseFloat(req.body.sgst) : Math.round(totVal * 0.09 * 100) / 100;
+    const taxVal = req.body.tax_amount !== undefined ? parseFloat(req.body.tax_amount) : Math.round((cgstVal + sgstVal) * 100) / 100;
+    const withGstVal = req.body.with_gst !== undefined ? parseFloat(req.body.with_gst) : Math.round((totVal + taxVal) * 100) / 100;
+    const roundOffVal = req.body.round_off !== undefined ? parseFloat(req.body.round_off) : (entry.round_off || 0);
+    const grandVal = req.body.grand_total !== undefined ? parseFloat(req.body.grand_total) : Math.round((withGstVal + roundOffVal) * 100) / 100;
 
     Object.assign(entry, {
       customer_po_no: req.body.customer_po_no !== undefined ? req.body.customer_po_no : entry.customer_po_no,
@@ -2731,12 +2747,16 @@ router.put('/commercial-entry/:id', auth, (req, res) => {
       otf_no: req.body.otf_no !== undefined ? req.body.otf_no : entry.otf_no,
       invoice_no: req.body.invoice_no !== undefined ? req.body.invoice_no : entry.invoice_no,
       basic_amount: basicVal,
+      transport_bill: transVal,
+      transport_exp: transExpVal,
+      transport_margin: transMarginVal,
+      total: totVal,
+      cgst: cgstVal,
+      sgst: sgstVal,
       tax_amount: taxVal,
       with_gst: withGstVal,
-      total: totVal,
       round_off: roundOffVal,
       grand_total: grandVal,
-      transport_bill: transVal,
       transporter_name: req.body.transporter_name !== undefined ? req.body.transporter_name : entry.transporter_name,
       contact_details: req.body.contact_details !== undefined ? req.body.contact_details : entry.contact_details,
       payment_terms: req.body.payment_terms !== undefined ? req.body.payment_terms : entry.payment_terms,

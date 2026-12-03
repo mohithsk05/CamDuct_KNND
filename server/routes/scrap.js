@@ -144,14 +144,8 @@ function getProductionSheetData() {
 
 // Ensure scrap_sales in db.data
 function getScrapSales(branch) {
-  if (!db.data.scrap_sales || !Array.isArray(db.data.scrap_sales) || db.data.scrap_sales.length === 0) {
-    const { defaultSales } = getProductionSheetData();
-    db.data.scrap_sales = [...defaultSales];
-    if (!db.data.autoInc) db.data.autoInc = {};
-    db.data.autoInc.scrap_sales = (db.data.scrap_sales.length > 0)
-      ? Math.max(...db.data.scrap_sales.map(s => Number(s.id) || 0)) + 1
-      : 1;
-    try { if (db.saveData) db.saveData(); } catch (_) {}
+  if (!db.data.scrap_sales || !Array.isArray(db.data.scrap_sales)) {
+    db.data.scrap_sales = [];
   }
 
   let list = db.data.scrap_sales;
@@ -169,9 +163,7 @@ router.get('/data', auth, (req, res) => {
     const monthFilter = (req.query.month || '').trim().toLowerCase();
     const yearFilter = (req.query.year || '').trim();
 
-    const { consumptionList } = getProductionSheetData();
-
-    // 1. Gather all consumption entries (Production sheet + User added db.data.consumption_entries)
+    // 1. Gather all live consumption entries from db.data.consumption_entries
     const dbEntries = (db.data.consumption_entries || []).map(e => ({
       ...e,
       source: 'user_entry',
@@ -187,8 +179,11 @@ router.get('/data', auth, (req, res) => {
       act_scrap_kg: parseFloat(e.act_scrap_kg) || ((parseFloat(e.scrap_kg) || 0) - (parseFloat(e.used_scr_kg) || 0))
     }));
 
-    // Combine: User entries take precedence at the top, then sheet consumption records
-    let allConsumption = [...dbEntries, ...consumptionList];
+    let allConsumption = [...dbEntries];
+    if (req.query.include_history === 'true') {
+      const { consumptionList } = getProductionSheetData();
+      allConsumption = [...dbEntries, ...consumptionList];
+    }
 
     // Branch filter
     if (branch && branch !== 'all') {
@@ -277,8 +272,8 @@ router.get('/data', auth, (req, res) => {
         total_fold_sqmt: Number(totalFoldSqmt.toFixed(2)),
         total_fold_kg: Number(totalFoldKg.toFixed(2)),
         total_used_scr_kg: Number(totalUsedScrKg.toFixed(2)),
-        avg_scrap_pct: validPctCount > 0 ? Number((scrapPctSum / validPctCount).toFixed(1)) : 14.9,
-        avg_fold_pct: validPctCount > 0 ? Number((foldPctSum / validPctCount).toFixed(1)) : 16.6,
+        avg_scrap_pct: validPctCount > 0 ? Number((scrapPctSum / validPctCount).toFixed(1)) : 0,
+        avg_fold_pct: validPctCount > 0 ? Number((foldPctSum / validPctCount).toFixed(1)) : 0,
         total_records: allConsumption.length,
         total_sales_records: sales.length
       },
@@ -370,7 +365,6 @@ router.get('/export-excel', auth, (req, res) => {
     const monthFilter = (req.query.month || '').trim().toLowerCase();
     const yearFilter = (req.query.year || '').trim();
 
-    const { consumptionList } = getProductionSheetData();
     const dbEntries = (db.data.consumption_entries || []).map(e => ({
       ...e,
       units: e.units || 'Sqmt',
@@ -385,7 +379,11 @@ router.get('/export-excel', auth, (req, res) => {
       act_scrap_kg: parseFloat(e.act_scrap_kg) || ((parseFloat(e.scrap_kg) || 0) - (parseFloat(e.used_scr_kg) || 0))
     }));
 
-    let allConsumption = [...dbEntries, ...consumptionList];
+    let allConsumption = [...dbEntries];
+    if (req.query.include_history === 'true') {
+      const { consumptionList } = getProductionSheetData();
+      allConsumption = [...dbEntries, ...consumptionList];
+    }
     if (branch && branch !== 'all') allConsumption = allConsumption.filter(e => !e.branch || e.branch.toLowerCase() === branch);
     if (monthFilter && monthFilter !== 'all') allConsumption = allConsumption.filter(e => (e.month || '').toLowerCase() === monthFilter);
     if (yearFilter && yearFilter !== 'all') allConsumption = allConsumption.filter(e => (e.date || e.po_date || '').startsWith(yearFilter));

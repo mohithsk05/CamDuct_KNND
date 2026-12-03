@@ -4471,12 +4471,13 @@ function openCommercialEntryModal(entry = null) {
     document.getElementById('comm-otf-no').value = entry.otf_no || '';
     document.getElementById('comm-invoice-no').value = entry.invoice_no || '';
     document.getElementById('comm-basic-amount').value = entry.basic_amount || '';
-    document.getElementById('comm-tax-amount').value = entry.tax_amount || '';
-    document.getElementById('comm-with-gst').value = entry.with_gst || '';
+    document.getElementById('comm-transport-bill').value = entry.transport_bill || '';
+    document.getElementById('comm-transport-exp').value = entry.transport_exp || '';
     document.getElementById('comm-total').value = entry.total || '';
+    document.getElementById('comm-cgst').value = entry.cgst || '';
+    document.getElementById('comm-sgst').value = entry.sgst || '';
     document.getElementById('comm-round-off').value = entry.round_off || '';
     document.getElementById('comm-grand-total').value = entry.grand_total || '';
-    document.getElementById('comm-transport-bill').value = entry.transport_bill || '';
     document.getElementById('comm-transporter-name').value = entry.transporter_name || '';
     document.getElementById('comm-contact-details').value = entry.contact_details || '';
 
@@ -4501,12 +4502,13 @@ function openCommercialEntryModal(entry = null) {
     document.getElementById('comm-otf-no').value = '';
     document.getElementById('comm-invoice-no').value = '';
     document.getElementById('comm-basic-amount').value = '';
-    document.getElementById('comm-tax-amount').value = '';
-    document.getElementById('comm-with-gst').value = '';
+    document.getElementById('comm-transport-bill').value = '';
+    document.getElementById('comm-transport-exp').value = '';
     document.getElementById('comm-total').value = '';
+    document.getElementById('comm-cgst').value = '';
+    document.getElementById('comm-sgst').value = '';
     document.getElementById('comm-round-off').value = '';
     document.getElementById('comm-grand-total').value = '';
-    document.getElementById('comm-transport-bill').value = '';
     document.getElementById('comm-transporter-name').value = '';
     document.getElementById('comm-contact-details').value = '';
 
@@ -4653,13 +4655,10 @@ function applyCommercialVoucher(v) {
   if (v.invoice_no && v.invoice_no !== '—') document.getElementById('comm-invoice-no').value = v.invoice_no;
 
   if (v.basic_amount) document.getElementById('comm-basic-amount').value = v.basic_amount;
-  if (v.tax_amount) document.getElementById('comm-tax-amount').value = v.tax_amount;
-  if (v.with_gst) document.getElementById('comm-with-gst').value = v.with_gst;
-  if (v.total) document.getElementById('comm-total').value = v.total;
-  if (v.round_off !== undefined) document.getElementById('comm-round-off').value = v.round_off;
-  if (v.grand_total) document.getElementById('comm-grand-total').value = v.grand_total;
-
   if (v.transport_bill) document.getElementById('comm-transport-bill').value = v.transport_bill;
+  if (v.transport_exp) document.getElementById('comm-transport-exp').value = v.transport_exp;
+  if (v.round_off !== undefined) document.getElementById('comm-round-off').value = v.round_off;
+
   if (v.transporter_name) document.getElementById('comm-transporter-name').value = v.transporter_name;
   if (v.contact_details) document.getElementById('comm-contact-details').value = v.contact_details;
 
@@ -4678,34 +4677,24 @@ function applyCommercialVoucher(v) {
 
 function calcCommercialTotals() {
   const basic = parseFloat(document.getElementById('comm-basic-amount')?.value) || 0;
-  let tax = parseFloat(document.getElementById('comm-tax-amount')?.value);
-  if (isNaN(tax) || tax === 0) {
-    tax = Math.round(basic * 0.18 * 100) / 100;
-    if (document.getElementById('comm-tax-amount') && basic > 0) {
-      document.getElementById('comm-tax-amount').value = tax.toFixed(2);
-    }
-  }
+  const transportBilled = parseFloat(document.getElementById('comm-transport-bill')?.value) || 0;
+  const total = Math.round((basic + transportBilled) * 100) / 100;
 
-  let withGst = parseFloat(document.getElementById('comm-with-gst')?.value);
-  if (isNaN(withGst) || withGst === 0) {
-    withGst = basic + tax;
-    if (document.getElementById('comm-with-gst')) {
-      document.getElementById('comm-with-gst').value = withGst.toFixed(2);
-    }
-  }
+  const totalEl = document.getElementById('comm-total');
+  if (totalEl) totalEl.value = total.toFixed(2);
 
-  let total = parseFloat(document.getElementById('comm-total')?.value);
-  if (isNaN(total) || total === 0) {
-    total = withGst;
-    if (document.getElementById('comm-total')) {
-      document.getElementById('comm-total').value = total.toFixed(2);
-    }
-  }
+  const cgst = Math.round(total * 0.09 * 100) / 100;
+  const sgst = Math.round(total * 0.09 * 100) / 100;
+
+  const cgstEl = document.getElementById('comm-cgst');
+  if (cgstEl) cgstEl.value = cgst.toFixed(2);
+
+  const sgstEl = document.getElementById('comm-sgst');
+  if (sgstEl) sgstEl.value = sgst.toFixed(2);
 
   const roundOff = parseFloat(document.getElementById('comm-round-off')?.value) || 0;
-  const transport = parseFloat(document.getElementById('comm-transport-bill')?.value) || 0;
+  const grandTotal = Math.round((total + cgst + sgst + roundOff) * 100) / 100;
 
-  const grandTotal = total + transport + roundOff;
   const grandEl = document.getElementById('comm-grand-total');
   if (grandEl) {
     grandEl.value = grandTotal.toFixed(2);
@@ -4737,12 +4726,16 @@ async function submitCommercialEntry(e) {
   const otf_no = document.getElementById('comm-otf-no')?.value.trim();
   const invoice_no = document.getElementById('comm-invoice-no')?.value.trim();
   const basic_amount = parseFloat(document.getElementById('comm-basic-amount')?.value) || 0;
-  const tax_amount = parseFloat(document.getElementById('comm-tax-amount')?.value) || 0;
-  const with_gst = parseFloat(document.getElementById('comm-with-gst')?.value) || (basic_amount + tax_amount);
-  const total = parseFloat(document.getElementById('comm-total')?.value) || with_gst;
-  const round_off = parseFloat(document.getElementById('comm-round-off')?.value) || 0;
-  const grand_total = parseFloat(document.getElementById('comm-grand-total')?.value) || (total + round_off);
   const transport_bill = parseFloat(document.getElementById('comm-transport-bill')?.value) || 0;
+  const transport_exp = parseFloat(document.getElementById('comm-transport-exp')?.value) || 0;
+  const transport_margin = Math.round((transport_bill - transport_exp) * 100) / 100;
+  const total = Math.round((basic_amount + transport_bill) * 100) / 100;
+  const cgst = Math.round(total * 0.09 * 100) / 100;
+  const sgst = Math.round(total * 0.09 * 100) / 100;
+  const tax_amount = Math.round((cgst + sgst) * 100) / 100;
+  const with_gst = Math.round((total + tax_amount) * 100) / 100;
+  const round_off = parseFloat(document.getElementById('comm-round-off')?.value) || 0;
+  const grand_total = Math.round((with_gst + round_off) * 100) / 100;
   const transporter_name = document.getElementById('comm-transporter-name')?.value.trim();
   const contact_details = document.getElementById('comm-contact-details')?.value.trim();
 
@@ -4770,12 +4763,16 @@ async function submitCommercialEntry(e) {
     otf_no,
     invoice_no,
     basic_amount,
+    transport_bill,
+    transport_exp,
+    transport_margin,
+    total,
+    cgst,
+    sgst,
     tax_amount,
     with_gst,
-    total,
     round_off,
     grand_total,
-    transport_bill,
     transporter_name,
     contact_details,
     payment_terms,
