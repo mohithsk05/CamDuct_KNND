@@ -3633,84 +3633,55 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
     }
 
     function getConsumptionFactor(matName) {
-      if (!matName) return 1;
+      if (!matName) return null;
       const m = matName.toLowerCase().trim();
 
-      // 1. Insulation & Non-metal consumables (Multiplier = 1)
-      if (m.includes('thermal') || m.includes('acou') || m.includes('insu') || 
-          m.includes('superlon') || m.includes('kflex') || m.includes('supreme') || 
-          m.includes('armaflex') || m.includes('aerocell') || m.includes('foil') ||
-          m.includes('gasket') || m.includes('cleats') || m.includes('sealant') ||
-          m.includes('bracket') || m.includes('corner') || m.includes('bubble') ||
-          m.includes('tape') || m.includes('jtr') || m.includes('clamp') ||
-          m.includes('bucket') || m.includes('stretch') || m.includes('ms') || m.includes('rod')) {
-        return 1;
-      }
-
-      // 2. Aluminium
-      if (m.includes('alu') || m.includes('aluminium')) {
-        if (m.includes('0.8')) return 2.2;
-        if (m.includes('1.2')) return 3.3;
-        if (m.includes('1') || m.includes('1.0')) return 2.75;
-        return 2.75;
-      }
-
-      // 3. GI & SS Gauges / Thicknesses (Kg per Sqmt)
-      if (/\b26\s*g\b/i.test(m) || m.includes('26g') || m.includes('26 gauge') || m.includes('0.55') || m.includes('0.50')) return 3.925;
-      if (/\b24\s*g\b/i.test(m) || m.includes('24g') || m.includes('24 gauge') || m.includes('0.63')) return 4.71;
-      if (/\b22\s*g\b/i.test(m) || m.includes('22g') || m.includes('22 gauge') || m.includes('0.80') || m.includes('0.8 mm') || m.includes('0.8mm')) return 6.28;
-      if (/\b20\s*g\b/i.test(m) || m.includes('20g') || m.includes('20 gauge') || m.includes('1.00') || m.includes('1.0 mm') || m.includes('1.0mm')) return 7.85;
-      if (/\b18\s*g\b/i.test(m) || m.includes('18g') || m.includes('18 gauge') || m.includes('1.20') || m.includes('1.2 mm') || m.includes('1.2mm')) return 9.42;
-      if (/\b16\s*g\b/i.test(m) || m.includes('16g') || m.includes('16 gauge') || m.includes('1.60') || m.includes('1.6 mm') || m.includes('1.6mm')) return 11.775;
-
-      // Fallback for simple gauge numbers
+      // Exact sequential order matching Production Sheet Consumption (Col V) & Fold Kg (Col W) formula
       if (m.includes('26')) return 3.925;
       if (m.includes('24')) return 4.71;
       if (m.includes('22')) return 6.28;
       if (m.includes('20')) return 7.85;
-      if (m.includes('18')) return 9.42;
-      if (m.includes('16')) return 11.775;
+      if (m.includes('18g')) return 9.42;
+      if (m.includes('16g')) return 11.775;
+      if (m.includes('thermal')) return 1;
+      if (m.includes('acou')) return 1;
+      if (m.includes('ss')) return 1;
+      if (m.includes('0.8mm')) return 2.2;
+      if (m.includes('1mm')) return 2.75;
+      if (m.includes('1.2mm')) return 3.3;
+      if (m.includes('gasket')) return 1;
+      if (m.includes('cleats')) return 1;
+      if (m.includes('sealant')) return 1;
+      if (m.includes('bracket')) return 1;
+      if (m.includes('corner')) return 1;
+      if (m.includes('bubble')) return 1;
 
-      return 1;
+      return null;
     }
 
     function getScrapKgFactor(matName) {
       if (!matName) return null;
       const m = matName.toLowerCase().trim();
 
-      // Insulation and consumables have NO Scrap Kg in production data
-      if (m.includes('thermal') || m.includes('acou') || m.includes('insu') || 
-          m.includes('superlon') || m.includes('kflex') || m.includes('supreme') || 
-          m.includes('armaflex') || m.includes('aerocell') || m.includes('foil') ||
-          m.includes('gasket') || m.includes('cleats') || m.includes('sealant') ||
-          m.includes('bracket') || m.includes('corner') || m.includes('bubble') ||
-          m.includes('tape') || m.includes('jtr') || m.includes('clamp') ||
-          m.includes('bucket') || m.includes('stretch') || m.includes('ms') || m.includes('rod')) {
-        return null;
-      }
-
-      // Aluminium
-      if (m.includes('alu') || m.includes('aluminium')) {
-        if (m.includes('0.8')) return 2.2;
-        if (m.includes('1.2')) return 3.3;
-        if (m.includes('1') || m.includes('1.0')) return 2.75;
-        return 2.75;
-      }
-
-      // GI & SS Gauges
-      if (/\b26\s*g\b/i.test(m) || m.includes('26g') || m.includes('26 gauge') || m.includes('0.55') || m.includes('0.50')) return 3.925;
-      if (/\b24\s*g\b/i.test(m) || m.includes('24g') || m.includes('24 gauge') || m.includes('0.63')) return 4.71;
-      if (/\b22\s*g\b/i.test(m) || m.includes('22g') || m.includes('22 gauge') || m.includes('0.80') || m.includes('0.8 mm') || m.includes('0.8mm')) return 6.28;
-      if (/\b20\s*g\b/i.test(m) || m.includes('20g') || m.includes('20 gauge') || m.includes('1.00') || m.includes('1.0 mm') || m.includes('1.0mm')) return 7.85;
-      if (/\b18\s*g\b/i.test(m) || m.includes('18g') || m.includes('18 gauge') || m.includes('1.20') || m.includes('1.2 mm') || m.includes('1.2mm')) return 9.42;
-      if (/\b16\s*g\b/i.test(m) || m.includes('16g') || m.includes('16 gauge') || m.includes('1.60') || m.includes('1.6 mm') || m.includes('1.6mm')) return 11.775;
-
+      // Exact sequential order matching Production Sheet Scrap Kg (Col X) formula
       if (m.includes('26')) return 3.925;
       if (m.includes('24')) return 4.71;
       if (m.includes('22')) return 6.28;
       if (m.includes('20')) return 7.85;
       if (m.includes('18')) return 9.42;
       if (m.includes('16')) return 11.775;
+      if (m.includes('thermal')) return null;
+      if (m.includes('acou')) return null;
+      if (m.includes('ss')) return null;
+      if (m.includes('0.8mm')) return 2.2;
+      if (m.includes('1mm')) return 2.75;
+      if (m.includes('1.2mm')) return 3.3;
+      if (m.includes('gasket')) return null;
+      if (m.includes('cleats')) return null;
+      if (m.includes('sealant')) return null;
+      if (m.includes('bracket')) return null;
+      if (m.includes('corner')) return null;
+      if (m.includes('bubble')) return null;
 
       return null;
     }
@@ -3774,11 +3745,13 @@ async function downloadAllConsumptionDataExcel(overviewBranch, fromDate = '', to
 
       // 4. Consumption Factor & Value (Column V in Production Sheet: Feed Qty * Conversion Factor)
       const consFactor = getConsumptionFactor(rawMat);
-      const consumption = (feedQty > 0) ? (feedQty * consFactor) : (feedQty === 0 ? 0 : null);
+      const consumption = (consFactor !== null)
+        ? ((feedQty > 0) ? (feedQty * consFactor) : (feedQty === 0 ? 0 : null))
+        : null;
 
       // 5. Fold Kg (Column W in Production Sheet: Fold Sqmt * Conversion Factor)
       let foldKg = null;
-      if (isSqmt && foldSqmt !== null) {
+      if (isSqmt && foldSqmt !== null && consFactor !== null) {
         foldKg = foldSqmt * consFactor;
       }
 
