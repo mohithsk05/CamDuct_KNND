@@ -11641,7 +11641,7 @@ async function renderBalancePanel(container, role, user) {
               <th style="padding:11px 12px; text-align:right; font-weight:700; color:#1e40af; width:120px; font-size:0.8rem; text-transform:uppercase; background:#eff6ff;">Qty Ordered</th>
               <th style="padding:11px 12px; text-align:right; font-weight:700; color:#065f46; width:115px; font-size:0.8rem; text-transform:uppercase; background:#ecfdf5;">Qty Inward</th>
               <th style="padding:11px 12px; text-align:right; font-weight:700; color:#92400e; width:130px; font-size:0.8rem; text-transform:uppercase; background:#fffbeb;">Qty Yet to Arrive</th>
-              <th style="padding:11px 12px; text-align:right; font-weight:700; color:#0f172a; width:130px; font-size:0.8rem; text-transform:uppercase;">Qty In Stock</th>
+              <th style="padding:11px 12px; text-align:right; font-weight:700; color:#0f172a; width:165px; font-size:0.8rem; text-transform:uppercase;">Qty In Stock</th>
               <th style="padding:11px 12px; text-align:right; font-weight:700; color:#334155; width:115px; font-size:0.8rem; text-transform:uppercase;">Min Qty</th>
               ${showOrderReqCol ? '<th style="padding:11px 12px; text-align:center; font-weight:700; color:#334155; width:130px; font-size:0.8rem; text-transform:uppercase;">Order Req</th>' : ''}
             </tr>
@@ -11771,9 +11771,19 @@ async function renderBalancePanel(container, role, user) {
       const orderedDisplay = qtyOrdered > 0 ? qtyOrdered.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '<span style="color:#94a3b8;">0</span>';
       const inwardDisplay = qtyInward > 0 ? qtyInward.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '<span style="color:#94a3b8;">0</span>';
       const yetToArriveDisplay = qtyYetToArrive > 0 ? `<strong style="color:#d97706;">${qtyYetToArrive.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>` : '<span style="color:#94a3b8;">0</span>';
-      const instockDisplay = isLowStock
+      let instockDisplay = isLowStock
         ? `<strong style="color:#dc2626; font-size:0.92rem;">${qtyInstock.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>`
         : `<strong style="color:#16a34a; font-size:0.92rem;">${qtyInstock.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>`;
+
+      if (user.role === 'consumption') {
+        const stockColor = isLowStock ? '#dc2626' : '#16a34a';
+        instockDisplay = `
+          <div style="display:flex; align-items:center; justify-content:flex-end; gap:6px;">
+            <input type="number" step="0.01" class="form-control" style="width:88px; text-align:right; padding:4px 6px; font-size:0.82rem; font-weight:700; background:#ffffff; color:${stockColor}; color-scheme:light !important;" value="${Number(qtyInstock.toFixed(2))}" id="stockqty-${activeBalanceCategoryTab}-${mat.id}" />
+            <button class="btn btn-primary btn-sm update-stockqty-btn" data-category="${activeBalanceCategoryTab}" data-id="${mat.id}" style="padding:4px 8px; font-size:0.75rem;">Save</button>
+          </div>
+        `;
+      }
 
       let minQtyInputHtml = `<span style="color:#334155; font-weight:600;">${minQty > 0 ? minQty.toLocaleString('en-IN') : '<span style="color:#94a3b8;">0</span>'}</span>`;
       if (user.role === 'consumption') {
@@ -11828,8 +11838,45 @@ async function renderBalancePanel(container, role, user) {
       });
     }
 
-    // Wire Min Qty save buttons
+    // Wire Qty In Stock & Min Qty save buttons
     if (user.role === 'consumption') {
+      tbody.querySelectorAll('.update-stockqty-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const id = e.target.getAttribute('data-id');
+          const cat = e.target.getAttribute('data-category') || activeBalanceCategoryTab;
+          const input = document.getElementById(`stockqty-${cat}-${id}`);
+          if (!input) return;
+          const newStockQty = parseFloat(input.value);
+          if (isNaN(newStockQty)) {
+            showToast('Please enter a valid number for Qty In Stock', 'error');
+            return;
+          }
+
+          btn.textContent = '...';
+          btn.disabled = true;
+
+          try {
+            const upRes = await apiFetch(`/purchase/materials/${cat}/${id}?branch=${scopedBranch}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ qty: newStockQty, branch: scopedBranch })
+            });
+
+            if (!upRes || !upRes.ok) {
+              const err = upRes ? await upRes.json().catch(() => ({})) : {};
+              throw new Error(err.error || 'Failed to update Qty In Stock');
+            }
+
+            showToast('Qty In Stock updated successfully', 'success');
+            renderBalancePanel(container, role, user);
+          } catch (err) {
+            showToast(err.message, 'error');
+            btn.textContent = 'Save';
+            btn.disabled = false;
+          }
+        });
+      });
+
       tbody.querySelectorAll('.update-minqty-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           const id = e.target.getAttribute('data-id');
