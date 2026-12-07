@@ -1,27 +1,5 @@
 /* Consumption Department Page Styles — Uniform with Planning, Purchase & Accounts */
 
-:root {
-  color-scheme: light !important;
-}
-
-/* Force pure white background and crisp dark text for all inputs, datalists, and select menus */
-input, select, textarea, datalist, option, .form-input, .form-select {
-  color-scheme: light !important;
-  background-color: #ffffff !important;
-  color: #1e293b !important;
-}
-
-select option, datalist option {
-  background-color: #ffffff !important;
-  color: #1e293b !important;
-}
-
-#cons-raw-material, #cons-job-no, #cons-product, #cons-units {
-  color-scheme: light !important;
-  background-color: #ffffff !important;
-  color: #1e293b !important;
-}
-
 .consumption-page {
   padding: 24px;
   width: 100%;

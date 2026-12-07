@@ -1,0 +1,416 @@
+/* ============================================================================
+ * CamDuct KNND ERP — Single-Source-of-Truth Design Tokens (Phase 2 & Phase 4)
+ * ----------------------------------------------------------------------------
+ * - 4px / 8px spacing grid
+ * - Inter typography scale & tabular numerals
+ * - Light & Dark mode semantic tokens ([data-theme="light" | "dark"])
+ * - Role-based Visual Tiers ([data-role-tier="admin" | "manager" | "department"])
+ * - Legacy CSS variable aliases preserved for backward compatibility
+ * ============================================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+  color-scheme: light;
+
+  /* ── 1. Font Families & Typography Scale ───────────────────────────────── */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-2xs: 0.6875rem; /* 11px */
+  --text-xs:  0.75rem;   /* 12px */
+  --text-sm:  0.8125rem; /* 13px */
+  --text-md:  0.875rem;  /* 14px */
+  --text-base: 0.9375rem;/* 15px */
+  --text-lg:  1.125rem;  /* 18px */
+  --text-xl:  1.25rem;   /* 20px */
+  --text-2xl: 1.5rem;    /* 24px */
+  --text-3xl: 1.75rem;   /* 28px */
+
+  --weight-regular:  400;
+  --weight-medium:   500;
+  --weight-semibold: 600;
+  --weight-bold:     700;
+
+  --leading-tight:  1.25;
+  --leading-snug:   1.375;
+  --leading-normal: 1.5;
+
+  /* ── 2. 4px / 8px Spacing Scale ────────────────────────────────────────── */
+  --space-0:  0px;
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ── 3. Radii ──────────────────────────────────────────────────────────── */
+  --radius-xs:   4px;
+  --radius-sm:   6px;
+  --radius-md:   8px;
+  --radius-lg:   12px;
+  --radius-xl:   16px;
+  --radius-full: 9999px;
+
+  /* ── 4. Neutral Palette ────────────────────────────────────────────────── */
+  --neutral-0:   #ffffff;
+  --neutral-50:  #f8fafc;
+  --neutral-100: #f1f5f9;
+  --neutral-200: #e2e8f0;
+  --neutral-300: #cbd5e1;
+  --neutral-400: #94a3b8;
+  --neutral-500: #64748b;
+  --neutral-600: #475569;
+  --neutral-700: #334155;
+  --neutral-800: #1e293b;
+  --neutral-900: #0f172a;
+  --neutral-950: #020617;
+
+  /* ── 5. Light Mode Surface / Text / Border Tokens ──────────────────────── */
+  --surface-canvas:   #f4f6f9;
+  --surface-card:     #ffffff;
+  --surface-subtle:   #f8fafc;
+  --surface-hover:    #f1f5f9;
+  --surface-active:   #e2e8f0;
+  --surface-input:    #ffffff;
+  --surface-overlay:  rgba(15, 23, 42, 0.45);
+
+  --border-default:   #e2e8f0;
+  --border-subtle:    #f1f5f9;
+  --border-strong:    #cbd5e1;
+
+  --text-primary:     #0f172a;
+  --text-secondary:   #475569;
+  --text-muted:       #64748b;
+  --text-subtle:      #94a3b8;
+  --text-inverse:     #ffffff;
+
+  /* ── 6. Semantic Status Tokens ─────────────────────────────────────────── */
+  --status-success:        #15803d;
+  --status-success-bright: #16a34a;
+  --status-success-bg:     #f0fdf4;
+  --status-success-border: #bbf7d0;
+
+  --status-warning:        #b45309;
+  --status-warning-bright: #d97706;
+  --status-warning-bg:     #fffbeb;
+  --status-warning-border: #fde68a;
+
+  --status-danger:         #dc2626;
+  --status-danger-hover:   #b91c1c;
+  --status-danger-bg:      #fef2f2;
+  --status-danger-border:  #fecaca;
+
+  --status-info:           #0369a1;
+  --status-info-bright:    #0284c7;
+  --status-info-bg:        #f0f9ff;
+  --status-info-border:    #bae6fd;
+
+  --status-revise:         #6d28d9;
+  --status-revise-bg:      #f5f3ff;
+  --status-revise-border:  #ddd6fe;
+
+  /* ── 7. Elevation / Shadows ────────────────────────────────────────────── */
+  --shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.07), 0 1px 2px -1px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 10px -2px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 14px 28px -6px rgba(15, 23, 42, 0.12), 0 6px 12px -4px rgba(15, 23, 42, 0.06);
+
+  /* ── 8. Z-Index Scale ──────────────────────────────────────────────────── */
+  --z-base:     1;
+  --z-sticky:   20;
+  --z-topbar:   100;
+  --z-sidebar:  110;
+  --z-dropdown: 300;
+  --z-modal:    1000;
+  --z-popover:  1100;
+  --z-toast:    2000;
+
+  /* ── 9. Motion & Breakpoints (Reference) ───────────────────────────────── */
+  --duration-fast:   150ms;
+  --duration-normal: 200ms;
+  --duration-slow:   250ms;
+  --ease-standard:   cubic-bezier(0.2, 0, 0, 1);
+
+  --bp-sm: 640px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
+
+  /* ── 10. Layout Dimensions & Default Accent (Overridden by Role Tiers) ─── */
+  --sidebar-width:           248px;
+  --sidebar-collapsed-width: 68px;
+  --topbar-height:           60px;
+  --page-max-width:          1560px;
+
+  /* Default primary palette (fallback before JS sets data-role-tier) */
+  --brand-primary:       #2563eb;
+  --brand-primary-hover: #1d4ed8;
+  --brand-primary-soft:  #eff6ff;
+  --brand-primary-border:#bfdbfe;
+  --brand-primary-text:  #1d4ed8;
+  --focus-ring:          0 0 0 3px rgba(37, 99, 235, 0.22);
+
+  /* Tier-controlled sidebar & typography/density defaults */
+  --sidebar-bg:              #ffffff;
+  --sidebar-border:          var(--border-default);
+  --sidebar-text:            #475569;
+  --sidebar-text-muted:      #64748b;
+  --sidebar-item-hover-bg:   #f1f5f9;
+  --sidebar-item-active-bg:  var(--brand-primary-soft);
+  --sidebar-item-active-text:var(--brand-primary);
+  --sidebar-divider:         var(--border-default);
+
+  --heading-weight:      var(--weight-bold);
+  --btn-primary-shadow:  var(--shadow-xs);
+  --btn-secondary-bg:    var(--surface-subtle);
+  --btn-secondary-border:var(--border-strong);
+  --table-cell-pad-y:    10px;
+  --table-cell-pad-x:    12px;
+  --table-head-bg:       #f8fafc;
+  --control-height:      36px;
+  --control-height-sm:   30px;
+  --control-height-lg:   42px;
+
+  /* ── 11. Legacy Token Compatibility Aliases ────────────────────────────── */
+  --white:        var(--surface-card);
+  --bg:           var(--surface-canvas);
+  --bg-card:      var(--surface-card);
+  --bg-surface:   var(--surface-subtle);
+  --border:       var(--border-default);
+  --border-light: var(--border-subtle);
+  --text-second:  var(--text-secondary);
+  --accent:       var(--brand-primary);
+  --accent-light: var(--brand-primary-soft);
+  --accent-hover: var(--brand-primary-hover);
+  --success:      var(--status-success-bright);
+  --success-bg:   var(--status-success-bg);
+  --warning:      var(--status-warning-bright);
+  --warning-bg:   var(--status-warning-bg);
+  --danger:       var(--status-danger);
+  --danger-bg:    var(--status-danger-bg);
+  --revise:       var(--status-revise);
+  --revise-bg:    var(--status-revise-bg);
+  --locked:       var(--text-subtle);
+  --locked-bg:    var(--surface-subtle);
+  --radius:       var(--radius-md);
+  --font:         var(--font-sans);
+  --transition:   all var(--duration-normal) var(--ease-standard);
+
+  /* Legacy Maintenance CSS aliases */
+  --maint-canvas:         var(--surface-canvas);
+  --maint-surface:        var(--surface-card);
+  --maint-surface-subtle: var(--surface-subtle);
+  --maint-surface-hover:  var(--surface-hover);
+  --maint-border:         var(--border-default);
+  --maint-border-light:   var(--border-subtle);
+  --maint-border-strong:  var(--border-strong);
+  --maint-text-primary:   var(--text-primary);
+  --maint-text-secondary: var(--text-secondary);
+  --maint-text-muted:     var(--text-muted);
+  --maint-text-subtle:    var(--text-subtle);
+  --maint-navy:           var(--brand-primary);
+  --maint-navy-hover:     var(--brand-primary-hover);
+  --maint-blue:           var(--brand-primary);
+  --maint-blue-hover:     var(--brand-primary-hover);
+  --maint-blue-light:     var(--brand-primary-soft);
+  --maint-blue-border:    var(--brand-primary-border);
+  --maint-emerald:        var(--status-success);
+  --maint-emerald-light:  var(--status-success-bg);
+  --maint-emerald-border: var(--status-success-border);
+  --maint-amber:          var(--status-warning-bright);
+  --maint-amber-light:    var(--status-warning-bg);
+  --maint-amber-border:   var(--status-warning-border);
+  --maint-rose:           var(--status-danger);
+  --maint-rose-light:     var(--status-danger-bg);
+  --maint-rose-border:    var(--status-danger-border);
+  --maint-primary:        var(--brand-primary);
+  --maint-primary-hover:  var(--brand-primary-hover);
+  --maint-primary-light:  var(--brand-primary-soft);
+  --maint-primary-bg:     var(--brand-primary-soft);
+  --maint-shadow-xs:      var(--shadow-xs);
+  --maint-shadow-sm:      var(--shadow-sm);
+  --maint-shadow-md:      var(--shadow-md);
+  --maint-shadow-lg:      var(--shadow-lg);
+  --maint-radius-sm:      var(--radius-sm);
+  --maint-radius:         var(--radius-md);
+  --maint-radius-lg:      var(--radius-lg);
+}
+
+/* ============================================================================
+ * PHASE 4: ROLE-BASED VISUAL TIERS (Theme/Token Layer Only)
+ * ============================================================================ */
+
+/* ── TIER 1: ADMIN ("Standard, Bold, Simple" — Deep Indigo + Strong Sidebar) ─ */
+:root[data-role-tier="admin"] {
+  --brand-primary:        #3730a3;
+  --brand-primary-hover:  #312e81;
+  --brand-primary-soft:   #eef2ff;
+  --brand-primary-border: #c7d2fe;
+  --brand-primary-text:   #3730a3;
+  --focus-ring:           0 0 0 3px rgba(55, 48, 163, 0.24);
+
+  --sidebar-bg:              #0f172a;
+  --sidebar-border:          #1e293b;
+  --sidebar-text:            #cbd5e1;
+  --sidebar-text-muted:      #64748b;
+  --sidebar-item-hover-bg:   #1e293b;
+  --sidebar-item-active-bg:  #3730a3;
+  --sidebar-item-active-text:#ffffff;
+  --sidebar-divider:         #1e293b;
+
+  --heading-weight:       700;
+  --btn-primary-shadow:   0 1px 3px rgba(55, 48, 163, 0.28);
+  --btn-secondary-bg:     #f1f5f9;
+  --btn-secondary-border: #cbd5e1;
+  --table-cell-pad-y:     8px;
+  --table-cell-pad-x:     12px;
+  --control-height:       36px;
+}
+
+/* ── TIER 2: MANAGER ("Slightly Lighter, Same Uniformity" — Crisp Blue) ────── */
+:root[data-role-tier="manager"] {
+  --brand-primary:        #2563eb;
+  --brand-primary-hover:  #1d4ed8;
+  --brand-primary-soft:   #eff6ff;
+  --brand-primary-border: #bfdbfe;
+  --brand-primary-text:   #1d4ed8;
+  --focus-ring:           0 0 0 3px rgba(37, 99, 235, 0.22);
+
+  --sidebar-bg:              #1e293b;
+  --sidebar-border:          #334155;
+  --sidebar-text:            #cbd5e1;
+  --sidebar-text-muted:      #94a3b8;
+  --sidebar-item-hover-bg:   #334155;
+  --sidebar-item-active-bg:  rgba(59, 130, 246, 0.22);
+  --sidebar-item-active-text:#93c5fd;
+  --sidebar-divider:         #334155;
+
+  --heading-weight:       600;
+  --btn-primary-shadow:   var(--shadow-xs);
+  --btn-secondary-bg:     #f8fafc;
+  --btn-secondary-border: #e2e8f0;
+  --table-cell-pad-y:     10px;
+  --table-cell-pad-x:     12px;
+  --control-height:       36px;
+}
+
+/* ── TIER 3: DEPARTMENTS (Unified across ALL Departments — Clean Teal) ─────── */
+:root[data-role-tier="department"] {
+  --brand-primary:        #0f766e;
+  --brand-primary-hover:  #115e59;
+  --brand-primary-soft:   #f0fdfa;
+  --brand-primary-border: #99f6e4;
+  --brand-primary-text:   #0f766e;
+  --focus-ring:           0 0 0 3px rgba(15, 118, 110, 0.20);
+
+  --sidebar-bg:              #ffffff;
+  --sidebar-border:          var(--border-default);
+  --sidebar-text:            #475569;
+  --sidebar-text-muted:      #64748b;
+  --sidebar-item-hover-bg:   #f1f5f9;
+  --sidebar-item-active-bg:  #f0fdfa;
+  --sidebar-item-active-text:#0f766e;
+  --sidebar-divider:         var(--border-default);
+
+  --heading-weight:       600;
+  --btn-primary-shadow:   var(--shadow-xs);
+  --btn-secondary-bg:     #ffffff;
+  --btn-secondary-border: #cbd5e1;
+  --table-cell-pad-y:     11px;
+  --table-cell-pad-x:     14px;
+  --control-height:       38px;
+}
+
+/* ============================================================================
+ * DARK MODE TOKENS ([data-theme="dark"])
+ * ============================================================================ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface-canvas:   #0b1120;
+  --surface-card:     #111827;
+  --surface-subtle:   #1e293b;
+  --surface-hover:    #1f2937;
+  --surface-active:   #334155;
+  --surface-input:    #0f172a;
+  --surface-overlay:  rgba(2, 6, 23, 0.72);
+
+  --border-default:   #243247;
+  --border-subtle:    #1e293b;
+  --border-strong:    #334155;
+
+  --text-primary:     #f1f5f9;
+  --text-secondary:   #cbd5e1;
+  --text-muted:       #94a3b8;
+  --text-subtle:      #64748b;
+  --text-inverse:     #ffffff;
+
+  --table-head-bg:    #172033;
+
+  --status-success:        #4ade80;
+  --status-success-bright: #22c55e;
+  --status-success-bg:     rgba(22, 163, 74, 0.16);
+  --status-success-border: rgba(34, 197, 94, 0.35);
+
+  --status-warning:        #fbbf24;
+  --status-warning-bright: #f59e0b;
+  --status-warning-bg:     rgba(217, 119, 6, 0.16);
+  --status-warning-border: rgba(245, 158, 11, 0.35);
+
+  --status-danger:         #f87171;
+  --status-danger-hover:   #ef4444;
+  --status-danger-bg:      rgba(220, 38, 38, 0.16);
+  --status-danger-border:  rgba(248, 113, 113, 0.35);
+
+  --status-info:           #38bdf8;
+  --status-info-bright:    #0ea5e9;
+  --status-info-bg:        rgba(14, 165, 233, 0.16);
+  --status-info-border:    rgba(56, 189, 248, 0.35);
+
+  --status-revise:         #c4b5fd;
+  --status-revise-bg:      rgba(124, 58, 237, 0.18);
+  --status-revise-border:  rgba(167, 139, 250, 0.35);
+
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 2px 6px 0 rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 8px 18px -4px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 18px 36px -8px rgba(0, 0, 0, 0.70);
+}
+
+:root[data-theme="dark"][data-role-tier="admin"] {
+  --brand-primary:        #6366f1;
+  --brand-primary-hover:  #4f46e5;
+  --brand-primary-soft:   rgba(99, 102, 241, 0.18);
+  --brand-primary-border: rgba(129, 140, 248, 0.38);
+  --brand-primary-text:   #a5b4fc;
+}
+
+:root[data-theme="dark"][data-role-tier="manager"] {
+  --brand-primary:        #3b82f6;
+  --brand-primary-hover:  #2563eb;
+  --brand-primary-soft:   rgba(59, 130, 246, 0.18);
+  --brand-primary-border: rgba(96, 165, 250, 0.38);
+  --brand-primary-text:   #93c5fd;
+}
+
+:root[data-theme="dark"][data-role-tier="department"] {
+  --brand-primary:        #14b8a6;
+  --brand-primary-hover:  #0d9488;
+  --brand-primary-soft:   rgba(20, 184, 166, 0.16);
+  --brand-primary-border: rgba(45, 212, 191, 0.35);
+  --brand-primary-text:   #5eead4;
+
+  --sidebar-bg:              #111827;
+  --sidebar-border:          #243247;
+  --sidebar-text:            #cbd5e1;
+  --sidebar-text-muted:      #94a3b8;
+  --sidebar-item-hover-bg:   #1e293b;
+  --sidebar-item-active-bg:  rgba(20, 184, 166, 0.16);
+  --sidebar-item-active-text:#5eead4;
+}

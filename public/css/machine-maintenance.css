@@ -1,19 +1,15 @@
-/* machine-maintenance.css - CamDuct KNND Preventive & Breakdown Maintenance System */
+/* machine-maintenance.css - CamDuct KNND Preventive & Breakdown Maintenance System
+   Base palette & status tokens centralized in tokens.css */
 
 :root {
-  --maint-primary: #0f766e;
-  --maint-primary-hover: #0d9488;
-  --maint-primary-light: #ccfbf1;
-  --maint-primary-bg: #f0fdfa;
-  --maint-border: #99f6e4;
-  --status-operational: #10b981;
-  --status-operational-bg: #ecfdf5;
-  --status-under-maint: #f59e0b;
-  --status-under-maint-bg: #fffbeb;
-  --status-out-service: #ef4444;
-  --status-out-service-bg: #fef2f2;
-  --status-not-in-use: #64748b;
-  --status-not-in-use-bg: #f1f5f9;
+  --status-operational: var(--status-success-bright);
+  --status-operational-bg: var(--status-success-bg);
+  --status-under-maint: var(--status-warning-bright);
+  --status-under-maint-bg: var(--status-warning-bg);
+  --status-out-service: var(--status-danger);
+  --status-out-service-bg: var(--status-danger-bg);
+  --status-not-in-use: var(--text-muted);
+  --status-not-in-use-bg: var(--surface-subtle);
 }
 
 /* Page Layout */
