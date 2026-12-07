@@ -1186,7 +1186,7 @@ function showSearchableDropdown(inputEl, getOptionsFn, onSelectFn, addType = nul
 
   // Auto-detect addType if not explicitly passed
   if (!addType) {
-    if (inputEl.id === 'po-supplier-select' || inputEl.id === 'igr-supplier-name' || inputEl.id === 'wo-vendor-select') {
+    if (inputEl.id === 'po-supplier-select' || inputEl.id === 'igr-supplier-name' || inputEl.id === 'wo-vendor-select' || inputEl.id === 'bpr-supplier') {
       addType = 'supplier';
     } else if (inputEl.classList && inputEl.classList.contains('po-item-make')) {
       addType = 'make';
@@ -2956,6 +2956,31 @@ function setupModalsAndCalculations() {
     b && b.addEventListener('click', () => modalAddBPR && modalAddBPR.classList.add('hidden'));
   });
 
+  const bprSupplierInput = document.getElementById('bpr-supplier');
+  if (bprSupplierInput) {
+    bprSupplierInput.classList.add('custom-search-input-field');
+    bprSupplierInput.addEventListener('change', () => {
+      const val = bprSupplierInput.value.trim();
+      if (val && val !== '—') {
+        saveCustomSupplier(val);
+        populateSupplierDropdowns();
+      }
+    });
+    const openBprSupDropdown = () => {
+      showSearchableDropdown(bprSupplierInput, getAllSuppliersList, (selectedVal) => {
+        saveCustomSupplier(selectedVal);
+        populateSupplierDropdowns();
+      });
+    };
+    bprSupplierInput.addEventListener('focus', openBprSupDropdown);
+    bprSupplierInput.addEventListener('click', openBprSupDropdown);
+  }
+
+  const addBprItemBtn = document.getElementById('bpr-add-item-btn');
+  if (addBprItemBtn) {
+    addBprItemBtn.addEventListener('click', () => addBPRItemRow());
+  }
+
   // Auto Calculations for IGR
   const igrDateInput = document.getElementById('igr-date');
   const igrMonthPreview = document.getElementById('igr-month-preview');
@@ -3557,7 +3582,7 @@ function setElValue(id, val) {
   if (el) el.value = val;
 }
 
-function resetBPRForm() {
+function resetBPRForm(initialItems) {
   editingBPRId = null;
   const title = document.getElementById('bpr-modal-title');
   const saveBtn = document.getElementById('save-bpr-btn');
@@ -3569,52 +3594,148 @@ function resetBPRForm() {
   setElValue('bpr-month-preview', getRealTimeMonth(today));
   setElValue('bpr-no', '');
   setElValue('bpr-contractor-name', '');
+  setElValue('bpr-contractor-address', '');
   setElValue('bpr-job-work', '');
   setElValue('bpr-supplier', '');
-  setElValue('bpr-invoice-no-date', '');
-  setElValue('bpr-particulars', '');
-  setElValue('bpr-description', '');
-  setElValue('bpr-taxable-value', '');
-  setElValue('bpr-tax-mode', 'igst18');
-  setElValue('bpr-igst', '');
-  setElValue('bpr-cgst', '');
-  setElValue('bpr-sgst', '');
+  setElValue('bpr-invoice-no', '');
+  setElValue('bpr-invoice-date', '');
   setElValue('bpr-invoice-value', '');
   setElValue('bpr-remarks', '');
+
+  const container = document.getElementById('bpr-items-container');
+  if (container) {
+    container.innerHTML = '';
+    if (Array.isArray(initialItems) && initialItems.length > 0) {
+      initialItems.forEach(it => addBPRItemRow(it));
+    } else {
+      addBPRItemRow();
+    }
+  }
+}
+
+function addBPRItemRow(itemData = {}) {
+  const container = document.getElementById('bpr-items-container');
+  if (!container) return;
+
+  const rowIdx = container.querySelectorAll('.bpr-item-card').length + 1;
+  const card = document.createElement('div');
+  card.className = 'bpr-item-card';
+  card.style.cssText = 'background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:10px;';
+
+  const particularsVal = escapeHtml(itemData.particulars || '');
+  const descVal = escapeHtml(itemData.description || '');
+  const taxableVal = (itemData.taxable_value !== undefined && itemData.taxable_value !== null && itemData.taxable_value !== '') ? itemData.taxable_value : '';
+  const taxMode = itemData.tax_mode || ((parseFloat(itemData.cgst) > 0 || parseFloat(itemData.sgst) > 0) ? 'cgst9_sgst9' : 'igst18');
+  const igstVal = (itemData.igst !== undefined && itemData.igst !== null && itemData.igst !== '') ? itemData.igst : '';
+  const cgstVal = (itemData.cgst !== undefined && itemData.cgst !== null && itemData.cgst !== '') ? itemData.cgst : '';
+  const sgstVal = (itemData.sgst !== undefined && itemData.sgst !== null && itemData.sgst !== '') ? itemData.sgst : '';
+
+  card.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:6px;">
+      <span class="bpr-item-title" style="font-size:0.78rem; font-weight:800; color:var(--accent); text-transform:uppercase;">Item #${rowIdx}</span>
+      <button type="button" class="btn btn-danger btn-sm bpr-remove-item-btn" style="padding:2px 8px; font-size:0.72rem;">Remove</button>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1.5fr; gap:10px;">
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem;">Particulars</label>
+        <input class="form-input bpr-item-particulars" type="text" value="${particularsVal}" placeholder="e.g. Labour Charges / Courier">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem;">Description</label>
+        <input class="form-input bpr-item-description" type="text" value="${descVal}" placeholder="e.g. Air Compressor Copper Piping Work">
+      </div>
+    </div>
+    <div style="display:grid; grid-template-columns:1.2fr 1.2fr 1fr 1fr 1fr; gap:10px;">
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem;">Taxable Value (₹)</label>
+        <input class="form-input bpr-item-taxable" type="number" step="0.01" value="${taxableVal}" placeholder="0.00">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem;">Tax Mode</label>
+        <select class="form-select bpr-item-tax-mode">
+          <option value="igst18" ${taxMode === 'igst18' ? 'selected' : ''}>IGST @ 18%</option>
+          <option value="cgst9_sgst9" ${taxMode === 'cgst9_sgst9' ? 'selected' : ''}>CGST 9% + SGST 9%</option>
+          <option value="custom" ${taxMode === 'custom' ? 'selected' : ''}>Custom / Exempted</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem;">IGST (₹)</label>
+        <input class="form-input bpr-item-igst" type="number" step="0.01" value="${igstVal}" placeholder="0.00">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem;">CGST (₹)</label>
+        <input class="form-input bpr-item-cgst" type="number" step="0.01" value="${cgstVal}" placeholder="0.00">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label" style="font-size:0.75rem;">SGST (₹)</label>
+        <input class="form-input bpr-item-sgst" type="number" step="0.01" value="${sgstVal}" placeholder="0.00">
+      </div>
+    </div>
+  `;
+
+  const recalcCard = () => {
+    const taxable = parseFloat(card.querySelector('.bpr-item-taxable').value) || 0;
+    const mode = card.querySelector('.bpr-item-tax-mode').value;
+    const igstEl = card.querySelector('.bpr-item-igst');
+    const cgstEl = card.querySelector('.bpr-item-cgst');
+    const sgstEl = card.querySelector('.bpr-item-sgst');
+
+    if (mode === 'igst18') {
+      const igst = taxable * 0.18;
+      igstEl.value = igst > 0 ? igst.toFixed(2) : '0.00';
+      cgstEl.value = '0.00';
+      sgstEl.value = '0.00';
+    } else if (mode === 'cgst9_sgst9') {
+      const cgst = taxable * 0.09;
+      const sgst = taxable * 0.09;
+      igstEl.value = '0.00';
+      cgstEl.value = cgst > 0 ? cgst.toFixed(2) : '0.00';
+      sgstEl.value = sgst > 0 ? sgst.toFixed(2) : '0.00';
+    }
+    calculateBPRTotalOnly();
+  };
+
+  card.querySelector('.bpr-item-taxable').addEventListener('input', recalcCard);
+  card.querySelector('.bpr-item-tax-mode').addEventListener('change', recalcCard);
+  card.querySelectorAll('.bpr-item-igst, .bpr-item-cgst, .bpr-item-sgst').forEach(el => {
+    el.addEventListener('input', calculateBPRTotalOnly);
+  });
+
+  card.querySelector('.bpr-remove-item-btn').addEventListener('click', () => {
+    card.remove();
+    updateBPRItemIndices();
+    calculateBPRTotalOnly();
+  });
+
+  container.appendChild(card);
+  updateBPRItemIndices();
+}
+
+function updateBPRItemIndices() {
+  const cards = document.querySelectorAll('#bpr-items-container .bpr-item-card');
+  cards.forEach((card, idx) => {
+    const titleEl = card.querySelector('.bpr-item-title');
+    if (titleEl) titleEl.textContent = `Item #${idx + 1}`;
+    const rmBtn = card.querySelector('.bpr-remove-item-btn');
+    if (rmBtn) rmBtn.style.display = cards.length > 1 ? 'inline-block' : 'none';
+  });
 }
 
 function calculateBPRForm() {
-  const taxableEl = document.getElementById('bpr-taxable-value');
-  const taxable = taxableEl ? parseFloat(taxableEl.value) || 0 : 0;
-
-  const taxModeEl = document.getElementById('bpr-tax-mode');
-  const taxMode = taxModeEl ? taxModeEl.value : 'igst18';
-  let igst = 0, cgst = 0, sgst = 0;
-
-  if (taxMode === 'igst18') {
-    igst = taxable * 0.18;
-    setElValue('bpr-igst', igst > 0 ? igst.toFixed(2) : '0.00');
-    setElValue('bpr-cgst', '0.00');
-    setElValue('bpr-sgst', '0.00');
-  } else if (taxMode === 'cgst9_sgst9') {
-    cgst = taxable * 0.09;
-    sgst = taxable * 0.09;
-    setElValue('bpr-igst', '0.00');
-    setElValue('bpr-cgst', cgst > 0 ? cgst.toFixed(2) : '0.00');
-    setElValue('bpr-sgst', sgst > 0 ? sgst.toFixed(2) : '0.00');
-  }
-
   calculateBPRTotalOnly();
 }
 
 function calculateBPRTotalOnly() {
-  const taxable = parseFloat(document.getElementById('bpr-taxable-value').value) || 0;
-  const igst = parseFloat(document.getElementById('bpr-igst').value) || 0;
-  const cgst = parseFloat(document.getElementById('bpr-cgst').value) || 0;
-  const sgst = parseFloat(document.getElementById('bpr-sgst').value) || 0;
-
-  const total = taxable + igst + cgst + sgst;
-  document.getElementById('bpr-invoice-value').value = total > 0 ? total.toFixed(2) : '';
+  const cards = document.querySelectorAll('#bpr-items-container .bpr-item-card');
+  let total = 0;
+  cards.forEach(card => {
+    const taxable = parseFloat(card.querySelector('.bpr-item-taxable')?.value) || 0;
+    const igst = parseFloat(card.querySelector('.bpr-item-igst')?.value) || 0;
+    const cgst = parseFloat(card.querySelector('.bpr-item-cgst')?.value) || 0;
+    const sgst = parseFloat(card.querySelector('.bpr-item-sgst')?.value) || 0;
+    total += taxable + igst + cgst + sgst;
+  });
+  setElValue('bpr-invoice-value', total > 0 ? total.toFixed(2) : '');
 }
 
 // ─── PO (PURCHASE ORDER) DATA MODULE ─────────────────────────────────────────
@@ -6114,15 +6235,32 @@ function openEditBPRModal(id) {
   document.getElementById('bpr-month-preview').value = item.month || getRealTimeMonth(item.date);
   document.getElementById('bpr-no').value = item.bpr_no || '';
   document.getElementById('bpr-contractor-name').value = item.contractor_name || '';
+  const bprAddrEl = document.getElementById('bpr-contractor-address');
+  if (bprAddrEl) bprAddrEl.value = item.contractor_address || '';
   document.getElementById('bpr-job-work').value = item.job_work || '';
   document.getElementById('bpr-supplier').value = item.supplier || '';
-  document.getElementById('bpr-invoice-no-date').value = item.invoice_no_date || '';
-  document.getElementById('bpr-particulars').value = item.particulars || '';
-  document.getElementById('bpr-description').value = item.description || '';
-  document.getElementById('bpr-taxable-value').value = item.taxable_value || '';
-  document.getElementById('bpr-igst').value = item.igst || '';
-  document.getElementById('bpr-cgst').value = item.cgst || '';
-  document.getElementById('bpr-sgst').value = item.sgst || '';
+  const bprInvNoEl = document.getElementById('bpr-invoice-no');
+  if (bprInvNoEl) bprInvNoEl.value = item.invoice_no || item.invoice_no_date || '';
+  const bprInvDateEl = document.getElementById('bpr-invoice-date');
+  if (bprInvDateEl) bprInvDateEl.value = item.invoice_date ? item.invoice_date.split('T')[0] : '';
+
+  const bprItemsContainer = document.getElementById('bpr-items-container');
+  if (bprItemsContainer) {
+    bprItemsContainer.innerHTML = '';
+    if (Array.isArray(item.items) && item.items.length > 0) {
+      item.items.forEach(it => addBPRItemRow(it));
+    } else {
+      addBPRItemRow({
+        particulars: item.particulars || '',
+        description: item.description || '',
+        taxable_value: item.taxable_value || '',
+        igst: item.igst || '',
+        cgst: item.cgst || '',
+        sgst: item.sgst || ''
+      });
+    }
+  }
+
   document.getElementById('bpr-invoice-value').value = item.invoice_value || '';
   document.getElementById('bpr-remarks').value = item.remarks || '';
 
@@ -6147,21 +6285,56 @@ async function submitBPREntry() {
     return;
   }
 
+  const itemCards = document.querySelectorAll('#bpr-items-container .bpr-item-card');
+  const items = [];
+  let sumTaxable = 0, sumIgst = 0, sumCgst = 0, sumSgst = 0;
+
+  itemCards.forEach(card => {
+    const particulars = card.querySelector('.bpr-item-particulars')?.value.trim() || '';
+    const description = card.querySelector('.bpr-item-description')?.value.trim() || '';
+    const taxable_value = parseFloat(card.querySelector('.bpr-item-taxable')?.value) || 0;
+    const tax_mode = card.querySelector('.bpr-item-tax-mode')?.value || 'igst18';
+    const igst = parseFloat(card.querySelector('.bpr-item-igst')?.value) || 0;
+    const cgst = parseFloat(card.querySelector('.bpr-item-cgst')?.value) || 0;
+    const sgst = parseFloat(card.querySelector('.bpr-item-sgst')?.value) || 0;
+
+    sumTaxable += taxable_value;
+    sumIgst += igst;
+    sumCgst += cgst;
+    sumSgst += sgst;
+
+    if (particulars || description || taxable_value > 0 || igst > 0 || cgst > 0 || sgst > 0) {
+      items.push({ particulars, description, taxable_value, tax_mode, igst, cgst, sgst });
+    }
+  });
+
+  const invoiceNo = document.getElementById('bpr-invoice-no')?.value.trim() || '';
+  const invoiceDate = document.getElementById('bpr-invoice-date')?.value || '';
+  const invoiceNoDateCombined = invoiceDate
+    ? (invoiceNo ? `${invoiceNo} (${invoiceDate})` : invoiceDate)
+    : invoiceNo;
+
+  const computedInvoiceVal = parseFloat(document.getElementById('bpr-invoice-value').value) || (sumTaxable + sumIgst + sumCgst + sumSgst);
+
   const payload = {
     date,
     bpr_no: bpr_no || '—',
     contractor_name: document.getElementById('bpr-contractor-name').value.trim(),
+    contractor_address: document.getElementById('bpr-contractor-address')?.value.trim() || '',
     job_work: document.getElementById('bpr-job-work').value.trim(),
     supplier: document.getElementById('bpr-supplier').value.trim(),
-    invoice_no_date: document.getElementById('bpr-invoice-no-date').value.trim(),
-    particulars: document.getElementById('bpr-particulars').value.trim(),
-    description: document.getElementById('bpr-description').value.trim(),
-    taxable_value: parseFloat(document.getElementById('bpr-taxable-value').value) || 0,
-    taxable_rate: document.getElementById('bpr-tax-mode').value === 'custom' ? 0 : 0.18,
-    igst: parseFloat(document.getElementById('bpr-igst').value) || 0,
-    cgst: parseFloat(document.getElementById('bpr-cgst').value) || 0,
-    sgst: parseFloat(document.getElementById('bpr-sgst').value) || 0,
-    invoice_value: parseFloat(document.getElementById('bpr-invoice-value').value) || 0,
+    invoice_no: invoiceNo,
+    invoice_date: invoiceDate,
+    invoice_no_date: invoiceNoDateCombined,
+    items,
+    particulars: items.map(x => x.particulars).filter(Boolean).join(', '),
+    description: items.map(x => x.description).filter(Boolean).join(', '),
+    taxable_value: parseFloat(sumTaxable.toFixed(2)),
+    taxable_rate: items.some(x => x.tax_mode !== 'custom') ? 0.18 : 0,
+    igst: parseFloat(sumIgst.toFixed(2)),
+    cgst: parseFloat(sumCgst.toFixed(2)),
+    sgst: parseFloat(sumSgst.toFixed(2)),
+    invoice_value: parseFloat(computedInvoiceVal.toFixed(2)),
     remarks: document.getElementById('bpr-remarks').value.trim(),
     branch: currentBranch
   };

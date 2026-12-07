@@ -1128,9 +1128,13 @@ router.post('/bpr', auth, (req, res) => {
       date,
       bpr_no,
       contractor_name,
+      contractor_address,
       job_work,
       supplier,
+      invoice_no,
+      invoice_date,
       invoice_no_date,
+      items,
       particulars,
       description,
       taxable_value,
@@ -1147,22 +1151,42 @@ router.post('/bpr', auth, (req, res) => {
     const entryDate = date || new Date().toISOString().split('T')[0];
     const realTimeMonth = getMonthNameFromDate(entryDate);
 
+    const parsedItems = Array.isArray(items) ? items.map(it => ({
+      particulars: it.particulars ? String(it.particulars).trim() : '',
+      description: it.description ? String(it.description).trim() : '',
+      taxable_value: parseFloat(it.taxable_value) || 0,
+      tax_mode: it.tax_mode ? String(it.tax_mode).trim() : 'igst18',
+      igst: parseFloat(it.igst) || 0,
+      cgst: parseFloat(it.cgst) || 0,
+      sgst: parseFloat(it.sgst) || 0
+    })) : [];
+
+    const invNoStr = invoice_no ? String(invoice_no).trim() : '';
+    const invDateStr = invoice_date ? String(invoice_date).trim() : '';
+    const invNoDateStr = invoice_no_date
+      ? String(invoice_no_date).trim()
+      : (invDateStr ? (invNoStr ? `${invNoStr} (${invDateStr})` : invDateStr) : invNoStr);
+
     const newEntry = {
       id: db.data.autoInc.purchase_bpr++,
       month: realTimeMonth,
       date: entryDate,
       bpr_no: bpr_no ? String(bpr_no).trim() : '',
       contractor_name: contractor_name ? String(contractor_name).trim() : '',
+      contractor_address: contractor_address ? String(contractor_address).trim() : '',
       job_work: job_work ? String(job_work).trim() : '',
       supplier: supplier ? String(supplier).trim() : '',
-      invoice_no_date: invoice_no_date ? String(invoice_no_date).trim() : '',
-      particulars: particulars ? String(particulars).trim() : '',
-      description: description ? String(description).trim() : '',
-      taxable_value: parseFloat(taxable_value) || 0,
+      invoice_no: invNoStr,
+      invoice_date: invDateStr,
+      invoice_no_date: invNoDateStr,
+      items: parsedItems,
+      particulars: parsedItems.length > 0 ? parsedItems.map(x => x.particulars).filter(Boolean).join(', ') : (particulars ? String(particulars).trim() : ''),
+      description: parsedItems.length > 0 ? parsedItems.map(x => x.description).filter(Boolean).join(', ') : (description ? String(description).trim() : ''),
+      taxable_value: parsedItems.length > 0 ? parsedItems.reduce((s, x) => s + x.taxable_value, 0) : (parseFloat(taxable_value) || 0),
       taxable_rate: parseFloat(taxable_rate) || 0,
-      igst: parseFloat(igst) || 0,
-      cgst: parseFloat(cgst) || 0,
-      sgst: parseFloat(sgst) || 0,
+      igst: parsedItems.length > 0 ? parsedItems.reduce((s, x) => s + x.igst, 0) : (parseFloat(igst) || 0),
+      cgst: parsedItems.length > 0 ? parsedItems.reduce((s, x) => s + x.cgst, 0) : (parseFloat(cgst) || 0),
+      sgst: parsedItems.length > 0 ? parsedItems.reduce((s, x) => s + x.sgst, 0) : (parseFloat(sgst) || 0),
       invoice_value: parseFloat(invoice_value) || 0,
       remarks: remarks ? String(remarks).trim() : '',
       branch: targetBranch,
@@ -1243,9 +1267,13 @@ router.put('/bpr/:id', auth, (req, res) => {
       date,
       bpr_no,
       contractor_name,
+      contractor_address,
       job_work,
       supplier,
+      invoice_no,
+      invoice_date,
       invoice_no_date,
+      items,
       particulars,
       description,
       taxable_value,
@@ -1263,16 +1291,44 @@ router.put('/bpr/:id', auth, (req, res) => {
     }
     if (bpr_no !== undefined) entry.bpr_no = String(bpr_no).trim();
     if (contractor_name !== undefined) entry.contractor_name = String(contractor_name).trim();
+    if (contractor_address !== undefined) entry.contractor_address = String(contractor_address).trim();
     if (job_work !== undefined) entry.job_work = String(job_work).trim();
     if (supplier !== undefined) entry.supplier = String(supplier).trim();
-    if (invoice_no_date !== undefined) entry.invoice_no_date = String(invoice_no_date).trim();
-    if (particulars !== undefined) entry.particulars = String(particulars).trim();
-    if (description !== undefined) entry.description = String(description).trim();
-    if (taxable_value !== undefined) entry.taxable_value = parseFloat(taxable_value) || 0;
+    if (invoice_no !== undefined) entry.invoice_no = String(invoice_no).trim();
+    if (invoice_date !== undefined) entry.invoice_date = String(invoice_date).trim();
+    if (invoice_no_date !== undefined) {
+      entry.invoice_no_date = String(invoice_no_date).trim();
+    } else if (invoice_no !== undefined || invoice_date !== undefined) {
+      const invNoStr = entry.invoice_no || '';
+      const invDateStr = entry.invoice_date || '';
+      entry.invoice_no_date = invDateStr ? (invNoStr ? `${invNoStr} (${invDateStr})` : invDateStr) : invNoStr;
+    }
+
+    if (Array.isArray(items)) {
+      entry.items = items.map(it => ({
+        particulars: it.particulars ? String(it.particulars).trim() : '',
+        description: it.description ? String(it.description).trim() : '',
+        taxable_value: parseFloat(it.taxable_value) || 0,
+        tax_mode: it.tax_mode ? String(it.tax_mode).trim() : 'igst18',
+        igst: parseFloat(it.igst) || 0,
+        cgst: parseFloat(it.cgst) || 0,
+        sgst: parseFloat(it.sgst) || 0
+      }));
+      entry.particulars = entry.items.map(x => x.particulars).filter(Boolean).join(', ');
+      entry.description = entry.items.map(x => x.description).filter(Boolean).join(', ');
+      entry.taxable_value = entry.items.reduce((s, x) => s + x.taxable_value, 0);
+      entry.igst = entry.items.reduce((s, x) => s + x.igst, 0);
+      entry.cgst = entry.items.reduce((s, x) => s + x.cgst, 0);
+      entry.sgst = entry.items.reduce((s, x) => s + x.sgst, 0);
+    } else {
+      if (particulars !== undefined) entry.particulars = String(particulars).trim();
+      if (description !== undefined) entry.description = String(description).trim();
+      if (taxable_value !== undefined) entry.taxable_value = parseFloat(taxable_value) || 0;
+      if (igst !== undefined) entry.igst = parseFloat(igst) || 0;
+      if (cgst !== undefined) entry.cgst = parseFloat(cgst) || 0;
+      if (sgst !== undefined) entry.sgst = parseFloat(sgst) || 0;
+    }
     if (taxable_rate !== undefined) entry.taxable_rate = parseFloat(taxable_rate) || 0;
-    if (igst !== undefined) entry.igst = parseFloat(igst) || 0;
-    if (cgst !== undefined) entry.cgst = parseFloat(cgst) || 0;
-    if (sgst !== undefined) entry.sgst = parseFloat(sgst) || 0;
     if (invoice_value !== undefined) entry.invoice_value = parseFloat(invoice_value) || 0;
     if (remarks !== undefined) entry.remarks = String(remarks).trim();
 
