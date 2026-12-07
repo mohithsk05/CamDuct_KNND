@@ -1186,7 +1186,7 @@ function showSearchableDropdown(inputEl, getOptionsFn, onSelectFn, addType = nul
 
   // Auto-detect addType if not explicitly passed
   if (!addType) {
-    if (inputEl.id === 'po-supplier-select' || inputEl.id === 'igr-supplier-name') {
+    if (inputEl.id === 'po-supplier-select' || inputEl.id === 'igr-supplier-name' || inputEl.id === 'wo-vendor-select') {
       addType = 'supplier';
     } else if (inputEl.classList && inputEl.classList.contains('po-item-make')) {
       addType = 'make';
@@ -4905,7 +4905,7 @@ function recalculateWOModalFields() {
 
 function resetWOForm(initialItems) {
   editingWOId = null;
-  ['wo-no', 'wo-project-name', 'wo-taxable-preview', 'wo-cgst', 'wo-sgst', 'wo-igst', 'wo-total-preview', 'wo-vendor-address', 'wo-kind-attn', 'wo-round-off', 'wo-remarks'].forEach(id => {
+  ['wo-no', 'wo-project-name', 'wo-invoice-no', 'wo-invoice-date', 'wo-site-name', 'wo-delivery-date', 'wo-taxable-preview', 'wo-cgst', 'wo-sgst', 'wo-igst', 'wo-total-preview', 'wo-vendor-address', 'wo-kind-attn', 'wo-round-off', 'wo-remarks'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -5007,6 +5007,10 @@ function openEditWOModal(id) {
   document.getElementById('wo-no').value = item.wo_no || '';
   document.getElementById('wo-date-input').value = item.wo_date ? item.wo_date.split('T')[0] : '';
   document.getElementById('wo-project-name').value = item.project_name || '';
+  const woInvNoEl = document.getElementById('wo-invoice-no');
+  if (woInvNoEl) woInvNoEl.value = item.invoice_no || item.inv_no || '';
+  const woInvDateEl = document.getElementById('wo-invoice-date');
+  if (woInvDateEl) woInvDateEl.value = item.invoice_date ? item.invoice_date.split('T')[0] : '';
   document.getElementById('wo-vendor-select').value = item.vendor_name || item.supplier || '';
   document.getElementById('wo-kind-attn').value = item.kind_attn || '';
   document.getElementById('wo-vendor-address').value = item.vendor_address || item.supplier_address || '';
@@ -5024,6 +5028,8 @@ function openEditWOModal(id) {
   document.getElementById('wo-billing-address').value = item.billing_address || "Plot No. 94, KIADB Industrial Area, Malur,\n3rd phase, Sy No. 72, Nosigere village Kasaba Hobli,, MALUR,\nKarnataka, 563130\nIndia";
   document.getElementById('wo-billing-name').value = item.billing_name || 'Deepak KV';
   document.getElementById('wo-billing-mobile').value = item.billing_mobile || '9845013267';
+  const woSiteNameEl = document.getElementById('wo-site-name');
+  if (woSiteNameEl) woSiteNameEl.value = item.site_name || '';
   document.getElementById('wo-site-address').value = item.site_address || item.delivery_address || "factory Plot no 94, KIADB Industrial Area,\nMalur 3rd Phase, Sy No 72, Nosigere Village, Kasaba Hobli, MALUR,\nKarnataka, 563130\nIndia";
   document.getElementById('wo-delivery-name').value = item.site_contact_name || item.delivery_name || 'NAVEEN KUMAR S';
   document.getElementById('wo-delivery-mobile').value = item.site_mobile || item.delivery_mobile || '9845595113';
@@ -5073,14 +5079,28 @@ async function submitWOEntry() {
   const saveBtn = document.getElementById('save-wo-btn');
   const date = document.getElementById('wo-date').value;
   const wo_no = document.getElementById('wo-no').value.trim();
+  const projectNameInput = document.getElementById('wo-project-name');
+  const project_name = projectNameInput ? projectNameInput.value.trim() : '';
   const vendor_name = document.getElementById('wo-vendor-select').value.trim();
+  const workDateInput = document.getElementById('wo-delivery-date');
+  const work_date = workDateInput ? workDateInput.value.trim() : '';
 
   if (!date) {
     showToast('Please select a Date', 'error');
     return;
   }
+  if (!project_name) {
+    showToast('Please enter Project Name', 'error');
+    if (projectNameInput) projectNameInput.focus();
+    return;
+  }
   if (!vendor_name) {
     showToast('Please select or enter Contractor / Vendor Name', 'error');
+    return;
+  }
+  if (!work_date) {
+    showToast('Please enter Work Date', 'error');
+    if (workDateInput) workDateInput.focus();
     return;
   }
 
@@ -5136,7 +5156,10 @@ async function submitWOEntry() {
     date,
     wo_no: wo_no || '—',
     wo_date: document.getElementById('wo-date-input').value || date,
-    project_name: document.getElementById('wo-project-name').value.trim(),
+    project_name,
+    invoice_no: document.getElementById('wo-invoice-no')?.value.trim() || '',
+    inv_no: document.getElementById('wo-invoice-no')?.value.trim() || '',
+    invoice_date: document.getElementById('wo-invoice-date')?.value || '',
     vendor_name: vendor_name || '—',
     supplier: vendor_name || '—',
     vendor_address: document.getElementById('wo-vendor-address').value.trim(),
@@ -5146,14 +5169,15 @@ async function submitWOEntry() {
     billing_address: document.getElementById('wo-billing-address').value.trim(),
     billing_name: document.getElementById('wo-billing-name').value.trim(),
     billing_mobile: document.getElementById('wo-billing-mobile').value.trim(),
+    site_name: document.getElementById('wo-site-name')?.value.trim() || '',
     site_address: document.getElementById('wo-site-address').value.trim(),
     delivery_address: document.getElementById('wo-site-address').value.trim(),
     site_contact_name: document.getElementById('wo-delivery-name').value.trim(),
     delivery_name: document.getElementById('wo-delivery-name').value.trim(),
     site_mobile: document.getElementById('wo-delivery-mobile').value.trim(),
     delivery_mobile: document.getElementById('wo-delivery-mobile').value.trim(),
-    work_date: document.getElementById('wo-delivery-date').value || date,
-    delivery_date: document.getElementById('wo-delivery-date').value || date,
+    work_date,
+    delivery_date: work_date,
     
     // Multi-item payload
     items,
@@ -5942,6 +5966,7 @@ async function submitIGREntry() {
     resetIGRForm();
     await loadIGREntries();
     await loadAbstractSummary();
+    if (typeof loadMaterialsData === 'function') await loadMaterialsData(true);
   } catch (err) {
     showToast(err.message, 'error');
   } finally {
@@ -5966,6 +5991,7 @@ async function deleteIGREntry(id) {
     showToast('IGR Entry deleted', 'info');
     await loadIGREntries();
     await loadAbstractSummary();
+    if (typeof loadMaterialsData === 'function') await loadMaterialsData(true);
   } catch (err) {
     showToast(err.message, 'error');
   }

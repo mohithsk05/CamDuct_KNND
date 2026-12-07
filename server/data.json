@@ -3162,6 +3162,254 @@
       "expires_at": "2026-12-14T04:07:19.644Z",
       "is_read": 0,
       "created_at": "2026-12-07T04:07:19.644Z"
+    },
+    {
+      "id": 169,
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "target_user_id": null,
+      "target_user_name": "Admin",
+      "role": "admin",
+      "dept": "purchase",
+      "branch": "maalur",
+      "type": "purchase",
+      "entry_type": "igr",
+      "entry_id": 3,
+      "message": "🛒 New IGR Entry Added: Purchase Dept (Maalur) added IGR Entry #251/26-27 (Supplier: Aloukik Agencies, Value: ₹1,699)",
+      "validity": "1week",
+      "expires_at": "2026-12-14T04:53:06.181Z",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:53:06.172Z"
+    },
+    {
+      "id": 170,
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "target_user_id": null,
+      "target_user_name": "Manager",
+      "role": "manager",
+      "dept": "purchase",
+      "branch": "maalur",
+      "type": "purchase",
+      "entry_type": "igr",
+      "entry_id": 3,
+      "message": "🛒 New IGR Entry Added: Purchase Dept (Maalur) added IGR Entry #251/26-27 (Supplier: Aloukik Agencies, Value: ₹1,699)",
+      "validity": "1week",
+      "expires_at": "2026-12-14T04:53:06.182Z",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:53:06.172Z"
+    },
+    {
+      "id": 171,
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "target_user_id": null,
+      "target_user_name": "Admin",
+      "role": "admin",
+      "dept": "purchase",
+      "branch": "maalur",
+      "type": "purchase",
+      "entry_type": "igr",
+      "entry_id": 3,
+      "message": "🗑️ IGR Entry Deleted: Purchase Dept (Maalur) deleted IGR Entry #251/26-27 (Supplier: Aloukik Agencies)",
+      "validity": "1week",
+      "expires_at": "2026-12-14T04:53:48.445Z",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:53:48.444Z"
+    },
+    {
+      "id": 172,
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "target_user_id": null,
+      "target_user_name": "Manager",
+      "role": "manager",
+      "dept": "purchase",
+      "branch": "maalur",
+      "type": "purchase",
+      "entry_type": "igr",
+      "entry_id": 3,
+      "message": "🗑️ IGR Entry Deleted: Purchase Dept (Maalur) deleted IGR Entry #251/26-27 (Supplier: Aloukik Agencies)",
+      "validity": "1week",
+      "expires_at": "2026-12-14T04:53:48.445Z",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:53:48.444Z"
+    },
+    {
+      "id": 173,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"120gsm 20G\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:54:17.895Z"
+    },
+    {
+      "id": 174,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"120gsm 20G\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:54:17.895Z"
+    },
+    {
+      "id": 175,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"120gsm 22G\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:54:22.769Z"
+    },
+    {
+      "id": 176,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"120gsm 22G\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:54:22.769Z"
+    },
+    {
+      "id": 177,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"120gsm 24G\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:54:27.392Z"
+    },
+    {
+      "id": 178,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"120gsm 24G\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:54:27.392Z"
+    },
+    {
+      "id": 179,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"120gsm 26G\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:54:32.876Z"
+    },
+    {
+      "id": 180,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"120gsm 26G\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:54:32.876Z"
+    },
+    {
+      "id": 181,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"Corner 32mm\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:54:42.294Z"
+    },
+    {
+      "id": 182,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"Corner 32mm\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:54:42.294Z"
+    },
+    {
+      "id": 183,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"Gasket XLPE 10mm\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:55:01.415Z"
+    },
+    {
+      "id": 184,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"Gasket XLPE 10mm\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:55:01.415Z"
+    },
+    {
+      "id": 185,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"Sealant Bucket\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:55:21.177Z"
+    },
+    {
+      "id": 186,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"Sealant Bucket\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:55:21.177Z"
+    },
+    {
+      "id": 187,
+      "role": "admin",
+      "branch": null,
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"Insu Supreme Thermal 32 mm\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:55:44.367Z"
+    },
+    {
+      "id": 188,
+      "role": "manager",
+      "branch": "maalur",
+      "type": "materials_update",
+      "message": "[Materials Update (MAALUR)] Purchase - Maalur updated raw materials item \"Insu Supreme Thermal 32 mm\": Qty = 0, UOM = undefined",
+      "sender_id": 6,
+      "sender_name": "Purchase - Maalur",
+      "is_read": 0,
+      "created_at": "2026-12-07T04:55:44.367Z"
     }
   ],
   "power_grants": [],
@@ -3599,9 +3847,10 @@
           "purchased_unit": "Kg's",
           "consumed_unit": "Sqmt",
           "displayed_unit": "Kg's",
-          "qty": "-22.95",
+          "qty": 0,
           "min_qty": 0,
-          "updated_at": "2026-12-01T07:57:54.397Z"
+          "updated_at": "2026-12-07T04:54:32.867Z",
+          "updated_by": "Purchase - Maalur"
         },
         {
           "id": 2,
@@ -3609,10 +3858,10 @@
           "purchased_unit": "Kg's",
           "consumed_unit": "Sqmt",
           "displayed_unit": "Kg's",
-          "qty": "10543.06",
+          "qty": 0,
           "min_qty": 0,
-          "updated_at": "2026-09-23T06:02:02.847Z",
-          "updated_by": "Consumption - Maalur"
+          "updated_at": "2026-12-07T04:54:27.385Z",
+          "updated_by": "Purchase - Maalur"
         },
         {
           "id": 3,
@@ -3620,9 +3869,10 @@
           "purchased_unit": "Kg's",
           "consumed_unit": "Sqmt",
           "displayed_unit": "Kg's",
-          "qty": "10124.06",
+          "qty": 0,
           "min_qty": 0,
-          "updated_at": "2026-12-01T10:12:03.977Z"
+          "updated_at": "2026-12-07T04:54:22.764Z",
+          "updated_by": "Purchase - Maalur"
         },
         {
           "id": 4,
@@ -3630,9 +3880,10 @@
           "purchased_unit": "Kg's",
           "consumed_unit": "Sqmt",
           "displayed_unit": "Kg's",
-          "qty": "11592.00",
+          "qty": 0,
           "min_qty": 0,
-          "updated_at": "2026-09-22T07:21:07.479Z"
+          "updated_at": "2026-12-07T04:54:17.885Z",
+          "updated_by": "Purchase - Maalur"
         },
         {
           "id": 5,
@@ -3847,9 +4098,10 @@
           "purchased_unit": "No's",
           "consumed_unit": "No's",
           "displayed_unit": "No's",
-          "qty": "6000.00",
+          "qty": 0,
           "min_qty": 0,
-          "updated_at": "2026-09-22T07:34:14.991Z"
+          "updated_at": "2026-12-07T04:54:42.285Z",
+          "updated_by": "Purchase - Maalur"
         },
         {
           "id": 29,
@@ -4757,9 +5009,10 @@
           "purchased_unit": "Kg's",
           "consumed_unit": "Kg's",
           "displayed_unit": "Kg's",
-          "qty": "100.00",
+          "qty": 0,
           "min_qty": 0,
-          "updated_at": "2026-09-22T07:03:57.877Z"
+          "updated_at": "2026-12-07T04:55:21.169Z",
+          "updated_by": "Purchase - Maalur"
         },
         {
           "id": 130,
@@ -4794,9 +5047,10 @@
           "purchased_unit": "Rmt",
           "consumed_unit": "Rmt",
           "displayed_unit": "Rmt",
-          "qty": "28000.00",
+          "qty": 0,
           "min_qty": 0,
-          "updated_at": "2026-09-22T07:30:08.390Z"
+          "updated_at": "2026-12-07T04:55:01.405Z",
+          "updated_by": "Purchase - Maalur"
         },
         {
           "id": 134,
@@ -5052,9 +5306,10 @@
           "purchased_unit": "NOS",
           "consumed_unit": "NOS",
           "displayed_unit": "NOS",
-          "qty": 1159,
+          "qty": 0,
           "min_qty": 0,
-          "updated_at": "2026-09-23T05:46:38.591Z"
+          "updated_at": "2026-12-07T04:55:44.344Z",
+          "updated_by": "Purchase - Maalur"
         },
         {
           "id": 163,
@@ -13575,10 +13830,10 @@
   "autoInc": {
     "users": 43,
     "projects": 2,
-    "notifications": 169,
+    "notifications": 189,
     "power_grants": 1,
     "purchase_po": 5,
-    "purchase_igr": 3,
+    "purchase_igr": 4,
     "purchase_bpr": 1,
     "rate_enquiries": 1,
     "consumption_entries": 3,

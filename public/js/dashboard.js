@@ -11775,7 +11775,7 @@ async function renderBalancePanel(container, role, user) {
         ? `<strong style="color:#dc2626; font-size:0.92rem;">${qtyInstock.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>`
         : `<strong style="color:#16a34a; font-size:0.92rem;">${qtyInstock.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>`;
 
-      if (user.role === 'consumption') {
+      if (user.role === 'consumption' || user.role === 'purchase') {
         const stockColor = isLowStock ? '#dc2626' : '#16a34a';
         instockDisplay = `
           <div style="display:flex; align-items:center; justify-content:flex-end; gap:6px;">
@@ -11838,8 +11838,8 @@ async function renderBalancePanel(container, role, user) {
       });
     }
 
-    // Wire Qty In Stock & Min Qty save buttons
-    if (user.role === 'consumption') {
+    // Wire Qty In Stock save buttons (Consumption & Purchase)
+    if (user.role === 'consumption' || user.role === 'purchase') {
       tbody.querySelectorAll('.update-stockqty-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {
           const id = e.target.getAttribute('data-id');
@@ -11876,6 +11876,10 @@ async function renderBalancePanel(container, role, user) {
           }
         });
       });
+    }
+
+    // Wire Min Qty save buttons (Consumption)
+    if (user.role === 'consumption') {
 
       tbody.querySelectorAll('.update-minqty-btn').forEach(btn => {
         btn.addEventListener('click', async (e) => {

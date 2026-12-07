@@ -418,7 +418,7 @@ function adjustMaterialStock(branch, items, isAddition = true) {
     if (isAddition) {
       target.qty = parseFloat((current + qty).toFixed(2));
     } else {
-      target.qty = parseFloat(Math.max(0, current - qty).toFixed(2));
+      target.qty = parseFloat((current - qty).toFixed(2));
     }
     target.updated_at = new Date().toISOString();
   });
@@ -2415,9 +2415,13 @@ router.post('/wo', auth, (req, res) => {
       payment_terms,
       kind_attn,
       project_name,
+      invoice_no,
+      inv_no,
+      invoice_date,
       billing_address,
       billing_name,
       billing_mobile,
+      site_name,
       site_address,
       delivery_address,
       order_contact_name,
@@ -2445,6 +2449,13 @@ router.post('/wo', auth, (req, res) => {
       items,
       tax_rate
     } = req.body;
+
+    if (!project_name || !String(project_name).trim()) {
+      return res.status(400).json({ error: 'Project Name is required' });
+    }
+    if (!String(work_date || delivery_date || '').trim()) {
+      return res.status(400).json({ error: 'Work Date is required' });
+    }
 
     const parsedQty = parseFloat(qty) || 0;
     const parsedRate = parseFloat(rate) || 0;
@@ -2487,10 +2498,14 @@ router.post('/wo', auth, (req, res) => {
       supplier_address: vAddr,
       payment_terms: payment_terms || '15- 30 days from the date invoice submission',
       kind_attn: kind_attn || '',
-      project_name: project_name || '',
+      project_name: String(project_name).trim(),
+      invoice_no: invoice_no || inv_no || '',
+      inv_no: invoice_no || inv_no || '',
+      invoice_date: invoice_date || '',
       billing_address: billing_address || defaultBillingAddr,
       billing_name: billing_name || 'Deepak KV',
       billing_mobile: billing_mobile || '9845013267',
+      site_name: site_name || '',
       site_address: sAddr,
       delivery_address: sAddr,
       order_contact_name: cName,
@@ -2560,9 +2575,13 @@ router.put('/wo/:id', auth, (req, res) => {
       payment_terms,
       kind_attn,
       project_name,
+      invoice_no,
+      inv_no,
+      invoice_date,
       billing_address,
       billing_name,
       billing_mobile,
+      site_name,
       site_address,
       delivery_address,
       order_contact_name,
@@ -2589,6 +2608,13 @@ router.put('/wo/:id', auth, (req, res) => {
       items,
       tax_rate
     } = req.body;
+
+    if (project_name !== undefined && !String(project_name).trim()) {
+      return res.status(400).json({ error: 'Project Name is required' });
+    }
+    if ((work_date !== undefined || delivery_date !== undefined) && !String(work_date || delivery_date || '').trim()) {
+      return res.status(400).json({ error: 'Work Date is required' });
+    }
 
     const parsedQty = parseFloat(qty) || 0;
     const parsedRate = parseFloat(rate) || 0;
@@ -2621,10 +2647,17 @@ router.put('/wo/:id', auth, (req, res) => {
 
     if (payment_terms !== undefined) entry.payment_terms = payment_terms;
     if (kind_attn !== undefined) entry.kind_attn = kind_attn;
-    if (project_name !== undefined) entry.project_name = project_name;
+    if (project_name !== undefined) entry.project_name = String(project_name).trim();
+    if (invoice_no !== undefined || inv_no !== undefined) {
+      const invVal = invoice_no !== undefined ? invoice_no : inv_no;
+      entry.invoice_no = invVal;
+      entry.inv_no = invVal;
+    }
+    if (invoice_date !== undefined) entry.invoice_date = invoice_date;
     if (billing_address !== undefined) entry.billing_address = billing_address;
     if (billing_name !== undefined) entry.billing_name = billing_name;
     if (billing_mobile !== undefined) entry.billing_mobile = billing_mobile;
+    if (site_name !== undefined) entry.site_name = site_name;
     
     const sAddr = site_address !== undefined ? site_address : delivery_address;
     if (sAddr !== undefined) {
