@@ -4408,6 +4408,15 @@ async function submitPOEntry() {
   const advanceAmountInput = document.getElementById('po-advance-amount');
   const advanceAmount = advanceAmountInput ? advanceAmountInput.value.trim() : '';
 
+  const deliveryDateInput = document.getElementById('po-delivery-date');
+  const deliveryDate = deliveryDateInput ? deliveryDateInput.value.trim() : '';
+
+  if (!deliveryDate) {
+    showToast('Please enter Delivery Date', 'error');
+    if (deliveryDateInput) deliveryDateInput.focus();
+    return;
+  }
+
   if (!paymentTermsDays) {
     showToast('Please select Payment Terms', 'error');
     return;
@@ -4444,7 +4453,7 @@ async function submitPOEntry() {
     delivery_address: document.getElementById('po-delivery-address').value.trim(),
     delivery_name: document.getElementById('po-delivery-name').value.trim(),
     delivery_mobile: document.getElementById('po-delivery-mobile').value.trim(),
-    delivery_date: document.getElementById('po-delivery-date').value || date,
+    delivery_date: deliveryDate,
     
     // Multi-item payload
     items,

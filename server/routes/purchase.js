@@ -1844,6 +1844,10 @@ router.post('/po', auth, (req, res) => {
       po_category
     } = req.body;
 
+    if (!delivery_date || !String(delivery_date).trim()) {
+      return res.status(400).json({ error: 'Delivery Date is required' });
+    }
+
     const parsedQty = parseFloat(qty) || 0;
     const parsedRate = parseFloat(rate) || 0;
     const parsedBasic = parsedQty * parsedRate;
@@ -1973,6 +1977,10 @@ router.put('/po/:id', auth, (req, res) => {
       tax_rate,
       po_category
     } = req.body;
+
+    if (delivery_date !== undefined && !String(delivery_date).trim()) {
+      return res.status(400).json({ error: 'Delivery Date is required' });
+    }
 
     if (po_category !== undefined) entry.po_category = po_category;
 
