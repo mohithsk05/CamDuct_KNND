@@ -32,6 +32,51 @@ h1, h2, h3, h4 {
   vertical-align: middle;
 }
 
+.erp-inline-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -0.15em;
+  line-height: 1;
+  flex-shrink: 0;
+  margin: 0 2px;
+}
+
+/* Unified Power Settings Modal & List Items */
+#power-modal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.power-dept-item {
+  background: var(--surface-card) !important;
+  border-color: var(--border-default) !important;
+  color: var(--text-primary) !important;
+}
+
+.power-dept-item label {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: var(--space-2) !important;
+  color: var(--text-primary) !important;
+}
+
+.power-dept-item .erp-inline-icon {
+  color: var(--text-secondary);
+}
+
+.power-dept-item.active-grant {
+  background: var(--status-success-bg) !important;
+  border-color: var(--status-success-border) !important;
+}
+
+.badge-grant-active {
+  background: var(--status-success-bg) !important;
+  color: var(--status-success) !important;
+  border: 1px solid var(--status-success-border);
+}
+
 /* ─── 1. Unified App Shell: Collapsible Sidebar + Topbar + Content ─────────── */
 .erp-shell-enabled {
   overflow-x: clip;

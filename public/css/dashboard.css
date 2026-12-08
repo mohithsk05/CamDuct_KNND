@@ -225,7 +225,7 @@
   opacity: 0.7;
 }
 .dept-tile.locked:hover::after {
-  content: '🔒 Locked';
+  content: 'Locked';
   position: absolute;
   inset: 0;
   display: flex;

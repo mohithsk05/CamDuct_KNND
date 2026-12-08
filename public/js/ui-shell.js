@@ -559,6 +559,70 @@
     });
   }
 
+  // Unified Stroke Icon hydration across static & dynamically rendered DOM
+  function attachEmojiHydrator() {
+    const icons = global.ErpIcons;
+    if (!icons || typeof icons.hydrateEmojis !== 'function') return;
+
+    let isHydrating = false;
+    let pendingRoots = new Set();
+    let flushScheduled = false;
+
+    const flush = () => {
+      flushScheduled = false;
+      if (isHydrating) return;
+      isHydrating = true;
+      try {
+        pendingRoots.forEach(node => {
+          if (node && node.isConnected) {
+            icons.hydrateEmojis(node);
+          }
+        });
+        pendingRoots.clear();
+      } finally {
+        isHydrating = false;
+      }
+    };
+
+    const runInitial = () => {
+      if (isHydrating) return;
+      isHydrating = true;
+      try {
+        icons.hydrateEmojis(document.body);
+      } finally {
+        isHydrating = false;
+      }
+    };
+
+    runInitial();
+
+    if (global.MutationObserver && document.body) {
+      const mo = new MutationObserver((mutations) => {
+        if (isHydrating) return;
+        for (const m of mutations) {
+          if (m.type === 'childList') {
+            m.addedNodes.forEach(n => {
+              if (n.nodeType === 1 && !n.classList.contains('erp-inline-icon')) {
+                pendingRoots.add(n);
+              } else if (n.nodeType === 3 && n.parentElement && !n.parentElement.closest('.erp-inline-icon')) {
+                pendingRoots.add(n.parentElement);
+              }
+            });
+          } else if (m.type === 'characterData' && m.target && m.target.parentElement) {
+            if (!m.target.parentElement.closest('.erp-inline-icon')) {
+              pendingRoots.add(m.target.parentElement);
+            }
+          }
+        }
+        if (pendingRoots.size > 0 && !flushScheduled) {
+          flushScheduled = true;
+          Promise.resolve().then(flush);
+        }
+      });
+      mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
+  }
+
   // Listen to history navigation & panel title / branch mutations so breadcrumbs/sidebar stay synced
   function attachDashboardSyncObservers() {
     const sync = () => {
@@ -585,10 +649,12 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       buildAppShell();
+      attachEmojiHydrator();
       attachDashboardSyncObservers();
     });
   } else {
     buildAppShell();
+    attachEmojiHydrator();
     attachDashboardSyncObservers();
   }
 
