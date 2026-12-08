@@ -1,42 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
-/* ─── CSS Custom Properties ─────────────────────────────────────────────── */
-:root {
-  --white:        #ffffff;
-  --bg:           #f7f8fa;
-  --bg-card:      #ffffff;
-  --border:       #e4e7ec;
-  --border-light: #f0f2f5;
-  --text-primary: #111827;
-  --text-second:  #4b5563;
-  --text-muted:   #9ca3af;
-  --accent:       #2563eb;
-  --accent-light: #eff6ff;
-  --accent-hover: #1d4ed8;
-  --success:      #16a34a;
-  --success-bg:   #f0fdf4;
-  --warning:      #d97706;
-  --warning-bg:   #fffbeb;
-  --danger:       #dc2626;
-  --danger-bg:    #fef2f2;
-  --revise:       #7c3aed;
-  --revise-bg:    #f5f3ff;
-  --locked:       #9ca3af;
-  --locked-bg:    #f9fafb;
-
-  --shadow-xs:    0 1px 2px 0 rgba(0,0,0,.05);
-  --shadow-sm:    0 1px 3px 0 rgba(0,0,0,.08), 0 1px 2px -1px rgba(0,0,0,.06);
-  --shadow-md:    0 4px 6px -1px rgba(0,0,0,.07), 0 2px 4px -2px rgba(0,0,0,.05);
-  --shadow-lg:    0 10px 15px -3px rgba(0,0,0,.07), 0 4px 6px -4px rgba(0,0,0,.05);
-
-  --radius-sm:    6px;
-  --radius:       10px;
-  --radius-lg:    14px;
-  --radius-xl:    20px;
-
-  --font:         'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --transition:   all 0.18s ease;
-}
+/* Legacy theme tokens centralized in tokens.css */
 
 /* ─── Reset ─────────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -907,9 +871,9 @@ div[style*="overflow-x: auto"] {
   overflow-y: hidden;
   height: 12px;
   min-height: 12px;
-  background: #fcfcfc;
+  background: var(--surface-subtle);
   border: none;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-default);
   box-sizing: border-box;
   margin: 0 0 2px 0;
   padding: 0;
@@ -933,7 +897,7 @@ div[style*="overflow-x: auto"] {
 div[style*="overflow-x:auto"]::-webkit-scrollbar,
 div[style*="overflow-x: auto"]::-webkit-scrollbar {
   height: 11px;
-  background: #fcfcfc;
+  background: var(--surface-subtle);
 }
 
 .top-scrollbar-wrap::-webkit-scrollbar-track,
@@ -946,7 +910,7 @@ div[style*="overflow-x: auto"]::-webkit-scrollbar {
 #reg-table-container::-webkit-scrollbar-track,
 div[style*="overflow-x:auto"]::-webkit-scrollbar-track,
 div[style*="overflow-x: auto"]::-webkit-scrollbar-track {
-  background: #fcfcfc;
+  background: var(--surface-subtle);
 }
 
 /* Scrollbar Pill Thumb */
@@ -960,9 +924,9 @@ div[style*="overflow-x: auto"]::-webkit-scrollbar-track {
 #reg-table-container::-webkit-scrollbar-thumb,
 div[style*="overflow-x:auto"]::-webkit-scrollbar-thumb,
 div[style*="overflow-x: auto"]::-webkit-scrollbar-thumb {
-  background-color: #8b8b8b;
+  background-color: var(--text-subtle);
   border-radius: 999px;
-  border: 2px solid #fcfcfc;
+  border: 2px solid var(--surface-subtle);
   background-clip: padding-box;
 }
 
@@ -976,10 +940,10 @@ div[style*="overflow-x: auto"]::-webkit-scrollbar-thumb {
 #reg-table-container::-webkit-scrollbar-thumb:hover,
 div[style*="overflow-x:auto"]::-webkit-scrollbar-thumb:hover,
 div[style*="overflow-x: auto"]::-webkit-scrollbar-thumb:hover {
-  background-color: #64748b;
+  background-color: var(--text-muted);
 }
 
-/* Scrollbar Stepper Arrow Buttons: ◀ and ▶ matching the image */
+/* Scrollbar Stepper Arrow Buttons */
 .top-scrollbar-wrap::-webkit-scrollbar-button,
 .table-responsive::-webkit-scrollbar-button,
 .consumption-table-responsive::-webkit-scrollbar-button,
@@ -993,7 +957,7 @@ div[style*="overflow-x: auto"]::-webkit-scrollbar-button {
   display: block;
   height: 11px;
   width: 14px;
-  background-color: #fcfcfc;
+  background-color: var(--surface-subtle);
   background-repeat: no-repeat;
   background-position: center;
   background-size: 5px 6px;
@@ -1035,5 +999,5 @@ div[style*="overflow-x: auto"]::-webkit-scrollbar-button:single-button:horizonta
 #reg-table-container::-webkit-scrollbar-button:hover,
 div[style*="overflow-x:auto"]::-webkit-scrollbar-button:hover,
 div[style*="overflow-x: auto"]::-webkit-scrollbar-button:hover {
-  background-color: #f1f5f9;
+  background-color: var(--surface-hover);
 }

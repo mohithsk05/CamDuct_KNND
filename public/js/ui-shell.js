@@ -38,6 +38,9 @@
   function applyTheme(theme) {
     const clean = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', clean);
+    document.documentElement.style.colorScheme = clean;
+    const metaScheme = document.querySelector('meta[name="color-scheme"]');
+    if (metaScheme) metaScheme.setAttribute('content', clean);
     try { localStorage.setItem(THEME_KEY, clean); } catch (e) {}
     const btn = document.getElementById('erp-theme-toggle');
     if (btn && global.ErpIcons) {

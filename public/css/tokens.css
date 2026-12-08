@@ -331,7 +331,7 @@
  * DARK MODE TOKENS ([data-theme="dark"])
  * ============================================================================ */
 :root[data-theme="dark"] {
-  color-scheme: dark;
+  color-scheme: dark !important;
 
   --surface-canvas:   #0b1120;
   --surface-card:     #111827;
@@ -352,6 +352,17 @@
   --text-inverse:     #ffffff;
 
   --table-head-bg:    #172033;
+
+  /* Re-bind legacy aliases explicitly for Dark Mode */
+  --white:        var(--surface-card);
+  --bg:           var(--surface-canvas);
+  --bg-card:      var(--surface-card);
+  --bg-surface:   var(--surface-subtle);
+  --border:       var(--border-default);
+  --border-light: var(--border-subtle);
+  --text-second:  var(--text-secondary);
+  --locked:       var(--text-subtle);
+  --locked-bg:    var(--surface-subtle);
 
   --status-success:        #4ade80;
   --status-success-bright: #22c55e;
