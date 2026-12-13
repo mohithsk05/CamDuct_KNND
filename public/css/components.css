@@ -1098,7 +1098,7 @@ h1, h2, h3, h4 {
 .staff-inner-tabs-bar,
 .machine-inner-tabs-bar,
 .erp-subtabs {
-  display: flex !important;
+  display: flex;
   align-items: center !important;
   gap: var(--space-2) !important;
   padding: var(--space-2) 0 0 !important;
@@ -1108,6 +1108,15 @@ h1, h2, h3, h4 {
   background: transparent !important;
   overflow-x: auto !important;
   flex-wrap: wrap;
+}
+
+.purchase-subtabs-bar.hidden,
+.accounts-subtabs-bar.hidden,
+.maint-subtabs-bar.hidden,
+.staff-inner-tabs-bar.hidden,
+.machine-inner-tabs-bar.hidden,
+.erp-subtabs.hidden {
+  display: none !important;
 }
 
 .accounts-subtabs-left,
