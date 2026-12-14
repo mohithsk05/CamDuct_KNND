@@ -5493,7 +5493,7 @@ async function openDispatchUpdateModal(project, loc, onSavedCallback) {
                   <th style="padding:7px 8px; text-align:left;">Unit</th>
                 </tr>
               </thead>
-              <tbody id="du-area-tbody">
+              <tbody id="du-area-tbody" style="user-select:none;">
                 ${rows.map(r => {
                   const isAlready = !!r.status;
                   const st = isAlready ? getDispatchBatchBadgeStyle(r.status) : null;
@@ -5618,7 +5618,7 @@ async function openDispatchUpdateModal(project, loc, onSavedCallback) {
   document.getElementById('dispatch-upd-close').onclick = () => modal.classList.add('hidden');
   document.getElementById('du-btn-cancel').onclick = () => modal.classList.add('hidden');
 
-  const syncRowVisual = (chk) => {
+  const syncRowVisual = (chk, skipSummary = false) => {
     const k = chk.dataset.key;
     const tr = chk.closest('tr');
     const badge = tr ? tr.querySelector('.du-pending-badge') : null;
@@ -5631,12 +5631,78 @@ async function openDispatchUpdateModal(project, loc, onSavedCallback) {
       if (tr) tr.style.background = '#ffffff';
       if (badge) { badge.textContent = 'Pending'; badge.style.color = '#94a3b8'; }
     }
-    refreshSummaryBox();
+    if (!skipSummary) refreshSummaryBox();
   };
 
   modal.querySelectorAll('.du-row-chk').forEach(chk => {
+    chk.addEventListener('click', (e) => {
+      if (chk.dataset.dragHandled === '1') {
+        e.preventDefault();
+        delete chk.dataset.dragHandled;
+      }
+    });
     chk.onchange = () => syncRowVisual(chk);
   });
+
+  // Hold-and-drag box selection across pending duct rows (stops on mouseup)
+  const duTbody = document.getElementById('du-area-tbody');
+  let isDragSelecting = false;
+  let dragTargetState = true;
+  let dragStartIdx = -1;
+  const allDuRows = Array.from(modal.querySelectorAll('.du-part-row'));
+
+  const applyDragRange = (endIdx) => {
+    if (dragStartIdx < 0 || endIdx < 0) return;
+    const lo = Math.min(dragStartIdx, endIdx);
+    const hi = Math.max(dragStartIdx, endIdx);
+    for (let i = lo; i <= hi; i++) {
+      const tr = allDuRows[i];
+      if (!tr || tr.style.display === 'none') continue;
+      const chk = tr.querySelector('.du-row-chk');
+      if (chk && chk.checked !== dragTargetState) {
+        chk.checked = dragTargetState;
+        syncRowVisual(chk, true);
+      }
+    }
+    refreshSummaryBox();
+  };
+
+  if (duTbody) {
+    allDuRows.forEach((tr, idx) => {
+      tr.style.cursor = tr.querySelector('.du-row-chk') ? 'pointer' : 'default';
+      tr.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        const chk = tr.querySelector('.du-row-chk');
+        if (!chk) return;
+        isDragSelecting = true;
+        dragTargetState = !chk.checked;
+        dragStartIdx = idx;
+        if (e.target === chk) {
+          chk.dataset.dragHandled = '1';
+        } else {
+          e.preventDefault();
+        }
+        if (chk.checked !== dragTargetState) {
+          chk.checked = dragTargetState;
+          syncRowVisual(chk);
+        }
+      });
+      tr.addEventListener('mouseenter', () => {
+        if (!isDragSelecting) return;
+        applyDragRange(idx);
+      });
+    });
+  }
+
+  const stopDragSelection = () => {
+    isDragSelecting = false;
+    dragStartIdx = -1;
+  };
+  if (window._duStopDragHandler) {
+    window.removeEventListener('mouseup', window._duStopDragHandler);
+  }
+  window._duStopDragHandler = stopDragSelection;
+  window.addEventListener('mouseup', stopDragSelection);
 
   const searchEl = document.getElementById('du-search-duct');
   if (searchEl) {
