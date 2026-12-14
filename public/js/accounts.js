@@ -3285,11 +3285,35 @@ let currentMaintenanceSummaryData = null;
 function setupMaintenanceSummaryHandlers() {
   const exportBtn = document.getElementById('acc-maint-export-btn');
   if (exportBtn) {
-    exportBtn.addEventListener('click', () => {
+    exportBtn.addEventListener('click', async () => {
       const month = getActiveMonth();
       const year = getActiveYear();
-      const url = `/api/maintenance/export-summary?branch=${encodeURIComponent(currentBranch)}&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
-      window.open(url, '_blank');
+      const origHtml = exportBtn.innerHTML;
+      exportBtn.disabled = true;
+      exportBtn.innerHTML = '<span>⏳ Downloading...</span>';
+      try {
+        const res = await apiFetch(`/maintenance/export-summary?branch=${encodeURIComponent(currentBranch)}&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`);
+        if (!res || !res.ok) {
+          const err = res ? await res.json().catch(() => ({})) : {};
+          throw new Error(err.error || 'Failed to export Maintenance Summary');
+        }
+        const blob = await res.blob();
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = `CamDuct_${currentBranch}_Operations_Overheads_${month || 'All'}_${year || '2026'}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(dlUrl);
+        if (typeof showToast === 'function') showToast('Maintenance Summary exported successfully', 'success');
+      } catch (err) {
+        console.error('Export maintenance summary error:', err);
+        if (typeof showToast === 'function') showToast(err.message || 'Export failed', 'error');
+      } finally {
+        exportBtn.disabled = false;
+        exportBtn.innerHTML = origHtml;
+      }
     });
   }
 

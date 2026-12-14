@@ -1082,90 +1082,131 @@ router.get('/export-summary', auth, (req, res) => {
     const year = req.query.year;
 
     let records = db.data.maintenance_records.filter(r => r.branch === branch);
-    if (month && month !== 'all') records = records.filter(r => r.month.toLowerCase() === month.toLowerCase());
+    if (month && month !== 'all') records = records.filter(r => (r.month || '').toLowerCase() === month.toLowerCase());
     if (year && year !== 'all') records = records.filter(r => String(r.year) === String(year));
 
     records.sort((a, b) => new Date(b.date) - new Date(a.date) || b.id - a.id);
 
-    const subtabs = [
-      { key: 'staff_welfare', label: '1. Staff & Workers Welfare' },
-      { key: 'machine_upkeep', label: '2. Machine & Tooling Upkeep' },
-      { key: 'petty_vouchers', label: '3. Petty Vouchers & Reimbursements' },
-      { key: 'facility_utilities', label: '4. Facility, Utilities & Power' },
-      { key: 'logistics_site', label: '5. Logistics & Site Running Costs' }
+    const staffRecs = records.filter(r => r.subtab === 'staff_welfare');
+    const pettyRecs = records.filter(r => r.subtab === 'petty_vouchers');
+    const facilityRecs = records.filter(r => r.subtab === 'facility_utilities');
+    const logisticsRecs = records.filter(r => r.subtab === 'logistics_site');
+
+    const sumAmt = arr => arr.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+    const staffSpent = sumAmt(staffRecs);
+    const pettySpent = sumAmt(pettyRecs);
+    const facilitySpent = sumAmt(facilityRecs);
+    const logisticsSpent = sumAmt(logisticsRecs);
+    const totalSpent = staffSpent + pettySpent + facilitySpent + logisticsSpent;
+
+    const branchLogs = (db.data.maintenance_drawer_logs || []).filter(l => l.branch === branch);
+    const lastReconcile = branchLogs.length > 0 ? branchLogs[branchLogs.length - 1] : null;
+    const closingAmt = lastReconcile ? (parseFloat(lastReconcile.counted_balance) || 0) : 0;
+    const openingAmt = branchLogs.length > 1
+      ? (parseFloat(branchLogs[0].counted_balance) || 0)
+      : closingAmt;
+
+    const pct = val => totalSpent > 0 ? Number(((val / totalSpent) * 100).toFixed(2)) : 0;
+    const deptBreakdown = [
+      ['Staff and Workers', Number(staffSpent.toFixed(2)), pct(staffSpent)],
+      ['petty vouchers', Number(pettySpent.toFixed(2)), pct(pettySpent)],
+      ['Facility, Utility and power', Number(facilitySpent.toFixed(2)), pct(facilitySpent)],
+      ['Logistics', Number(logisticsSpent.toFixed(2)), pct(logisticsSpent)]
     ];
-
-    const totalOverheads = records.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
-    let grandCash = 0;
-    let grandBank = 0;
-
-    const summaryRows = subtabs.map((s, idx) => {
-      const recs = records.filter(r => r.subtab === s.key);
-      let cash = 0;
-      let bank = 0;
-      const cats = new Set();
-      recs.forEach(r => {
-        const amt = parseFloat(r.amount) || 0;
-        if ((r.payment_mode || '').toLowerCase().includes('cash')) cash += amt;
-        else bank += amt;
-        if (r.category) cats.add(r.category);
-      });
-      grandCash += cash;
-      grandBank += bank;
-      const tot = cash + bank;
-      return {
-        'Sl No': idx + 1,
-        'Maintenance Subtab / Module': s.label,
-        'Entries Logged': recs.length,
-        'Key Categories': Array.from(cats).join(', ') || 'General',
-        'Cash Outflow (₹)': cash,
-        'Bank / UPI Outflow (₹)': bank,
-        'Total Spent (₹)': tot,
-        '% Share': totalOverheads > 0 ? `${((tot / totalOverheads) * 100).toFixed(1)}%` : '0%'
-      };
-    });
-
-    summaryRows.push({
-      'Sl No': '',
-      'Maintenance Subtab / Module': 'GRAND TOTAL CONSOLIDATED OVERHEADS',
-      'Entries Logged': records.length,
-      'Key Categories': 'All Modules',
-      'Cash Outflow (₹)': grandCash,
-      'Bank / UPI Outflow (₹)': grandBank,
-      'Total Spent (₹)': totalOverheads,
-      '% Share': '100.0%'
-    });
-
-    const registerRows = records.map((r, i) => ({
-      'Sl No': i + 1,
-      'Voucher Ref #': r.voucher_ref || `VCH-${r.id}`,
-      'Date': r.date,
-      'Subtab / Hub': (r.subtab || '').replace(/_/g, ' ').toUpperCase(),
-      'Category': r.category || 'General',
-      'Expense Title / Description': r.title,
-      'Payee / Vendor': r.payee || '-',
-      'Job / Allocation': r.job_tag || 'General Overhead',
-      'Payment Mode': r.payment_mode || 'Cash',
-      'Amount (₹)': parseFloat(r.amount) || 0,
-      'Recorded By': r.created_by || 'Staff',
-      'Notes': r.notes || ''
-    }));
+    const topDept = [...deptBreakdown].sort((a, b) => b[1] - a[1])[0];
 
     const wb = XLSX.utils.book_new();
-    const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-    wsSummary['!cols'] = [
-      { wch: 8 }, { wch: 36 }, { wch: 15 }, { wch: 40 }, { wch: 18 }, { wch: 22 }, { wch: 20 }, { wch: 12 }
-    ];
-    XLSX.utils.book_append_sheet(wb, wsSummary, 'Subtab_Summary');
 
-    const wsRegister = XLSX.utils.json_to_sheet(registerRows);
-    wsRegister['!cols'] = [
-      { wch: 8 }, { wch: 18 }, { wch: 14 }, { wch: 26 }, { wch: 24 }, { wch: 42 }, { wch: 26 }, { wch: 24 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 30 }
+    // Sheet 1: overview
+    const overviewAoa = [
+      ['opening amount', 'Closing amount', 'All together spent'],
+      [Number(openingAmt.toFixed(2)), Number(closingAmt.toFixed(2)), Number(totalSpent.toFixed(2))],
+      [],
+      ['Department Spend Summary (Pie Chart Data)', 'Amount Spent (₹)', 'Share (%)'],
+      ...deptBreakdown,
+      ['Total', Number(totalSpent.toFixed(2)), totalSpent > 0 ? 100 : 0],
+      [],
+      ['Highest Spending Dept', topDept && topDept[1] > 0 ? `${topDept[0]} (₹${topDept[1].toLocaleString('en-IN')}, ${topDept[2]}%)` : 'No expenses recorded']
     ];
-    XLSX.utils.book_append_sheet(wb, wsRegister, 'Expense_Register');
+    const wsOverview = XLSX.utils.aoa_to_sheet(overviewAoa);
+    wsOverview['!cols'] = [{ wch: 38 }, { wch: 20 }, { wch: 20 }];
+    XLSX.utils.book_append_sheet(wb, wsOverview, 'overview');
+
+    // Sheet 2: Staff and Workers
+    const staffAoa = [
+      ['Date', 'Expense / Item', 'Category', 'Payee / Vendor', 'Allocation', 'Mode', 'Amount (₹)', 'Proof', 'Voucher Ref'],
+      ...staffRecs.map(r => [
+        r.date || '',
+        r.title || '',
+        r.category || '',
+        r.payee || '',
+        r.job_tag || 'Factory General Overhead',
+        r.payment_mode || '',
+        Number(r.amount) || 0,
+        r.proof_file ? 'Yes' : '—',
+        r.voucher_ref || ''
+      ])
+    ];
+    const wsStaff = XLSX.utils.aoa_to_sheet(staffAoa);
+    wsStaff['!cols'] = [{ wch: 13 }, { wch: 28 }, { wch: 22 }, { wch: 22 }, { wch: 24 }, { wch: 15 }, { wch: 14 }, { wch: 10 }, { wch: 18 }];
+    XLSX.utils.book_append_sheet(wb, wsStaff, 'Staff and Workers');
+
+    // Sheet 3: petty vouchers
+    const pettyAoa = [
+      ['Date', 'Claim Purpose', 'Claimant / Staff', 'Linked Job', 'Mode', 'Claimed Amount', 'Receipt', 'Voucher Ref'],
+      ...pettyRecs.map(r => [
+        r.date || '',
+        r.title || '',
+        r.payee || '',
+        r.job_tag || 'General Overhead',
+        r.payment_mode || '',
+        Number(r.amount) || 0,
+        r.proof_file ? 'Yes' : '—',
+        r.voucher_ref || ''
+      ])
+    ];
+    const wsPetty = XLSX.utils.aoa_to_sheet(pettyAoa);
+    wsPetty['!cols'] = [{ wch: 13 }, { wch: 28 }, { wch: 22 }, { wch: 22 }, { wch: 15 }, { wch: 16 }, { wch: 10 }, { wch: 18 }];
+    XLSX.utils.book_append_sheet(wb, wsPetty, 'petty vouchers');
+
+    // Sheet 4: Facility, Utility and power
+    const facilityAoa = [
+      ['Date', 'Utility / Facility Item', 'Utility Provider', 'Allocation', 'Mode', 'Bill Amount', 'Receipt', 'Voucher Ref'],
+      ...facilityRecs.map(r => [
+        r.date || '',
+        r.title || '',
+        r.payee || '',
+        r.job_tag || 'Plant Infrastructure',
+        r.payment_mode || '',
+        Number(r.amount) || 0,
+        r.proof_file ? 'Yes' : '—',
+        r.voucher_ref || ''
+      ])
+    ];
+    const wsFacility = XLSX.utils.aoa_to_sheet(facilityAoa);
+    wsFacility['!cols'] = [{ wch: 13 }, { wch: 28 }, { wch: 22 }, { wch: 22 }, { wch: 15 }, { wch: 14 }, { wch: 10 }, { wch: 18 }];
+    XLSX.utils.book_append_sheet(wb, wsFacility, 'Facility, Utility and power');
+
+    // Sheet 5: Logistics
+    const logisticsAoa = [
+      ['Date', 'Delivery / Service', 'Transporter', 'Charged to Job', 'Mode', 'Freight Amount', 'Waybill', 'Voucher Ref'],
+      ...logisticsRecs.map(r => [
+        r.date || '',
+        r.title || '',
+        r.payee || '',
+        r.job_tag || 'General Transit',
+        r.payment_mode || '',
+        Number(r.amount) || 0,
+        r.proof_file ? 'Yes' : '—',
+        r.voucher_ref || ''
+      ])
+    ];
+    const wsLogistics = XLSX.utils.aoa_to_sheet(logisticsAoa);
+    wsLogistics['!cols'] = [{ wch: 13 }, { wch: 28 }, { wch: 22 }, { wch: 22 }, { wch: 15 }, { wch: 16 }, { wch: 10 }, { wch: 18 }];
+    XLSX.utils.book_append_sheet(wb, wsLogistics, 'Logistics');
 
     const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-    const fileLabel = `${branch.toUpperCase()}_Maintenance_Summary_${month || 'All'}_${year || '2026'}.xlsx`;
+    const fileLabel = `CamDuct_${branch}_Operations_Overheads_${month || 'All'}_${year || '2026'}.xlsx`;
 
     res.setHeader('Content-Disposition', `attachment; filename="${fileLabel}"`);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');

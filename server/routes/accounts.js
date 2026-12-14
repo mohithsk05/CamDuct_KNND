@@ -635,14 +635,15 @@ function getReceivableData() {
     }
     if (!year) year = String(new Date().getFullYear());
 
-    // Group by branch + party name (case-insensitive) + site (case-insensitive)
+    // Group separately per invoice (branch + party name + site + invoice number)
     const partyKey = party.toLowerCase();
     const siteKey = site.toLowerCase();
-    const groupKey = `${branch}___${partyKey}___${siteKey}`;
+    const invKey = (invNo && invNo !== '—') ? invNo.toLowerCase() : `row_${b.id || idx}`;
+    const groupKey = `${branch}___${partyKey}___${siteKey}___${invKey}`;
 
     if (!sitePartyMap.has(groupKey)) {
       sitePartyMap.set(groupKey, {
-        id: `ar_site_${branch}_${partyKey.replace(/[^a-z0-9]/g, '_')}_${siteKey.replace(/[^a-z0-9]/g, '_')}`,
+        id: `ar_inv_${branch}_${partyKey.replace(/[^a-z0-9]/g, '_')}_${siteKey.replace(/[^a-z0-9]/g, '_')}_${invKey.replace(/[^a-z0-9]/g, '_')}`,
         otf_set: new Set(),
         invoice_set: new Set(),
         party_name: party,
@@ -694,7 +695,8 @@ function getReceivableData() {
   const manualReceivables = (db.data.accounts_receivable || []).filter(mr => {
     const mParty = String(mr.party_name || mr.customer_name || '').trim().toLowerCase();
     const mSite = String(mr.site || '—').trim().toLowerCase();
-    return !sitePartyMap.has(`${(mr.branch || 'maalur').toLowerCase()}___${mParty}___${mSite}`);
+    const mInv = String(mr.invoice_no || mr.invoice || mr.ref_no || '').trim().toLowerCase();
+    return !sitePartyMap.has(`${(mr.branch || 'maalur').toLowerCase()}___${mParty}___${mSite}___${mInv}`);
   }).map((mr, idx) => ({
     id: mr.id || `ar_man_${idx}`,
     otf_no: mr.otf_no || mr.otf || '—',
@@ -730,12 +732,20 @@ function getReceivableData() {
     const siteClean = String(inv.site || '').trim().toLowerCase();
 
     const matchingReceived = allReceived.filter(rc => {
+      const rcBranch = String(rc.branch || '').trim().toLowerCase();
+      if (rcBranch && inv.branch && rcBranch !== String(inv.branch).trim().toLowerCase()) return false;
+
       if (rc.receivable_id && inv.id && String(rc.receivable_id) === String(inv.id)) return true;
+
       const rcInv = String(rc.invoice_no || rc.ref_no || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
+      if (rcInv) {
+        return invList.includes(rcInv);
+      }
+
+      if (rc.receivable_id && !String(rc.receivable_id).startsWith('ar_site_')) return false;
+
       const rcParty = String(rc.party_name || rc.customer_name || '').trim().toLowerCase();
       const rcSite = String(rc.site || '').trim().toLowerCase();
-
-      if (rcInv && invList.includes(rcInv)) return true;
       if (partyClean && rcParty && (partyClean === rcParty || partyClean.includes(rcParty) || rcParty.includes(partyClean))) {
         if (siteClean !== '—' && rcSite && rcSite !== '—') {
           return siteClean === rcSite || siteClean.includes(rcSite) || rcSite.includes(siteClean);
@@ -1904,7 +1914,8 @@ router.post('/record-receipt', auth, (req, res) => {
 
     const targetItem = allReceivables.find(item => {
       if (receivable_id && String(item.id) === String(receivable_id)) return true;
-      if (cleanStr(item.party_name || item.customer_name) === cleanStr(party_name || customer_name)) {
+      if (invoice_no && cleanStr(item.invoice_no || item.invoice) === cleanStr(invoice_no)) return true;
+      if (!receivable_id && !invoice_no && cleanStr(item.party_name || item.customer_name) === cleanStr(party_name || customer_name)) {
         if (site && site !== '—' && item.site && item.site !== '—') {
           return cleanStr(item.site) === cleanStr(site);
         }
@@ -1991,16 +2002,23 @@ router.post('/reset-receipt', auth, (req, res) => {
     syncWithDiskIfCleared();
     if (!db.data.accounts_received) db.data.accounts_received = [];
 
-    const { receivable_id, party_name, site, branch } = req.body;
+    const { receivable_id, invoice_no, party_name, site, branch } = req.body;
     const cleanStr = s => String(s || '').trim().toLowerCase();
 
     const targetId = String(receivable_id || '').trim();
+    const targetInv = cleanStr(invoice_no);
     const targetParty = cleanStr(party_name);
     const targetSite = cleanStr(site);
 
     const initialLen = db.data.accounts_received.length;
     db.data.accounts_received = db.data.accounts_received.filter(rc => {
       if (targetId && rc.receivable_id && String(rc.receivable_id) === targetId) return false;
+      const rcInv = cleanStr(rc.invoice_no || rc.ref_no);
+      if (targetInv && rcInv) {
+        return rcInv !== targetInv;
+      }
+      if (targetId || targetInv) return true;
+
       const rcParty = cleanStr(rc.party_name || rc.customer_name);
       const rcSite = cleanStr(rc.site);
       if (targetParty && rcParty && (targetParty === rcParty || targetParty.includes(rcParty) || rcParty.includes(targetParty))) {
