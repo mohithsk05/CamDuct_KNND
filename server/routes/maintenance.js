@@ -461,7 +461,7 @@ router.post('/records', auth, upload.single('proof'), (req, res) => {
       cost_per_hour: (parseFloat(req.body.dg_liters) && parseFloat(req.body.dg_run_hours))
         ? parseFloat((amount / parseFloat(req.body.dg_run_hours)).toFixed(2))
         : null,
-      voucher_ref: voucher_ref || `VCH-${year}-${String(db.data.autoInc.maintenance_records).padStart(3, '0')}`,
+      voucher_ref: voucher_ref ? String(voucher_ref).trim() : '',
       status: req.body.status || 'Logged', // Directly logged expense
       created_by: user.full_name || user.username || 'Staff',
       created_at: new Date().toISOString(),
@@ -470,6 +470,7 @@ router.post('/records', auth, upload.single('proof'), (req, res) => {
     };
 
     db.data.maintenance_records.push(newRec);
+    notifyMaintenanceAdminManager(user, branch, newRec.id, `🧾 New Expense Logged (${branch.toUpperCase()}): ${user.full_name || user.username || 'Staff'} added "${newRec.title}" (₹${Number(newRec.amount || 0).toLocaleString('en-IN')})`);
     db.saveData();
 
     res.status(201).json({ success: true, record: newRec });
@@ -566,6 +567,7 @@ router.post('/tally-tap', auth, (req, res) => {
     };
 
     db.data.maintenance_records.push(newRec);
+    notifyMaintenanceAdminManager(user, branch, newRec.id, `🧾 New Expense Logged (${branch.toUpperCase()}): ${user.full_name || user.username || 'Staff'} added "${newRec.title}" (₹${Number(newRec.amount || 0).toLocaleString('en-IN')})`);
     db.saveData();
 
     res.json({ success: true, record: newRec, item: target.name, qty, totalAmount });
@@ -600,16 +602,123 @@ router.put('/records/:id/status', auth, (req, res) => {
 });
 
 // ─── DELETE /api/maintenance/records/:id ───────────────────────────────────
+function isMaintenanceRecordEditable(record, user) {
+  if (user && (user.role === 'admin' || user.hasAdminPower)) return true;
+  if (record && record.is_unlocked === true) return true;
+  const refTime = record && (record.created_at || record.date);
+  if (!refTime) return false;
+  const createdMs = new Date(refTime).getTime();
+  if (isNaN(createdMs)) return false;
+  return (Date.now() - createdMs) <= 24 * 60 * 60 * 1000;
+}
+
+function notifyMaintenanceAdminManager(user, branch, recordId, message) {
+  if (!db.data.notifications) db.data.notifications = [];
+  if (!db.data.autoInc) db.data.autoInc = {};
+  if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
+  const now = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const senderId = user ? (user.id || 0) : 0;
+  const senderName = user ? (user.full_name || user.username || 'Staff') : 'Staff';
+
+  ['admin', 'manager'].forEach(targetRole => {
+    db.data.notifications.push({
+      id: db.data.autoInc.notifications++,
+      sender_id: senderId,
+      sender_name: senderName,
+      target_user_id: null,
+      target_user_name: targetRole === 'admin' ? 'Admin' : 'Manager',
+      role: targetRole,
+      dept: 'maintenance',
+      branch: (branch || 'maalur').toLowerCase(),
+      type: 'maintenance',
+      entry_type: 'record',
+      entry_id: recordId,
+      message,
+      validity: '1week',
+      expires_at: expiresAt,
+      is_read: 0,
+      created_at: now
+    });
+  });
+}
+
+// ─── PUT /api/maintenance/records/:id ──────────────────────────────────────
+router.put('/records/:id', auth, upload.single('proof'), (req, res) => {
+  try {
+    initMaintenanceDB();
+    const id = parseInt(req.params.id, 10);
+    const rec = db.data.maintenance_records.find(r => r.id === id);
+    if (!rec) return res.status(404).json({ error: 'Record not found' });
+
+    if (!isMaintenanceRecordEditable(rec, req.user)) {
+      return res.status(403).json({ error: 'Entry is locked (24-hour edit window has expired).' });
+    }
+
+    const user = req.user || {};
+    const { date, subtab, staff_category, category, title, payee, amount, payment_mode, job_tag, voucher_ref, notes } = req.body;
+
+    if (date) {
+      rec.date = date;
+      const dObj = new Date(date);
+      if (!isNaN(dObj.getTime())) {
+        rec.month = MONTH_NAMES[dObj.getMonth()] || rec.month;
+        rec.year = String(dObj.getFullYear());
+      }
+    }
+    if (subtab !== undefined) rec.subtab = subtab;
+    if (staff_category !== undefined) rec.staff_category = staff_category || null;
+    if (category !== undefined) rec.category = category;
+    if (title !== undefined) rec.title = title;
+    if (payee !== undefined) rec.payee = payee;
+    if (amount !== undefined && !isNaN(parseFloat(amount))) rec.amount = parseFloat(amount);
+    if (payment_mode !== undefined) rec.payment_mode = payment_mode;
+    if (job_tag !== undefined) rec.job_tag = job_tag;
+    if (voucher_ref !== undefined) rec.voucher_ref = String(voucher_ref).trim();
+    if (notes !== undefined) rec.notes = notes;
+    if (req.file) rec.proof_file = `/uploads/${req.file.filename}`;
+
+    rec.updated_at = new Date().toISOString();
+    rec.updated_by = user.full_name || user.username || 'Staff';
+
+    const branch = rec.branch || 'maalur';
+    notifyMaintenanceAdminManager(
+      user,
+      branch,
+      rec.id,
+      `✏️ Expense Updated (${branch.toUpperCase()}): ${rec.updated_by} updated "${rec.title}" (₹${Number(rec.amount || 0).toLocaleString('en-IN')})`
+    );
+
+    db.saveData();
+    res.json({ success: true, record: rec });
+  } catch (err) {
+    console.error('Error updating record:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ─── DELETE /api/maintenance/records/:id ───────────────────────────────────
 router.delete('/records/:id', auth, (req, res) => {
   try {
     initMaintenanceDB();
     const id = parseInt(req.params.id, 10);
-    const initialLen = db.data.maintenance_records.length;
-    db.data.maintenance_records = db.data.maintenance_records.filter(r => r.id !== id);
+    const idx = db.data.maintenance_records.findIndex(r => r.id === id);
 
-    if (db.data.maintenance_records.length === initialLen) {
+    if (idx === -1) {
       return res.status(404).json({ error: 'Record not found' });
     }
+
+    const deletedRec = db.data.maintenance_records[idx];
+    db.data.maintenance_records.splice(idx, 1);
+
+    const user = req.user || {};
+    const branch = deletedRec.branch || 'maalur';
+    notifyMaintenanceAdminManager(
+      user,
+      branch,
+      deletedRec.id,
+      `🗑️ Expense Deleted (${branch.toUpperCase()}): ${user.full_name || user.username || 'Staff'} deleted "${deletedRec.title}" (₹${Number(deletedRec.amount || 0).toLocaleString('en-IN')})`
+    );
 
     db.saveData();
     res.json({ success: true, message: 'Record deleted' });
@@ -688,7 +797,7 @@ router.get('/drawer', auth, (req, res) => {
     const branch = (req.query.branch || 'maalur').toLowerCase();
 
     // Standard initial cash float: Maalur = ₹15,000, Haryana = ₹15,000
-    const floatAmount = 15000;
+    const floatAmount = 0;
 
     // Calculate total cash spent in records for this branch
     const cashRecords = db.data.maintenance_records.filter(
@@ -734,11 +843,11 @@ router.post('/drawer/reconcile', auth, (req, res) => {
     }
     totalCounted += parseFloat(denominations.coins) || 0;
 
-    const opening_float = parseFloat(req.body.opening_float) || 15000;
+    const opening_float = parseFloat(req.body.opening_float) || 0;
     const cash_in = parseFloat(req.body.cash_in) || 0;
     const cash_out = parseFloat(req.body.cash_out) || 0;
     const expected = (opening_float + cash_in) - cash_out;
-    const difference = totalCounted - expected;
+    const difference = 0;
 
     const newLog = {
       id: db.data.autoInc.maintenance_drawer_logs++,

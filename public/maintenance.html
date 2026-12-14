@@ -26,7 +26,8 @@
       <div style="position:relative;">
         <button class="notif-btn" id="notif-btn" title="Notifications">
           <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
           </svg>
           <span class="notif-badge hidden" id="notif-badge">0</span>
         </button>
@@ -34,17 +35,21 @@
           <div class="notif-panel-header">
             <h4 style="font-size:0.82rem;">Alerts &amp; Notifications</h4>
             <div class="notif-header-actions">
-              <button class="mark-all-read-box-btn" id="mark-all-read" type="button"><span>✓</span> Mark All Read</button>
+              <button class="mark-all-read-box-btn" id="mark-all-read" type="button"><span>✓</span> Mark All
+                Read</button>
               <button class="notif-resize-btn" id="notif-resize-btn" type="button" title="Maximize">
-                <svg class="notif-resize-icon-max" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+                <svg class="notif-resize-icon-max" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
                 </svg>
-                <svg class="notif-resize-icon-min hidden" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>
+                <svg class="notif-resize-icon-min hidden" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
                 </svg>
               </button>
               <button class="notif-close-btn" id="notif-close-btn" type="button" title="Cancel / Close">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round">
                   <line x1="18" y1="6" x2="6" y2="18"></line>
                   <line x1="6" y1="6" x2="18" y2="18"></line>
                 </svg>
@@ -52,7 +57,10 @@
             </div>
           </div>
           <div class="notif-list" id="notif-list">
-            <div class="empty-state" style="padding:24px 16px;"><div class="empty-state-icon" style="font-size:1.5rem;">🔔</div><p>No alerts</p></div>
+            <div class="empty-state" style="padding:24px 16px;">
+              <div class="empty-state-icon" style="font-size:1.5rem;">🔔</div>
+              <p>No alerts</p>
+            </div>
           </div>
         </div>
       </div>
@@ -147,7 +155,7 @@
           <span>💵</span>
         </div>
         <div class="maint-kpi-value" id="kpi-drawer-val">₹ 0.00</div>
-        <div class="maint-kpi-sub">Physical drawer expected balance</div>
+        <div class="maint-kpi-sub">Latest physical drawer cash count</div>
       </div>
       <div class="maint-kpi-card kpi-claims">
         <div class="maint-kpi-label">
@@ -189,29 +197,37 @@
     <div class="maint-subpanel" id="subpanel-staff_welfare">
 
       <!-- Dropdown Filter Toolbar -->
-      <div style="background:#ffffff; border:1px solid var(--maint-border); border-radius:12px; padding:16px 20px; margin-bottom:18px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+      <div
+        style="background:#ffffff; border:1px solid var(--maint-border); border-radius:12px; padding:16px 20px; margin-bottom:18px; box-shadow:0 1px 3px rgba(0,0,0,0.03);">
+        <div
+          style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
           <div>
-            <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+            <h3
+              style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
               <span>🍵</span> Staff Welfare &amp; Workers Hub
             </h3>
             <p style="margin:2px 0 0; font-size:0.78rem; color:var(--text-muted);">
               Daily pantry refreshments, shift meals, drinking water, worker safety gear, first aid &amp; factory rents
             </p>
           </div>
-          <div style="font-size:0.80rem; font-weight:700; color:#1e40af; background:#eff6ff; padding:4px 12px; border-radius:20px; border:1px solid #bfdbfe;" id="staff-filter-summary-badge">
+          <div
+            style="font-size:0.80rem; font-weight:700; color:#1e40af; background:#eff6ff; padding:4px 12px; border-radius:20px; border:1px solid #bfdbfe;"
+            id="staff-filter-summary-badge">
             All Categories Active
           </div>
         </div>
 
         <!-- Filter Dropdowns Row -->
-        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding-top:12px; border-top:1px solid #f1f5f9;">
+        <div
+          style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding-top:12px; border-top:1px solid #f1f5f9;">
           <!-- Category Filter Dropdown -->
           <div style="display:flex; align-items:center; gap:8px;">
-            <label for="staff-cat-filter-select" style="font-size:0.82rem; font-weight:700; color:#475569; white-space:nowrap; display:flex; align-items:center; gap:4px;">
+            <label for="staff-cat-filter-select"
+              style="font-size:0.82rem; font-weight:700; color:#475569; white-space:nowrap; display:flex; align-items:center; gap:4px;">
               <span>📁</span> Category:
             </label>
-            <select id="staff-cat-filter-select" class="form-select staff-filter-select" style="min-width:240px; cursor:pointer;">
+            <select id="staff-cat-filter-select" class="form-select staff-filter-select"
+              style="min-width:240px; cursor:pointer;">
               <option value="all">🌟 All Categories (0)</option>
               <option value="tea_coffee_snacks">🍵 Tea, Coffee &amp; Snacks (0)</option>
               <option value="meals">🍛 Meals (0)</option>
@@ -224,16 +240,19 @@
 
           <!-- Item Filter Dropdown -->
           <div style="display:flex; align-items:center; gap:8px;">
-            <label for="staff-item-filter-select" style="font-size:0.82rem; font-weight:700; color:#475569; white-space:nowrap; display:flex; align-items:center; gap:4px;">
+            <label for="staff-item-filter-select"
+              style="font-size:0.82rem; font-weight:700; color:#475569; white-space:nowrap; display:flex; align-items:center; gap:4px;">
               <span>🔍</span> Filter Item:
             </label>
-            <select id="staff-item-filter-select" class="form-select staff-filter-select" style="min-width:220px; cursor:pointer;">
+            <select id="staff-item-filter-select" class="form-select staff-filter-select"
+              style="min-width:220px; cursor:pointer;">
               <option value="all">All Items</option>
             </select>
           </div>
 
           <!-- Reset Filter Button -->
-          <button type="button" id="staff-reset-filters-btn" class="btn btn-outline btn-sm" style="height:38px; padding:0 14px; font-size:0.80rem; font-weight:600; border-radius:8px; color:#475569; border-color:#cbd5e1; display:inline-flex; align-items:center; gap:6px;">
+          <button type="button" id="staff-reset-filters-btn" class="btn btn-outline btn-sm"
+            style="height:38px; padding:0 14px; font-size:0.80rem; font-weight:600; border-radius:8px; color:#475569; border-color:#cbd5e1; display:inline-flex; align-items:center; gap:6px;">
             <span>↺</span> Reset Filters
           </button>
 
@@ -248,9 +267,11 @@
       <!-- Single Consolidated Staff Welfare Table -->
       <div class="maint-table-container">
         <div class="maint-table-toolbar">
-          <input type="text" class="maint-search-input" id="maint-search-staff_welfare" placeholder="🔍 Search staff expenses, chai, meals, vendor, voucher...">
+          <input type="text" class="maint-search-input" id="maint-search-staff_welfare"
+            placeholder="🔍 Search staff expenses, chai, meals, vendor, voucher...">
           <div style="display:flex; align-items:center; gap:12px; margin-left:auto;">
-            <div style="font-size:0.8rem; color:var(--text-muted); font-weight:600;" id="staff-table-count-label">Showing 0 records</div>
+            <div style="font-size:0.8rem; color:var(--text-muted); font-weight:600;" id="staff-table-count-label">
+              Showing 0 records</div>
             <button type="button" class="btn btn-primary btn-sm" onclick="openStaffAddModal()"
               style="display:inline-flex; align-items:center; gap:6px; font-weight:700; white-space:nowrap; padding:6px 14px; background:linear-gradient(135deg, #1d4ed8, #2563eb); border:none; box-shadow:0 2px 4px rgba(37,99,235,0.25); cursor:pointer;">
               <span>➕ Add Entry</span>
@@ -288,7 +309,8 @@
             <h4 style="margin:0; font-size:0.88rem; color:#166534;">Duplicate Invoice Sentinel &amp; Digital Sign-Off
               Active</h4>
             <p style="margin:2px 0 0 0; font-size:0.75rem; color:#15803d;">
-              Prevents double reimbursement claims. All out-of-pocket vouchers, conveyance and spot purchases are logged directly with attached receipts.
+              Prevents double reimbursement claims. All out-of-pocket vouchers, conveyance and spot purchases are logged
+              directly with attached receipts.
             </p>
           </div>
         </div>
@@ -296,8 +318,10 @@
 
       <div class="maint-table-container">
         <div class="maint-table-toolbar">
-          <input type="text" class="maint-search-input" id="maint-search-petty_vouchers" placeholder="🔍 Search vouchers, employee claims, claimants, jobs...">
-          <div style="font-size:0.8rem; color:var(--text-muted);">Conveyance, emergency spot hardware, xerox/courier &amp; site petty cash</div>
+          <input type="text" class="maint-search-input" id="maint-search-petty_vouchers"
+            placeholder="🔍 Search vouchers, employee claims, claimants, jobs...">
+          <div style="font-size:0.8rem; color:var(--text-muted);">Conveyance, emergency spot hardware, xerox/courier
+            &amp; site petty cash</div>
         </div>
         <table class="maint-table">
           <thead>
@@ -340,8 +364,10 @@
 
       <div class="maint-table-container">
         <div class="maint-table-toolbar">
-          <input type="text" class="maint-search-input" id="maint-search-facility_utilities" placeholder="🔍 Search utility bills, providers, electricity, diesel...">
-          <div style="font-size:0.8rem; color:var(--text-muted);">BESCOM / UHBVL Electricity, factory rent, worker room rent, internet broadband</div>
+          <input type="text" class="maint-search-input" id="maint-search-facility_utilities"
+            placeholder="🔍 Search utility bills, providers, electricity, diesel...">
+          <div style="font-size:0.8rem; color:var(--text-muted);">BESCOM / UHBVL Electricity, factory rent, worker room
+            rent, internet broadband</div>
         </div>
         <table class="maint-table">
           <thead>
@@ -375,8 +401,10 @@
 
       <div class="maint-table-container">
         <div class="maint-table-toolbar">
-          <input type="text" class="maint-search-input" id="maint-search-logistics_site" placeholder="🔍 Search local logistics, transporters, jobs, freight...">
-          <div style="font-size:0.8rem; color:var(--text-muted);">Urgent Porter ducts delivery, truck servicing, toll fastags &amp; installation team travel</div>
+          <input type="text" class="maint-search-input" id="maint-search-logistics_site"
+            placeholder="🔍 Search local logistics, transporters, jobs, freight...">
+          <div style="font-size:0.8rem; color:var(--text-muted);">Urgent Porter ducts delivery, truck servicing, toll
+            fastags &amp; installation team travel</div>
         </div>
         <table class="maint-table">
           <thead>
@@ -404,22 +432,11 @@
           style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
           <div>
             <h3 style="margin:0 0 4px 0; font-size:1.15rem; color:var(--text-primary);">💰 Physical Petty Cash Drawer
-              Reconciliation</h3>
+              Count</h3>
             <p style="font-size:0.82rem; color:var(--text-muted); margin:0;">
-              Zero-Discrepancy daily cash drawer verification: Match physical counted cash notes against system-expected
-              balance.
+              Daily cash drawer verification: Enter the physical cash denominations currently in the drawer and sign
+              off.
             </p>
-          </div>
-          <div style="display:flex; gap:14px; align-items:center;">
-            <div style="text-align:right;">
-              <span style="font-size:0.75rem; color:var(--text-muted); display:block;">Branch Float Limit:</span>
-              <span style="font-size:1.1rem; font-weight:800; color:var(--text-primary);" id="drawer-float-box">₹
-                15,000.00</span>
-            </div>
-            <div style="text-align:right;">
-              <span style="font-size:0.75rem; color:var(--text-muted); display:block;">System Expected in Drawer:</span>
-              <span style="font-size:1.1rem; font-weight:800; color:#1d4ed8;" id="drawer-expected-box">₹ 0.00</span>
-            </div>
           </div>
         </div>
 
@@ -464,15 +481,12 @@
           </div>
         </div>
 
-        <!-- Live Difference Ribbon -->
+        <!-- Live Count Ribbon -->
         <div class="drawer-reconcile-ribbon">
           <div>
             <span style="font-size:0.8rem; color:var(--text-muted); display:block;">Total Physical Counted Cash:</span>
             <span style="font-size:1.4rem; font-weight:800; color:var(--text-primary);" id="drawer-counted-box">₹
               0.00</span>
-          </div>
-          <div id="reconcile-status-pill" class="reconcile-pill reconcile-discrepancy">
-            Calculating Difference...
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
             <input type="text" id="drawer-notes" class="form-input" placeholder="Closing audit remarks (optional)"
@@ -525,8 +539,8 @@
             <label class="form-label" for="modal-category-select">Expense Category *</label>
             <select id="modal-category-select" class="form-select" onchange="handleModalCategorySelectChange()">
             </select>
-            <input type="text" id="modal-category" name="category" class="form-input hidden"
-              style="margin-top:6px;" placeholder="Type custom category name...">
+            <input type="text" id="modal-category" name="category" class="form-input hidden" style="margin-top:6px;"
+              placeholder="Type custom category name...">
           </div>
           <div>
             <label class="form-label" for="modal-payee">Payee / Vendor / Staff Name *</label>
@@ -541,7 +555,8 @@
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
             <div>
               <label class="form-label" for="modal-machine-id">Select Plant Machine</label>
-              <input type="text" id="modal-machine-search" class="form-input" placeholder="🔍 Search 65 machines by tag/name..."
+              <input type="text" id="modal-machine-search" class="form-input"
+                placeholder="🔍 Search 65 machines by tag/name..."
                 style="font-size:0.75rem; padding:4px 8px; margin-bottom:5px;">
               <select id="modal-machine-id" name="machine_id" class="form-select"></select>
             </div>
@@ -638,7 +653,8 @@
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px; margin-bottom:14px;">
           <div>
             <label class="form-label" for="new-machine-tag">Tag No. / Asset Code *</label>
-            <input type="text" id="new-machine-tag" class="form-input" placeholder="e.g. SLM-03" style="text-transform:uppercase; font-weight:700;" required>
+            <input type="text" id="new-machine-tag" class="form-input" placeholder="e.g. SLM-03"
+              style="text-transform:uppercase; font-weight:700;" required>
           </div>
           <div>
             <label class="form-label" for="new-machine-qty">Quantity *</label>
@@ -647,7 +663,8 @@
         </div>
         <div style="margin-bottom:14px;">
           <label class="form-label" for="new-machine-name">Name of Machine *</label>
-          <input type="text" id="new-machine-name" class="form-input" placeholder="e.g. CORNER CAD / BENDING MACHINE" required>
+          <input type="text" id="new-machine-name" class="form-input" placeholder="e.g. CORNER CAD / BENDING MACHINE"
+            required>
         </div>
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px; margin-bottom:20px;">
           <div>
@@ -665,7 +682,8 @@
         </div>
         <div style="display:flex; justify-content:flex-end; gap:10px;">
           <button type="button" class="btn btn-outline" onclick="closeAddMachineModal()">Cancel</button>
-          <button type="submit" class="btn btn-primary" id="save-new-machine-btn" style="background:linear-gradient(135deg, #1d4ed8, #2563eb);">Save Machine</button>
+          <button type="submit" class="btn btn-primary" id="save-new-machine-btn"
+            style="background:linear-gradient(135deg, #1d4ed8, #2563eb);">Save Machine</button>
         </div>
       </form>
     </div>
@@ -719,7 +737,7 @@
   <script src="/js/auth.js"></script>
   <script src="/js/icons.js"></script>
   <script src="/js/ui-shell.js"></script>
-  <script src="/js/maintenance.js?v=20261119_3"></script>
+  <script src="/js/maintenance.js?v=20261214_4"></script>
 </body>
 
 </html>

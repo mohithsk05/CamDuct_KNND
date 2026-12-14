@@ -438,7 +438,10 @@ function setupEventListeners() {
   }
 
   // Search inputs for inner staff tabs
-  STAFF_INNER_TABS.forEach(tab => {
+  const staffInnerTabs = (typeof STAFF_INNER_TABS !== 'undefined' && Array.isArray(STAFF_INNER_TABS))
+    ? STAFF_INNER_TABS
+    : Object.keys(STAFF_CATEGORY_ITEM_PILLS).filter(k => k !== 'all');
+  staffInnerTabs.forEach(tab => {
     const searchEl = document.getElementById(`maint-search-${tab}`);
     if (searchEl) {
       searchEl.addEventListener('input', () => renderStaffInnerTable(tab));
@@ -471,6 +474,12 @@ function setupEventListeners() {
   const denomContainer = document.getElementById('denomination-container');
   if (denomContainer) {
     denomContainer.addEventListener('input', calculateDenominationTotal);
+    denomContainer.addEventListener('change', calculateDenominationTotal);
+    denomContainer.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', calculateDenominationTotal);
+      inp.addEventListener('change', calculateDenominationTotal);
+      inp.addEventListener('keyup', calculateDenominationTotal);
+    });
   }
 
   // Reconcile Drawer Button
@@ -527,7 +536,7 @@ function switchSubtab(subtabKey) {
     const url = new URL(window.location.href);
     url.searchParams.set('subtab', subtabKey);
     window.history.replaceState({ subtab: subtabKey }, '', url.toString());
-  } catch (e) {}
+  } catch (e) { }
 
   renderActiveSubtabTable();
 }
@@ -637,13 +646,8 @@ async function loadDrawer() {
     if (data.success) {
       drawerData = data;
       const elDrawer = document.getElementById('kpi-drawer-val');
-      if (elDrawer) elDrawer.innerHTML = formatCurrency(data.expected_balance);
-
-      const elExpected = document.getElementById('drawer-expected-box');
-      if (elExpected) elExpected.innerHTML = formatCurrency(data.expected_balance);
-
-      const elFloat = document.getElementById('drawer-float-box');
-      if (elFloat) elFloat.innerHTML = formatCurrency(data.opening_float);
+      const latestCounted = data.last_reconcile ? (parseFloat(data.last_reconcile.counted_balance) || 0) : 0;
+      if (elDrawer) elDrawer.innerHTML = formatCurrency(latestCounted);
 
       calculateDenominationTotal();
       renderDrawerRecentLogs(data.recent_logs);
@@ -670,7 +674,7 @@ function renderActiveSubtabTable() {
   let filtered = allRecords.filter(r => r.subtab === activeSubtab);
 
   if (searchQuery) {
-    filtered = filtered.filter(r => 
+    filtered = filtered.filter(r =>
       (r.title && r.title.toLowerCase().includes(searchQuery)) ||
       (r.payee && r.payee.toLowerCase().includes(searchQuery)) ||
       (r.category && r.category.toLowerCase().includes(searchQuery)) ||
@@ -723,7 +727,7 @@ function populateStaffCatSelect(catCounts = {}) {
     { value: 'rents', label: `🏠 Rents (${catCounts.rents || 0})` }
   ];
 
-  select.innerHTML = categories.map(c => 
+  select.innerHTML = categories.map(c =>
     `<option value="${c.value}" ${c.value === currentVal ? 'selected' : ''}>${c.label}</option>`
   ).join('') + `
     <option value="__add_new__" style="font-weight:700; color:#1d4ed8;">➕ + Add New Expense / Claim...</option>
@@ -913,10 +917,14 @@ function renderStaffWelfareTable() {
         </td>
         <td style="text-align:center;">
           <span style="display:inline-flex; align-items:center; font-size:0.76rem; font-weight:700; color:#475569; background:#f8fafc; border:1px solid #e2e8f0; padding:2px 8px; border-radius:6px; letter-spacing:0.3px;">
-            ${escapeHTML(r.voucher_ref || ('VCH-' + r.id))}
+            ${escapeHTML(r.voucher_ref || '—')}
           </span>
         </td>
         <td style="white-space:nowrap; text-align:right;">
+          ${isRecordEditable(r)
+            ? `<button class="btn btn-outline btn-xs" onclick="editRecord(${r.id})" style="padding:3px 8px; font-size:0.72rem; color:#2563eb; border-color:#93c5fd; font-weight:600; margin-right:4px;" title="Edit Record (24h window)">✏️ Edit</button>`
+            : `<button class="btn btn-outline btn-xs" disabled style="padding:3px 8px; font-size:0.72rem; color:#94a3b8; border-color:#e2e8f0; font-weight:600; margin-right:4px; cursor:not-allowed;" title="24-hour edit window expired">🔒 Locked</button>`
+          }
           <button class="btn btn-outline btn-xs" onclick="deleteRecord(${r.id})" style="padding:3px 8px; font-size:0.72rem; color:#ef4444; border-color:#fca5a5; font-weight:600;" title="Delete Record">✕ Delete</button>
         </td>
       </tr>
@@ -987,10 +995,14 @@ function renderTableRows(tbody, filtered, label) {
         </td>
         <td>
           <span style="display:inline-flex; align-items:center; font-size:0.76rem; font-weight:700; color:#475569; background:#f8fafc; border:1px solid #e2e8f0; padding:2px 8px; border-radius:6px; letter-spacing:0.3px;">
-            ${escapeHTML(r.voucher_ref || ('VCH-' + r.id))}
+            ${escapeHTML(r.voucher_ref || '—')}
           </span>
         </td>
         <td style="white-space:nowrap; text-align:right;">
+          ${isRecordEditable(r)
+            ? `<button class="btn btn-outline btn-xs" onclick="editRecord(${r.id})" style="padding:3px 8px; font-size:0.72rem; color:#2563eb; border-color:#93c5fd; font-weight:600; margin-right:4px;" title="Edit Record (24h window)">✏️ Edit</button>`
+            : `<button class="btn btn-outline btn-xs" disabled style="padding:3px 8px; font-size:0.72rem; color:#94a3b8; border-color:#e2e8f0; font-weight:600; margin-right:4px; cursor:not-allowed;" title="24-hour edit window expired">🔒 Locked</button>`
+          }
           <button class="btn btn-outline btn-xs" onclick="deleteRecord(${r.id})" style="padding:3px 8px; font-size:0.72rem; color:#ef4444; border-color:#fca5a5; font-weight:600;" title="Delete Record">✕ Delete</button>
         </td>
       </tr>
@@ -1079,7 +1091,7 @@ function renderMachineLedgerTable() {
   let filtered = allRecords.filter(r => r.subtab === 'machine_upkeep');
 
   if (searchQuery) {
-    filtered = filtered.filter(r => 
+    filtered = filtered.filter(r =>
       (r.title && r.title.toLowerCase().includes(searchQuery)) ||
       (r.payee && r.payee.toLowerCase().includes(searchQuery)) ||
       (r.category && r.category.toLowerCase().includes(searchQuery)) ||
@@ -1320,27 +1332,12 @@ function calculateDenominationTotal() {
 
   const elCounted = document.getElementById('drawer-counted-box');
   if (elCounted) elCounted.innerHTML = formatCurrency(totalCounted);
-
-  const expected = drawerData ? drawerData.expected_balance : 15000;
-  const diff = totalCounted - expected;
-
-  const pill = document.getElementById('reconcile-status-pill');
-  if (pill) {
-    if (diff === 0) {
-      pill.className = 'reconcile-pill reconcile-matched';
-      pill.innerHTML = `✓ Balanced: Zero Discrepancy (₹ 0.00)`;
-    } else if (diff < 0) {
-      pill.className = 'reconcile-pill reconcile-discrepancy';
-      pill.innerHTML = `⚠ Deficit: Short by ₹ ${Math.abs(diff).toFixed(2)}`;
-    } else {
-      pill.className = 'reconcile-pill reconcile-discrepancy';
-      pill.innerHTML = `⚠ Surplus: Excess by ₹ ${diff.toFixed(2)}`;
-    }
-  }
+  return totalCounted;
 }
 
 async function submitDrawerReconciliation() {
   try {
+    const totalCounted = calculateDenominationTotal() || 0;
     const token = sessionStorage.getItem('auth_token') || localStorage.getItem('auth_token');
     const denominations = {
       '500': parseInt(document.getElementById('denom-500')?.value, 10) || 0,
@@ -1368,7 +1365,15 @@ async function submitDrawerReconciliation() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to submit reconciliation');
 
-    showToast('Daily Cash Drawer Reconciled & Signed Successfully', 'success');
+    const savedCount = (data.log && data.log.counted_balance !== undefined)
+      ? (parseFloat(data.log.counted_balance) || 0)
+      : totalCounted;
+    const elCounted = document.getElementById('drawer-counted-box');
+    if (elCounted) elCounted.innerHTML = formatCurrency(savedCount);
+    const elDrawer = document.getElementById('kpi-drawer-val');
+    if (elDrawer) elDrawer.innerHTML = formatCurrency(savedCount);
+
+    showToast('Daily Cash Drawer Count Saved Successfully', 'success');
     await loadDrawer();
   } catch (err) {
     showToast(err.message, 'error');
@@ -1400,9 +1405,8 @@ function renderDrawerRecentLogs(logs) {
             <tr>
               <th>Date / Time</th>
               <th>Cashier</th>
-              <th>Expected</th>
-              <th>Counted</th>
-              <th>Discrepancy</th>
+              <th>Counted Cash</th>
+              <th>Notes</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -1443,9 +1447,9 @@ function updateDrawerLogsTable() {
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="6" style="text-align:center; padding:24px; color:var(--text-muted);">
+        <td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">
           <div style="font-size:1.6rem; margin-bottom:6px;">🔍</div>
-          No reconciliation audit logs found matching "${escapeHTML(searchQuery)}".
+          No cash count logs found matching "${escapeHTML(searchQuery)}".
         </td>
       </tr>
     `;
@@ -1456,14 +1460,11 @@ function updateDrawerLogsTable() {
     <tr>
       <td style="font-weight:600;">${l.date} ${new Date(l.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
       <td>${escapeHTML(l.cashier)}</td>
-      <td>${formatCurrency(l.expected_balance)}</td>
       <td style="font-weight:700;">${formatCurrency(l.counted_balance)}</td>
-      <td style="color:${l.difference === 0 ? '#16a34a' : '#dc2626'}; font-weight:700;">
-        ${l.difference === 0 ? '₹ 0.00' : `₹ ${l.difference.toFixed(2)}`}
-      </td>
+      <td style="color:var(--text-muted);">${escapeHTML(l.notes || '—')}</td>
       <td>
-        <span class="status-pill status-${l.difference === 0 ? 'settled' : 'rejected'}">
-          ${l.difference === 0 ? 'Matched' : 'Flagged'}
+        <span class="status-pill status-settled">
+          Recorded
         </span>
       </td>
     </tr>
@@ -1471,9 +1472,29 @@ function updateDrawerLogsTable() {
 }
 
 // ─── Create Expense Modal ──────────────────────────────────────────────────
+let editingRecordId = null;
+
+function isRecordEditable(r) {
+  if (currentUser && (currentUser.role === 'admin' || currentUser.hasAdminPower)) return true;
+  if (r && r.is_unlocked === true) return true;
+  const refTime = r && (r.created_at || r.date);
+  if (!refTime) return false;
+  const createdMs = new Date(refTime).getTime();
+  if (isNaN(createdMs)) return false;
+  return (Date.now() - createdMs) <= 24 * 60 * 60 * 1000;
+}
+
 function openCreateModal(preset = {}) {
   const modal = document.getElementById('create-record-modal');
   if (!modal) return;
+
+  editingRecordId = null;
+  const headerTitle = modal.querySelector('.maint-modal-header h3');
+  if (headerTitle) headerTitle.textContent = '+ Record Maintenance Expense / Claim';
+  const submitBtn = document.getElementById('modal-submit-btn');
+  if (submitBtn) submitBtn.textContent = 'Save Expense Record';
+  const form = document.getElementById('create-record-form');
+  if (form) form.reset();
 
   // Pre-select active subtab
   const subtabSelect = document.getElementById('modal-subtab');
@@ -1647,8 +1668,12 @@ async function submitCreateRecord(e) {
       formData.set('machine_name', selectedOpt.dataset.name || '');
     }
 
-    const res = await fetch('/api/maintenance/records', {
-      method: 'POST',
+    const isEdit = editingRecordId !== null;
+    const url = isEdit ? `/api/maintenance/records/${editingRecordId}` : '/api/maintenance/records';
+    const method = isEdit ? 'PUT' : 'POST';
+
+    const res = await fetch(url, {
+      method,
       headers: {
         'Authorization': `Bearer ${token}`
       },
@@ -1658,7 +1683,8 @@ async function submitCreateRecord(e) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to save expense');
 
-    showToast('Expense recorded successfully', 'success');
+    showToast(isEdit ? 'Expense updated successfully' : 'Expense recorded successfully', 'success');
+    editingRecordId = null;
     closeCreateModal();
     form.reset();
     await reloadAllData();
@@ -1666,12 +1692,58 @@ async function submitCreateRecord(e) {
     showToast(err.message, 'error');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Save Expense Record';
+    btn.textContent = editingRecordId !== null ? 'Update Expense Record' : 'Save Expense Record';
   }
+}
+
+function editRecord(id) {
+  const r = allRecords.find(x => x.id === id);
+  if (!r) return;
+  if (!isRecordEditable(r)) {
+    showToast('Entry is locked (24-hour edit window has expired).', 'error');
+    return;
+  }
+
+  const modal = document.getElementById('create-record-modal');
+  if (!modal) return;
+
+  editingRecordId = r.id;
+  const headerTitle = modal.querySelector('.maint-modal-header h3');
+  if (headerTitle) headerTitle.textContent = '✏️ Edit Maintenance Expense / Claim';
+  const submitBtn = document.getElementById('modal-submit-btn');
+  if (submitBtn) submitBtn.textContent = 'Update Expense Record';
+
+  const subtabEl = document.getElementById('modal-subtab');
+  if (subtabEl && r.subtab) subtabEl.value = r.subtab;
+  const dateEl = document.getElementById('modal-date');
+  if (dateEl && r.date) dateEl.value = r.date.split('T')[0];
+
+  handleModalSubtabChange(r.category);
+
+  const titleEl = document.getElementById('modal-title');
+  if (titleEl) titleEl.value = r.title || '';
+  const payeeEl = document.getElementById('modal-payee');
+  if (payeeEl) payeeEl.value = r.payee || '';
+  const amtEl = document.getElementById('modal-amount');
+  if (amtEl) amtEl.value = r.amount || '';
+  const modeEl = document.getElementById('modal-payment-mode');
+  if (modeEl && r.payment_mode) modeEl.value = r.payment_mode;
+  const jobEl = document.getElementById('modal-job-tag');
+  if (jobEl) jobEl.value = r.job_tag || '';
+  const vchEl = document.getElementById('modal-voucher-ref');
+  if (vchEl) vchEl.value = r.voucher_ref || '';
+  const notesEl = document.getElementById('modal-notes');
+  if (notesEl) notesEl.value = r.notes || '';
+
+  populateMachineSelect();
+  populateJobTagsDatalist();
+  modal.classList.remove('hidden');
 }
 
 // Window attachments for inline event handlers
 window.openCreateModal = openCreateModal;
+window.editRecord = editRecord;
+window.deleteRecord = deleteRecord;
 window.closeCreateModal = closeCreateModal;
 window.handleModalSubtabChange = handleModalSubtabChange;
 window.handleModalCategorySelectChange = handleModalCategorySelectChange;
@@ -1723,27 +1795,124 @@ function exportToExcel() {
     return;
   }
 
-  const rows = allRecords.map((r, i) => ({
-    'Sl No': i + 1,
-    'Branch': r.branch.toUpperCase(),
-    'Date': r.date,
-    'Subtab / Hub': r.subtab,
-    'Category': r.category,
-    'Title / Description': r.title,
-    'Payee / Vendor': r.payee,
-    'Linked Job / Project': r.job_tag,
-    'Machine Link': r.machine_name || '—',
-    'Payment Mode': r.payment_mode,
-    'Amount (₹)': r.amount,
-    'Status': r.status,
-    'Voucher Ref': r.voucher_ref || '—',
-    'Created By': r.created_by
-  }));
+  const staffRecs = allRecords.filter(r => r.subtab === 'staff_welfare');
+  const pettyRecs = allRecords.filter(r => r.subtab === 'petty_vouchers');
+  const facilityRecs = allRecords.filter(r => r.subtab === 'facility_utilities');
+  const logisticsRecs = allRecords.filter(r => r.subtab === 'logistics_site');
 
-  const ws = XLSX.utils.json_to_sheet(rows);
+  const sumAmt = arr => arr.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+  const staffSpent = sumAmt(staffRecs);
+  const pettySpent = sumAmt(pettyRecs);
+  const facilitySpent = sumAmt(facilityRecs);
+  const logisticsSpent = sumAmt(logisticsRecs);
+  const totalSpent = staffSpent + pettySpent + facilitySpent + logisticsSpent;
+
+  const recentLogs = (drawerData && Array.isArray(drawerData.recent_logs)) ? drawerData.recent_logs : [];
+  const closingAmt = (drawerData && drawerData.last_reconcile) ? (parseFloat(drawerData.last_reconcile.counted_balance) || 0) : 0;
+  const openingAmt = recentLogs.length > 1
+    ? (parseFloat(recentLogs[recentLogs.length - 1].counted_balance) || 0)
+    : closingAmt;
+
+  const pct = val => totalSpent > 0 ? Number(((val / totalSpent) * 100).toFixed(2)) : 0;
+  const deptBreakdown = [
+    ['Staff and Workers', Number(staffSpent.toFixed(2)), pct(staffSpent)],
+    ['petty vouchers', Number(pettySpent.toFixed(2)), pct(pettySpent)],
+    ['Facility, Utility and power', Number(facilitySpent.toFixed(2)), pct(facilitySpent)],
+    ['Logistics', Number(logisticsSpent.toFixed(2)), pct(logisticsSpent)]
+  ];
+  const topDept = [...deptBreakdown].sort((a, b) => b[1] - a[1])[0];
+
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Maintenance & Overheads');
-  XLSX.writeFile(wb, `CamDuct_${currentBranch}_Maintenance_Overheads_${currentMonth}_${currentYear}.xlsx`);
+
+  // Sheet 1: overview
+  const overviewAoa = [
+    ['opening amount', 'Closing amount', 'All together spent'],
+    [Number(openingAmt.toFixed(2)), Number(closingAmt.toFixed(2)), Number(totalSpent.toFixed(2))],
+    [],
+    ['Department Spend Summary (Pie Chart Data)', 'Amount Spent (₹)', 'Share (%)'],
+    ...deptBreakdown,
+    ['Total', Number(totalSpent.toFixed(2)), totalSpent > 0 ? 100 : 0],
+    [],
+    ['Highest Spending Dept', topDept && topDept[1] > 0 ? `${topDept[0]} (₹${topDept[1].toLocaleString('en-IN')}, ${topDept[2]}%)` : 'No expenses recorded']
+  ];
+  const wsOverview = XLSX.utils.aoa_to_sheet(overviewAoa);
+  wsOverview['!cols'] = [{ wch: 38 }, { wch: 20 }, { wch: 20 }];
+  XLSX.utils.book_append_sheet(wb, wsOverview, 'overview');
+
+  // Sheet 2: Staff and Workers
+  const staffAoa = [
+    ['Date', 'Expense / Item', 'Category', 'Payee / Vendor', 'Allocation', 'Mode', 'Amount (₹)', 'Proof', 'Voucher Ref'],
+    ...staffRecs.map(r => [
+      r.date || '',
+      r.title || '',
+      r.category || '',
+      r.payee || '',
+      r.job_tag || 'Factory General Overhead',
+      r.payment_mode || '',
+      Number(r.amount) || 0,
+      r.proof_file ? 'Yes' : '—',
+      r.voucher_ref || ''
+    ])
+  ];
+  const wsStaff = XLSX.utils.aoa_to_sheet(staffAoa);
+  wsStaff['!cols'] = [{ wch: 13 }, { wch: 28 }, { wch: 22 }, { wch: 22 }, { wch: 24 }, { wch: 15 }, { wch: 14 }, { wch: 10 }, { wch: 18 }];
+  XLSX.utils.book_append_sheet(wb, wsStaff, 'Staff and Workers');
+
+  // Sheet 3: petty vouchers
+  const pettyAoa = [
+    ['Date', 'Claim Purpose', 'Claimant / Staff', 'Linked Job', 'Mode', 'Claimed Amount', 'Receipt', 'Voucher Ref'],
+    ...pettyRecs.map(r => [
+      r.date || '',
+      r.title || '',
+      r.payee || '',
+      r.job_tag || 'General Overhead',
+      r.payment_mode || '',
+      Number(r.amount) || 0,
+      r.proof_file ? 'Yes' : '—',
+      r.voucher_ref || ''
+    ])
+  ];
+  const wsPetty = XLSX.utils.aoa_to_sheet(pettyAoa);
+  wsPetty['!cols'] = [{ wch: 13 }, { wch: 28 }, { wch: 22 }, { wch: 22 }, { wch: 15 }, { wch: 16 }, { wch: 10 }, { wch: 18 }];
+  XLSX.utils.book_append_sheet(wb, wsPetty, 'petty vouchers');
+
+  // Sheet 4: Facility, Utility and power
+  const facilityAoa = [
+    ['Date', 'Utility / Facility Item', 'Utility Provider', 'Allocation', 'Mode', 'Bill Amount', 'Receipt', 'Voucher Ref'],
+    ...facilityRecs.map(r => [
+      r.date || '',
+      r.title || '',
+      r.payee || '',
+      r.job_tag || 'Plant Infrastructure',
+      r.payment_mode || '',
+      Number(r.amount) || 0,
+      r.proof_file ? 'Yes' : '—',
+      r.voucher_ref || ''
+    ])
+  ];
+  const wsFacility = XLSX.utils.aoa_to_sheet(facilityAoa);
+  wsFacility['!cols'] = [{ wch: 13 }, { wch: 28 }, { wch: 22 }, { wch: 22 }, { wch: 15 }, { wch: 14 }, { wch: 10 }, { wch: 18 }];
+  XLSX.utils.book_append_sheet(wb, wsFacility, 'Facility, Utility and power');
+
+  // Sheet 5: Logistics
+  const logisticsAoa = [
+    ['Date', 'Delivery / Service', 'Transporter', 'Charged to Job', 'Mode', 'Freight Amount', 'Waybill', 'Voucher Ref'],
+    ...logisticsRecs.map(r => [
+      r.date || '',
+      r.title || '',
+      r.payee || '',
+      r.job_tag || 'General Transit',
+      r.payment_mode || '',
+      Number(r.amount) || 0,
+      r.proof_file ? 'Yes' : '—',
+      r.voucher_ref || ''
+    ])
+  ];
+  const wsLogistics = XLSX.utils.aoa_to_sheet(logisticsAoa);
+  wsLogistics['!cols'] = [{ wch: 13 }, { wch: 28 }, { wch: 22 }, { wch: 22 }, { wch: 15 }, { wch: 16 }, { wch: 10 }, { wch: 18 }];
+  XLSX.utils.book_append_sheet(wb, wsLogistics, 'Logistics');
+
+  XLSX.writeFile(wb, `CamDuct_${currentBranch}_Operations_Overheads_${currentMonth}_${currentYear}.xlsx`);
 }
 
 // ─── Helper Functions ───────────────────────────────────────────────────────
