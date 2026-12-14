@@ -1,6 +1,6 @@
 const path = require('path');
 const fs = require('fs');
-const XLSX = require('xlsx');
+const XLSX = require('xlsx-js-style');
 
 /**
  * Formats a date into Tally display format: D-MMM-YY (e.g., 1-Oct-26)
@@ -687,9 +687,362 @@ function loadTemplateReceivables() {
  * @param {boolean} options.allSheets - When true (default), outputs all sheets
  * @returns {XLSX.WorkBook}
  */
+function computeDueDateObj(bill) {
+  if (bill.due_date) {
+    const d = parseDateSafe(bill.due_date);
+    if (d) return d;
+  }
+  const base = parseDateSafe(bill.date);
+  if (!base) return null;
+  let days = 0;
+  const pt = String(bill.payment_terms || '');
+  const m = pt.match(/(\d+)\s*(?:-\s*(\d+))?\s*days?/i);
+  if (m) {
+    days = parseInt(m[2] || m[1], 10) || 0;
+  } else if (!isNaN(parseInt(bill.credit_days, 10))) {
+    days = parseInt(bill.credit_days, 10) || 0;
+  }
+  const due = new Date(base.getTime());
+  due.setDate(due.getDate() + days);
+  return due;
+}
+
+function buildTemplateOutstandingSheet({
+  bills = [],
+  groupName = 'Suppliers',
+  isReceivable = false
+}) {
+  const ws = {};
+
+  const invalidPartyNames = ['total', 'sub total', 'grand total', 'contractors', 'others', ''];
+  const validBills = (bills || []).filter(p => {
+    const name = String(p.supplier_name || p.party_name || p.customer_name || '').trim();
+    if (!name || invalidPartyNames.includes(name.toLowerCase())) return false;
+    const openAmt = Math.abs(parseFloat(p.opening_amount) || parseFloat(p.total_amount) || 0);
+    const pendAmt = Math.abs(parseFloat(p.pending_amount) || 0);
+    return openAmt > 0 || pendAmt > 0;
+  });
+
+  const partyMap = new Map();
+  validBills.forEach(b => {
+    const party = String(b.supplier_name || b.party_name || b.customer_name || groupName).trim();
+    if (!partyMap.has(party)) partyMap.set(party, []);
+    partyMap.get(party).push(b);
+  });
+
+  const sortedParties = Array.from(partyMap.keys()).sort((a, b) => a.localeCompare(b));
+
+  const thinBorder = {
+    top: { style: 'thin', color: { rgb: 'D1D5DB' } },
+    bottom: { style: 'thin', color: { rgb: 'D1D5DB' } },
+    left: { style: 'thin', color: { rgb: 'D1D5DB' } },
+    right: { style: 'thin', color: { rgb: 'D1D5DB' } }
+  };
+
+  const headerStyle = {
+    font: { name: 'Calibri', sz: 11, bold: true, color: { rgb: 'FFFFFF' } },
+    fill: { fgColor: { rgb: '1F4E78' } },
+    alignment: { horizontal: 'center', vertical: 'center' },
+    border: thinBorder
+  };
+
+  const partyStyle = {
+    font: { name: 'Calibri', sz: 11, bold: true, color: { rgb: '111827' } },
+    fill: { fgColor: { rgb: 'F3F4F6' } },
+    alignment: { horizontal: 'left', vertical: 'center' }
+  };
+
+  const dateStyle = {
+    font: { name: 'Calibri', sz: 10 },
+    alignment: { horizontal: 'center', vertical: 'center' },
+    numFmt: 'd-mmm-yy',
+    border: thinBorder
+  };
+
+  const textStyle = {
+    font: { name: 'Calibri', sz: 10 },
+    alignment: { horizontal: 'left', vertical: 'center' },
+    border: thinBorder
+  };
+
+  const suffix = isReceivable ? 'Dr' : 'Cr';
+  const amtStyle = {
+    font: { name: 'Calibri', sz: 10 },
+    alignment: { horizontal: 'right', vertical: 'center' },
+    numFmt: `#,##0.00 "${suffix}"`,
+    border: thinBorder
+  };
+
+  const daysStyle = {
+    font: { name: 'Calibri', sz: 10 },
+    alignment: { horizontal: 'center', vertical: 'center' },
+    numFmt: '0',
+    border: thinBorder
+  };
+
+  const totalAmtStyle = {
+    font: { name: 'Calibri', sz: 10, bold: true },
+    alignment: { horizontal: 'right', vertical: 'center' },
+    numFmt: `#,##0.00 "${suffix}"`,
+    border: {
+      top: { style: 'thin', color: { rgb: '111827' } },
+      bottom: { style: 'double', color: { rgb: '111827' } }
+    }
+  };
+
+  const headers = [
+    'Date',
+    'Ref No/Invoice no',
+    'Party name',
+    'Site',
+    'opening amount',
+    'pending amount',
+    'due on',
+    'overdue by days'
+  ];
+  headers.forEach((h, idx) => {
+    const col = XLSX.utils.encode_col(idx);
+    ws[`${col}1`] = { v: h, t: 's', s: headerStyle };
+  });
+
+  let rowIdx = 2;
+  const todayUtc = Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+  const epochUtc = Date.UTC(1899, 11, 30);
+  const todaySerial = Math.round((todayUtc - epochUtc) / (24 * 60 * 60 * 1000));
+
+  sortedParties.forEach(party => {
+    const billsForParty = partyMap.get(party).sort((a, b) => {
+      const da = parseDateSafe(a.date);
+      const dbDate = parseDateSafe(b.date);
+      return (da ? da.getTime() : 0) - (dbDate ? dbDate.getTime() : 0);
+    });
+
+    ws[`C${rowIdx}`] = { v: party, t: 's', s: partyStyle };
+    rowIdx++;
+
+    const startDataRow = rowIdx;
+    billsForParty.forEach(b => {
+      const billSerial = toExcelDate(b.date);
+      if (billSerial !== null) {
+        ws[`A${rowIdx}`] = { v: billSerial, t: 'n', s: dateStyle };
+      } else {
+        ws[`A${rowIdx}`] = { v: b.date || '', t: 's', s: { ...textStyle, alignment: { horizontal: 'center', vertical: 'center' } } };
+      }
+
+      const refNo = String(b.ref_no || b.invoice_no || b.igr_no || b.po_no || '').trim();
+      const siteVal = String(b.site || b.project_name || '—').trim();
+      ws[`B${rowIdx}`] = { v: refNo, t: 's', s: textStyle };
+      ws[`C${rowIdx}`] = { v: '', t: 's', s: textStyle };
+      ws[`D${rowIdx}`] = { v: siteVal, t: 's', s: textStyle };
+
+      const openingAmt = parseFloat(b.opening_amount) || parseFloat(b.total_amount) || parseFloat(b.pending_amount) || 0;
+      const pendingAmt = (b.pending_amount !== undefined && b.pending_amount !== null && !isNaN(parseFloat(b.pending_amount)))
+        ? parseFloat(b.pending_amount)
+        : openingAmt;
+
+      ws[`E${rowIdx}`] = { v: Number(openingAmt.toFixed(2)), t: 'n', s: amtStyle };
+      ws[`F${rowIdx}`] = { v: Number(pendingAmt.toFixed(2)), t: 'n', s: amtStyle };
+
+      const dueDateObj = computeDueDateObj(b);
+      if (dueDateObj) {
+        const dueUtc = Date.UTC(dueDateObj.getFullYear(), dueDateObj.getMonth(), dueDateObj.getDate());
+        const dueSerial = Math.round((dueUtc - epochUtc) / (24 * 60 * 60 * 1000));
+        const overdueDays = pendingAmt > 0 ? Math.max(0, todaySerial - dueSerial) : 0;
+        ws[`G${rowIdx}`] = { v: dueSerial, t: 'n', s: dateStyle };
+        ws[`H${rowIdx}`] = {
+          v: overdueDays,
+          t: 'n',
+          f: `IF(AND(G${rowIdx}<>"",F${rowIdx}>0),MAX(0,TODAY()-G${rowIdx}),0)`,
+          s: daysStyle
+        };
+      } else {
+        ws[`G${rowIdx}`] = { v: '', t: 's', s: textStyle };
+        ws[`H${rowIdx}`] = { v: '', t: 's', s: daysStyle };
+      }
+
+      rowIdx++;
+    });
+
+    const endDataRow = rowIdx - 1;
+    // 1 blank row before party totals
+    rowIdx++;
+
+    const sumOpen = billsForParty.reduce((s, b) => s + (parseFloat(b.opening_amount) || parseFloat(b.total_amount) || parseFloat(b.pending_amount) || 0), 0);
+    const sumPend = billsForParty.reduce((s, b) => {
+      const o = parseFloat(b.opening_amount) || parseFloat(b.total_amount) || parseFloat(b.pending_amount) || 0;
+      const p = (b.pending_amount !== undefined && b.pending_amount !== null && !isNaN(parseFloat(b.pending_amount))) ? parseFloat(b.pending_amount) : o;
+      return s + p;
+    }, 0);
+
+    ws[`E${rowIdx}`] = {
+      v: Number(sumOpen.toFixed(2)),
+      t: 'n',
+      f: `SUM(E${startDataRow}:E${endDataRow})`,
+      s: totalAmtStyle
+    };
+    ws[`F${rowIdx}`] = {
+      v: Number(sumPend.toFixed(2)),
+      t: 'n',
+      f: `SUM(F${startDataRow}:F${endDataRow})`,
+      s: totalAmtStyle
+    };
+    rowIdx++;
+  });
+
+  const lastRow = Math.max(1, rowIdx - 1);
+  ws['!ref'] = `A1:H${lastRow}`;
+  ws['!cols'] = [
+    { wch: 15 },
+    { wch: 24 },
+    { wch: 36 },
+    { wch: 28 },
+    { wch: 23 },
+    { wch: 29 },
+    { wch: 15 },
+    { wch: 16 }
+  ];
+
+  return ws;
+}
+
+function buildTransactionRegisterSheet({
+  rows = [],
+  amountLabel = 'Amount Paid',
+  isReceived = false
+}) {
+  const ws = {};
+  const thinBorder = {
+    top: { style: 'thin', color: { rgb: 'D1D5DB' } },
+    bottom: { style: 'thin', color: { rgb: 'D1D5DB' } },
+    left: { style: 'thin', color: { rgb: 'D1D5DB' } },
+    right: { style: 'thin', color: { rgb: 'D1D5DB' } }
+  };
+
+  const headerStyle = {
+    font: { name: 'Calibri', sz: 11, bold: true, color: { rgb: 'FFFFFF' } },
+    fill: { fgColor: { rgb: '1F4E78' } },
+    alignment: { horizontal: 'center', vertical: 'center' },
+    border: thinBorder
+  };
+
+  const dateStyle = {
+    font: { name: 'Calibri', sz: 10 },
+    alignment: { horizontal: 'center', vertical: 'center' },
+    numFmt: 'd-mmm-yy',
+    border: thinBorder
+  };
+
+  const textStyle = {
+    font: { name: 'Calibri', sz: 10 },
+    alignment: { horizontal: 'left', vertical: 'center' },
+    border: thinBorder
+  };
+
+  const amtStyle = {
+    font: { name: 'Calibri', sz: 10 },
+    alignment: { horizontal: 'right', vertical: 'center' },
+    numFmt: '#,##0.00',
+    border: thinBorder
+  };
+
+  const totalStyle = {
+    font: { name: 'Calibri', sz: 10, bold: true },
+    alignment: { horizontal: 'right', vertical: 'center' },
+    numFmt: '#,##0.00',
+    border: {
+      top: { style: 'thin', color: { rgb: '111827' } },
+      bottom: { style: 'double', color: { rgb: '111827' } }
+    }
+  };
+
+  const headers = [
+    'Date',
+    'Voucher No',
+    'Ref No/Invoice no',
+    'Party name',
+    'Site',
+    'Payment Mode',
+    amountLabel,
+    'Remarks'
+  ];
+  headers.forEach((h, idx) => {
+    const col = XLSX.utils.encode_col(idx);
+    ws[`${col}1`] = { v: h, t: 's', s: headerStyle };
+  });
+
+  const sorted = [...(rows || [])].sort((a, b) => {
+    const da = parseDateSafe(a.payment_date || a.date);
+    const dbDate = parseDateSafe(b.payment_date || b.date);
+    return (da ? da.getTime() : 0) - (dbDate ? dbDate.getTime() : 0);
+  });
+
+  let rowIdx = 2;
+  let totalAmt = 0;
+  sorted.forEach(item => {
+    const dVal = item.payment_date || item.date || '';
+    const dSerial = toExcelDate(dVal);
+    if (dSerial !== null) {
+      ws[`A${rowIdx}`] = { v: dSerial, t: 'n', s: dateStyle };
+    } else {
+      ws[`A${rowIdx}`] = { v: dVal, t: 's', s: { ...textStyle, alignment: { horizontal: 'center', vertical: 'center' } } };
+    }
+
+    const vNo = String(item.voucher_no || '').trim();
+    const refNo = String(item.invoice_no || item.ref_no || '').trim();
+    const party = String(item.party_name || item.supplier_name || item.customer_name || '').trim();
+    const site = String(item.site || item.project_name || '—').trim();
+    const mode = String(item.payment_mode || item.mode || '').trim();
+    const amt = isReceived
+      ? (parseFloat(item.amount_received) || parseFloat(item.amount) || 0)
+      : (parseFloat(item.amount_paid) || parseFloat(item.amount) || 0);
+    const notes = String(item.payment_notes || item.remarks || item.notes || '').trim();
+
+    totalAmt += amt;
+
+    ws[`B${rowIdx}`] = { v: vNo, t: 's', s: textStyle };
+    ws[`C${rowIdx}`] = { v: refNo, t: 's', s: textStyle };
+    ws[`D${rowIdx}`] = { v: party, t: 's', s: textStyle };
+    ws[`E${rowIdx}`] = { v: site, t: 's', s: textStyle };
+    ws[`F${rowIdx}`] = { v: mode, t: 's', s: textStyle };
+    ws[`G${rowIdx}`] = { v: Number(amt.toFixed(2)), t: 'n', s: amtStyle };
+    ws[`H${rowIdx}`] = { v: notes, t: 's', s: textStyle };
+    rowIdx++;
+  });
+
+  if (sorted.length > 0) {
+    const endDataRow = rowIdx - 1;
+    rowIdx++;
+    ws[`D${rowIdx}`] = { v: 'Total', t: 's', s: { font: { name: 'Calibri', sz: 10, bold: true }, alignment: { horizontal: 'right', vertical: 'center' } } };
+    ws[`G${rowIdx}`] = {
+      v: Number(totalAmt.toFixed(2)),
+      t: 'n',
+      f: `SUM(G2:G${endDataRow})`,
+      s: totalStyle
+    };
+    rowIdx++;
+  }
+
+  const lastRow = Math.max(1, rowIdx - 1);
+  ws['!ref'] = `A1:H${lastRow}`;
+  ws['!cols'] = [
+    { wch: 15 },
+    { wch: 20 },
+    { wch: 22 },
+    { wch: 34 },
+    { wch: 26 },
+    { wch: 22 },
+    { wch: 18 },
+    { wch: 28 }
+  ];
+
+  return ws;
+}
+
 function generateOutstandingStatementWorkbook({
   payableList = [],
   receivableList = [],
+  paidList = [],
+  receivedList = [],
   groupName = 'Suppliers',
   from_date,
   to_date,
@@ -698,88 +1051,52 @@ function generateOutstandingStatementWorkbook({
 }) {
   const wb = XLSX.utils.book_new();
 
-  // 1. Separate Payables into Suppliers, Contractors, Others
-  let rawSuppliers = payableList.filter(p => !isContractorItem(p) && !isOthersItem(p));
-  let rawContractors = payableList.filter(p => isContractorItem(p));
-  let rawOthers = payableList.filter(p => isOthersItem(p));
+  const rawSuppliers = (payableList || []).filter(p => !isContractorItem(p) && !isOthersItem(p));
+  const rawContractors = (payableList || []).filter(p => isContractorItem(p));
+  const rawOthers = (payableList || []).filter(p => isOthersItem(p));
+  const rawReceivables = receivableList || [];
 
-  // If memory is empty/sparse for a category, supplement from baseline templates
-  if (rawSuppliers.length === 0) {
-    const tmplPayables = loadTemplatePayables();
-    rawSuppliers = tmplPayables.filter(p => !isContractorItem(p) && !isOthersItem(p));
-  }
-  if (rawContractors.length === 0) {
-    const tmplPayables = loadTemplatePayables();
-    rawContractors = tmplPayables.filter(p => isContractorItem(p));
-  }
-  if (rawOthers.length === 0) {
-    rawOthers = loadTemplateOthers();
-  }
+  // Sheet 1: Suppliers
+  XLSX.utils.book_append_sheet(
+    wb,
+    buildTemplateOutstandingSheet({ bills: rawSuppliers, groupName: 'Suppliers', isReceivable: false }),
+    'Suppliers'
+  );
 
-  // 2. Receivables (Sundry Debtors)
-  let rawReceivables = (receivableList && receivableList.length > 0) ? [...receivableList] : [];
-  // Supplement with historical receivables template if needed to ensure complete statement
-  const tmplReceivables = loadTemplateReceivables();
-  if (tmplReceivables && tmplReceivables.length > 0) {
-    const seenRefs = new Set(rawReceivables.map(r => String(r.ref_no || r.invoice_no || '').toLowerCase().trim()).filter(Boolean));
-    tmplReceivables.forEach(tr => {
-      const refKey = String(tr.ref_no || tr.invoice_no || '').toLowerCase().trim();
-      if (!seenRefs.has(refKey)) {
-        seenRefs.add(refKey);
-        rawReceivables.push(tr);
-      }
-    });
-  }
+  // Sheet 2: Contractors & Sub Cont..
+  XLSX.utils.book_append_sheet(
+    wb,
+    buildTemplateOutstandingSheet({ bills: rawContractors, groupName: 'Contractors & Sub Cont..', isReceivable: false }),
+    'Contractors & Sub Cont..'
+  );
 
-  // ─── SHEET 1: Suppliers ────────────────────────────────────────────────────
-  const wsSuppliers = buildPendingBillsWorksheet({
-    bills: rawSuppliers,
-    groupName: 'Suppliers',
-    from_date,
-    to_date,
-    voucherType: 'Purchase',
-    isDr: false
-  });
-  XLSX.utils.book_append_sheet(wb, wsSuppliers, 'Suppliers');
+  // Sheet 3: Others
+  XLSX.utils.book_append_sheet(
+    wb,
+    buildTemplateOutstandingSheet({ bills: rawOthers, groupName: 'Others', isReceivable: false }),
+    'Others'
+  );
 
-  // If user only wanted a single non-cumulative sheet and specifically requested single group
-  if (!allSheets && groupName && groupName !== 'Suppliers' && groupName !== 'all') {
-    return wb;
-  }
+  // Sheet 4: Sundry Debtors (Receivables)
+  XLSX.utils.book_append_sheet(
+    wb,
+    buildTemplateOutstandingSheet({ bills: rawReceivables, groupName: 'Sundry Debtors', isReceivable: true }),
+    'Sundry Debtors'
+  );
 
-  // ─── SHEET 2: Contractors & Sub Cont.. ──────────────────────────────────────
-  const wsContractors = buildPendingBillsWorksheet({
-    bills: rawContractors,
-    groupName: 'Contractors & Sub Cont..',
-    from_date,
-    to_date,
-    voucherType: 'Purchase',
-    isDr: false
-  });
-  XLSX.utils.book_append_sheet(wb, wsContractors, 'Contractors & Sub Cont..');
+  // Sheet 5: Amount Paid
+  XLSX.utils.book_append_sheet(
+    wb,
+    buildTransactionRegisterSheet({ rows: paidList, amountLabel: 'Amount Paid', isReceived: false }),
+    'Amount Paid'
+  );
 
-  // ─── SHEET 3: Others ───────────────────────────────────────────────────────
-  const wsOthers = buildPendingBillsWorksheet({
-    bills: rawOthers,
-    groupName: 'Others',
-    from_date,
-    to_date,
-    voucherType: 'Journal',
-    isDr: false
-  });
-  XLSX.utils.book_append_sheet(wb, wsOthers, 'Others');
-
-  // ─── SHEET 4: Sundry Debtors ───────────────────────────────────────────────
-  const wsSundryDebtors = buildSundryDebtorsWorksheet({
-    bills: rawReceivables,
-    from_date,
-    to_date
-  });
-  XLSX.utils.book_append_sheet(wb, wsSundryDebtors, 'Sundry Debtors');
-
-  // ─── SHEET 5: Bank Statement ───────────────────────────────────────────────
-  const wsBank = buildBankStatementWorksheet();
-  XLSX.utils.book_append_sheet(wb, wsBank, 'Bank Statement');
+  // Sheet 6: Amount Received
+  XLSX.utils.book_append_sheet(
+    wb,
+    buildTransactionRegisterSheet({ rows: receivedList, amountLabel: 'Amount Received', isReceived: true }),
+    'Amount Received'
+  );
 
   return wb;
 }

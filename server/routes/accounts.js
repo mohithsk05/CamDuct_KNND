@@ -2959,15 +2959,16 @@ router.get('/download-report', auth, (req, res) => {
         list = filterAccountsList(list, { from_date, to_date });
       }
 
-      // Filter to bills with pending amount
+      // Include all payable bills (pending, partially paid, and cleared) so opening & pending balances show accurately
       let pendingList = list.filter(p => {
-        const amt = parseFloat(p.pending_amount) || parseFloat(p.opening_amount) || 0;
-        return amt > 0;
+        const openAmt = parseFloat(p.opening_amount) || parseFloat(p.total_amount) || 0;
+        const pendAmt = parseFloat(p.pending_amount) || 0;
+        return openAmt > 0 || pendAmt > 0;
       });
 
       // Fallback if none match narrow filter
       if (pendingList.length === 0) {
-        pendingList = (getPayableData() || []).filter(p => (parseFloat(p.pending_amount) || parseFloat(p.opening_amount) || 0) > 0);
+        pendingList = (getPayableData() || []).filter(p => (parseFloat(p.opening_amount) || parseFloat(p.pending_amount) || 0) > 0);
       }
 
       // Receivables list for Sundry Debtors
@@ -2982,12 +2983,30 @@ router.get('/download-report', auth, (req, res) => {
         recList = filterAccountsList(recList, { from_date, to_date });
       }
 
+      // Amount Paid & Amount Received lists
+      let paidList = getPaidData();
+      let receivedList = getReceivedData();
+      if (branch && branch.toLowerCase() !== 'all') {
+        paidList = paidList.filter(item => (item.branch || '').toLowerCase() === branch.toLowerCase());
+        receivedList = receivedList.filter(item => (item.branch || '').toLowerCase() === branch.toLowerCase());
+      }
+      if (party && party.toLowerCase() !== 'all') {
+        paidList = paidList.filter(item => (item.supplier_name || item.party_name || '').toLowerCase() === party.toLowerCase());
+        receivedList = receivedList.filter(item => (item.party_name || item.customer_name || '').toLowerCase() === party.toLowerCase());
+      }
+      if (from_date || to_date) {
+        paidList = filterAccountsList(paidList, { from_date, to_date });
+        receivedList = filterAccountsList(receivedList, { from_date, to_date });
+      }
+
       const prefix = hasDateRange ? dateLabel : (year && year !== 'all' ? `FY_${year}` : 'Cumulative');
       fileName = `${prefix}_Outstanding_Statement.xlsx`;
 
       const wb = generateOutstandingStatementWorkbook({
         payableList: pendingList,
         receivableList: recList,
+        paidList,
+        receivedList,
         groupName: party && party !== 'all' ? party : 'Suppliers',
         from_date,
         to_date,
