@@ -166,6 +166,7 @@ function generatePayableStatementWorkbook({
 
   const enrichedItems = validPayables.map(item => {
     const invDateInfo = parseDateInfo(item.date);
+    const woDateInfo = item.wo_date ? parseDateInfo(item.wo_date) : invDateInfo;
     let dueDate = null;
     const creditDays = getCreditDaysForItem(item);
     if (item.due_date) {
@@ -221,6 +222,7 @@ function generatePayableStatementWorkbook({
       supplier_name: supName,
       ref_no: refNo,
       invDateInfo,
+      woDateInfo,
       dueDate,
       effectiveCreditDays,
       openingAmt,
@@ -263,8 +265,6 @@ function generatePayableStatementWorkbook({
     return list;
   }
 
-  const weekList = buildWeekList(enrichedItems, 11);
-
   // ─── STYLES (Colors & Border Thicknesses) ───────────────────────────────────
   const thinBdr = { style: 'thin', color: { rgb: '94A3B8' } };
   const medBdr = { style: 'medium', color: { rgb: '1E3A5F' } };
@@ -300,178 +300,189 @@ function generatePayableStatementWorkbook({
     border: { top: medBdr, bottom: medBdr, left: thinBdr, right: thinBdr }
   };
 
-  // ─── BUILD PAYABLE STATEMENT SHEET ──────────────────────────────────────────
-  const ws = {};
-  const baseHeaders = [
-    'Date',
-    'Ref No',
-    'Invoice date',
-    'Party name',
-    'Opening amount',
-    'Pending amount',
-    'Due by days',
-    ''
-  ];
+  // ─── SHEET BUILDER HELPER ───────────────────────────────────────────────────
+  function buildStatementSheet(sheetItems, { colCHeader = 'Invoice date', useWoDate = false } = {}) {
+    const weekList = buildWeekList(sheetItems.length > 0 ? sheetItems : enrichedItems, 11);
+    const ws = {};
+    const baseHeaders = [
+      'Date',
+      'Ref No',
+      colCHeader,
+      'Party name',
+      'Opening amount',
+      'Pending amount',
+      'Due by days',
+      ''
+    ];
 
-  baseHeaders.forEach((h, idx) => {
-    const cellRef = XLSX.utils.encode_cell({ c: idx, r: 0 });
-    ws[cellRef] = {
-      t: 's',
-      v: h,
-      s: idx === 7 ? { alignment: { horizontal: 'center' } } : headerBlueStyle
-    };
-  });
-
-  const weekColOffset = 8; // Column I (index 8) after blank Col H (index 7)
-  weekList.forEach((w, idx) => {
-    const cellRef = XLSX.utils.encode_cell({ c: weekColOffset + idx, r: 0 });
-    ws[cellRef] = { t: 's', v: `${getOrdinal(w)} Week`, s: headerWeekStyle };
-  });
-
-  // Group items by company (Party name)
-  const partyMap = new Map();
-  for (const item of enrichedItems) {
-    const p = item.supplier_name || 'Others';
-    if (!partyMap.has(p)) partyMap.set(p, []);
-    partyMap.get(p).push(item);
-  }
-
-  let currentRow = 1; // 0-indexed: Row 2 in Excel
-  const partySubtotalRows = [];
-
-  for (const [partyName, partyItems] of partyMap.entries()) {
-    const partyStartRow = currentRow + 1;
-
-    for (const it of partyItems) {
-      const rowNum = currentRow + 1;
-
-      // Col A: Date (Excel date serial)
-      ws[`A${rowNum}`] = { t: 'n', v: it.invDateInfo.serial, z: 'd-mmm-yy', s: dataCellStyle('center') };
-      // Col B: Ref No
-      ws[`B${rowNum}`] = { t: 's', v: it.ref_no, s: dataCellStyle('left') };
-      // Col C: Invoice date
-      ws[`C${rowNum}`] = { t: 's', v: it.invDateInfo.text, s: dataCellStyle('center') };
-      // Col D: Party name
-      ws[`D${rowNum}`] = { t: 's', v: partyName, s: dataCellStyle('left') };
-      // Col E: Opening amount
-      ws[`E${rowNum}`] = { t: 'n', v: it.openingAmt, z: '#,##0.00', s: dataCellStyle('right') };
-      // Col F: Pending amount
-      ws[`F${rowNum}`] = { t: 'n', v: it.pendingAmt, z: '#,##0.00', s: dataCellStyle('right') };
-      // Col G: Due by days (real-time remaining days until deadline: (Date + creditDays) - TODAY())
-      ws[`G${rowNum}`] = {
-        t: 'n',
-        f: `IF(F${rowNum}<=0,0,(A${rowNum}+${it.effectiveCreditDays})-TODAY())`,
-        v: it.dueByDays,
-        s: dataCellStyle('center')
-      };
-
-      // Cols I+: Weekly paid amounts
-      weekList.forEach((w, idx) => {
-        const colLetter = XLSX.utils.encode_col(weekColOffset + idx);
-        const paidInWeek = Number((it.weeklyPaidMap && it.weeklyPaidMap[w]) || 0);
-        if (paidInWeek > 0) {
-          ws[`${colLetter}${rowNum}`] = {
-            t: 'n',
-            v: Math.round(paidInWeek * 100) / 100,
-            z: '#,##0.00',
-            s: dataCellStyle('right')
-          };
-        } else {
-          ws[`${colLetter}${rowNum}`] = { t: 's', v: '', s: dataCellStyle('right') };
-        }
-      });
-
-      currentRow++;
-    }
-
-    const partyEndRow = currentRow;
-    const subtotalRowNum = currentRow + 1;
-    partySubtotalRows.push(subtotalRowNum);
-
-    // Company Cumulative Subtotal Row (s+t+u, d+e+f, and weekly sums)
-    const partyOpening = partyItems.reduce((sum, x) => sum + x.openingAmt, 0);
-    const partyPending = partyItems.reduce((sum, x) => sum + x.pendingAmt, 0);
-
-    for (let cIdx = 0; cIdx < 7; cIdx++) {
-      const colL = XLSX.utils.encode_col(cIdx);
-      ws[`${colL}${subtotalRowNum}`] = { t: 's', v: '', s: subtotalCellStyle };
-    }
-    ws[`D${subtotalRowNum}`] = {
-      t: 's',
-      v: `${partyName} Total`,
-      s: { ...subtotalCellStyle, alignment: { horizontal: 'left', vertical: 'center' } }
-    };
-    ws[`E${subtotalRowNum}`] = { t: 'n', f: `SUM(E${partyStartRow}:E${partyEndRow})`, v: partyOpening, z: '#,##0.00', s: subtotalCellStyle };
-    ws[`F${subtotalRowNum}`] = { t: 'n', f: `SUM(F${partyStartRow}:F${partyEndRow})`, v: partyPending, z: '#,##0.00', s: subtotalCellStyle };
-
-    weekList.forEach((w, idx) => {
-      const colLetter = XLSX.utils.encode_col(weekColOffset + idx);
-      const weekPartySum = partyItems.reduce((sum, x) => sum + (Number((x.weeklyPaidMap && x.weeklyPaidMap[w]) || 0)), 0);
-      ws[`${colLetter}${subtotalRowNum}`] = {
-        t: 'n',
-        f: `SUM(${colLetter}${partyStartRow}:${colLetter}${partyEndRow})`,
-        v: Math.round(weekPartySum * 100) / 100,
-        z: '#,##0.00',
-        s: subtotalCellStyle
+    baseHeaders.forEach((h, idx) => {
+      const cellRef = XLSX.utils.encode_cell({ c: idx, r: 0 });
+      ws[cellRef] = {
+        t: 's',
+        v: h,
+        s: idx === 7 ? { alignment: { horizontal: 'center' } } : headerBlueStyle
       };
     });
 
-    currentRow++; // subtotal row
-    currentRow++; // blank separator row
-  }
+    const weekColOffset = 8; // Column I (index 8) after blank Col H (index 7)
+    weekList.forEach((w, idx) => {
+      const cellRef = XLSX.utils.encode_cell({ c: weekColOffset + idx, r: 0 });
+      ws[cellRef] = { t: 's', v: `${getOrdinal(w)} Week`, s: headerWeekStyle };
+    });
 
-  // Grand Total Row
-  const grandTotalRowNum = currentRow + 1;
-  const totalOpening = enrichedItems.reduce((sum, x) => sum + x.openingAmt, 0);
-  const totalPending = enrichedItems.reduce((sum, x) => sum + x.pendingAmt, 0);
+    // Group items by company (Party name)
+    const partyMap = new Map();
+    for (const item of sheetItems) {
+      const p = item.supplier_name || 'Others';
+      if (!partyMap.has(p)) partyMap.set(p, []);
+      partyMap.get(p).push(item);
+    }
 
-  const eSubtotalFormula = partySubtotalRows.length > 0 ? ('+' + partySubtotalRows.map(r => `E${r}`).join('+')) : '0';
-  const fSubtotalFormula = partySubtotalRows.length > 0 ? ('+' + partySubtotalRows.map(r => `F${r}`).join('+')) : '0';
+    let currentRow = 1; // 0-indexed: Row 2 in Excel
+    const partySubtotalRows = [];
 
-  for (let cIdx = 0; cIdx < 7; cIdx++) {
-    const colL = XLSX.utils.encode_col(cIdx);
-    ws[`${colL}${grandTotalRowNum}`] = { t: 's', v: '', s: grandTotalCellStyle };
-  }
-  ws[`D${grandTotalRowNum}`] = {
-    t: 's',
-    v: 'Grand Total',
-    s: { ...grandTotalCellStyle, alignment: { horizontal: 'left', vertical: 'center' } }
-  };
-  ws[`E${grandTotalRowNum}`] = { t: 'n', f: eSubtotalFormula, v: totalOpening, z: '#,##0.00', s: grandTotalCellStyle };
-  ws[`F${grandTotalRowNum}`] = { t: 'n', f: fSubtotalFormula, v: totalPending, z: '#,##0.00', s: grandTotalCellStyle };
+    for (const [partyName, partyItems] of partyMap.entries()) {
+      const partyStartRow = currentRow + 1;
 
-  weekList.forEach((w, idx) => {
-    const colLetter = XLSX.utils.encode_col(weekColOffset + idx);
-    const weekPaidSum = enrichedItems.reduce((sum, it) => sum + (Number((it.weeklyPaidMap && it.weeklyPaidMap[w]) || 0)), 0);
-    const wFormula = partySubtotalRows.length > 0 ? ('+' + partySubtotalRows.map(r => `${colLetter}${r}`).join('+')) : '0';
+      for (const it of partyItems) {
+        const rowNum = currentRow + 1;
 
-    ws[`${colLetter}${grandTotalRowNum}`] = {
-      t: 'n',
-      f: wFormula,
-      v: Math.round(weekPaidSum * 100) / 100,
-      z: '#,##0.00',
-      s: grandTotalCellStyle
+        // Col A: Date (Excel date serial)
+        ws[`A${rowNum}`] = { t: 'n', v: it.invDateInfo.serial, z: 'd-mmm-yy', s: dataCellStyle('center') };
+        // Col B: Ref No
+        ws[`B${rowNum}`] = { t: 's', v: it.ref_no, s: dataCellStyle('left') };
+        // Col C: Invoice date / WO date
+        ws[`C${rowNum}`] = { t: 's', v: (useWoDate ? it.woDateInfo : it.invDateInfo).text, s: dataCellStyle('center') };
+        // Col D: Party name
+        ws[`D${rowNum}`] = { t: 's', v: partyName, s: dataCellStyle('left') };
+        // Col E: Opening amount
+        ws[`E${rowNum}`] = { t: 'n', v: it.openingAmt, z: '#,##0.00', s: dataCellStyle('right') };
+        // Col F: Pending amount
+        ws[`F${rowNum}`] = { t: 'n', v: it.pendingAmt, z: '#,##0.00', s: dataCellStyle('right') };
+        // Col G: Due by days (real-time remaining days until deadline: (Date + creditDays) - TODAY())
+        ws[`G${rowNum}`] = {
+          t: 'n',
+          f: `IF(F${rowNum}<=0,0,(A${rowNum}+${it.effectiveCreditDays})-TODAY())`,
+          v: it.dueByDays,
+          s: dataCellStyle('center')
+        };
+
+        // Cols I+: Weekly paid amounts
+        weekList.forEach((w, idx) => {
+          const colLetter = XLSX.utils.encode_col(weekColOffset + idx);
+          const paidInWeek = Number((it.weeklyPaidMap && it.weeklyPaidMap[w]) || 0);
+          if (paidInWeek > 0) {
+            ws[`${colLetter}${rowNum}`] = {
+              t: 'n',
+              v: Math.round(paidInWeek * 100) / 100,
+              z: '#,##0.00',
+              s: dataCellStyle('right')
+            };
+          } else {
+            ws[`${colLetter}${rowNum}`] = { t: 's', v: '', s: dataCellStyle('right') };
+          }
+        });
+
+        currentRow++;
+      }
+
+      const partyEndRow = currentRow;
+      const subtotalRowNum = currentRow + 1;
+      partySubtotalRows.push(subtotalRowNum);
+
+      // Company Cumulative Subtotal Row (s+t+u, d+e+f, and weekly sums)
+      const partyOpening = partyItems.reduce((sum, x) => sum + x.openingAmt, 0);
+      const partyPending = partyItems.reduce((sum, x) => sum + x.pendingAmt, 0);
+
+      for (let cIdx = 0; cIdx < 7; cIdx++) {
+        const colL = XLSX.utils.encode_col(cIdx);
+        ws[`${colL}${subtotalRowNum}`] = { t: 's', v: '', s: subtotalCellStyle };
+      }
+      ws[`D${subtotalRowNum}`] = {
+        t: 's',
+        v: `${partyName} Total`,
+        s: { ...subtotalCellStyle, alignment: { horizontal: 'left', vertical: 'center' } }
+      };
+      ws[`E${subtotalRowNum}`] = { t: 'n', f: `SUM(E${partyStartRow}:E${partyEndRow})`, v: partyOpening, z: '#,##0.00', s: subtotalCellStyle };
+      ws[`F${subtotalRowNum}`] = { t: 'n', f: `SUM(F${partyStartRow}:F${partyEndRow})`, v: partyPending, z: '#,##0.00', s: subtotalCellStyle };
+
+      weekList.forEach((w, idx) => {
+        const colLetter = XLSX.utils.encode_col(weekColOffset + idx);
+        const weekPartySum = partyItems.reduce((sum, x) => sum + (Number((x.weeklyPaidMap && x.weeklyPaidMap[w]) || 0)), 0);
+        ws[`${colLetter}${subtotalRowNum}`] = {
+          t: 'n',
+          f: `SUM(${colLetter}${partyStartRow}:${colLetter}${partyEndRow})`,
+          v: Math.round(weekPartySum * 100) / 100,
+          z: '#,##0.00',
+          s: subtotalCellStyle
+        };
+      });
+
+      currentRow++; // subtotal row
+      currentRow++; // blank separator row
+    }
+
+    // Grand Total Row
+    const grandTotalRowNum = currentRow + 1;
+    const totalOpening = sheetItems.reduce((sum, x) => sum + x.openingAmt, 0);
+    const totalPending = sheetItems.reduce((sum, x) => sum + x.pendingAmt, 0);
+
+    const eSubtotalFormula = partySubtotalRows.length > 0 ? ('+' + partySubtotalRows.map(r => `E${r}`).join('+')) : '0';
+    const fSubtotalFormula = partySubtotalRows.length > 0 ? ('+' + partySubtotalRows.map(r => `F${r}`).join('+')) : '0';
+
+    for (let cIdx = 0; cIdx < 7; cIdx++) {
+      const colL = XLSX.utils.encode_col(cIdx);
+      ws[`${colL}${grandTotalRowNum}`] = { t: 's', v: '', s: grandTotalCellStyle };
+    }
+    ws[`D${grandTotalRowNum}`] = {
+      t: 's',
+      v: 'Grand Total',
+      s: { ...grandTotalCellStyle, alignment: { horizontal: 'left', vertical: 'center' } }
     };
-  });
+    ws[`E${grandTotalRowNum}`] = { t: 'n', f: eSubtotalFormula, v: totalOpening, z: '#,##0.00', s: grandTotalCellStyle };
+    ws[`F${grandTotalRowNum}`] = { t: 'n', f: fSubtotalFormula, v: totalPending, z: '#,##0.00', s: grandTotalCellStyle };
 
-  const totalCols = weekColOffset + weekList.length;
-  ws['!ref'] = `A1:${XLSX.utils.encode_col(totalCols - 1)}${grandTotalRowNum}`;
-  ws['!cols'] = [
-    { wch: 13 }, // Date
-    { wch: 20 }, // Ref No
-    { wch: 14 }, // Invoice date
-    { wch: 32 }, // Party name
-    { wch: 18 }, // Opening amount
-    { wch: 18 }, // Pending amount
-    { wch: 14 }, // Due by days
-    { wch: 4 }   // Blank separator
-  ];
-  for (let i = 0; i < weekList.length; i++) {
-    ws['!cols'].push({ wch: 15 });
+    weekList.forEach((w, idx) => {
+      const colLetter = XLSX.utils.encode_col(weekColOffset + idx);
+      const weekPaidSum = sheetItems.reduce((sum, it) => sum + (Number((it.weeklyPaidMap && it.weeklyPaidMap[w]) || 0)), 0);
+      const wFormula = partySubtotalRows.length > 0 ? ('+' + partySubtotalRows.map(r => `${colLetter}${r}`).join('+')) : '0';
+
+      ws[`${colLetter}${grandTotalRowNum}`] = {
+        t: 'n',
+        f: wFormula,
+        v: Math.round(weekPaidSum * 100) / 100,
+        z: '#,##0.00',
+        s: grandTotalCellStyle
+      };
+    });
+
+    const totalCols = weekColOffset + weekList.length;
+    ws['!ref'] = `A1:${XLSX.utils.encode_col(totalCols - 1)}${grandTotalRowNum}`;
+    ws['!cols'] = [
+      { wch: 13 }, // Date
+      { wch: 20 }, // Ref No
+      { wch: 14 }, // Invoice date / WO date
+      { wch: 32 }, // Party name
+      { wch: 18 }, // Opening amount
+      { wch: 18 }, // Pending amount
+      { wch: 14 }, // Due by days
+      { wch: 4 }   // Blank separator
+    ];
+    for (let i = 0; i < weekList.length; i++) {
+      ws['!cols'].push({ wch: 15 });
+    }
+    return ws;
   }
+
+  const poItems = enrichedItems.filter(x => !x.raw.is_wo_linked && x.raw.source !== 'wo');
+  const woItems = enrichedItems.filter(x => x.raw.is_wo_linked || x.raw.source === 'wo');
 
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Payable Statement');
+  const wsPayable = buildStatementSheet(poItems, { colCHeader: 'Invoice date', useWoDate: false });
+  XLSX.utils.book_append_sheet(wb, wsPayable, 'Payable Statement');
+
+  const wsWO = buildStatementSheet(woItems, { colCHeader: 'WO date', useWoDate: true });
+  XLSX.utils.book_append_sheet(wb, wsWO, 'WO');
 
   if (isPaidType && paidList && paidList.length > 0) {
     const exportPaidData = paidList.map((r, idx) => ({

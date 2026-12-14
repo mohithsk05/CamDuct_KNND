@@ -302,6 +302,7 @@ function getPayableData() {
       id: `wo_${wo.id}`,
       si_no: 0,
       date: wDate,
+      wo_date: wo.wo_date || wDate,
       month: wo.month || getMonthNameFromDate(wDate),
       year: wDate ? wDate.split('-')[0] : String(new Date().getFullYear()),
       category: 'Contractors',
@@ -417,13 +418,15 @@ function getPayableData() {
       }
     }
 
-    const pendingItemBalance = poOrderedQty > 0 ? Math.max(0, poOrderedQty - totalReceivedForPO) : 0;
-    item.ordered_qty = poOrderedQty;
-    item.received_qty = igrReceivedQty;
-    item.total_received_qty = totalReceivedForPO;
-    item.pending_item_balance = pendingItemBalance;
-    item.item_unit = igrUnit || poUnit || '';
-    item.item_name = igrDesc || poDesc || '';
+    if (!item.is_wo_linked && item.source !== 'wo') {
+      const pendingItemBalance = poOrderedQty > 0 ? Math.max(0, poOrderedQty - totalReceivedForPO) : 0;
+      item.ordered_qty = poOrderedQty;
+      item.received_qty = igrReceivedQty;
+      item.total_received_qty = totalReceivedForPO;
+      item.pending_item_balance = pendingItemBalance;
+      item.item_unit = igrUnit || poUnit || '';
+      item.item_name = igrDesc || poDesc || '';
+    }
 
     // Advanced payment detection
     const poTerms = matchedPO ? matchedPO.payment_terms : '';

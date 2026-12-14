@@ -1042,7 +1042,7 @@ function setAPSubtab(subtab, e) {
     e.stopPropagation();
     e.preventDefault();
   }
-  currentAPSubtab = ['advanced', 'pending', 'overdue'].includes(subtab) ? subtab : 'pending';
+  currentAPSubtab = ['advanced', 'pending', 'overdue', 'wo_advanced', 'wo_pending', 'wo_overdue'].includes(subtab) ? subtab : 'pending';
   apCurrentPage = 1;
   renderAPTable();
 }
@@ -1084,9 +1084,16 @@ function renderAPTable() {
   // 3. Pending: normal IGR/PO linked payment within credit deadline
   const isPendingItem = r => !isOverdueItem(r) && !isAdvItem(r);
 
-  const overdueList = listToFilter.filter(isOverdueItem);
-  const advancedList = listToFilter.filter(isAdvItem);
-  const pendingList = listToFilter.filter(isPendingItem);
+  const poListFiltered = listToFilter.filter(r => !r.is_wo_linked && r.source !== 'wo');
+  const woListFiltered = listToFilter.filter(r => r.is_wo_linked || r.source === 'wo');
+
+  const overdueList = poListFiltered.filter(isOverdueItem);
+  const advancedList = poListFiltered.filter(isAdvItem);
+  const pendingList = poListFiltered.filter(isPendingItem);
+
+  const woOverdueList = woListFiltered.filter(isOverdueItem);
+  const woAdvancedList = woListFiltered.filter(isAdvItem);
+  const woPendingList = woListFiltered.filter(isPendingItem);
 
   // Auto-switch subtab on initial load if pending is empty but overdue has records
   if (currentAPSubtab === 'pending' && pendingList.length === 0 && overdueList.length > 0 && advancedList.length === 0) {
@@ -1101,15 +1108,40 @@ function renderAPTable() {
   const badgeOverdue = document.getElementById('badge-ap-overdue');
   if (badgeOverdue) badgeOverdue.textContent = String(overdueList.length);
 
+  const badgeWoAdv = document.getElementById('badge-ap-wo-advanced');
+  if (badgeWoAdv) badgeWoAdv.textContent = String(woAdvancedList.length);
+  const badgeWoPending = document.getElementById('badge-ap-wo-pending');
+  if (badgeWoPending) badgeWoPending.textContent = String(woPendingList.length);
+  const badgeWoOverdue = document.getElementById('badge-ap-wo-overdue');
+  if (badgeWoOverdue) badgeWoOverdue.textContent = String(woOverdueList.length);
+
   // Update button active states and description
   const btnAdv = document.getElementById('ap-subtab-advanced-btn');
   const btnPending = document.getElementById('ap-subtab-pending-btn');
   const btnOverdue = document.getElementById('ap-subtab-overdue-btn');
+  const btnWoAdv = document.getElementById('ap-subtab-wo-advanced-btn');
+  const btnWoPending = document.getElementById('ap-subtab-wo-pending-btn');
+  const btnWoOverdue = document.getElementById('ap-subtab-wo-overdue-btn');
   const descEl = document.getElementById('ap-subtab-desc');
 
   if (btnAdv) btnAdv.classList.toggle('active', currentAPSubtab === 'advanced');
   if (btnPending) btnPending.classList.toggle('active', currentAPSubtab === 'pending');
   if (btnOverdue) btnOverdue.classList.toggle('active', currentAPSubtab === 'overdue');
+  if (btnWoAdv) btnWoAdv.classList.toggle('active', currentAPSubtab === 'wo_advanced');
+  if (btnWoPending) btnWoPending.classList.toggle('active', currentAPSubtab === 'wo_pending');
+  if (btnWoOverdue) btnWoOverdue.classList.toggle('active', currentAPSubtab === 'wo_overdue');
+
+  const isWOSubtab = currentAPSubtab.startsWith('wo_');
+  const thRef = document.getElementById('ap-th-ref');
+  const thPo = document.getElementById('ap-th-po');
+  const thOrdered = document.getElementById('ap-th-ordered');
+  const thReceived = document.getElementById('ap-th-received');
+  const thPending = document.getElementById('ap-th-pending');
+  if (thRef) thRef.style.display = isWOSubtab ? 'none' : '';
+  if (thPo) thPo.textContent = isWOSubtab ? 'WO. No.' : 'PO. No.';
+  if (thOrdered) thOrdered.textContent = isWOSubtab ? 'QTY' : 'Ordered';
+  if (thReceived) thReceived.style.display = isWOSubtab ? 'none' : '';
+  if (thPending) thPending.style.display = isWOSubtab ? 'none' : '';
 
   if (currentAPSubtab === 'advanced') {
     if (descEl) descEl.textContent = 'Showing payments with advance paid during PO or IGR';
@@ -1117,6 +1149,12 @@ function renderAPTable() {
     if (descEl) descEl.textContent = 'Showing normal PO & IGR linked payments within credit period';
   } else if (currentAPSubtab === 'overdue') {
     if (descEl) descEl.textContent = 'Showing bills & payments overdue past payment deadline';
+  } else if (currentAPSubtab === 'wo_advanced') {
+    if (descEl) descEl.textContent = 'Showing Work Orders with advance payment';
+  } else if (currentAPSubtab === 'wo_pending') {
+    if (descEl) descEl.textContent = 'Showing Work Order linked payments within credit period';
+  } else if (currentAPSubtab === 'wo_overdue') {
+    if (descEl) descEl.textContent = 'Showing Work Orders overdue past payment deadline';
   }
 
   let activeList = [];
@@ -1126,6 +1164,12 @@ function renderAPTable() {
     activeList = pendingList;
   } else if (currentAPSubtab === 'overdue') {
     activeList = overdueList;
+  } else if (currentAPSubtab === 'wo_advanced') {
+    activeList = woAdvancedList;
+  } else if (currentAPSubtab === 'wo_pending') {
+    activeList = woPendingList;
+  } else if (currentAPSubtab === 'wo_overdue') {
+    activeList = woOverdueList;
   }
 
   // Compute KPIs across all filtered payables for the period
@@ -1160,17 +1204,17 @@ function renderAPTable() {
     let emptySubtabDesc = '';
     let emptyIcon = '📄';
 
-    if (currentAPSubtab === 'advanced') {
-      emptySubtabTitle = 'No Advanced Payments';
-      emptySubtabDesc = 'When a payment is marked as Advanced during PO or IGR entry in Purchase, it will be reflected here.';
+    if (currentAPSubtab === 'advanced' || currentAPSubtab === 'wo_advanced') {
+      emptySubtabTitle = currentAPSubtab === 'wo_advanced' ? 'No WO Advanced Payments' : 'No Advanced Payments';
+      emptySubtabDesc = 'When a payment is marked as Advanced during PO, WO, or IGR entry in Purchase, it will be reflected here.';
       emptyIcon = '💳';
-    } else if (currentAPSubtab === 'pending') {
-      emptySubtabTitle = 'No Pending Payments';
-      emptySubtabDesc = 'Normal PO &amp; IGR linked payments within credit deadline will appear here.';
+    } else if (currentAPSubtab === 'pending' || currentAPSubtab === 'wo_pending') {
+      emptySubtabTitle = currentAPSubtab === 'wo_pending' ? 'No WO Pending Payments' : 'No Pending Payments';
+      emptySubtabDesc = currentAPSubtab === 'wo_pending' ? 'Work Order linked payments within credit deadline will appear here.' : 'Normal PO &amp; IGR linked payments within credit deadline will appear here.';
       emptyIcon = '⏳';
-    } else if (currentAPSubtab === 'overdue') {
-      emptySubtabTitle = 'No Overdue Payments';
-      emptySubtabDesc = 'Great job! No supplier bills or vouchers are currently overdue past their payment deadline.';
+    } else if (currentAPSubtab === 'overdue' || currentAPSubtab === 'wo_overdue') {
+      emptySubtabTitle = currentAPSubtab === 'wo_overdue' ? 'No WO Overdue Payments' : 'No Overdue Payments';
+      emptySubtabDesc = 'Great job! No bills or vouchers are currently overdue past their payment deadline.';
       emptyIcon = '🎉';
     }
 
@@ -1179,7 +1223,7 @@ function renderAPTable() {
 
     if (tbody) tbody.innerHTML = `
       <tr>
-        <td colspan="13" style="text-align:center; padding:48px 24px; color:#64748b;">
+        <td colspan="${isWOSubtab ? 10 : 13}" style="text-align:center; padding:48px 24px; color:#64748b;">
           <div style="font-size:2.4rem; margin-bottom:8px;">${emptyIcon}</div>
           <div style="font-weight:700; color:#0f172a; font-size:1rem;">${emptySubtabTitle} for ${timeLabel}</div>
           <p style="margin:4px 0 0; font-size:0.85rem;">${emptySubtabDesc}</p>
@@ -1402,6 +1446,10 @@ function renderAPTable() {
         poBadgeExtra = '<span style="margin-left:6px; font-size:0.68rem; background:#ecfeff; color:#0e7490; border:1px solid #a5f3fc; border-radius:4px; padding:1px 5px; font-weight:700;" title="Linked with Work Order">WO Linked</span>';
       }
 
+      const qtyCellHtml = isWOSubtab
+        ? `<strong style="color:#0f172a;">${Number(r.ordered_qty || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong> <span style="font-size:0.75rem; color:#64748b;">${escapeHtml(r.item_unit || r.unit || '')}</span>`
+        : orderedHtml;
+
       return `
         <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
           <td style="padding:11px 14px; font-weight:700; color:#475569;">${startIdx + idx + 1}</td>
@@ -1409,16 +1457,16 @@ function renderAPTable() {
             ${escapeHtml(r.date ? r.date.split(' ')[0] : '—')}
             ${r.is_carried_forward ? `<span style="margin-left:6px; font-size:0.68rem; background:#fef3c7; color:#92400e; border:1px solid #fde68a; border-radius:4px; padding:1px 5px; font-weight:700;" title="Carried forward from ${escapeHtml(r.origin_month || '')} ${escapeHtml(r.origin_year || '')}">B/F</span>` : ''}
           </td>
-          <td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.ref_no || '—')}</td>
+          ${isWOSubtab ? '' : `<td style="padding:11px 14px; font-weight:700; color:#2563eb;">${escapeHtml(r.ref_no || '—')}</td>`}
           <td style="padding:11px 14px; white-space:nowrap;">${poCellHtml}</td>
           <td style="padding:11px 14px; font-weight:700; color:#0f172a;">
             ${escapeHtml(r.supplier_name || '—')}
             ${poBadgeExtra}
           </td>
           <td style="padding:11px 14px; color:#64748b;"><span class="badge" style="background:#f1f5f9; color:#475569; padding:2px 8px; border-radius:6px; font-size:0.75rem;">${escapeHtml(r.category || 'Suppliers')}</span></td>
-          <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${orderedHtml}</td>
-          <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${receivedHtml}</td>
-          <td style="padding:11px 14px; text-align:center; white-space:nowrap;">${pendingHtml}</td>
+          <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${qtyCellHtml}</td>
+          ${isWOSubtab ? '' : `<td style="padding:11px 14px; text-align:right; white-space:nowrap;">${receivedHtml}</td>`}
+          ${isWOSubtab ? '' : `<td style="padding:11px 14px; text-align:center; white-space:nowrap;">${pendingHtml}</td>`}
           <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${openingAmtHtml}</td>
           <td style="padding:11px 14px; text-align:right; white-space:nowrap;">${pendingPayableHtml}</td>
           <td style="padding:11px 14px; text-align:center;">${dueDaysHtml}</td>

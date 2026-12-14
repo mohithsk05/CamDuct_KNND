@@ -301,6 +301,24 @@
                 <span class="badge" id="badge-ap-overdue"
                   style="background:#fee2e2; color:#b91c1c; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-left:4px;">0</span>
               </button>
+              <button type="button" class="ap-subtab-btn" id="ap-subtab-wo-advanced-btn"
+                onclick="setAPSubtab('wo_advanced', event)">
+                <span>💳 WO Advanced</span>
+                <span class="badge" id="badge-ap-wo-advanced"
+                  style="background:#ede9fe; color:#6d28d9; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-left:4px;">0</span>
+              </button>
+              <button type="button" class="ap-subtab-btn" id="ap-subtab-wo-pending-btn"
+                onclick="setAPSubtab('wo_pending', event)">
+                <span>⏳ WO Pending</span>
+                <span class="badge" id="badge-ap-wo-pending"
+                  style="background:#e0f2fe; color:#0369a1; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-left:4px;">0</span>
+              </button>
+              <button type="button" class="ap-subtab-btn" id="ap-subtab-wo-overdue-btn"
+                onclick="setAPSubtab('wo_overdue', event)">
+                <span>🚨 WO Overdue</span>
+                <span class="badge" id="badge-ap-wo-overdue"
+                  style="background:#fee2e2; color:#b91c1c; padding:2px 8px; border-radius:10px; font-size:0.72rem; font-weight:700; margin-left:4px;">0</span>
+              </button>
             </div>
             <div style="font-size:0.78rem; color:#64748b; font-weight:600;" id="ap-subtab-desc">
 
@@ -352,13 +370,13 @@
                   style="background:#f1f5f9; border-bottom:2px solid #cbd5e1; color:#475569; font-weight:700; font-size:0.76rem; text-transform:uppercase;">
                   <th style="padding:12px 14px;">SI NO</th>
                   <th style="padding:12px 14px;">Date</th>
-                  <th style="padding:12px 14px;">Ref. No.</th>
-                  <th style="padding:12px 14px;">PO. No.</th>
+                  <th id="ap-th-ref" style="padding:12px 14px;">Ref. No.</th>
+                  <th id="ap-th-po" style="padding:12px 14px;">PO. No.</th>
                   <th style="padding:12px 14px;">Supplier / Vendor Name</th>
                   <th style="padding:12px 14px;">Category</th>
-                  <th style="padding:12px 14px; text-align:right; white-space:nowrap;">Ordered</th>
-                  <th style="padding:12px 14px; text-align:right; white-space:nowrap;">Received</th>
-                  <th style="padding:12px 14px; text-align:center; white-space:nowrap;">Pending</th>
+                  <th id="ap-th-ordered" style="padding:12px 14px; text-align:right; white-space:nowrap;">Ordered</th>
+                  <th id="ap-th-received" style="padding:12px 14px; text-align:right; white-space:nowrap;">Received</th>
+                  <th id="ap-th-pending" style="padding:12px 14px; text-align:center; white-space:nowrap;">Pending</th>
                   <th style="padding:12px 14px; text-align:right; white-space:nowrap; min-width:140px;"
                     title="Total invoice / bill amount to be paid and advance paid in PO">Total to Pay / Opening (₹)
                   </th>
