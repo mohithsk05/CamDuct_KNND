@@ -10,6 +10,8 @@ let activePOSubTab = 'raw_materials';
 let currentAddPOCategory = 'raw_materials';
 let activeSubTab = 'igr';
 let activeMaterialsSubTab = 'raw_materials';
+let activeAttendanceSubTab = 'staff';
+let currentAttendanceRecords = [];
 let purchaseTabHistory = [];
 
 function recordPurchaseTabHistory(mTab, pSub, iSub, matSub) {
@@ -2534,6 +2536,7 @@ function activatePurchaseMainTab(tabKey, options = {}) {
   const poSubtabsBar = document.getElementById('po-subtabs-bar');
   const subtabsBar = document.getElementById('inventory-subtabs-bar');
   const materialsSubtabsBar = document.getElementById('materials-subtabs-bar');
+  const attendanceSubtabsBar = document.getElementById('attendance-subtabs-bar');
 
   mainTabBtns.forEach(b => {
     b.classList.toggle('active', b.dataset.tab === tabKey);
@@ -2552,35 +2555,48 @@ function activatePurchaseMainTab(tabKey, options = {}) {
     poSubtabsBar && poSubtabsBar.classList.remove('hidden');
     subtabsBar && subtabsBar.classList.add('hidden');
     materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
+    attendanceSubtabsBar && attendanceSubtabsBar.classList.add('hidden');
     updateMonthFilterVisibility();
     switchPOSubTab(activePOSubTab, { pushHistory: false });
   } else if (tabKey === 'wo') {
     poSubtabsBar && poSubtabsBar.classList.add('hidden');
     subtabsBar && subtabsBar.classList.add('hidden');
     materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
+    attendanceSubtabsBar && attendanceSubtabsBar.classList.add('hidden');
     updateMonthFilterVisibility();
     loadWOEntries(true);
   } else if (tabKey === 'inventory') {
     poSubtabsBar && poSubtabsBar.classList.add('hidden');
     subtabsBar && subtabsBar.classList.remove('hidden');
     materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
+    attendanceSubtabsBar && attendanceSubtabsBar.classList.add('hidden');
     switchInventorySubTab(activeSubTab, { pushHistory: false });
   } else if (tabKey === 'materials') {
     poSubtabsBar && poSubtabsBar.classList.add('hidden');
     subtabsBar && subtabsBar.classList.add('hidden');
     materialsSubtabsBar && materialsSubtabsBar.classList.remove('hidden');
+    attendanceSubtabsBar && attendanceSubtabsBar.classList.add('hidden');
     loadMaterialsData(true);
     switchMaterialsSubTab(activeMaterialsSubTab, { pushHistory: false });
   } else if (tabKey === 'low_stock') {
     poSubtabsBar && poSubtabsBar.classList.add('hidden');
     subtabsBar && subtabsBar.classList.add('hidden');
     materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
+    attendanceSubtabsBar && attendanceSubtabsBar.classList.add('hidden');
     updateMonthFilterVisibility();
     renderLowStockTable();
+  } else if (tabKey === 'attendence') {
+    poSubtabsBar && poSubtabsBar.classList.add('hidden');
+    subtabsBar && subtabsBar.classList.add('hidden');
+    materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
+    attendanceSubtabsBar && attendanceSubtabsBar.classList.remove('hidden');
+    updateMonthFilterVisibility();
+    switchAttendanceSubTab(activeAttendanceSubTab);
   } else {
     poSubtabsBar && poSubtabsBar.classList.add('hidden');
     subtabsBar && subtabsBar.classList.add('hidden');
     materialsSubtabsBar && materialsSubtabsBar.classList.add('hidden');
+    attendanceSubtabsBar && attendanceSubtabsBar.classList.add('hidden');
     updateMonthFilterVisibility();
   }
 
@@ -10016,5 +10032,358 @@ document.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     checkAndTriggerNewPO();
   }, 600);
+
+  setupAttendanceModule();
 });
+
+// ─── ATTENDANCE MODULE (Staff, SUISPL, ABSIPL, Security) ───────────────────
+
+const ATT_SUBTAB_LABELS = {
+  staff: 'Staff',
+  suispl: 'SUISPL',
+  absipl: 'ABSIPL',
+  security: 'Security'
+};
+
+function setupAttendanceModule() {
+  const datePicker = document.getElementById('att-date-picker');
+  if (datePicker && !datePicker.value) {
+    datePicker.value = new Date().toISOString().split('T')[0];
+  }
+
+  document.querySelectorAll('.attendance-subtab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      switchAttendanceSubTab(btn.dataset.subtab || 'staff');
+    });
+  });
+
+  if (datePicker) {
+    datePicker.addEventListener('change', () => loadAttendanceData());
+  }
+
+  const searchEl = document.getElementById('att-search-input');
+  if (searchEl) {
+    searchEl.addEventListener('input', () => renderAttendanceTable());
+  }
+
+  const uploadBtn = document.getElementById('att-upload-btn');
+  const uploadInput = document.getElementById('att-upload-file');
+  if (uploadBtn && uploadInput) {
+    uploadBtn.addEventListener('click', () => uploadInput.click());
+    uploadInput.addEventListener('change', async () => {
+      if (!uploadInput.files || !uploadInput.files[0]) return;
+      await uploadAttendanceWorkbook(uploadInput.files[0]);
+      uploadInput.value = '';
+    });
+  }
+
+  const saveAllBtn = document.getElementById('att-save-all-btn');
+  if (saveAllBtn) {
+    saveAllBtn.addEventListener('click', saveAllAttendanceRows);
+  }
+
+  const dlAttBtn = document.getElementById('att-download-excel-btn');
+  if (dlAttBtn) {
+    dlAttBtn.addEventListener('click', downloadAttendanceExcel);
+  }
+
+  const addModal = document.getElementById('modal-add-attendance');
+  const openAddBtn = document.getElementById('att-add-member-btn');
+  const closeAddBtn = document.getElementById('close-add-att-modal');
+  const cancelAddBtn = document.getElementById('cancel-add-att-modal');
+  const saveAddBtn = document.getElementById('save-add-att-modal');
+
+  if (openAddBtn && addModal) {
+    openAddBtn.addEventListener('click', () => {
+      document.getElementById('att-m-ecode').value = '';
+      document.getElementById('att-m-name').value = '';
+      document.getElementById('att-m-dept').value = activeAttendanceSubTab === 'security' ? 'Security' : 'Production';
+      document.getElementById('att-m-shift').value = activeAttendanceSubTab === 'security' ? 'Day' : 'GS';
+      document.getElementById('att-m-status').value = 'Present';
+      document.getElementById('att-m-in').value = '';
+      document.getElementById('att-m-out').value = '';
+      document.getElementById('att-m-remarks').value = '';
+      addModal.classList.remove('hidden');
+    });
+  }
+  [closeAddBtn, cancelAddBtn].forEach(b => {
+    b && b.addEventListener('click', () => addModal && addModal.classList.add('hidden'));
+  });
+  if (saveAddBtn) {
+    saveAddBtn.addEventListener('click', async () => {
+      const name = document.getElementById('att-m-name').value.trim();
+      if (!name) {
+        showToast('Please enter Member Name', 'error');
+        return;
+      }
+      const date = document.getElementById('att-date-picker')?.value || new Date().toISOString().split('T')[0];
+      const payload = {
+        branch: currentBranch,
+        category: activeAttendanceSubTab,
+        date,
+        e_code: document.getElementById('att-m-ecode').value.trim(),
+        name,
+        department: document.getElementById('att-m-dept').value.trim() || 'General',
+        shift: document.getElementById('att-m-shift').value.trim() || 'GS',
+        in_time: document.getElementById('att-m-in').value.trim(),
+        out_time: document.getElementById('att-m-out').value.trim(),
+        status: document.getElementById('att-m-status').value,
+        remarks: document.getElementById('att-m-remarks').value.trim()
+      };
+      try {
+        saveAddBtn.disabled = true;
+        const res = await apiFetch('/purchase/attendance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res || !res.ok) throw new Error('Failed to save attendance');
+        addModal.classList.add('hidden');
+        showToast('Member attendance saved', 'success');
+        await loadAttendanceData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        saveAddBtn.disabled = false;
+      }
+    });
+  }
+}
+
+function switchAttendanceSubTab(subtabKey) {
+  activeAttendanceSubTab = subtabKey || 'staff';
+  document.querySelectorAll('.attendance-subtab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.subtab === activeAttendanceSubTab);
+  });
+  const titleEl = document.getElementById('att-panel-title');
+  if (titleEl) {
+    titleEl.textContent = `Daily Attendance — ${ATT_SUBTAB_LABELS[activeAttendanceSubTab] || 'Staff'}`;
+  }
+  loadAttendanceData();
+}
+
+async function loadAttendanceData() {
+  const datePicker = document.getElementById('att-date-picker');
+  const date = (datePicker && datePicker.value) ? datePicker.value : new Date().toISOString().split('T')[0];
+  if (datePicker && !datePicker.value) datePicker.value = date;
+
+  try {
+    const res = await apiFetch(`/purchase/attendance?branch=${encodeURIComponent(currentBranch)}&category=${encodeURIComponent(activeAttendanceSubTab)}&date=${encodeURIComponent(date)}`);
+    if (!res || !res.ok) throw new Error('Failed to load attendance data');
+    const data = await res.json();
+    currentAttendanceRecords = data.records || [];
+    renderAttendanceTable();
+  } catch (err) {
+    console.error('Attendance load error:', err);
+    showToast(err.message, 'error');
+  }
+}
+
+function renderAttendanceTable() {
+  const tbody = document.getElementById('att-table-body');
+  if (!tbody) return;
+
+  const q = (document.getElementById('att-search-input')?.value || '').trim().toLowerCase();
+  const list = currentAttendanceRecords.filter(r => {
+    if (!q) return true;
+    return `${r.e_code || ''} ${r.name || ''} ${r.department || ''} ${r.status || ''} ${r.remarks || ''}`.toLowerCase().includes(q);
+  });
+
+  // Update KPI counts
+  const totalCount = currentAttendanceRecords.length;
+  const presentCount = currentAttendanceRecords.filter(r => /^present$/i.test(r.status || '')).length;
+  const absentCount = currentAttendanceRecords.filter(r => /absent/i.test(r.status || '')).length;
+  const otherCount = totalCount - presentCount - absentCount;
+
+  const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  setTxt('att-kpi-total', totalCount);
+  setTxt('att-kpi-present', presentCount);
+  setTxt('att-kpi-absent', absentCount);
+  setTxt('att-kpi-other', otherCount);
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="12" style="text-align:center; padding:30px; color:#64748b;">No members or attendance records found for <strong>${escapeHtml(ATT_SUBTAB_LABELS[activeAttendanceSubTab] || '')}</strong> on this date. Upload the Attendance Excel workbook or click <strong>➕ Add Member</strong>.</td></tr>`;
+    return;
+  }
+
+  const statuses = ['Present', 'Absent', 'Absent (No OutPunch)', 'Leave', 'Week Off', 'Holiday', 'Pending'];
+  tbody.innerHTML = list.map((r, idx) => {
+    const stVal = r.status || 'Pending';
+    const stOpts = statuses.includes(stVal) ? statuses : [stVal, ...statuses];
+    return `
+      <tr class="att-member-row" data-idx="${idx}">
+        <td style="text-align:center; font-weight:600; color:#64748b;">${escapeHtml(String(r.sno || idx + 1))}</td>
+        <td style="font-weight:700; color:#1e40af;">${escapeHtml(r.e_code || '—')}</td>
+        <td style="font-weight:700; color:#0f172a;">${escapeHtml(r.name || '')}</td>
+        <td>${escapeHtml(r.department || 'General')}</td>
+        <td><input type="text" class="form-input att-row-shift" value="${escapeHtml(r.shift || 'GS')}" style="width:68px; padding:3px 6px; font-size:0.78rem;"></td>
+        <td><input type="text" class="form-input att-row-in" value="${escapeHtml(r.in_time || '')}" placeholder="09:00" style="width:76px; padding:3px 6px; font-size:0.78rem;"></td>
+        <td><input type="text" class="form-input att-row-out" value="${escapeHtml(r.out_time || '')}" placeholder="18:00" style="width:76px; padding:3px 6px; font-size:0.78rem;"></td>
+        <td style="font-size:0.78rem; color:#475569;">${escapeHtml(r.work_dur || '—')}</td>
+        <td style="font-size:0.78rem; color:#475569;">${escapeHtml(r.ot || '—')}</td>
+        <td>
+          <select class="form-select att-row-status" style="padding:3px 6px; font-size:0.78rem; font-weight:700;">
+            ${stOpts.map(s => `<option value="${escapeHtml(s)}" ${s === stVal ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
+          </select>
+        </td>
+        <td><input type="text" class="form-input att-row-remarks" value="${escapeHtml(r.remarks || '')}" placeholder="Remarks..." style="width:100%; min-width:130px; padding:3px 6px; font-size:0.78rem;"></td>
+        <td style="text-align:center;">
+          <button type="button" class="btn btn-primary btn-xs att-save-row-btn" data-name="${escapeHtml(r.name || '')}" data-ecode="${escapeHtml(r.e_code || '')}" data-dept="${escapeHtml(r.department || 'General')}" data-sno="${escapeHtml(String(r.sno || idx + 1))}" style="padding:4px 10px; font-size:0.74rem; font-weight:700;">Save</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  tbody.querySelectorAll('.att-save-row-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const tr = btn.closest('tr');
+      const date = document.getElementById('att-date-picker')?.value || new Date().toISOString().split('T')[0];
+      const payload = {
+        branch: currentBranch,
+        category: activeAttendanceSubTab,
+        date,
+        sno: btn.dataset.sno,
+        e_code: btn.dataset.ecode,
+        name: btn.dataset.name,
+        department: btn.dataset.dept,
+        shift: tr.querySelector('.att-row-shift')?.value.trim() || 'GS',
+        in_time: tr.querySelector('.att-row-in')?.value.trim() || '',
+        out_time: tr.querySelector('.att-row-out')?.value.trim() || '',
+        status: tr.querySelector('.att-row-status')?.value || 'Present',
+        remarks: tr.querySelector('.att-row-remarks')?.value.trim() || ''
+      };
+      try {
+        btn.disabled = true;
+        btn.textContent = '...';
+        const res = await apiFetch('/purchase/attendance', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res || !res.ok) throw new Error('Failed to save');
+        showToast(`Saved attendance for ${payload.name}`, 'success');
+        await loadAttendanceData();
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Save';
+      }
+    });
+  });
+}
+
+async function saveAllAttendanceRows() {
+  const tbody = document.getElementById('att-table-body');
+  if (!tbody) return;
+  const rows = tbody.querySelectorAll('.att-member-row');
+  if (rows.length === 0) {
+    showToast('No attendance rows to save', 'info');
+    return;
+  }
+  const date = document.getElementById('att-date-picker')?.value || new Date().toISOString().split('T')[0];
+  const records = [];
+  rows.forEach(tr => {
+    const btn = tr.querySelector('.att-save-row-btn');
+    if (!btn) return;
+    records.push({
+      sno: btn.dataset.sno,
+      e_code: btn.dataset.ecode,
+      name: btn.dataset.name,
+      department: btn.dataset.dept,
+      shift: tr.querySelector('.att-row-shift')?.value.trim() || 'GS',
+      in_time: tr.querySelector('.att-row-in')?.value.trim() || '',
+      out_time: tr.querySelector('.att-row-out')?.value.trim() || '',
+      status: tr.querySelector('.att-row-status')?.value || 'Present',
+      remarks: tr.querySelector('.att-row-remarks')?.value.trim() || ''
+    });
+  });
+
+  const saveAllBtn = document.getElementById('att-save-all-btn');
+  try {
+    if (saveAllBtn) { saveAllBtn.disabled = true; saveAllBtn.textContent = 'Saving...'; }
+    const res = await apiFetch('/purchase/attendance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ branch: currentBranch, category: activeAttendanceSubTab, date, records })
+    });
+    if (!res || !res.ok) throw new Error('Failed to save daily attendance');
+    showToast(`Saved ${records.length} attendance records for ${date}`, 'success');
+    await loadAttendanceData();
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    if (saveAllBtn) { saveAllBtn.disabled = false; saveAllBtn.textContent = '💾 Save All Daily Attendance'; }
+  }
+}
+
+async function uploadAttendanceWorkbook(file) {
+  const uploadBtn = document.getElementById('att-upload-btn');
+  try {
+    if (uploadBtn) { uploadBtn.disabled = true; uploadBtn.textContent = '⏳ Uploading...'; }
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('branch', currentBranch);
+
+    const token = sessionStorage.getItem('auth_token') || localStorage.getItem('auth_token');
+    const res = await fetch('/api/purchase/attendance/upload', {
+      method: 'POST',
+      headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+      body: fd
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Upload failed');
+
+    if (data.primary_date) {
+      const datePicker = document.getElementById('att-date-picker');
+      if (datePicker) datePicker.value = data.primary_date;
+    }
+    showToast(`Imported ${data.imported_count} attendance records (Staff: ${data.categories.staff}, SUISPL: ${data.categories.suispl}, ABSIPL: ${data.categories.absipl}, Security: ${data.categories.security})`, 'success');
+    await loadAttendanceData();
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    if (uploadBtn) { uploadBtn.disabled = false; uploadBtn.innerHTML = '<span>📤 Upload Attendance Excel</span>'; }
+  }
+}
+
+async function downloadAttendanceExcel() {
+  const btn = document.getElementById('att-download-excel-btn');
+  const fromDate = document.getElementById('att-export-from')?.value || '';
+  const toDate = document.getElementById('att-export-to')?.value || '';
+  const origHtml = btn ? btn.innerHTML : '';
+
+  try {
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳ Downloading...</span>';
+    }
+    let url = `/purchase/attendance/export?branch=${encodeURIComponent(currentBranch)}`;
+    if (fromDate) url += `&from_date=${encodeURIComponent(fromDate)}`;
+    if (toDate) url += `&to_date=${encodeURIComponent(toDate)}`;
+
+    const res = await apiFetch(url);
+    if (!res || !res.ok) {
+      const err = res ? await res.json().catch(() => ({})) : {};
+      throw new Error(err.error || 'Failed to download Attendance Excel');
+    }
+    const blob = await res.blob();
+    const dlUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = dlUrl;
+    const rangeTag = (fromDate || toDate) ? `${fromDate || 'Start'}_to_${toDate || 'End'}` : 'All_Dates';
+    a.download = `CamDuct_${currentBranch}_Attendance_${rangeTag}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(dlUrl);
+    showToast('Attendance Excel downloaded successfully', 'success');
+  } catch (err) {
+    showToast(err.message || 'Download failed', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+}
 

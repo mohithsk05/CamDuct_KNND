@@ -262,6 +262,49 @@
         </div>
       </div>
 
+      <!-- Attendance Subtabs (Only visible when Attendence main tab is active) -->
+      <div class="purchase-subtabs-bar hidden" id="attendance-subtabs-bar">
+        <div class="inventory-subtabs-left">
+          <span
+            style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">
+            ATTENDANCE SUBTABS:
+          </span>
+          <button class="purchase-subtab-btn attendance-subtab-btn active" data-subtab="staff" id="att-subtab-btn-staff">
+            <span>👥 Staff</span>
+          </button>
+          <button class="purchase-subtab-btn attendance-subtab-btn" data-subtab="suispl" id="att-subtab-btn-suispl">
+            <span>🏭 SUISPL</span>
+          </button>
+          <button class="purchase-subtab-btn attendance-subtab-btn" data-subtab="absipl" id="att-subtab-btn-absipl">
+            <span>🔧 ABSIPL</span>
+          </button>
+          <button class="purchase-subtab-btn attendance-subtab-btn" data-subtab="security" id="att-subtab-btn-security">
+            <span>🛡️ Security</span>
+          </button>
+        </div>
+
+        <!-- Calendar-based Excel Download Group (Next to Attendance Subtabs) -->
+        <div style="display:flex; justify-content:flex-end; margin-left:auto;" id="attendance-download-container">
+          <div class="inventory-subtabs-download-group" id="attendance-download-group" style="margin:0;">
+            <div class="export-date-field">
+              <label for="att-export-from">📅 From:</label>
+              <input type="date" id="att-export-from" title="Select From Date">
+            </div>
+            <div class="export-date-field">
+              <label for="att-export-to">To:</label>
+              <input type="date" id="att-export-to" title="Select To Date">
+            </div>
+            <button class="btn-export-excel" id="att-download-excel-btn" type="button" title="Download Attendance Excel (.xlsx)">
+              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Download Excel (.xlsx)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Inventory Subtabs (Only visible when Inventory main tab is active) -->
       <div class="purchase-subtabs-bar hidden" id="inventory-subtabs-bar">
         <div class="inventory-subtabs-left">
@@ -1271,21 +1314,133 @@
     <!-- 6. Attendence Tab Content -->
     <div class="purchase-content-panel hidden" id="panel-attendence">
       <div class="purchase-card">
-        <div class="purchase-card-header">
+        <div class="purchase-card-header" style="flex-wrap:wrap; gap:12px;">
           <div class="purchase-card-title">
             <div class="purchase-card-icon">🕒</div>
             <div>
-              <h3>Attendence Workspace</h3>
-              <p>Purchase department staff attendance and check-in records</p>
+              <h3 id="att-panel-title">Daily Attendance — Staff</h3>
+              <p>Upload Daily Attendance Report workbook (.xlsx) and record/update each member's attendance daily</p>
             </div>
           </div>
-          <span class="purchase-tag-pill">Attendence Module</span>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <input type="date" id="att-date-picker" class="form-input" style="width:150px; font-weight:600; font-size:0.82rem;" title="Select Attendance Date">
+            <input type="text" id="att-search-input" class="form-input" placeholder="🔍 Search name / E.Code / dept..." style="width:210px; font-size:0.82rem;">
+            <input type="file" id="att-upload-file" accept=".xlsx,.xls" class="hidden">
+            <button type="button" class="btn btn-outline btn-sm" id="att-upload-btn" style="font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+              <span>📤 Upload Attendance Excel</span>
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" id="att-add-member-btn" style="font-weight:700;">
+              ➕ Add Member
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="att-save-all-btn" style="font-weight:700;">
+              💾 Save All Daily Attendance
+            </button>
+          </div>
         </div>
-        <div class="purchase-placeholder-box">
-          <div class="purchase-placeholder-icon">👤</div>
-          <h4>Attendence Tab Initialized</h4>
-          <p>This tab is created and ready. Attendance logging and tracking features will be integrated in the next
-            stage.</p>
+
+        <!-- KPI Summary Strip -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin:14px 0;">
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px;">
+            <div style="font-size:0.72rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Members</div>
+            <div style="font-size:1.25rem; font-weight:800; color:#0f172a;" id="att-kpi-total">0</div>
+          </div>
+          <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px 14px;">
+            <div style="font-size:0.72rem; font-weight:700; color:#15803d; text-transform:uppercase;">Present</div>
+            <div style="font-size:1.25rem; font-weight:800; color:#16a34a;" id="att-kpi-present">0</div>
+          </div>
+          <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:10px 14px;">
+            <div style="font-size:0.72rem; font-weight:700; color:#b91c1c; text-transform:uppercase;">Absent</div>
+            <div style="font-size:1.25rem; font-weight:800; color:#dc2626;" id="att-kpi-absent">0</div>
+          </div>
+          <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 14px;">
+            <div style="font-size:0.72rem; font-weight:700; color:#b45309; text-transform:uppercase;">Leave / Off / Pending</div>
+            <div style="font-size:1.25rem; font-weight:800; color:#d97706;" id="att-kpi-other">0</div>
+          </div>
+        </div>
+
+        <div class="table-responsive" style="overflow-x:auto;">
+          <table class="data-table" style="width:100%; min-width:1050px;">
+            <thead>
+              <tr>
+                <th style="width:55px; text-align:center;">S.No</th>
+                <th style="width:95px;">E. Code</th>
+                <th style="min-width:170px;">Name</th>
+                <th style="width:120px;">Department</th>
+                <th style="width:85px;">Shift</th>
+                <th style="width:95px;">In Time</th>
+                <th style="width:95px;">Out Time</th>
+                <th style="width:85px;">Work Dur.</th>
+                <th style="width:75px;">OT</th>
+                <th style="width:175px;">Status</th>
+                <th style="min-width:160px;">Remarks</th>
+                <th style="width:80px; text-align:center;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="att-table-body">
+              <tr><td colspan="12" style="text-align:center; padding:30px; color:#64748b;">Select a date or upload an Attendance Excel workbook to view and record daily attendance.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Add / Mark Attendance Member -->
+    <div class="modal-backdrop hidden" id="modal-add-attendance">
+      <div class="modal" style="max-width:560px;">
+        <div class="modal-header">
+          <h3 style="margin:0;">➕ Add Member / Daily Attendance</h3>
+          <button class="modal-close" id="close-add-att-modal">✕</button>
+        </div>
+        <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="form-group">
+              <label class="form-label">E. Code</label>
+              <input class="form-input" type="text" id="att-m-ecode" placeholder="e.g. B089 / CM00100">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Name *</label>
+              <input class="form-input" type="text" id="att-m-name" placeholder="Member full name">
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+            <div class="form-group">
+              <label class="form-label">Department</label>
+              <input class="form-input" type="text" id="att-m-dept" placeholder="e.g. Production">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Shift</label>
+              <input class="form-input" type="text" id="att-m-shift" value="GS" placeholder="GS / NS / Day / Nyt">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Status</label>
+              <select class="form-select" id="att-m-status">
+                <option value="Present">Present</option>
+                <option value="Absent">Absent</option>
+                <option value="Absent (No OutPunch)">Absent (No OutPunch)</option>
+                <option value="Leave">Leave</option>
+                <option value="Week Off">Week Off</option>
+                <option value="Holiday">Holiday</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+            <div class="form-group">
+              <label class="form-label">In Time</label>
+              <input class="form-input" type="text" id="att-m-in" placeholder="09:00">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Out Time</label>
+              <input class="form-input" type="text" id="att-m-out" placeholder="18:00">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Remarks</label>
+              <input class="form-input" type="text" id="att-m-remarks" placeholder="Optional remarks">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" id="cancel-add-att-modal">Cancel</button>
+          <button class="btn btn-primary" id="save-add-att-modal">Save Attendance</button>
         </div>
       </div>
     </div>

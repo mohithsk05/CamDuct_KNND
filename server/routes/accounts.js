@@ -146,6 +146,7 @@ function getPayableData() {
 
   const igrList = db.data.purchase_igr;
   const poList = db.data.purchase_po;
+  const woList = db.data.purchase_wo || [];
 
   function parseAdvAmt(terms) {
     if (!terms) return '';
@@ -275,6 +276,58 @@ function getPayableData() {
         source: 'po'
       });
     }
+  });
+
+  // Add Work Orders (WO) to Accounts Payable in the same format (WO No linked)
+  const matchedWoCleanSet = new Set();
+  result.forEach(r => {
+    if (r.wo_no) matchedWoCleanSet.add(cleanAlphaNum(r.wo_no));
+  });
+
+  woList.forEach(wo => {
+    const woNoStr = wo.wo_no || `WO-${wo.id}`;
+    const woNumClean = cleanAlphaNum(woNoStr);
+    if (woNumClean && matchedWoCleanSet.has(woNumClean)) return;
+    if (woNumClean) matchedWoCleanSet.add(woNumClean);
+
+    const woTot = Number(wo.total) || 0;
+    const isAdv = /advance/i.test(wo.payment_terms || '') || (wo.advance_amount && parseFloat(String(wo.advance_amount).replace(/[^0-9.]/g, '')) > 0);
+    const advAmt = wo.advance_amount || parseAdvAmt(wo.payment_terms) || '';
+    const advNum = parseFloat(String(advAmt).replace(/[^0-9.]/g, '')) || 0;
+    const bal = isAdv ? Math.max(0, woTot - advNum) : woTot;
+    const wDate = wo.date || wo.wo_date || new Date().toISOString().split('T')[0];
+    const orderedQty = Number(wo.qty) || 0;
+
+    result.unshift({
+      id: `wo_${wo.id}`,
+      si_no: 0,
+      date: wDate,
+      month: wo.month || getMonthNameFromDate(wDate),
+      year: wDate ? wDate.split('-')[0] : String(new Date().getFullYear()),
+      category: 'Contractors',
+      supplier_name: wo.vendor_name || wo.contractor_vendor || wo.supplier || 'Unknown Contractor',
+      ref_no: wo.invoice_no || wo.inv_no || woNoStr,
+      po_no: woNoStr,
+      wo_no: woNoStr,
+      wo_id: wo.id,
+      site: wo.site_name || wo.project_name || '',
+      ordered_qty: orderedQty,
+      total_received_qty: 0,
+      pending_qty: orderedQty,
+      item_unit: wo.unit || 'Sqmt',
+      opening_amount: woTot,
+      total_amount: woTot,
+      advance_amount: advAmt,
+      advance_paid: advNum,
+      balance_amount: bal,
+      pending_amount: bal,
+      payment_terms: wo.payment_terms || '30 days',
+      branch: wo.branch || 'maalur',
+      status: isAdv ? (bal <= 0 && woTot > 0 ? 'Complete Payment' : 'Partial Payment') : (bal > 0 ? 'Pending' : 'Settled'),
+      is_advance: isAdv,
+      is_wo_linked: true,
+      source: 'wo'
+    });
   });
 
   // Compute realtime due days, due date, overdue status
@@ -1493,6 +1546,25 @@ router.get('/po-details/:po_no', auth, (req, res) => {
     const po = db.data.purchase_po.find(p => (p.po_no || '').toLowerCase() === poNo.toLowerCase());
     if (po) {
       return res.json({ success: true, po });
+    }
+
+    // 1b. Search in purchase_wo
+    const wo = (db.data.purchase_wo || []).find(w => (w.wo_no || '').toLowerCase() === poNo.toLowerCase());
+    if (wo) {
+      return res.json({
+        success: true,
+        po: {
+          ...wo,
+          po_no: wo.wo_no || poNo,
+          po_date: wo.wo_date || wo.date,
+          supplier: wo.vendor_name || wo.contractor_vendor || wo.supplier || 'Contractor',
+          supplier_address: wo.vendor_address || wo.supplier_address || '—',
+          delivery_address: wo.site_address || wo.delivery_address || '—',
+          delivery_name: wo.site_contact_name || wo.delivery_name || '—',
+          delivery_mobile: wo.site_mobile || wo.delivery_mobile || '—',
+          delivery_date: wo.work_date || wo.delivery_date || wo.date
+        }
+      });
     }
 
     // 2. Search in purchase_igr if not directly in purchase_po

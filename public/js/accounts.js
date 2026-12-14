@@ -1398,6 +1398,8 @@ function renderAPTable() {
         poBadgeExtra = '<span style="margin-left:6px; font-size:0.68rem; background:#f5f3ff; color:#7c3aed; border:1px solid #ddd6fe; border-radius:4px; padding:1px 5px; font-weight:700;" title="Advance Paid during PO (Awaiting IGR)">PO Advance</span>';
       } else if (r.is_igr_linked) {
         poBadgeExtra = '<span style="margin-left:6px; font-size:0.68rem; background:#eff6ff; color:#2563eb; border:1px solid #bfdbfe; border-radius:4px; padding:1px 5px; font-weight:700;" title="Linked with IGR Invoice">IGR Linked</span>';
+      } else if (r.is_wo_linked) {
+        poBadgeExtra = '<span style="margin-left:6px; font-size:0.68rem; background:#ecfeff; color:#0e7490; border:1px solid #a5f3fc; border-radius:4px; padding:1px 5px; font-weight:700;" title="Linked with Work Order">WO Linked</span>';
       }
 
       return `

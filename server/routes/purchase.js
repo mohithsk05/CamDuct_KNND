@@ -1,8 +1,11 @@
 const express = require('express');
 const router = express.Router();
+const multer = require('multer');
+const XLSX = require('xlsx-js-style');
 const db = require('../db');
 const auth = require('../middleware/auth');
 const { getFinancialYear, isDateInFY } = require('../utils/financialYear');
+const uploadAttendanceMem = multer({ storage: multer.memoryStorage() });
 // Updated DB state sync - purchase_po reset
 
 const MONTH_NAMES = [
@@ -66,6 +69,8 @@ function ensureDbCollections() {
   if (!db.data.purchase_igr) db.data.purchase_igr = [];
   if (!db.data.purchase_bpr) db.data.purchase_bpr = [];
   if (!db.data.rate_enquiries) db.data.rate_enquiries = [];
+  if (!db.data.purchase_attendance) db.data.purchase_attendance = [];
+  if (!db.data.attendance_roster) db.data.attendance_roster = {};
   if (!db.data.notifications) db.data.notifications = [];
   if (!db.data.custom_suppliers) db.data.custom_suppliers = [];
   if (!db.data.custom_makes) db.data.custom_makes = [];
@@ -76,6 +81,7 @@ function ensureDbCollections() {
   if (!db.data.autoInc.purchase_igr) db.data.autoInc.purchase_igr = 1;
   if (!db.data.autoInc.purchase_bpr) db.data.autoInc.purchase_bpr = 1;
   if (!db.data.autoInc.rate_enquiries) db.data.autoInc.rate_enquiries = 1;
+  if (!db.data.autoInc.purchase_attendance) db.data.autoInc.purchase_attendance = 1;
   if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
 
   const fs = require('fs');
@@ -3563,6 +3569,549 @@ router.post('/custom-options', auth, (req, res) => {
   } catch (err) {
     console.error('Error saving custom option:', err);
     res.status(500).json({ error: 'Failed to save custom option: ' + err.message });
+  }
+});
+
+// ─── ATTENDANCE MODULE (Staff, SUISPL, ABSIPL, Security) ───────────────────
+
+function parseAttendanceDateIso(val) {
+  if (val === undefined || val === null || val === '') return '';
+  if (typeof val === 'number' && !isNaN(val)) {
+    const epoch = Date.UTC(1899, 11, 30);
+    const d = new Date(epoch + Math.round(val) * 86400000);
+    if (!isNaN(d.getTime())) return d.toISOString().split('T')[0];
+  }
+  const s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+
+  const months = {
+    jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+    jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12'
+  };
+  // e.g. 04-Aug-2026 or 04 Aug 2026
+  let m = s.match(/^(\d{1,2})[\-\s\.]([A-Za-z]{3,})[\-\s\.](\d{2,4})/);
+  if (m) {
+    const mon = months[m[2].slice(0, 3).toLowerCase()];
+    if (mon) {
+      const yr = m[3].length === 2 ? `20${m[3]}` : m[3];
+      return `${yr}-${mon}-${m[1].padStart(2, '0')}`;
+    }
+  }
+  // e.g. Aug 04 2026
+  m = s.match(/^([A-Za-z]{3,})\s+(\d{1,2}),?\s+(\d{4})/);
+  if (m) {
+    const mon = months[m[1].slice(0, 3).toLowerCase()];
+    if (mon) return `${m[3]}-${mon}-${m[2].padStart(2, '0')}`;
+  }
+  // e.g. 04/08/2026 or 04-08-2026
+  m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) return d.toISOString().split('T')[0];
+  return '';
+}
+
+function ensureRosterCategory(branch, category) {
+  if (!db.data.attendance_roster) db.data.attendance_roster = {};
+  if (!db.data.attendance_roster[branch]) db.data.attendance_roster[branch] = {};
+  if (!Array.isArray(db.data.attendance_roster[branch][category])) {
+    db.data.attendance_roster[branch][category] = [];
+  }
+  return db.data.attendance_roster[branch][category];
+}
+
+function upsertRosterMember(branch, category, member) {
+  const roster = ensureRosterCategory(branch, category);
+  const codeKey = String(member.e_code || '').trim().toLowerCase();
+  const nameKey = String(member.name || '').trim().toLowerCase();
+  if (!nameKey) return;
+
+  const existing = roster.find(m =>
+    (codeKey && String(m.e_code || '').trim().toLowerCase() === codeKey) ||
+    (!codeKey && String(m.name || '').trim().toLowerCase() === nameKey) ||
+    (String(m.name || '').trim().toLowerCase() === nameKey && !m.e_code)
+  );
+  if (existing) {
+    if (member.e_code && !existing.e_code) existing.e_code = member.e_code;
+    if (member.department) existing.department = member.department;
+    if (member.shift) existing.shift = member.shift;
+    if (member.sno) existing.sno = member.sno;
+  } else {
+    roster.push({
+      sno: member.sno || roster.length + 1,
+      e_code: member.e_code || '',
+      name: member.name,
+      department: member.department || 'General',
+      shift: member.shift || 'GS'
+    });
+  }
+}
+
+function upsertAttendanceRecord(branch, category, rec) {
+  if (!db.data.purchase_attendance) db.data.purchase_attendance = [];
+  const codeKey = String(rec.e_code || '').trim().toLowerCase();
+  const nameKey = String(rec.name || '').trim().toLowerCase();
+  const dateKey = String(rec.date || '').trim();
+  if (!dateKey || !nameKey) return null;
+
+  const existing = db.data.purchase_attendance.find(r =>
+    (r.branch || 'maalur').toLowerCase() === branch &&
+    (r.category || '').toLowerCase() === category &&
+    r.date === dateKey &&
+    (
+      (codeKey && String(r.e_code || '').trim().toLowerCase() === codeKey) ||
+      (String(r.name || '').trim().toLowerCase() === nameKey)
+    )
+  );
+
+  if (existing) {
+    Object.assign(existing, {
+      e_code: rec.e_code !== undefined ? rec.e_code : existing.e_code,
+      name: rec.name || existing.name,
+      department: rec.department || existing.department,
+      shift: rec.shift !== undefined ? rec.shift : existing.shift,
+      in_time: rec.in_time !== undefined ? rec.in_time : existing.in_time,
+      out_time: rec.out_time !== undefined ? rec.out_time : existing.out_time,
+      work_dur: rec.work_dur !== undefined ? rec.work_dur : existing.work_dur,
+      ot: rec.ot !== undefined ? rec.ot : existing.ot,
+      tot_dur: rec.tot_dur !== undefined ? rec.tot_dur : existing.tot_dur,
+      status: rec.status || existing.status,
+      remarks: rec.remarks !== undefined ? rec.remarks : existing.remarks,
+      updated_at: new Date().toISOString()
+    });
+    return existing;
+  }
+
+  const newRec = {
+    id: db.data.autoInc.purchase_attendance++,
+    branch,
+    category,
+    date: dateKey,
+    sno: rec.sno || '',
+    e_code: rec.e_code || '',
+    name: rec.name,
+    department: rec.department || 'General',
+    shift: rec.shift || 'GS',
+    in_time: rec.in_time || '',
+    out_time: rec.out_time || '',
+    work_dur: rec.work_dur || '',
+    ot: rec.ot || '',
+    tot_dur: rec.tot_dur || '',
+    status: rec.status || 'Present',
+    remarks: rec.remarks || '',
+    created_at: new Date().toISOString()
+  };
+  db.data.purchase_attendance.push(newRec);
+  return newRec;
+}
+
+// GET /api/purchase/attendance
+router.get('/attendance', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const branch = (req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
+    const category = (req.query.category || 'staff').toLowerCase();
+    const date = (req.query.date || new Date().toISOString().split('T')[0]).trim();
+
+    const allBranchCat = db.data.purchase_attendance.filter(r =>
+      (r.branch || 'maalur').toLowerCase() === branch &&
+      (r.category || '').toLowerCase() === category
+    );
+
+    const availableDates = Array.from(new Set(allBranchCat.map(r => r.date).filter(Boolean))).sort().reverse();
+    const dayRecords = allBranchCat.filter(r => r.date === date);
+    const roster = ensureRosterCategory(branch, category);
+
+    // Merge roster members who haven't been marked yet for this date
+    const merged = [...dayRecords];
+    roster.forEach((m, idx) => {
+      const mCode = String(m.e_code || '').trim().toLowerCase();
+      const mName = String(m.name || '').trim().toLowerCase();
+      const found = merged.some(r =>
+        (mCode && String(r.e_code || '').trim().toLowerCase() === mCode) ||
+        String(r.name || '').trim().toLowerCase() === mName
+      );
+      if (!found) {
+        merged.push({
+          id: null,
+          branch,
+          category,
+          date,
+          sno: m.sno || idx + 1,
+          e_code: m.e_code || '',
+          name: m.name,
+          department: m.department || 'General',
+          shift: m.shift || 'GS',
+          in_time: '',
+          out_time: '',
+          work_dur: '',
+          ot: '',
+          tot_dur: '',
+          status: 'Pending',
+          remarks: ''
+        });
+      }
+    });
+
+    res.json({
+      success: true,
+      branch,
+      category,
+      date,
+      records: merged,
+      roster_count: roster.length,
+      available_dates: availableDates
+    });
+  } catch (err) {
+    console.error('Error fetching attendance:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/purchase/attendance (save single or batch daily records)
+router.post('/attendance', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const branch = (req.body.branch || req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
+    const category = (req.body.category || 'staff').toLowerCase();
+    const date = (req.body.date || new Date().toISOString().split('T')[0]).trim();
+
+    const list = Array.isArray(req.body.records) ? req.body.records : [req.body];
+    const saved = [];
+    list.forEach((item, idx) => {
+      const name = String(item.name || '').trim();
+      if (!name) return;
+      upsertRosterMember(branch, category, {
+        sno: item.sno || idx + 1,
+        e_code: item.e_code || '',
+        name,
+        department: item.department || 'General',
+        shift: item.shift || 'GS'
+      });
+      const rec = upsertAttendanceRecord(branch, category, {
+        date: item.date || date,
+        sno: item.sno || idx + 1,
+        e_code: item.e_code || '',
+        name,
+        department: item.department || 'General',
+        shift: item.shift || 'GS',
+        in_time: item.in_time || '',
+        out_time: item.out_time || '',
+        work_dur: item.work_dur || '',
+        ot: item.ot || '',
+        tot_dur: item.tot_dur || '',
+        status: item.status || 'Present',
+        remarks: item.remarks || ''
+      });
+      if (rec) saved.push(rec);
+    });
+
+    db.saveData();
+    res.json({ success: true, count: saved.length, records: saved });
+  } catch (err) {
+    console.error('Error saving attendance:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/purchase/attendance/upload (parse Daily Attendance Report workbook: STAFF, SUISPL, ABSIPL, SECURITY)
+router.post('/attendance/upload', auth, uploadAttendanceMem.single('file'), (req, res) => {
+  try {
+    ensureDbCollections();
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ error: 'Please upload an Excel workbook (.xlsx / .xls)' });
+    }
+    const branch = (req.body.branch || req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
+    const wb = XLSX.read(req.file.buffer, { type: 'buffer' });
+
+    const importedDates = new Set();
+    const categoryCounts = { staff: 0, suispl: 0, absipl: 0, security: 0 };
+
+    // 1. Parse STAFF, SUISPL, ABSIPL (Daily Attendance Report Basic Report layout)
+    ['staff', 'suispl', 'absipl'].forEach(catKey => {
+      const sheetName = wb.SheetNames.find(n => n.trim().toLowerCase() === catKey);
+      if (!sheetName) return;
+      const ws = wb.Sheets[sheetName];
+      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      let reportDate = '';
+      // Find date in Row 3 (col B) or Row 7 (Attendance Date)
+      for (let r = 0; r < Math.min(aoa.length, 15); r++) {
+        const row = aoa[r] || [];
+        const bVal = String(row[1] || '').trim();
+        if (/attendance\s*date/i.test(bVal)) {
+          for (let c = 2; c < row.length; c++) {
+            const parsed = parseAttendanceDateIso(row[c]);
+            if (parsed) { reportDate = parsed; break; }
+          }
+        }
+        if (!reportDate && /to/i.test(bVal)) {
+          const part = bVal.split(/to/i)[0].trim();
+          const parsed = parseAttendanceDateIso(part);
+          if (parsed) reportDate = parsed;
+        }
+      }
+      if (!reportDate) reportDate = new Date().toISOString().split('T')[0];
+
+      let currentDept = 'General';
+      let inTable = false;
+
+      for (let r = 0; r < aoa.length; r++) {
+        const row = aoa[r] || [];
+        const colB = String(row[1] || '').trim();
+        const colC = String(row[2] || '').trim();
+        const colD = String(row[3] || '').trim();
+
+        if (/^department$/i.test(colB)) {
+          // Find department name in cols C..J
+          for (let c = 2; c <= 10; c++) {
+            const v = String(row[c] || '').trim();
+            if (v) { currentDept = v; break; }
+          }
+          inTable = false;
+          continue;
+        }
+
+        if (/^sno$/i.test(colB) && /e\.?\s*code/i.test(colC)) {
+          inTable = true;
+          continue;
+        }
+
+        if (inTable) {
+          // Employee row: col B is SNo (numeric), col D is Name
+          if (!colD && !colC) continue;
+          if (/^total|^printed|^department/i.test(colB)) { inTable = false; continue; }
+
+          const sno = colB;
+          const e_code = colC;
+          const name = colD;
+          if (!name) continue;
+
+          const shift = String(row[5] || '').trim() || 'GS';
+          const in_time = String(row[7] || '').trim();
+          const out_time = String(row[8] || '').trim();
+          const work_dur = String(row[10] || '').trim();
+          const ot = String(row[11] || '').trim();
+          const tot_dur = String(row[12] || '').trim();
+          let status = String(row[13] || '').trim();
+          const remarks = String(row[15] || '').trim();
+
+          if (!status) {
+            if (in_time && out_time) status = 'Present';
+            else if (in_time) status = 'Absent (No OutPunch)';
+            else if (/leave/i.test(remarks)) status = 'Leave';
+            else if (/new joined/i.test(remarks)) status = 'Present';
+            else status = 'Absent';
+          }
+
+          upsertRosterMember(branch, catKey, { sno, e_code, name, department: currentDept, shift });
+          upsertAttendanceRecord(branch, catKey, {
+            date: reportDate,
+            sno,
+            e_code,
+            name,
+            department: currentDept,
+            shift,
+            in_time,
+            out_time,
+            work_dur,
+            ot,
+            tot_dur,
+            status,
+            remarks
+          });
+          importedDates.add(reportDate);
+          categoryCounts[catKey]++;
+        }
+      }
+    });
+
+    // 2. Parse SECURITY sheet (Monthly Day/Nyt matrix)
+    const secSheetName = wb.SheetNames.find(n => n.trim().toLowerCase() === 'security');
+    if (secSheetName) {
+      const ws = wb.Sheets[secSheetName];
+      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      // Detect month/year from row 2 (index 1), e.g., "ATTENDANCE FOR THE MONTH OF AUGUST-2026"
+      let secYear = String(new Date().getFullYear());
+      const titleStr = String((aoa[1] && aoa[1][0]) || '');
+      const yrMatch = titleStr.match(/\b(20\d{2})\b/);
+      if (yrMatch) secYear = yrMatch[1];
+
+      const dateRow = aoa[2] || []; // Row 3: 1-Aug, 2-Aug, ...
+      const shiftRow = aoa[3] || []; // Row 4: Day, Nyt, ...
+
+      // Build column -> { dateIso, shift } map
+      const colMeta = {};
+      let lastDateIso = '';
+      for (let c = 2; c < dateRow.length; c++) {
+        const hdr = dateRow[c];
+        const hdrStr = String(hdr || '').trim();
+        if (/present|absent|total|w\/o/i.test(hdrStr)) break;
+
+        let parsedIso = '';
+        if (typeof hdr === 'number' && !isNaN(hdr)) {
+          parsedIso = parseAttendanceDateIso(hdr);
+          if (parsedIso && yrMatch) parsedIso = `${secYear}-${parsedIso.slice(5)}`;
+        } else if (hdrStr) {
+          parsedIso = parseAttendanceDateIso(`${hdrStr}-${secYear}`) || parseAttendanceDateIso(hdrStr);
+        }
+        if (parsedIso) lastDateIso = parsedIso;
+
+        const shiftLabel = String(shiftRow[c] || '').trim() || 'Day';
+        if (lastDateIso) {
+          colMeta[c] = { dateIso: lastDateIso, shift: shiftLabel };
+        }
+      }
+
+      const codeStatusMap = {
+        P: 'Present',
+        CV: 'Present',
+        A: 'Absent',
+        L: 'Leave',
+        WO: 'Week Off',
+        H: 'Holiday'
+      };
+
+      for (let r = 4; r < aoa.length; r++) {
+        const row = aoa[r] || [];
+        const sno = String(row[0] || '').trim();
+        const name = String(row[1] || '').trim();
+        if (!name || /total/i.test(name)) continue;
+
+        upsertRosterMember(branch, 'security', { sno, e_code: '', name, department: 'Security', shift: 'Day/Nyt' });
+
+        // Group Day & Nyt marks per date for this member
+        const byDate = {};
+        Object.keys(colMeta).forEach(colIdxStr => {
+          const cIdx = Number(colIdxStr);
+          const mark = String(row[cIdx] || '').trim().toUpperCase();
+          if (!mark) return;
+          const { dateIso, shift } = colMeta[cIdx];
+          if (!byDate[dateIso]) byDate[dateIso] = [];
+          byDate[dateIso].push({ mark, shift });
+        });
+
+        Object.entries(byDate).forEach(([dateIso, entries]) => {
+          const primary = entries[0];
+          const status = codeStatusMap[primary.mark] || primary.mark;
+          const shifts = entries.map(e => `${e.shift}: ${e.mark}`).join(', ');
+          upsertAttendanceRecord(branch, 'security', {
+            date: dateIso,
+            sno,
+            e_code: '',
+            name,
+            department: 'Security',
+            shift: entries.map(e => e.shift).join('/'),
+            in_time: '',
+            out_time: '',
+            work_dur: '',
+            ot: '',
+            tot_dur: '',
+            status,
+            remarks: shifts
+          });
+          importedDates.add(dateIso);
+          categoryCounts.security++;
+        });
+      }
+    }
+
+    db.saveData();
+    const sortedDates = Array.from(importedDates).sort().reverse();
+    res.json({
+      success: true,
+      imported_count: Object.values(categoryCounts).reduce((a, b) => a + b, 0),
+      categories: categoryCounts,
+      dates: sortedDates,
+      primary_date: sortedDates[0] || new Date().toISOString().split('T')[0]
+    });
+  } catch (err) {
+    console.error('Error uploading attendance workbook:', err);
+    res.status(500).json({ error: 'Failed to parse attendance workbook: ' + err.message });
+  }
+});
+
+// GET /api/purchase/attendance/export
+router.get('/attendance/export', auth, (req, res) => {
+  try {
+    ensureDbCollections();
+    const branch = (req.query.branch || (req.user && req.user.branch) || 'maalur').toLowerCase();
+    const fromDate = (req.query.from_date || '').trim();
+    const toDate = (req.query.to_date || '').trim();
+
+    let records = (db.data.purchase_attendance || []).filter(r => (r.branch || 'maalur').toLowerCase() === branch);
+    if (fromDate) records = records.filter(r => (r.date || '') >= fromDate);
+    if (toDate) records = records.filter(r => (r.date || '') <= toDate);
+
+    records.sort((a, b) => (a.date || '').localeCompare(b.date || '') || (Number(a.sno) || 0) - (Number(b.sno) || 0));
+
+    const wb = XLSX.utils.book_new();
+    const cats = [
+      { key: 'staff', sheet: 'STAFF', label: 'Camduct (Staff)' },
+      { key: 'suispl', sheet: 'SUISPL', label: 'SUISPL' },
+      { key: 'absipl', sheet: 'ABSIPL', label: 'ABSIPL' },
+      { key: 'security', sheet: 'SECURITY', label: 'Security' }
+    ];
+
+    const summaryAoa = [
+      [`Camduct Manpower & Attendance Summary (${branch.toUpperCase()})`],
+      ['Contract', 'Records Logged', 'Present', 'Leave / Off', 'Absent']
+    ];
+
+    let totRecs = 0, totPres = 0, totLeave = 0, totAbs = 0;
+    cats.forEach(c => {
+      const catRecs = records.filter(r => (r.category || '').toLowerCase() === c.key);
+      const pres = catRecs.filter(r => /^present$/i.test(r.status || '')).length;
+      const abs = catRecs.filter(r => /absent/i.test(r.status || '')).length;
+      const lv = catRecs.length - pres - abs;
+      totRecs += catRecs.length; totPres += pres; totLeave += lv; totAbs += abs;
+      summaryAoa.push([c.label, catRecs.length, pres, lv, abs]);
+    });
+    summaryAoa.push(['Total', totRecs, totPres, totLeave, totAbs]);
+
+    const wsSum = XLSX.utils.aoa_to_sheet(summaryAoa);
+    wsSum['!cols'] = [{ wch: 24 }, { wch: 16 }, { wch: 12 }, { wch: 14 }, { wch: 12 }];
+    XLSX.utils.book_append_sheet(wb, wsSum, 'SUMMARY');
+
+    cats.forEach(c => {
+      const catRecs = records.filter(r => (r.category || '').toLowerCase() === c.key);
+      const aoa = [
+        ['Date', 'SNo', 'E. Code', 'Name', 'Department', 'Shift', 'InTime', 'OutTime', 'Work Dur.', 'OT', 'Tot. Dur.', 'Status', 'Remarks'],
+        ...catRecs.map((r, idx) => [
+          r.date || '',
+          r.sno || idx + 1,
+          r.e_code || '',
+          r.name || '',
+          r.department || '',
+          r.shift || '',
+          r.in_time || '',
+          r.out_time || '',
+          r.work_dur || '',
+          r.ot || '',
+          r.tot_dur || '',
+          r.status || '',
+          r.remarks || ''
+        ])
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [
+        { wch: 13 }, { wch: 8 }, { wch: 12 }, { wch: 24 }, { wch: 16 },
+        { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 11 }, { wch: 9 },
+        { wch: 11 }, { wch: 22 }, { wch: 24 }
+      ];
+      XLSX.utils.book_append_sheet(wb, ws, c.sheet);
+    });
+
+    const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    const rangeTag = (fromDate || toDate) ? `${fromDate || 'Start'}_to_${toDate || 'End'}` : 'All_Dates';
+    res.setHeader('Content-Disposition', `attachment; filename="CamDuct_${branch}_Attendance_${rangeTag}.xlsx"`);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.send(buf);
+  } catch (err) {
+    console.error('Error exporting attendance excel:', err);
+    res.status(500).json({ error: err.message });
   }
 });
 
