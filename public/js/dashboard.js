@@ -6847,12 +6847,14 @@ async function renderArchivePanel(container, role, user) {
     return;
   }
 
+  const scopedBranch = (currentBranch || (user && user.branch) || 'maalur').toLowerCase();
+
   container.innerHTML = `
     <div class="card" style="margin-bottom:24px; padding:24px;">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px; margin-bottom:20px; border-bottom:1px solid #e2e8f0; padding-bottom:16px;">
         <div>
           <h3 style="margin:0 0 4px 0; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
-            <span>📦</span> Annual Financial Year Archive &amp; Storage Optimization
+            <span>📦</span> Annual Financial Year Archive &amp; Storage Optimization — ${capitalize(scopedBranch)} Branch
           </h3>
           <p style="font-size:0.85rem; color:var(--text-muted); margin:0;">
             Download all files across departments for the Financial Year (1st April – 1st April of next year) as a ZIP, and safely clean completed project storage.
@@ -6911,7 +6913,7 @@ async function renderArchivePanel(container, role, user) {
   async function loadFYStats(fy) {
     fyContent.innerHTML = `<div style="text-align:center; padding:32px; color:var(--text-muted);">Calculating statistics for FY ${fy}...</div>`;
     try {
-      const res = await apiFetch(`/archive/summary?fy=${encodeURIComponent(fy)}`);
+      const res = await apiFetch(`/archive/summary?fy=${encodeURIComponent(fy)}&branch=${encodeURIComponent(scopedBranch)}`);
       const summary = res.ok ? await res.json() : null;
       if (!summary) throw new Error('Could not load summary');
 
@@ -6920,13 +6922,21 @@ async function renderArchivePanel(container, role, user) {
 
       fyContent.innerHTML = `
         <div style="width:100%;">
-          <!-- Period Banner -->
+          <!-- Period Banner + Primary Actions -->
           <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:12px 18px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-            <div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
               <span style="font-weight:700; color:#15803d; font-size:0.95rem;">📅 Active Financial Year Window:</span>
-              <span style="font-weight:600; color:#1e293b; font-size:0.9rem; margin-left:6px;">1st April ${startY} to 1st April ${endY}</span>
+              <span style="font-weight:600; color:#1e293b; font-size:0.9rem;">1st April ${startY} to 1st April ${endY}</span>
+              <span style="font-size:0.75rem; background:#ffffff; border:1px solid #86efac; color:#15803d; padding:3px 10px; border-radius:12px; font-weight:700;">Zero Data Loss Guarantee</span>
             </div>
-            <span style="font-size:0.75rem; background:#ffffff; border:1px solid #86efac; color:#15803d; padding:3px 10px; border-radius:12px; font-weight:700;">Zero Data Loss Guarantee</span>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" id="btn-dl-fy-zip" style="display:inline-flex; align-items:center; gap:6px; font-weight:700; padding:8px 16px; border-radius:6px; cursor:pointer;">
+                <span>📥</span> Download All Files as ZIP
+              </button>
+              <button class="btn btn-outline btn-sm" id="btn-clean-fy-files" style="display:inline-flex; align-items:center; gap:6px; font-weight:700; padding:8px 14px; color:#dc2626; border-color:#fca5a5; background:#fff; border-radius:6px; cursor:pointer;">
+                <span>🧹</span> Clean Completed Files (${summary.projects.completed_files_size_formatted})
+              </button>
+            </div>
           </div>
 
           <!-- Stats Grid -->
@@ -6986,23 +6996,6 @@ async function renderArchivePanel(container, role, user) {
               <div>🛡️ <strong>Purchase POs &amp; IGRs:</strong> Complete registers in ZIP. Pending &amp; partial POs kept active.</div>
               <div>🛡️ <strong>Stock &amp; Materials Balance:</strong> Never deleted. Raw materials, consumables &amp; tools carry forward.</div>
               <div>🛡️ <strong>Master Lists:</strong> Suppliers, customers, machines, and users are 100% preserved.</div>
-            </div>
-          </div>
-
-          <!-- Action Buttons -->
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; padding-top:12px; border-top:1px solid #e2e8f0;">
-            <div>
-              <button class="btn btn-primary" id="btn-dl-fy-zip" style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:10px 22px; font-size:0.92rem; border-radius:6px; cursor:pointer;">
-                <span>📥</span> Download All Files as ZIP (All Depts)
-              </button>
-              <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Includes Planning Drawings & Customer POs, Accounts Sheets, Purchase Orders (PO), Inward Goods Receipts (IGR), Stock & Materials Balance, Scrap & Consumption Data, and Consolidated Master Excel.</div>
-            </div>
-
-            <div>
-              <button class="btn btn-outline" id="btn-clean-fy-files" style="display:inline-flex; align-items:center; gap:8px; font-weight:700; padding:10px 20px; font-size:0.92rem; color:#dc2626; border-color:#fca5a5; border-radius:6px; cursor:pointer;">
-                <span>🧹</span> Clean Completed Project Files (${summary.projects.completed_files_size_formatted})
-              </button>
-              <div style="font-size:0.75rem; color:#dc2626; margin-top:4px; text-align:right;">Only frees disk for completed projects.</div>
             </div>
           </div>
         </div>

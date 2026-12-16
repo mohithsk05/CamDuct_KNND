@@ -8,6 +8,8 @@ const db = require('../db');
 const { getFinancialYear, getFinancialYearRange, isDateInFY, getAvailableFinancialYears } = require('../utils/financialYear');
 const { createZipBuffer } = require('../utils/zipUtil');
 const { generateOutstandingStatementWorkbook } = require('../utils/outstandingStatementGenerator');
+const { writePayableWorkbookBuffer } = require('../utils/payableStatementGenerator');
+const accountsRouter = require('./accounts');
 
 const uploadsDir = path.join(__dirname, '..', 'uploads');
 
@@ -39,9 +41,9 @@ function getPoFulfillmentStatus(po, allIgrs) {
   if (!po || !po.po_no) {
     return { isPending: true, isPartial: false, isFulfilled: false, receivedRatio: 0, totalOrdered: 0, totalReceived: 0 };
   }
-  
+
   const poNoClean = String(po.po_no).trim().toLowerCase();
-  const matchingIgrs = (allIgrs || []).filter(igr => 
+  const matchingIgrs = (allIgrs || []).filter(igr =>
     String(igr.po_no || '').trim().toLowerCase() === poNoClean
   );
 
@@ -125,9 +127,11 @@ router.get('/financial-years', auth, (req, res) => {
 router.get('/summary', auth, (req, res) => {
   try {
     const targetFY = req.query.fy || getFinancialYear().code;
+    const branchParam = String(req.query.branch || 'all').trim().toLowerCase();
+    const matchBranch = (r) => branchParam === 'all' || String((r && r.branch) || 'maalur').trim().toLowerCase() === branchParam;
     const fyRange = getFinancialYearRange(targetFY);
 
-    const allProjects = db.data.projects || [];
+    const allProjects = (db.data.projects || []).filter(matchBranch);
     const fyProjects = allProjects.filter(p => isDateInFY(p.created_at || p.date, targetFY));
 
     const completedProjects = fyProjects.filter(p => p.completion_status === 'completed' || p.is_completed === true);
@@ -143,25 +147,25 @@ router.get('/summary', auth, (req, res) => {
         const full = path.join(uploadsDir, filename);
         if (fs.existsSync(full)) {
           completedFilesCount++;
-          try { completedFilesBytes += fs.statSync(full).size; } catch(e) {}
+          try { completedFilesBytes += fs.statSync(full).size; } catch (e) { }
         }
       });
     });
 
     // Accounts sheets and billing in this FY
-    const fyTallySheets = (db.data.uploaded_tally_sheets || []).filter(t => 
-      isDateInFY(t.uploaded_at || t.created_at, targetFY)
+    const fyTallySheets = (db.data.uploaded_tally_sheets || []).filter(t =>
+      matchBranch(t) && isDateInFY(t.uploaded_at || t.created_at, targetFY)
     );
-    const fyBilling = (db.data.accounts_billing || []).filter(b => 
-      isDateInFY(b.date || b.created_at, targetFY)
+    const fyBilling = (db.data.accounts_billing || []).filter(b =>
+      matchBranch(b) && isDateInFY(b.date || b.created_at, targetFY)
     );
 
     // Purchase POs and IGRs in this FY
-    const allIgrs = db.data.purchase_igr || [];
-    const fyPOs = (db.data.purchase_po || []).filter(po => 
-      isDateInFY(po.po_date || po.date || po.created_at, targetFY)
+    const allIgrs = (db.data.purchase_igr || []).filter(matchBranch);
+    const fyPOs = (db.data.purchase_po || []).filter(po =>
+      matchBranch(po) && isDateInFY(po.po_date || po.date || po.created_at, targetFY)
     );
-    const fyIGRs = allIgrs.filter(igr => 
+    const fyIGRs = allIgrs.filter(igr =>
       isDateInFY(igr.date || igr.created_at, targetFY)
     );
 
@@ -174,7 +178,7 @@ router.get('/summary', auth, (req, res) => {
     });
 
     // Material Balances & Stock metrics
-    const branches = ['maalur', 'haryana'];
+    const branches = branchParam === 'all' ? ['maalur', 'haryana'] : [branchParam];
     let totalMaterialsTracked = 0;
     let rawMaterialsCount = 0;
     let consumablesCount = 0;
@@ -213,8 +217,8 @@ router.get('/summary', auth, (req, res) => {
     });
 
     // Scrap metrics from consumption entries
-    const fyConsumption = (db.data.consumption_entries || []).filter(c => 
-      isDateInFY(c.date || c.created_at, targetFY)
+    const fyConsumption = (db.data.consumption_entries || []).filter(c =>
+      matchBranch(c) && isDateInFY(c.date || c.created_at, targetFY)
     );
     let totalScrapKg = 0;
     let totalConsumptionKg = 0;
@@ -227,8 +231,8 @@ router.get('/summary', auth, (req, res) => {
     });
 
     // Dispatches
-    const fyDispatches = (db.data.dispatches || []).filter(d => 
-      isDateInFY(d.dispatch_date || d.created_at, targetFY)
+    const fyDispatches = (db.data.dispatches || []).filter(d =>
+      matchBranch(d) && isDateInFY(d.dispatch_date || d.created_at, targetFY)
     );
 
     res.json({
@@ -327,7 +331,7 @@ router.get('/download-fy-zip', auth, (req, res) => {
     });
 
     // ── B. Accounts Department Uploads ──
-    const fyTallySheets = (db.data.uploaded_tally_sheets || []).filter(t => 
+    const fyTallySheets = (db.data.uploaded_tally_sheets || []).filter(t =>
       isDateInFY(t.uploaded_at || t.created_at, targetFY)
     );
     fyTallySheets.forEach(t => {
@@ -345,31 +349,43 @@ router.get('/download-fy-zip', auth, (req, res) => {
     });
 
     // Add Outstanding Statement (Tally format) in Accounts
-    const fyPayables = (db.data.accounts_payable || []).filter(p => 
-      isDateInFY(p.date || p.created_at, targetFY)
+    const branchParam = String(req.query.branch || 'all').trim().toLowerCase();
+    const matchBranch = (r) => branchParam === 'all' || String((r && r.branch) || 'maalur').trim().toLowerCase() === branchParam;
+    const fyPayables = (accountsRouter.getPayableData ? accountsRouter.getPayableData() : []).filter(p =>
+      matchBranch(p) && isDateInFY(p.date || p.invoice_date || p.created_at, targetFY) && (accountsRouter.isPayableUnpaid ? accountsRouter.isPayableUnpaid(p) : true)
+    );
+    const fyReceivables = (accountsRouter.getReceivableData ? accountsRouter.getReceivableData() : []).filter(r =>
+      matchBranch(r) && isDateInFY(r.date || r.invoice_date || r.created_at, targetFY) && (accountsRouter.isReceivableUnpaid ? accountsRouter.isReceivableUnpaid(r) : true)
+    );
+    const fyPaid = (accountsRouter.getPaidData ? accountsRouter.getPaidData() : []).filter(p =>
+      matchBranch(p) && isDateInFY(p.date || p.payment_date || p.created_at, targetFY)
+    );
+    const fyReceived = (accountsRouter.getReceivedData ? accountsRouter.getReceivedData() : []).filter(r =>
+      matchBranch(r) && isDateInFY(r.date || r.receipt_date || r.created_at, targetFY)
     );
     const [fyStartYear, fyEndYear] = targetFY.split('-');
     const outstandingWb = generateOutstandingStatementWorkbook({
-      payableList: fyPayables.length > 0 ? fyPayables : (db.data.accounts_payable || []),
+      payableList: fyPayables,
+      receivableList: fyReceivables,
+      paidList: fyPaid,
+      receivedList: fyReceived,
       groupName: 'Suppliers',
       from_date: `${fyStartYear}-04-01`,
-      to_date: `20${fyEndYear}-03-31`
-    });
-    filesToZip.push({
-      path: `Accounts/ap/Outstanding_Statement_FY_${targetFY}.xlsx`,
-      content: XLSX.write(outstandingWb, { type: 'buffer', bookType: 'xlsx' })
+      to_date: `20${fyEndYear}-03-31`,
+      branch: branchParam,
+      allSheets: true
     });
     filesToZip.push({
       path: `Accounts/Outstanding_Statement_FY_${targetFY}.xlsx`,
-      content: XLSX.write(outstandingWb, { type: 'buffer', bookType: 'xlsx' })
+      content: writePayableWorkbookBuffer(outstandingWb)
     });
 
     // ── C. Purchase Department (POs and Documents) ──
     const allIgrs = db.data.purchase_igr || [];
-    const fyPOs = (db.data.purchase_po || []).filter(po => 
+    const fyPOs = (db.data.purchase_po || []).filter(po =>
       isDateInFY(po.po_date || po.date || po.created_at, targetFY)
     );
-    
+
     // Copy any physical PO document uploads
     fyPOs.forEach(po => {
       if (po.file_path || po.document_path) {
@@ -477,7 +493,7 @@ router.get('/download-fy-zip', auth, (req, res) => {
     });
 
     // ── D. Inward Goods Receipts (IGR) ──
-    const fyIGRs = allIgrs.filter(igr => 
+    const fyIGRs = allIgrs.filter(igr =>
       isDateInFY(igr.date || igr.created_at, targetFY)
     );
 
@@ -693,7 +709,7 @@ router.get('/download-fy-zip', auth, (req, res) => {
     });
 
     // ── F. Scrap & Consumption ──
-    const fyConsumption = (db.data.consumption_entries || []).filter(c => 
+    const fyConsumption = (db.data.consumption_entries || []).filter(c =>
       isDateInFY(c.date || c.created_at, targetFY)
     );
     const scrapLogRows = [];
@@ -836,7 +852,7 @@ router.get('/download-fy-zip', auth, (req, res) => {
     XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(billingRows), 'Accounts_Billing');
 
     // Sheet 6: Stock & Material Balances (Consumables, Electrical, Tools, Low Stock)
-    const activeBalanceRows = [...consRows, ...elecRows, ...toolRows, ...lowStockRows].filter(r => 
+    const activeBalanceRows = [...consRows, ...elecRows, ...toolRows, ...lowStockRows].filter(r =>
       r['Balance Remaining (Stock in Hand)'] > 0 || r['Min Stock Threshold'] > 0 || r['Total Ordered in FY (PO)'] > 0
     );
     XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(activeBalanceRows.length ? activeBalanceRows : [{ 'Info': 'No other stock items' }]), 'Stock_Material_Balances');

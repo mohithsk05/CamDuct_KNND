@@ -3514,5 +3514,9 @@ router.filterPayableList = filterPayableList;
 router.filterReceivableList = filterReceivableList;
 router.isPayableUnpaid = isPayableUnpaid;
 router.isReceivableUnpaid = isReceivableUnpaid;
+router.getPayableData = getPayableData;
+router.getReceivableData = getReceivableData;
+router.getPaidData = getPaidData;
+router.getReceivedData = getReceivedData;
 
 module.exports = router;
