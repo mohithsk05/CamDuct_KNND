@@ -6986,16 +6986,13 @@ async function renderArchivePanel(container, role, user) {
           <!-- Strict Protection Rules Notice -->
           <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:16px 20px; margin-bottom:24px;">
             <h4 style="margin:0 0 10px 0; font-size:0.9rem; color:#1e293b; display:flex; align-items:center; gap:6px;">
-              🛡️ System Data Protection &amp; Rollover Rules:
+              🛡️ System Data Protection &amp; Year-End Restart Rules:
             </h4>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:0.82rem; color:#334155;">
-              <div>✅ <strong>Completed Projects Uploads:</strong> Archived to ZIP &amp; safely removable from cloud disk.</div>
-              <div>🛡️ <strong>Incomplete Projects:</strong> Never deleted. All drawings and files remain active.</div>
-              <div>🛡️ <strong>Purchase Stock &amp; Materials:</strong> Never deleted. Balances carry forward continuously.</div>
-              <div>🛡️ <strong>Scrap &amp; Running Balances:</strong> Never deleted. Continues into the new year.</div>
-              <div>🛡️ <strong>Purchase POs &amp; IGRs:</strong> Complete registers in ZIP. Pending &amp; partial POs kept active.</div>
-              <div>🛡️ <strong>Stock &amp; Materials Balance:</strong> Never deleted. Raw materials, consumables &amp; tools carry forward.</div>
-              <div>🛡️ <strong>Master Lists:</strong> Suppliers, customers, machines, and users are 100% preserved.</div>
+              <div>✅ <strong>All-Dept ZIP Backup:</strong> Downloads Planning, Accounts (Turnover, Commercial, Payable, Outstanding), Purchase (PO, WO, IGR, BPR), Consumption, Stock, Scrap, Operations, Attendance &amp; EHS in one ZIP.</div>
+              <div>✅ <strong>Completed Records &amp; Uploads Cleanup:</strong> Deletes completed projects, fulfilled/settled PO/WO/IGR/BPR/consumables, settled accounts &amp; disk uploads after backup.</div>
+              <div>🛡️ <strong>Incomplete Projects &amp; Transactions:</strong> Never deleted. In-progress projects, pending/partial POs, and unpaid payables/receivables stay active.</div>
+              <div>🛡️ <strong>Stock Balances &amp; Master Lists:</strong> Never deleted. Material balances, suppliers, customers, machines, and users carry forward.</div>
             </div>
           </div>
         </div>
@@ -7004,7 +7001,7 @@ async function renderArchivePanel(container, role, user) {
       document.getElementById('btn-dl-fy-zip').onclick = () => {
         showToast('Preparing complete FY ZIP archive... download will begin shortly.');
         const token = (typeof getToken === 'function' ? getToken() : null) || sessionStorage.getItem('auth_token') || localStorage.getItem('auth_token') || '';
-        const downloadUrl = `/api/archive/download-fy-zip?fy=${encodeURIComponent(fy)}&token=${encodeURIComponent(token)}`;
+        const downloadUrl = `/api/archive/download-fy-zip?fy=${encodeURIComponent(fy)}&branch=${encodeURIComponent(scopedBranch)}&token=${encodeURIComponent(token)}`;
         fetch(downloadUrl, {
           headers: token ? { 'Authorization': `Bearer ${token}` } : {}
         })
@@ -7030,24 +7027,18 @@ async function renderArchivePanel(container, role, user) {
       };
 
       document.getElementById('btn-clean-fy-files').onclick = async () => {
-        if (summary.projects.completed === 0) {
-          alert('There are no completed projects in this Financial Year to clean.');
-          return;
-        }
-
-        const confirmMsg = `Are you sure you want to clean completed project files for FY ${fy}?\n\n` +
-          `• ${summary.projects.completed} completed projects will have drawings/upload files deleted from the cloud server.\n` +
-          `• All ${summary.projects.in_progress} in-progress projects will stay 100% intact.\n` +
-          `• All purchase stock, balances, scrap, pending POs, and master lists will remain active.\n\n` +
+        const confirmMsg = `Are you sure you want to run Year-End Restart Cleanup for FY ${fy} (${capitalize(scopedBranch)} Branch)?\n\n` +
+          `• Completed projects (${summary.projects.completed}), fulfilled & settled PO/WO/IGR/BPR, completed consumption/dispatches, and their server upload files will be deleted.\n` +
+          `• All incomplete projects (${summary.projects.in_progress}), pending/partial POs, unpaid payables/receivables, stock balances, and master lists will stay 100% intact.\n\n` +
           `Did you already download the FY ZIP archive?`;
 
         if (!confirm(confirmMsg)) return;
 
         try {
-          showToast('Cleaning server files for completed projects...');
+          showToast('Cleaning completed records and server upload files...');
           const cRes = await apiFetch('/archive/clean-fy-data', {
             method: 'POST',
-            body: JSON.stringify({ fy, confirm: true })
+            body: JSON.stringify({ fy, branch: scopedBranch, confirm: true })
           });
           const cData = await cRes.json();
           if (cRes.ok) {
