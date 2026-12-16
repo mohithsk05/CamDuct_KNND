@@ -736,7 +736,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"1. Grinding Machine Inspection (F06)\" (F06, Version 0) for Haryana Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-20T16:58:53.426Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-13T16:58:53.426Z"
     },
     {
@@ -793,7 +793,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"2. Drilling Machine Inspection (F07)\" (F07, Version 0) for Haryana Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-20T16:58:53.426Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-13T16:58:53.426Z"
     },
     {
@@ -850,7 +850,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"3. Cutting Machine Inspection (F08)\" (F08, Version 0) for Haryana Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-20T16:58:53.426Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-13T16:58:53.426Z"
     },
     {
@@ -964,7 +964,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"6. Fire Extinguisher Inspection Checklist\" (Standard Plant Checklist) for Haryana Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-20T16:58:53.426Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-13T16:58:53.426Z"
     },
     {
@@ -1021,7 +1021,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"7. Full Body Harness Inspection Checklist\" (FBH Standard) for Haryana Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-20T16:58:53.426Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-13T16:58:53.426Z"
     },
     {
@@ -1078,7 +1078,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"9. Ladder Inspection Checklist\" (Standard Plant Checklist) for Haryana Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-20T16:58:53.427Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-13T16:58:53.427Z"
     },
     {
@@ -1135,7 +1135,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"11. Chemical Storage Inspection Checklist\" (Chemical Storage Standard) for Haryana Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-20T16:58:53.427Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-13T16:58:53.427Z"
     },
     {
@@ -1477,7 +1477,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Haryana Branch has not been performed on schedule (2026-W51). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-21T13:58:03.616Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-14T13:58:03.616Z"
     },
     {
@@ -1534,7 +1534,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"8. Gas Cutting Equipment Set Checklist\" (Standard Plant Checklist) for Haryana Branch has not been performed on schedule (2026-W51). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-21T13:58:03.616Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-14T13:58:03.616Z"
     },
     {
@@ -1591,7 +1591,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Haryana Branch has not been performed on schedule (2026-W51). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-21T13:58:03.616Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-14T13:58:03.616Z"
     },
     {
@@ -1819,7 +1819,7 @@
       "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Haryana Branch has not been performed on schedule (2026-12-16). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-23T04:13:38.908Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-16T04:13:38.908Z"
     },
     {
@@ -1874,7 +1874,7 @@
       "entry_id": "WO-0105/2026-27",
       "message": "⏰ Payment Due Today: Payment of ₹62,437.994 to nikhila engineering (Ref: WO-0105/2026-27, PO: WO-0105/2026-27) is due today (2026-12-15). Please arrange payment.",
       "validity": "1week",
-      "expires_at": "2026-12-23T06:47:21.045Z",
+      "expires_at": "2026-12-23T06:54:38.555Z",
       "is_read": 1,
       "created_at": "2026-12-16T04:13:41.101Z"
     },
@@ -1892,7 +1892,7 @@
       "entry_id": "WO-0105/2026-27",
       "message": "⏰ Payment Due Today: Payment of ₹62,437.994 to nikhila engineering (Ref: WO-0105/2026-27, PO: WO-0105/2026-27) is due today (2026-12-15). Please arrange payment.",
       "validity": "1week",
-      "expires_at": "2026-12-23T06:47:21.045Z",
+      "expires_at": "2026-12-23T06:54:38.555Z",
       "is_read": 1,
       "created_at": "2026-12-16T04:13:41.101Z"
     }

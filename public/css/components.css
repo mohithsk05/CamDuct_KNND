@@ -384,6 +384,18 @@ h1, h2, h3, h4 {
   z-index: calc(var(--z-sidebar) - 1);
 }
 
+/* Hide sidebar on Admin Branch Selection landing screen */
+body:has(#branch-selector:not(.hidden)) .erp-sidebar,
+body:has(#branch-selector:not(.hidden)) .erp-sidebar-backdrop,
+body:has(#branch-selector:not(.hidden)) .erp-mobile-menu-btn {
+  display: none !important;
+}
+body:has(#branch-selector:not(.hidden)) .erp-main-wrapper {
+  margin-left: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
 /* Mobile / Tablet Sidebar Drawer */
 @media (max-width: 1024px) {
   .erp-sidebar {
