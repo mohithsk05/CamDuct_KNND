@@ -15,6 +15,7 @@ const DEPT_LABELS = {
   maintainance: { label: 'Maintainance', icon: '🛠️', desc: 'Equipment & facilities' },
   maintenance: { label: 'Maintainance', icon: '🛠️', desc: 'Equipment & facilities' },
   security: { label: 'Security', icon: '🛡️', desc: 'Gate & security logs' },
+  turnover: { label: 'Turnover Data', icon: '💹', desc: 'Revenue, billing & collections analytics' },
   ehs: { label: 'EH&S', icon: '🦺', desc: 'Environment, Health & Safety' },
   users: { label: 'Users', icon: '👥', desc: 'User management' },
   overview: { label: 'Overview', icon: '📊', desc: 'Reports & summary' },
@@ -965,8 +966,24 @@ async function renderOverviewPanel(container, role, user) {
       if (topYearCont) topYearCont.style.display = 'flex';
       const mSel = document.getElementById('panel-month-filter-select');
       const ySel = document.getElementById('panel-year-filter-select');
-      if (mSel) mSel.value = overviewActiveMonth;
-      if (ySel) ySel.value = overviewActiveYear;
+      if (mSel) {
+        mSel.value = overviewActiveMonth;
+        mSel.onchange = () => {
+          overviewActiveMonth = mSel.value;
+          if (activePanelDept === 'overview' && typeof reloadActiveOverviewTab === 'function') {
+            reloadActiveOverviewTab();
+          }
+        };
+      }
+      if (ySel) {
+        ySel.value = overviewActiveYear;
+        ySel.onchange = () => {
+          overviewActiveYear = ySel.value;
+          if (activePanelDept === 'overview' && typeof reloadActiveOverviewTab === 'function') {
+            reloadActiveOverviewTab();
+          }
+        };
+      }
     }
 
     container.innerHTML = `
@@ -1013,6 +1030,7 @@ async function renderOverviewPanel(container, role, user) {
       <button class="btn btn-sm overview-tab-btn" data-overview-dept="operation_admin" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">🏢 Operation and Administration</button>
       <button class="btn btn-sm overview-tab-btn" data-overview-dept="maintenance" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">🛠️ Maintainance</button>
       <button class="btn btn-sm overview-tab-btn" data-overview-dept="security" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">🛡️ Security</button>
+      <button class="btn btn-sm overview-tab-btn" data-overview-dept="turnover" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">💹 Turnover Data</button>
     </div>
 
     <!-- Department Overview View Container -->
@@ -1054,8 +1072,24 @@ async function renderOverviewPanel(container, role, user) {
       if (topYearCont) topYearCont.style.display = 'flex';
       const mSel = document.getElementById('panel-month-filter-select');
       const ySel = document.getElementById('panel-year-filter-select');
-      if (mSel) mSel.value = overviewActiveMonth;
-      if (ySel) ySel.value = overviewActiveYear;
+      if (mSel) {
+        mSel.value = overviewActiveMonth;
+        mSel.onchange = () => {
+          overviewActiveMonth = mSel.value;
+          if (activePanelDept === 'overview' && typeof reloadActiveOverviewTab === 'function') {
+            reloadActiveOverviewTab();
+          }
+        };
+      }
+      if (ySel) {
+        ySel.value = overviewActiveYear;
+        ySel.onchange = () => {
+          overviewActiveYear = ySel.value;
+          if (activePanelDept === 'overview' && typeof reloadActiveOverviewTab === 'function') {
+            reloadActiveOverviewTab();
+          }
+        };
+      }
     }
 
     contentDiv.innerHTML = `<div style="text-align:center; padding:32px;"><span class="spinner"></span></div>`;
@@ -1066,8 +1100,22 @@ async function renderOverviewPanel(container, role, user) {
       await renderPurchaseOverview(contentDiv, overviewBranch);
     } else if (dept === 'consumption') {
       await renderConsumptionOverview(contentDiv, overviewBranch);
+    } else if (dept === 'accounts') {
+      await renderAccountsOverview(contentDiv, overviewBranch);
     } else if (dept === 'dispatch') {
       await renderDispatchPanel(contentDiv, 'admin', { role: 'admin', branch: overviewBranch, hasAdminPower: true }, overviewBranch);
+    } else if (dept === 'balance') {
+      await renderBalancePanel(contentDiv, 'admin', { role: 'admin', branch: overviewBranch, hasAdminPower: true });
+    } else if (dept === 'scrap') {
+      await renderScrapPanel(contentDiv, 'admin', { role: 'admin', branch: overviewBranch, hasAdminPower: true });
+    } else if (dept === 'operation_admin') {
+      await renderOperationAdminOverview(contentDiv, overviewBranch);
+    } else if (dept === 'maintenance') {
+      await renderMaintenanceOverview(contentDiv, overviewBranch);
+    } else if (dept === 'security') {
+      renderSecurityPanel(contentDiv, 'admin', { role: 'admin', branch: overviewBranch, hasAdminPower: true });
+    } else if (dept === 'turnover') {
+      await renderTurnoverOverview(contentDiv, overviewBranch);
     } else {
       renderGenericDeptOverview(contentDiv, dept, overviewBranch);
     }
@@ -4849,6 +4897,562 @@ async function renderConsumptionOverview(container, overviewBranch) {
   await loadAndDisplayData('', '');
 }
 
+async function renderTurnoverOverview(container, overviewBranch) {
+  let activeMonth = overviewActiveMonth || 'all';
+  let activeYear = overviewActiveYear || 'all';
+  let activeFrom = '';
+  let activeTo = '';
+
+  const monthsList = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const yearsList = ['2024', '2025', '2026', '2027', '2028', '2029', '2030'];
+
+  container.innerHTML = `
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h4>💹 Turnover Data &amp; Financial Summary — ${capitalize(overviewBranch)} Branch</h4></div>
+      <div class="card-body">
+        <div class="download-controls" style="display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 Month</label>
+            <select id="turnover-overview-month" class="form-select" style="width:auto; min-width:140px; padding:6px 10px; font-size:0.85rem;">
+              <option value="all">All Months</option>
+              ${monthsList.map(m => `<option value="${m}" ${activeMonth === m ? 'selected' : ''}>${m}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 Year</label>
+            <select id="turnover-overview-year" class="form-select" style="width:auto; min-width:120px; padding:6px 10px; font-size:0.85rem;">
+              <option value="all">All Years</option>
+              ${yearsList.map(y => `<option value="${y}" ${activeYear === y ? 'selected' : ''}>${y}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 From Date</label>
+            <input type="date" id="turnover-overview-from" class="form-input" style="width:auto; padding:6px 10px; font-size:0.85rem;" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 To Date</label>
+            <input type="date" id="turnover-overview-to" class="form-input" style="width:auto; padding:6px 10px; font-size:0.85rem;" />
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button id="btn-download-turnover-excel" class="btn btn-primary" style="font-weight:600;">⬇ Download Turnover (.xlsx)</button>
+            <button id="btn-reset-turnover-filters" class="btn btn-outline" style="font-weight:600;">Reset</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="turnover-kpi-grid" class="overview-stats" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px; margin-bottom:24px;">
+      <div class="stat-card"><div class="stat-card-label">LOADING...</div><div class="stat-card-value">—</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h4>📊 Month-Wise Turnover Breakdown</h4></div>
+      <div class="card-body" style="padding:0; overflow-x:auto;">
+        <table class="table" style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+          <thead>
+            <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left;">
+              <th style="padding:10px 14px;">Month</th>
+              <th style="padding:10px 14px; text-align:right;">Comm. Invoices</th>
+              <th style="padding:10px 14px; text-align:right;">Comm. Taxable (₹)</th>
+              <th style="padding:10px 14px; text-align:right;">Comm. GST (₹)</th>
+              <th style="padding:10px 14px; text-align:right;">Comm. Grand Total (₹)</th>
+              <th style="padding:10px 14px; text-align:right;">Billing Entries</th>
+              <th style="padding:10px 14px; text-align:right;">Billing Turnover (₹)</th>
+              <th style="padding:10px 14px; text-align:right;">Amount Received (₹)</th>
+              <th style="padding:10px 14px; text-align:right;">Purchase/WO Spend (₹)</th>
+            </tr>
+          </thead>
+          <tbody id="turnover-monthly-tbody">
+            <tr><td colspan="9" style="text-align:center; padding:24px; color:#64748b;">Loading monthly breakdown...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h4>🏢 Party / Customer-Wise Turnover</h4></div>
+      <div class="card-body" style="padding:0; overflow-x:auto;">
+        <table class="table" style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+          <thead>
+            <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left;">
+              <th style="padding:10px 14px;">SI NO</th>
+              <th style="padding:10px 14px;">Party / Customer Name</th>
+              <th style="padding:10px 14px; text-align:right;">Comm. Invoices</th>
+              <th style="padding:10px 14px; text-align:right;">Comm. Grand Total (₹)</th>
+              <th style="padding:10px 14px; text-align:right;">Billing Entries</th>
+              <th style="padding:10px 14px; text-align:right;">Billing Turnover (₹)</th>
+              <th style="padding:10px 14px; text-align:right;">Combined Turnover (₹)</th>
+            </tr>
+          </thead>
+          <tbody id="turnover-party-tbody">
+            <tr><td colspan="7" style="text-align:center; padding:24px; color:#64748b;">Loading party breakdown...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  const fmtINR = (val) => '₹' + Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const loadTurnoverData = async () => {
+    const qs = new URLSearchParams({
+      branch: overviewBranch || 'all',
+      month: activeMonth || 'all',
+      year: activeYear || 'all',
+      from_date: activeFrom || '',
+      to_date: activeTo || ''
+    });
+
+    try {
+      const res = await apiFetch(`/accounts/turnover-data?${qs.toString()}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load turnover data');
+
+      const s = data.summary || {};
+      const kpiGrid = document.getElementById('turnover-kpi-grid');
+      if (kpiGrid) {
+        const valStyle = 'font-size:clamp(1.1rem, 1.5vw, 1.4rem); line-height:1.25; overflow-wrap:anywhere;';
+        kpiGrid.innerHTML = `
+          <div class="stat-card" style="min-width:0;">
+            <div class="stat-card-label">COMMERCIAL TURNOVER (TAXABLE)</div>
+            <div class="stat-card-value" style="color:#4f46e5; ${valStyle}">${fmtINR(s.commercial_taxable)}</div>
+            <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">${s.commercial_count || 0} commercial invoices</div>
+          </div>
+          <div class="stat-card" style="min-width:0;">
+            <div class="stat-card-label">COMMERCIAL GRAND TOTAL (INCL. GST)</div>
+            <div class="stat-card-value" style="color:#059669; ${valStyle}">${fmtINR(s.commercial_grand_total)}</div>
+            <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">GST: ${fmtINR(s.commercial_gst)}</div>
+          </div>
+          <div class="stat-card" style="min-width:0;">
+            <div class="stat-card-label">BILLING DATA TURNOVER</div>
+            <div class="stat-card-value" style="color:#0284c7; ${valStyle}">${fmtINR(s.billing_total)}</div>
+            <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">${s.billing_count || 0} billing entries</div>
+          </div>
+          <div class="stat-card" style="min-width:0;">
+            <div class="stat-card-label">AMOUNT RECEIVED</div>
+            <div class="stat-card-value" style="color:#16a34a; ${valStyle}">${fmtINR(s.received_total)}</div>
+            <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Collections recorded</div>
+          </div>
+          <div class="stat-card" style="min-width:0;">
+            <div class="stat-card-label">PURCHASE &amp; WO SPEND</div>
+            <div class="stat-card-value" style="color:#d97706; ${valStyle}">${fmtINR(s.total_procurement)}</div>
+            <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">PO: ${fmtINR(s.po_spend)} • WO: ${fmtINR(s.wo_spend)}</div>
+          </div>
+          <div class="stat-card" style="min-width:0;">
+            <div class="stat-card-label">AMOUNT PAID (OUTFLOW)</div>
+            <div class="stat-card-value" style="color:#dc2626; ${valStyle}">${fmtINR(s.paid_total)}</div>
+            <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Vendor payments made</div>
+          </div>
+        `;
+      }
+
+      const mBody = document.getElementById('turnover-monthly-tbody');
+      if (mBody) {
+        const rows = data.monthly_breakdown || [];
+        if (rows.length === 0) {
+          mBody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:24px; color:#64748b;">No turnover records found for the selected filters.</td></tr>';
+        } else {
+          mBody.innerHTML = rows.map(r => `
+            <tr style="border-bottom:1px solid #f1f5f9;">
+              <td style="padding:10px 14px; font-weight:600;">${escapeHtml(r.month)}</td>
+              <td style="padding:10px 14px; text-align:right;">${r.commercial_count}</td>
+              <td style="padding:10px 14px; text-align:right;">${fmtINR(r.commercial_taxable)}</td>
+              <td style="padding:10px 14px; text-align:right;">${fmtINR(r.commercial_gst)}</td>
+              <td style="padding:10px 14px; text-align:right; font-weight:600; color:#059669;">${fmtINR(r.commercial_grand_total)}</td>
+              <td style="padding:10px 14px; text-align:right;">${r.billing_count}</td>
+              <td style="padding:10px 14px; text-align:right; font-weight:600; color:#0284c7;">${fmtINR(r.billing_total)}</td>
+              <td style="padding:10px 14px; text-align:right; color:#16a34a;">${fmtINR(r.received_total)}</td>
+              <td style="padding:10px 14px; text-align:right; color:#d97706;">${fmtINR(r.procurement_total)}</td>
+            </tr>
+          `).join('') + `
+            <tr style="background:#eff6ff; font-weight:700; border-top:2px solid #bfdbfe;">
+              <td style="padding:10px 14px;">TOTAL</td>
+              <td style="padding:10px 14px; text-align:right;">${s.commercial_count || 0}</td>
+              <td style="padding:10px 14px; text-align:right;">${fmtINR(s.commercial_taxable)}</td>
+              <td style="padding:10px 14px; text-align:right;">${fmtINR(s.commercial_gst)}</td>
+              <td style="padding:10px 14px; text-align:right; color:#059669;">${fmtINR(s.commercial_grand_total)}</td>
+              <td style="padding:10px 14px; text-align:right;">${s.billing_count || 0}</td>
+              <td style="padding:10px 14px; text-align:right; color:#0284c7;">${fmtINR(s.billing_total)}</td>
+              <td style="padding:10px 14px; text-align:right; color:#16a34a;">${fmtINR(s.received_total)}</td>
+              <td style="padding:10px 14px; text-align:right; color:#d97706;">${fmtINR(s.total_procurement)}</td>
+            </tr>
+          `;
+        }
+      }
+
+      const pBody = document.getElementById('turnover-party-tbody');
+      if (pBody) {
+        const pRows = data.party_breakdown || [];
+        if (pRows.length === 0) {
+          pBody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:#64748b;">No party-wise turnover data found.</td></tr>';
+        } else {
+          pBody.innerHTML = pRows.map((p, idx) => `
+            <tr style="border-bottom:1px solid #f1f5f9;">
+              <td style="padding:10px 14px;">${idx + 1}</td>
+              <td style="padding:10px 14px; font-weight:600;">${escapeHtml(p.party_name)}</td>
+              <td style="padding:10px 14px; text-align:right;">${p.commercial_count}</td>
+              <td style="padding:10px 14px; text-align:right;">${fmtINR(p.commercial_total)}</td>
+              <td style="padding:10px 14px; text-align:right;">${p.billing_count}</td>
+              <td style="padding:10px 14px; text-align:right;">${fmtINR(p.billing_total)}</td>
+              <td style="padding:10px 14px; text-align:right; font-weight:700; color:#4f46e5;">${fmtINR(p.combined_total)}</td>
+            </tr>
+          `).join('');
+        }
+      }
+    } catch (err) {
+      const kpiGrid = document.getElementById('turnover-kpi-grid');
+      if (kpiGrid) kpiGrid.innerHTML = `<div class="stat-card" style="grid-column:1/-1; color:#dc2626;">Error loading turnover data: ${escapeHtml(err.message)}</div>`;
+    }
+  };
+
+  document.getElementById('turnover-overview-month')?.addEventListener('change', (e) => {
+    activeMonth = e.target.value;
+    loadTurnoverData();
+  });
+  document.getElementById('turnover-overview-year')?.addEventListener('change', (e) => {
+    activeYear = e.target.value;
+    loadTurnoverData();
+  });
+  document.getElementById('turnover-overview-from')?.addEventListener('change', (e) => {
+    activeFrom = e.target.value;
+    loadTurnoverData();
+  });
+  document.getElementById('turnover-overview-to')?.addEventListener('change', (e) => {
+    activeTo = e.target.value;
+    loadTurnoverData();
+  });
+  document.getElementById('btn-reset-turnover-filters')?.addEventListener('click', () => {
+    activeMonth = 'all';
+    activeYear = 'all';
+    activeFrom = '';
+    activeTo = '';
+    const mEl = document.getElementById('turnover-overview-month');
+    const yEl = document.getElementById('turnover-overview-year');
+    const fEl = document.getElementById('turnover-overview-from');
+    const tEl = document.getElementById('turnover-overview-to');
+    if (mEl) mEl.value = 'all';
+    if (yEl) yEl.value = 'all';
+    if (fEl) fEl.value = '';
+    if (tEl) tEl.value = '';
+    loadTurnoverData();
+  });
+  document.getElementById('btn-download-turnover-excel')?.addEventListener('click', async () => {
+    const qs = new URLSearchParams({
+      branch: overviewBranch || 'all',
+      month: activeMonth || 'all',
+      year: activeYear || 'all',
+      from_date: activeFrom || '',
+      to_date: activeTo || ''
+    });
+    try {
+      const res = await apiFetch(`/accounts/download-turnover?${qs.toString()}`);
+      if (!res.ok) throw new Error('Download failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Turnover_Data_${overviewBranch || 'all'}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      if (typeof showToast === 'function') showToast('Failed to download turnover Excel: ' + err.message, 'error');
+      else alert('Failed to download turnover Excel: ' + err.message);
+    }
+  });
+
+  await loadTurnoverData();
+}
+
+async function renderAccountsOverview(container, overviewBranch) {
+  const m = overviewActiveMonth || 'all';
+  const y = overviewActiveYear || 'all';
+  const br = (overviewBranch || 'maalur').toLowerCase();
+  const fmtINR = (v) => '₹' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const valStyle = 'font-size:clamp(1.05rem, 1.4vw, 1.35rem); line-height:1.25; overflow-wrap:anywhere;';
+  const periodLabel = (m !== 'all' || y !== 'all') ? `${m !== 'all' ? m : 'All Months'} ${y !== 'all' ? y : 'All Years'}` : 'All Periods';
+
+  try {
+    const qs = `branch=${encodeURIComponent(br)}&month=${encodeURIComponent(m)}&year=${encodeURIComponent(y)}`;
+    const [billRes, commRes, recRes, payRes] = await Promise.all([
+      apiFetch(`/accounts/billing-data?${qs}`),
+      apiFetch(`/accounts/commercial-data?${qs}`),
+      apiFetch(`/accounts/receivable-data?${qs}`),
+      apiFetch(`/accounts/payable-data?${qs}`)
+    ]);
+    const billing = billRes.ok ? await billRes.json() : [];
+    const commercial = commRes.ok ? await commRes.json() : [];
+    const receivables = recRes.ok ? await recRes.json() : [];
+    const payables = payRes.ok ? await payRes.json() : [];
+
+    const commTotal = commercial.reduce((s, r) => s + (Number(r.grand_total) || 0), 0);
+    const billTotal = billing.reduce((s, r) => s + (Number(r.total) || 0), 0);
+    const recOpening = receivables.reduce((s, r) => s + (Number(r.opening_amount ?? r.total_amount) || 0), 0);
+    const recPending = receivables.reduce((s, r) => s + (Number(r.balance_remaining ?? r.pending_amount) || 0), 0);
+    const payOpening = payables.reduce((s, r) => s + (Number(r.opening_amount ?? r.total_amount) || 0), 0);
+    const payPending = payables.reduce((s, r) => s + (Number(r.balance_remaining ?? r.pending_amount) || 0), 0);
+
+    container.innerHTML = `
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h4 style="margin:0;">💼 Accounts Department Overview — ${capitalize(br)} Branch</h4>
+            <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">Filtered for <strong>${escapeHtml(periodLabel)}</strong></div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="/accounts.html?branch=${encodeURIComponent(br)}" class="btn btn-primary btn-sm">Open Full Accounts Workspace</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="overview-stats" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:16px; margin-bottom:24px;">
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">COMMERCIAL GRAND TOTAL</div>
+          <div class="stat-card-value" style="color:#059669; ${valStyle}">${fmtINR(commTotal)}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">${commercial.length} commercial invoices</div>
+        </div>
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">BILLING DATA TURNOVER</div>
+          <div class="stat-card-value" style="color:#0284c7; ${valStyle}">${fmtINR(billTotal)}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">${billing.length} billing entries</div>
+        </div>
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">PENDING RECEIVABLE</div>
+          <div class="stat-card-value" style="color:#16a34a; ${valStyle}">${fmtINR(recPending)}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Total Billed: ${fmtINR(recOpening)} (${receivables.length} bills)</div>
+        </div>
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">BALANCE PAYABLE</div>
+          <div class="stat-card-value" style="color:#dc2626; ${valStyle}">${fmtINR(payPending)}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Total Opening: ${fmtINR(payOpening)} (${payables.length} bills)</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h4>🧾 Recent Accounts Payable &amp; Receivable Summary</h4></div>
+        <div class="card-body" style="padding:0; overflow-x:auto;">
+          <table class="table" style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+            <thead>
+              <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left;">
+                <th style="padding:10px 14px;">Type</th>
+                <th style="padding:10px 14px;">Party / Supplier</th>
+                <th style="padding:10px 14px;">Ref / Invoice / PO</th>
+                <th style="padding:10px 14px;">Date</th>
+                <th style="padding:10px 14px; text-align:right;">Opening (₹)</th>
+                <th style="padding:10px 14px; text-align:right;">Pending (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${[
+                ...receivables.slice(0, 6).map(r => `
+                  <tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:10px 14px;"><span style="background:#dcfce7; color:#166534; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:600;">Receivable</span></td>
+                    <td style="padding:10px 14px; font-weight:600;">${escapeHtml(r.party_name || r.customer_name || '—')}</td>
+                    <td style="padding:10px 14px;">${escapeHtml(r.invoice_no || r.otf_no || '—')}</td>
+                    <td style="padding:10px 14px;">${escapeHtml(r.date || r.invoice_date || '—')}</td>
+                    <td style="padding:10px 14px; text-align:right;">${fmtINR(r.opening_amount ?? r.total_amount)}</td>
+                    <td style="padding:10px 14px; text-align:right; font-weight:600; color:#16a34a;">${fmtINR(r.balance_remaining ?? r.pending_amount)}</td>
+                  </tr>`),
+                ...payables.slice(0, 6).map(p => `
+                  <tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:10px 14px;"><span style="background:#fee2e2; color:#991b1b; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:600;">Payable</span></td>
+                    <td style="padding:10px 14px; font-weight:600;">${escapeHtml(p.supplier_name || p.vendor_name || '—')}</td>
+                    <td style="padding:10px 14px;">${escapeHtml(p.po_no || p.wo_no || p.ref_no || '—')}</td>
+                    <td style="padding:10px 14px;">${escapeHtml(p.date || p.invoice_date || '—')}</td>
+                    <td style="padding:10px 14px; text-align:right;">${fmtINR(p.opening_amount ?? p.total_amount)}</td>
+                    <td style="padding:10px 14px; text-align:right; font-weight:600; color:#dc2626;">${fmtINR(p.balance_remaining ?? p.pending_amount)}</td>
+                  </tr>`)
+              ].join('') || '<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748b;">No payable or receivable records for this period.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    container.innerHTML = `<div class="card"><div class="card-body" style="color:#dc2626;">Failed to load Accounts overview: ${escapeHtml(err.message)}</div></div>`;
+  }
+}
+
+async function renderOperationAdminOverview(container, overviewBranch) {
+  const m = overviewActiveMonth || 'all';
+  const y = overviewActiveYear || 'all';
+  const br = (overviewBranch || 'maalur').toLowerCase();
+  const fmtINR = (v) => '₹' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const valStyle = 'font-size:clamp(1.05rem, 1.4vw, 1.35rem); line-height:1.25; overflow-wrap:anywhere;';
+  const periodLabel = (m !== 'all' || y !== 'all') ? `${m !== 'all' ? m : 'All Months'} ${y !== 'all' ? y : 'All Years'}` : 'All Periods';
+
+  try {
+    const [sumRes, drawerRes] = await Promise.all([
+      apiFetch(`/maintenance/summary?branch=${encodeURIComponent(br)}&month=${encodeURIComponent(m)}&year=${encodeURIComponent(y)}`),
+      apiFetch(`/maintenance/drawer?branch=${encodeURIComponent(br)}`)
+    ]);
+    const sumData = sumRes.ok ? await sumRes.json() : {};
+    const drawerData = drawerRes.ok ? await drawerRes.json() : {};
+    const records = sumData.records || [];
+    const latestPhysical = drawerData.latest_reconciliation?.total_physical ?? drawerData.latest_physical_count ?? 0;
+
+    container.innerHTML = `
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h4 style="margin:0;">🏢 Operation &amp; Administration Overview — ${capitalize(br)} Branch</h4>
+            <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">Petty cash, staff welfare &amp; operational overheads • <strong>${escapeHtml(periodLabel)}</strong></div>
+          </div>
+          <a href="/api/maintenance/export-summary?branch=${encodeURIComponent(br)}&month=${encodeURIComponent(m)}&year=${encodeURIComponent(y)}" target="_blank" class="btn btn-primary btn-sm">⬇ Export Operations Excel</a>
+        </div>
+      </div>
+
+      <div class="overview-stats" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:24px;">
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">TOTAL OVERHEADS</div>
+          <div class="stat-card-value" style="color:#4f46e5; ${valStyle}">${fmtINR(sumData.totalOverheads)}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">${records.length} vouchers recorded</div>
+        </div>
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">CASH SPENT</div>
+          <div class="stat-card-value" style="color:#d97706; ${valStyle}">${fmtINR(sumData.totalCashSpent)}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Petty cash disbursements</div>
+        </div>
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">BANK / UPI SPENT</div>
+          <div class="stat-card-value" style="color:#0284c7; ${valStyle}">${fmtINR(sumData.totalBankSpent)}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Non-cash operational spend</div>
+        </div>
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">LATEST PETTY CASH IN BOX</div>
+          <div class="stat-card-value" style="color:#16a34a; ${valStyle}">${fmtINR(latestPhysical)}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Last signed physical count</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h4>🧾 Recent Operational &amp; Welfare Vouchers</h4></div>
+        <div class="card-body" style="padding:0; overflow-x:auto;">
+          <table class="table" style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+            <thead>
+              <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left;">
+                <th style="padding:10px 14px;">Date</th>
+                <th style="padding:10px 14px;">Category</th>
+                <th style="padding:10px 14px;">Title / Particulars</th>
+                <th style="padding:10px 14px;">Payee</th>
+                <th style="padding:10px 14px;">Mode</th>
+                <th style="padding:10px 14px; text-align:right;">Amount (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${records.slice(0, 15).map(r => `
+                <tr style="border-bottom:1px solid #f1f5f9;">
+                  <td style="padding:10px 14px;">${escapeHtml(r.date || '—')}</td>
+                  <td style="padding:10px 14px; font-weight:600;">${escapeHtml(r.category || '—')}</td>
+                  <td style="padding:10px 14px;">${escapeHtml(r.title || '—')}</td>
+                  <td style="padding:10px 14px;">${escapeHtml(r.payee || '—')}</td>
+                  <td style="padding:10px 14px;">${escapeHtml(r.payment_mode || '—')}</td>
+                  <td style="padding:10px 14px; text-align:right; font-weight:600;">${fmtINR(r.amount)}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748b;">No operational overhead records found for this period.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    container.innerHTML = `<div class="card"><div class="card-body" style="color:#dc2626;">Failed to load Operations overview: ${escapeHtml(err.message)}</div></div>`;
+  }
+}
+
+async function renderMaintenanceOverview(container, overviewBranch) {
+  const m = overviewActiveMonth || 'all';
+  const y = overviewActiveYear || 'all';
+  const br = (overviewBranch || 'maalur').toLowerCase();
+  const fmtINR = (v) => '₹' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const valStyle = 'font-size:clamp(1.05rem, 1.4vw, 1.35rem); line-height:1.25; overflow-wrap:anywhere;';
+  const periodLabel = (m !== 'all' || y !== 'all') ? `${m !== 'all' ? m : 'All Months'} ${y !== 'all' ? y : 'All Years'}` : 'All Periods';
+
+  try {
+    const monthParam = m !== 'all' ? `&month=${encodeURIComponent(m)}` : '';
+    const yearParam = y !== 'all' ? `&year=${encodeURIComponent(y)}` : '';
+    const [statsRes, machRes] = await Promise.all([
+      apiFetch(`/machine-maintenance/dashboard-stats?branch=${encodeURIComponent(br)}${monthParam}${yearParam}`),
+      apiFetch(`/machine-maintenance/machines?branch=${encodeURIComponent(br)}`)
+    ]);
+    const statsJson = statsRes.ok ? await statsRes.json() : {};
+    const stats = statsJson.stats || {};
+    const machJson = machRes.ok ? await machRes.json() : {};
+    const machines = Array.isArray(machJson) ? machJson : (machJson.machines || []);
+
+    container.innerHTML = `
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h4 style="margin:0;">🛠️ Maintenance Department Overview — ${capitalize(br)} Branch</h4>
+            <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">Machine registry, preventive schedules &amp; work orders • <strong>${escapeHtml(periodLabel)}</strong></div>
+          </div>
+          <a href="/maintenance.html?branch=${encodeURIComponent(br)}" class="btn btn-primary btn-sm">Open Full Maintenance Workspace</a>
+        </div>
+      </div>
+
+      <div class="overview-stats" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; margin-bottom:24px;">
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">TOTAL MACHINES</div>
+          <div class="stat-card-value" style="color:#4f46e5; ${valStyle}">${stats.total_machines ?? machines.length}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Operational: ${stats.operational ?? 0}</div>
+        </div>
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">UNDER MAINTENANCE</div>
+          <div class="stat-card-value" style="color:#d97706; ${valStyle}">${stats.under_maintenance ?? 0}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Out of Service: ${stats.out_of_service ?? 0}</div>
+        </div>
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">OPEN WORK ORDERS</div>
+          <div class="stat-card-value" style="color:#0284c7; ${valStyle}">${stats.open_work_orders ?? 0}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Pending Approval: ${stats.pending_approval ?? 0}</div>
+        </div>
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">OVERDUE SCHEDULES</div>
+          <div class="stat-card-value" style="color:#dc2626; ${valStyle}">${stats.overdue_schedules ?? 0}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Active Inspections: ${stats.total_inspections_count ?? 0}</div>
+        </div>
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">MAINTENANCE SPEND</div>
+          <div class="stat-card-value" style="color:#059669; ${valStyle}">${fmtINR(stats.total_maintenance_spent)}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Approved/fixed work orders</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h4>⚙️ Machine Registry Status</h4></div>
+        <div class="card-body" style="padding:0; overflow-x:auto;">
+          <table class="table" style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+            <thead>
+              <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left;">
+                <th style="padding:10px 14px;">Tag No</th>
+                <th style="padding:10px 14px;">Machine Name</th>
+                <th style="padding:10px 14px;">Category / Type</th>
+                <th style="padding:10px 14px;">Location</th>
+                <th style="padding:10px 14px;">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${machines.slice(0, 15).map(mc => `
+                <tr style="border-bottom:1px solid #f1f5f9;">
+                  <td style="padding:10px 14px; font-weight:600;">${escapeHtml(mc.tag_number || mc.machine_id || '—')}</td>
+                  <td style="padding:10px 14px;">${escapeHtml(mc.name || mc.machine_name || '—')}</td>
+                  <td style="padding:10px 14px;">${escapeHtml(mc.category || mc.type || '—')}</td>
+                  <td style="padding:10px 14px;">${escapeHtml(mc.location || '—')}</td>
+                  <td style="padding:10px 14px;"><span style="font-weight:600; color:${mc.status === 'Operational' ? '#16a34a' : '#d97706'};">${escapeHtml(mc.status || '—')}</span></td>
+                </tr>
+              `).join('') || '<tr><td colspan="5" style="text-align:center; padding:24px; color:#64748b;">No machines registered for this branch.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    container.innerHTML = `<div class="card"><div class="card-body" style="color:#dc2626;">Failed to load Maintenance overview: ${escapeHtml(err.message)}</div></div>`;
+  }
+}
+
 function renderGenericDeptOverview(container, dept, overviewBranch) {
   const deptInfo = DEPT_LABELS[dept] || { label: capitalize(dept), icon: '📁', desc: 'Department module' };
   const filterDesc = (overviewActiveMonth !== 'all' || overviewActiveYear !== 'all')
@@ -5007,16 +5611,34 @@ async function renderDispatchPanel(container, role, user, branchOverride) {
   const monthSelect = document.getElementById('panel-month-filter-select');
   const yearSelect = document.getElementById('panel-year-filter-select');
   if (monthSelect) {
-    monthSelect.value = activeDispatchMonth;
+    monthSelect.value = activePanelDept === 'overview' ? overviewActiveMonth : activeDispatchMonth;
     monthSelect.onchange = () => {
-      activeDispatchMonth = monthSelect.value;
+      if (activePanelDept === 'overview') {
+        overviewActiveMonth = monthSelect.value;
+        activeDispatchMonth = monthSelect.value;
+        if (activeOverviewDept !== 'dispatch' && typeof reloadActiveOverviewTab === 'function') {
+          reloadActiveOverviewTab();
+          return;
+        }
+      } else {
+        activeDispatchMonth = monthSelect.value;
+      }
       loadAndRenderDispatches();
     };
   }
   if (yearSelect) {
-    yearSelect.value = activeDispatchYear;
+    yearSelect.value = activePanelDept === 'overview' ? overviewActiveYear : activeDispatchYear;
     yearSelect.onchange = () => {
-      activeDispatchYear = yearSelect.value;
+      if (activePanelDept === 'overview') {
+        overviewActiveYear = yearSelect.value;
+        activeDispatchYear = yearSelect.value;
+        if (activeOverviewDept !== 'dispatch' && typeof reloadActiveOverviewTab === 'function') {
+          reloadActiveOverviewTab();
+          return;
+        }
+      } else {
+        activeDispatchYear = yearSelect.value;
+      }
       loadAndRenderDispatches();
     };
   }

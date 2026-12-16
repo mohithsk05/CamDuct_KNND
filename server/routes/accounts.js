@@ -9,6 +9,7 @@ const db = require('../db');
 const auth = require('../middleware/auth');
 const { generatePayableStatementWorkbook, writePayableWorkbookBuffer } = require('../utils/payableStatementGenerator');
 const { generateOutstandingStatementWorkbook } = require('../utils/outstandingStatementGenerator');
+const { generateTurnoverWorkbook, writeTurnoverWorkbookBuffer } = require('../utils/turnoverStatementGenerator');
 const { 
   generateCommercialStatementWorkbook,
   writeCommercialWorkbookBuffer,
@@ -3274,6 +3275,228 @@ router.get('/download-billing-data', auth, (req, res) => {
 router.get('/download-commercial-data', auth, (req, res) => {
   req.query.type = 'commercial';
   return router.handle(req, res);
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 9. TURNOVER DATA SUMMARY & EXCEL EXPORT (Admin / Manager Overview)
+// ═════════════════════════════════════════════════════════════════════════════
+
+function computeTurnoverData({ branch, month, year, from_date, to_date }) {
+  const MONTHS_ORDER = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+
+  const matchesBranch = (item, b) => {
+    if (!b || b === 'all') return true;
+    const bLower = String(b).toLowerCase().trim();
+    const itemBranch = String(item.branch || '').toLowerCase().trim();
+    if (itemBranch) return itemBranch === bLower;
+    const z = String(item.zone || '').toLowerCase();
+    if (bLower === 'maalur' || bLower === 'bangalore') return z.includes('ka') || z.includes('tn') || z.includes('kl') || z.includes('ap') || !z;
+    if (bLower === 'haryana' || bLower === 'delhi') return z.includes('hr') || z.includes('dl') || z.includes('up');
+    return true;
+  };
+
+  const filterGenericByPeriod = (items) => {
+    let list = (items || []).filter(it => matchesBranch(it, branch));
+    if (from_date || to_date) {
+      return filterAccountsList(list, { from_date, to_date });
+    }
+    if (month && month !== 'all') {
+      const mLower = month.toLowerCase().trim();
+      list = list.filter(it => {
+        const m = String(it.month || getMonthNameFromDate(it.date || it.entry_date || '') || '').toLowerCase().trim();
+        return m === mLower;
+      });
+    }
+    if (year && year !== 'all') {
+      list = list.filter(it => {
+        const yStr = String(it.year || it.entry_date || it.date || '');
+        if (yStr.includes(year)) return true;
+        if (year === '2026' && (yStr.includes('2025') || yStr.includes('2026') || yStr.includes('25-26'))) return true;
+        return false;
+      });
+    }
+    return list;
+  };
+
+  const commercialList = filterGenericByPeriod(getCommercialData());
+  const billingList = filterAccountsList(getBillingData(), { month, year, branch, from_date, to_date });
+  const receivedList = filterAccountsList(getReceivedData(), { month, year, branch, from_date, to_date });
+  const paidList = filterAccountsList(getPaidData(), { month, year, branch, from_date, to_date });
+  const poList = filterGenericByPeriod(db.data.purchase_po || []);
+  const woList = filterGenericByPeriod(db.data.purchase_wo || []);
+
+  const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+  const commercial_basic = round2(commercialList.reduce((s, r) => s + (parseFloat(r.basic_amount) || 0), 0));
+  const commercial_transport = round2(commercialList.reduce((s, r) => s + (parseFloat(r.transport_bill) || 0), 0));
+  const commercial_taxable = round2(commercialList.reduce((s, r) => s + (parseFloat(r.total) || ((parseFloat(r.basic_amount) || 0) + (parseFloat(r.transport_bill) || 0))), 0));
+  const commercial_gst = round2(commercialList.reduce((s, r) => s + (parseFloat(r.tax_amount) || ((parseFloat(r.cgst) || 0) + (parseFloat(r.sgst) || 0))), 0));
+  const commercial_grand_total = round2(commercialList.reduce((s, r) => s + (parseFloat(r.grand_total) || 0), 0));
+
+  const billing_total = round2(billingList.reduce((s, r) => s + (parseFloat(r.total) || 0), 0));
+  const billing_qty = round2(billingList.reduce((s, r) => s + (parseFloat(r.qty) || 0), 0));
+  const received_total = round2(receivedList.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0));
+  const paid_total = round2(paidList.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0));
+  const po_spend = round2(poList.reduce((s, r) => s + (parseFloat(r.total) || 0), 0));
+  const wo_spend = round2(woList.reduce((s, r) => s + (parseFloat(r.total) || 0), 0));
+
+  // Monthly breakdown
+  const monthMap = new Map();
+  const ensureMonth = (mRaw, dateFallback) => {
+    const mName = String(mRaw || getMonthNameFromDate(dateFallback || '') || 'Unknown').trim();
+    const matched = MONTHS_ORDER.find(m => m.toLowerCase() === mName.toLowerCase()) || mName;
+    if (!monthMap.has(matched)) {
+      monthMap.set(matched, {
+        month: matched,
+        commercial_count: 0,
+        commercial_taxable: 0,
+        commercial_gst: 0,
+        commercial_grand_total: 0,
+        billing_count: 0,
+        billing_total: 0,
+        received_total: 0,
+        procurement_total: 0
+      });
+    }
+    return monthMap.get(matched);
+  };
+
+  commercialList.forEach(r => {
+    const row = ensureMonth(r.month, r.entry_date || r.customer_po_date);
+    row.commercial_count += 1;
+    row.commercial_taxable = round2(row.commercial_taxable + (parseFloat(r.total) || ((parseFloat(r.basic_amount) || 0) + (parseFloat(r.transport_bill) || 0))));
+    row.commercial_gst = round2(row.commercial_gst + (parseFloat(r.tax_amount) || ((parseFloat(r.cgst) || 0) + (parseFloat(r.sgst) || 0))));
+    row.commercial_grand_total = round2(row.commercial_grand_total + (parseFloat(r.grand_total) || 0));
+  });
+  billingList.forEach(r => {
+    const row = ensureMonth(r.month, r.date);
+    row.billing_count += 1;
+    row.billing_total = round2(row.billing_total + (parseFloat(r.total) || 0));
+  });
+  receivedList.forEach(r => {
+    const row = ensureMonth(r.month, r.date);
+    row.received_total = round2(row.received_total + (parseFloat(r.amount) || 0));
+  });
+  [...poList, ...woList].forEach(r => {
+    const row = ensureMonth(r.month, r.date || r.po_date || r.wo_date);
+    row.procurement_total = round2(row.procurement_total + (parseFloat(r.total) || 0));
+  });
+
+  const monthly_breakdown = Array.from(monthMap.values()).sort((a, b) => {
+    const ia = MONTHS_ORDER.indexOf(a.month);
+    const ib = MONTHS_ORDER.indexOf(b.month);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.month.localeCompare(b.month);
+  });
+
+  // Party-wise breakdown
+  const partyMap = new Map();
+  const ensureParty = (name) => {
+    const clean = String(name || 'Unknown Party').trim() || 'Unknown Party';
+    const key = clean.toLowerCase();
+    if (!partyMap.has(key)) {
+      partyMap.set(key, {
+        party_name: clean,
+        commercial_count: 0,
+        commercial_total: 0,
+        billing_count: 0,
+        billing_total: 0,
+        combined_total: 0
+      });
+    }
+    return partyMap.get(key);
+  };
+
+  commercialList.forEach(r => {
+    const p = ensureParty(r.customer_name || r.project_name);
+    const gt = parseFloat(r.grand_total) || 0;
+    p.commercial_count += 1;
+    p.commercial_total = round2(p.commercial_total + gt);
+    p.combined_total = round2(p.combined_total + gt);
+  });
+  billingList.forEach(r => {
+    const p = ensureParty(r.party_name);
+    const tot = parseFloat(r.total) || 0;
+    p.billing_count += 1;
+    p.billing_total = round2(p.billing_total + tot);
+    p.combined_total = round2(p.combined_total + tot);
+  });
+
+  const party_breakdown = Array.from(partyMap.values()).sort((a, b) => b.combined_total - a.combined_total);
+
+  return {
+    summary: {
+      commercial_count: commercialList.length,
+      commercial_basic,
+      commercial_transport,
+      commercial_taxable,
+      commercial_gst,
+      commercial_grand_total,
+      billing_count: billingList.length,
+      billing_qty,
+      billing_total,
+      received_total,
+      paid_total,
+      po_spend,
+      wo_spend,
+      total_procurement: round2(po_spend + wo_spend)
+    },
+    monthly_breakdown,
+    party_breakdown
+  };
+}
+
+router.get('/turnover-data', auth, (req, res) => {
+  try {
+    const { branch = 'all', month = 'all', year = 'all', from_date = '', to_date = '' } = req.query;
+    const data = computeTurnoverData({ branch, month, year, from_date, to_date });
+    res.json({ success: true, ...data });
+  } catch (err) {
+    console.error('GET /api/accounts/turnover-data error:', err);
+    res.status(500).json({ error: err.message || 'Failed to compute turnover data' });
+  }
+});
+
+router.get('/download-turnover', auth, (req, res) => {
+  try {
+    const { branch = 'all', month = 'all', year = 'all', from_date = '', to_date = '' } = req.query;
+    const normBranch = (val) => String(val || 'Maalur').trim().toLowerCase();
+    const byBranch = (rows) => (branch === 'all' ? rows : rows.filter((r) => normBranch(r.branch) === normBranch(branch)));
+
+    const billingList = filterAccountsList(byBranch(getBillingData()), { month: 'all', year, from_date, to_date });
+    const commercialList = filterAccountsList(byBranch(getCommercialData()), { month: 'all', year, from_date, to_date }, 'entry_date');
+    const poList = byBranch(db.data.purchase_po || []);
+    const woList = byBranch(db.data.purchase_wo || []);
+    const paidList = filterAccountsList(byBranch(getPaidData()), { month: 'all', year, from_date, to_date });
+    const maintenanceList = byBranch(db.data.maintenance_records || []);
+    const attendanceList = byBranch(db.data.purchase_attendance || []);
+
+    const wb = generateTurnoverWorkbook({
+      billingList,
+      commercialList,
+      poList,
+      woList,
+      paidList,
+      maintenanceList,
+      attendanceList,
+      year,
+    });
+
+    const label = (from_date || to_date) ? `${from_date || 'start'}_to_${to_date || 'end'}` : `${month || 'All'}_${year || 'All'}`;
+    const fileName = `Turnover_Data_${branch || 'All'}_${label}.xlsx`;
+    const buffer = writeTurnoverWorkbookBuffer(wb);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.send(buffer);
+  } catch (err) {
+    console.error('GET /api/accounts/download-turnover error:', err);
+    res.status(500).json({ error: err.message || 'Failed to download turnover report' });
+  }
 });
 
 // Schedule periodic notification check for due / overdue payables
