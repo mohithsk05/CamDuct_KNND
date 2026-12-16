@@ -1061,10 +1061,10 @@ async function renderOverviewPanel(container, role, user) {
     updateTabStyles(dept);
     if (!contentDiv) return;
 
-    // Show or hide top month/year filters based on tab (exclude Balance and Scrap)
+    // Show or hide top month/year filters based on tab (exclude Balance)
     const topMonthCont = document.getElementById('panel-month-filter-container');
     const topYearCont = document.getElementById('panel-year-filter-container');
-    if (dept === 'balance' || dept === 'scrap') {
+    if (dept === 'balance') {
       if (topMonthCont) topMonthCont.style.display = 'none';
       if (topYearCont) topYearCont.style.display = 'none';
     } else {
@@ -1107,7 +1107,7 @@ async function renderOverviewPanel(container, role, user) {
     } else if (dept === 'balance') {
       await renderBalancePanel(contentDiv, 'admin', { role: 'admin', branch: overviewBranch, hasAdminPower: true });
     } else if (dept === 'scrap') {
-      await renderScrapPanel(contentDiv, 'admin', { role: 'admin', branch: overviewBranch, hasAdminPower: true });
+      await renderScrapOverview(contentDiv, overviewBranch);
     } else if (dept === 'operation_admin') {
       await renderOperationAdminOverview(contentDiv, overviewBranch);
     } else if (dept === 'maintenance') {
@@ -5181,17 +5181,23 @@ async function renderAccountsOverview(container, overviewBranch) {
       apiFetch(`/accounts/receivable-data?${qs}`),
       apiFetch(`/accounts/payable-data?${qs}`)
     ]);
-    const billing = billRes.ok ? await billRes.json() : [];
-    const commercial = commRes.ok ? await commRes.json() : [];
-    const receivables = recRes.ok ? await recRes.json() : [];
-    const payables = payRes.ok ? await payRes.json() : [];
+    const extractList = (p) => (Array.isArray(p) ? p : (p && Array.isArray(p.data) ? p.data : []));
+    const billJson = billRes.ok ? await billRes.json() : {};
+    const commJson = commRes.ok ? await commRes.json() : {};
+    const recJson = recRes.ok ? await recRes.json() : {};
+    const payJson = payRes.ok ? await payRes.json() : {};
 
-    const commTotal = commercial.reduce((s, r) => s + (Number(r.grand_total) || 0), 0);
-    const billTotal = billing.reduce((s, r) => s + (Number(r.total) || 0), 0);
-    const recOpening = receivables.reduce((s, r) => s + (Number(r.opening_amount ?? r.total_amount) || 0), 0);
-    const recPending = receivables.reduce((s, r) => s + (Number(r.balance_remaining ?? r.pending_amount) || 0), 0);
+    const billing = extractList(billJson);
+    const commercial = extractList(commJson);
+    const receivables = extractList(recJson);
+    const payables = extractList(payJson);
+
+    const commTotal = Number(commJson.total_grand_total ?? commercial.reduce((s, r) => s + (Number(r.grand_total) || 0), 0)) || 0;
+    const billTotal = Number(billJson.total_revenue ?? billing.reduce((s, r) => s + (Number(r.total) || 0), 0)) || 0;
+    const recOpening = receivables.reduce((s, r) => s + (Number(r.opening_amount ?? r.total_amount ?? r.amount ?? r.total) || 0), 0);
+    const recPending = Number(recJson.total_receivable ?? receivables.reduce((s, r) => s + (Number(r.balance_remaining ?? r.pending_amount ?? r.amount ?? r.total) || 0), 0)) || 0;
     const payOpening = payables.reduce((s, r) => s + (Number(r.opening_amount ?? r.total_amount) || 0), 0);
-    const payPending = payables.reduce((s, r) => s + (Number(r.balance_remaining ?? r.pending_amount) || 0), 0);
+    const payPending = Number(payJson.total_payable ?? payables.reduce((s, r) => s + (Number(r.balance_remaining ?? r.pending_amount ?? r.opening_amount) || 0), 0)) || 0;
 
     container.innerHTML = `
       <div class="card" style="margin-bottom:20px;">
@@ -5290,7 +5296,11 @@ async function renderOperationAdminOverview(container, overviewBranch) {
     const sumData = sumRes.ok ? await sumRes.json() : {};
     const drawerData = drawerRes.ok ? await drawerRes.json() : {};
     const records = sumData.records || [];
-    const latestPhysical = drawerData.latest_reconciliation?.total_physical ?? drawerData.latest_physical_count ?? 0;
+    const kpis = sumData.kpis || {};
+    const totalOverheads = kpis.total_spent ?? sumData.totalOverheads ?? 0;
+    const cashSpent = kpis.cash_spent ?? sumData.totalCashSpent ?? 0;
+    const bankSpent = kpis.bank_spent ?? sumData.totalBankSpent ?? 0;
+    const latestPhysical = drawerData.last_reconcile?.counted_balance ?? drawerData.latest_reconciliation?.total_physical ?? 0;
 
     container.innerHTML = `
       <div class="card" style="margin-bottom:20px;">
@@ -5306,17 +5316,17 @@ async function renderOperationAdminOverview(container, overviewBranch) {
       <div class="overview-stats" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:24px;">
         <div class="stat-card" style="min-width:0;">
           <div class="stat-card-label">TOTAL OVERHEADS</div>
-          <div class="stat-card-value" style="color:#4f46e5; ${valStyle}">${fmtINR(sumData.totalOverheads)}</div>
+          <div class="stat-card-value" style="color:#4f46e5; ${valStyle}">${fmtINR(totalOverheads)}</div>
           <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">${records.length} vouchers recorded</div>
         </div>
         <div class="stat-card" style="min-width:0;">
           <div class="stat-card-label">CASH SPENT</div>
-          <div class="stat-card-value" style="color:#d97706; ${valStyle}">${fmtINR(sumData.totalCashSpent)}</div>
+          <div class="stat-card-value" style="color:#d97706; ${valStyle}">${fmtINR(cashSpent)}</div>
           <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Petty cash disbursements</div>
         </div>
         <div class="stat-card" style="min-width:0;">
           <div class="stat-card-label">BANK / UPI SPENT</div>
-          <div class="stat-card-value" style="color:#0284c7; ${valStyle}">${fmtINR(sumData.totalBankSpent)}</div>
+          <div class="stat-card-value" style="color:#0284c7; ${valStyle}">${fmtINR(bankSpent)}</div>
           <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Non-cash operational spend</div>
         </div>
         <div class="stat-card" style="min-width:0;">
@@ -5450,6 +5460,123 @@ async function renderMaintenanceOverview(container, overviewBranch) {
     `;
   } catch (err) {
     container.innerHTML = `<div class="card"><div class="card-body" style="color:#dc2626;">Failed to load Maintenance overview: ${escapeHtml(err.message)}</div></div>`;
+  }
+}
+
+async function renderScrapOverview(container, overviewBranch) {
+  const m = overviewActiveMonth || 'all';
+  const y = overviewActiveYear || 'all';
+  const br = (overviewBranch || 'maalur').toLowerCase();
+  const fmtINR = (v) => '₹' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtKg = (v) => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' Kg';
+  const valStyle = 'font-size:clamp(1.05rem, 1.4vw, 1.35rem); line-height:1.25; overflow-wrap:anywhere;';
+  const periodLabel = (m !== 'all' || y !== 'all') ? `${m !== 'all' ? m : 'All Months'} ${y !== 'all' ? y : 'All Years'}` : 'All Periods';
+
+  try {
+    const res = await apiFetch(`/scrap/data?branch=${encodeURIComponent(br)}&month=${encodeURIComponent(m)}&year=${encodeURIComponent(y)}`);
+    const data = res.ok ? await res.json() : {};
+    const s = data.summary || {};
+    const details = data.scrap_details || [];
+    const sales = data.scrap_sales || [];
+
+    container.innerHTML = `
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <h4 style="margin:0;">♻️ Scrap Overview — ${capitalize(br)} Branch</h4>
+            <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">Scrap generation from consumption &amp; sales outflow • <strong>${escapeHtml(periodLabel)}</strong></div>
+          </div>
+          <a href="/api/scrap/export-excel?branch=${encodeURIComponent(br)}&month=${encodeURIComponent(m)}&year=${encodeURIComponent(y)}" target="_blank" class="btn btn-primary btn-sm">⬇ Export Scrap Excel</a>
+        </div>
+      </div>
+
+      <div class="overview-stats" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:16px; margin-bottom:24px;">
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">TOTAL SCRAP GENERATED</div>
+          <div class="stat-card-value" style="color:#4f46e5; ${valStyle}">${fmtKg(s.total_generated_kg)}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">${s.total_records || 0} consumption entries • ${Number(s.total_scrap_sqmt || 0).toFixed(2)} Sqmt</div>
+        </div>
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">TOTAL SCRAP SOLD</div>
+          <div class="stat-card-value" style="color:#d97706; ${valStyle}">${fmtKg(s.total_sold_kg)}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">${s.total_sales_records || 0} sales entries</div>
+        </div>
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">AVAILABLE SCRAP BALANCE</div>
+          <div class="stat-card-value" style="color:#0284c7; ${valStyle}">${fmtKg(s.balance_kg)}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Avg Scrap %: ${Number(s.avg_scrap_pct || 0).toFixed(1)}%</div>
+        </div>
+        <div class="stat-card" style="min-width:0;">
+          <div class="stat-card-label">SCRAP SALES REVENUE</div>
+          <div class="stat-card-value" style="color:#16a34a; ${valStyle}">${fmtINR(s.total_sold_revenue)}</div>
+          <div style="font-size:0.75rem; color:#64748b; margin-top:4px;">Total recovery value</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-header"><h4>📊 Recent Scrap Generation (From Consumption)</h4></div>
+        <div class="card-body" style="padding:0; overflow-x:auto;">
+          <table class="table" style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+            <thead>
+              <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left;">
+                <th style="padding:10px 14px;">PO Date</th>
+                <th style="padding:10px 14px;">Customer</th>
+                <th style="padding:10px 14px;">Project</th>
+                <th style="padding:10px 14px;">Raw Material</th>
+                <th style="padding:10px 14px; text-align:right;">Scrap Sqmt</th>
+                <th style="padding:10px 14px; text-align:right;">Scrap Kg</th>
+                <th style="padding:10px 14px; text-align:right;">Scrap %</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${details.slice(0, 12).map(r => `
+                <tr style="border-bottom:1px solid #f1f5f9;">
+                  <td style="padding:10px 14px;">${escapeHtml(r.po_date || r.date || '—')}</td>
+                  <td style="padding:10px 14px; font-weight:600;">${escapeHtml(r.customer_name || '—')}</td>
+                  <td style="padding:10px 14px;">${escapeHtml(r.project_name || '—')}</td>
+                  <td style="padding:10px 14px;">${escapeHtml(r.raw_material || '—')}</td>
+                  <td style="padding:10px 14px; text-align:right;">${Number(r.scrap_sqmt || 0).toFixed(2)}</td>
+                  <td style="padding:10px 14px; text-align:right; font-weight:600; color:#4f46e5;">${Number(r.act_scrap_kg ?? r.scrap_kg ?? 0).toFixed(2)}</td>
+                  <td style="padding:10px 14px; text-align:right;">${Number(r.scrap_pct || 0).toFixed(1)}%</td>
+                </tr>
+              `).join('') || '<tr><td colspan="7" style="text-align:center; padding:24px; color:#64748b;">No scrap generation records found for this period.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h4>💸 Scrap Sales Outflow</h4></div>
+        <div class="card-body" style="padding:0; overflow-x:auto;">
+          <table class="table" style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+            <thead>
+              <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; text-align:left;">
+                <th style="padding:10px 14px;">Date</th>
+                <th style="padding:10px 14px;">Buyer / Party</th>
+                <th style="padding:10px 14px; text-align:right;">Sold Qty (Kg)</th>
+                <th style="padding:10px 14px; text-align:right;">Rate (₹/Kg)</th>
+                <th style="padding:10px 14px; text-align:right;">Total Amount (₹)</th>
+                <th style="padding:10px 14px; text-align:right;">Balance (Kg)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${sales.slice(0, 10).map(sl => `
+                <tr style="border-bottom:1px solid #f1f5f9;">
+                  <td style="padding:10px 14px;">${escapeHtml(sl.date || '—')}</td>
+                  <td style="padding:10px 14px; font-weight:600;">${escapeHtml(sl.buyer_name || sl.party_name || '—')}</td>
+                  <td style="padding:10px 14px; text-align:right;">${Number(sl.sold_qty || 0).toFixed(2)}</td>
+                  <td style="padding:10px 14px; text-align:right;">${fmtINR(sl.rate_per_kg || sl.rate)}</td>
+                  <td style="padding:10px 14px; text-align:right; font-weight:600; color:#16a34a;">${fmtINR(sl.total_amount)}</td>
+                  <td style="padding:10px 14px; text-align:right;">${Number(sl.balance_qty || 0).toFixed(2)}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="6" style="text-align:center; padding:24px; color:#64748b;">No scrap sales recorded for this period.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    container.innerHTML = `<div class="card"><div class="card-body" style="color:#dc2626;">Failed to load Scrap overview: ${escapeHtml(err.message)}</div></div>`;
   }
 }
 
