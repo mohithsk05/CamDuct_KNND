@@ -230,10 +230,19 @@ router.get('/summary', auth, (req, res) => {
       totalReusedScrapKg += parseFloat(c.used_scr_kg) || 0;
     });
 
-    // Dispatches
-    const fyDispatches = (db.data.dispatches || []).filter(d =>
-      matchBranch(d) && isDateInFY(d.dispatch_date || d.created_at, targetFY)
-    );
+    // Dispatches (from dispatch_records batches + legacy dispatches)
+    const fyDispatches = [];
+    (db.data.dispatch_records || []).filter(matchBranch).forEach(dr => {
+      const batches = Array.isArray(dr.batches) ? dr.batches : [];
+      batches.forEach(b => {
+        if (isDateInFY(b.dispatch_date || b.saved_at || dr.created_at, targetFY)) {
+          fyDispatches.push({ dr, b });
+        }
+      });
+    });
+    (db.data.dispatches || []).filter(d => matchBranch(d) && isDateInFY(d.dispatch_date || d.created_at, targetFY)).forEach(d => {
+      fyDispatches.push({ dr: d, b: d });
+    });
 
     res.json({
       success: true,
@@ -861,19 +870,49 @@ router.get('/download-fy-zip', auth, (req, res) => {
     XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(scrapSummaryRows), 'Scrap_Summary_By_Material');
 
     // Sheet 8: Dispatches
-    const fyDispatches = (db.data.dispatches || []).filter(d => isDateInFY(d.dispatch_date || d.created_at, targetFY));
-    const dispatchRows = fyDispatches.map((d, idx) => ({
-      'SI NO': idx + 1,
-      'Dispatch Date': d.dispatch_date || '',
-      'DC No': d.dc_no || '',
-      'Job No': d.job_no || '',
-      'Customer': d.customer_name || '',
-      'Project': d.project_name || '',
-      'Vehicle No': d.vehicle_no || '',
-      'Transporter / Driver': d.transporter || d.driver_name || '',
-      'Total Qty': d.total_qty || 0,
-      'Project Completed': d.is_project_completed ? 'YES' : 'NO'
-    }));
+    const dispatchRows = [];
+    (db.data.dispatch_records || []).filter(matchBranch).forEach(dr => {
+      const batches = Array.isArray(dr.batches) ? dr.batches : [];
+      batches.forEach(b => {
+        if (!isDateInFY(b.dispatch_date || b.saved_at || dr.created_at, targetFY)) return;
+        dispatchRows.push({
+          'SI NO': dispatchRows.length + 1,
+          'Branch': String(dr.branch || '').toUpperCase(),
+          'Dispatch Date': b.dispatch_date || '',
+          'DC No': b.dc_no || '',
+          'Batch': b.batch_code || '',
+          'Job No': dr.job_no || '',
+          'Customer': dr.customer_name || '',
+          'Project': dr.project_name || '',
+          'Location': b.location_name || dr.location_name || '',
+          'Vehicle No': b.vehicle_no || '',
+          'Driver Name': b.driver_name || '',
+          'Parts Count': b.parts_count || 0,
+          'Batch Qty': Number(b.batch_qty || 0),
+          'Unit': b.unit || 'SQMT',
+          'Fully Dispatched': dr.is_fully_dispatched ? 'YES' : 'NO'
+        });
+      });
+    });
+    (db.data.dispatches || []).filter(d => matchBranch(d) && isDateInFY(d.dispatch_date || d.created_at, targetFY)).forEach(d => {
+      dispatchRows.push({
+        'SI NO': dispatchRows.length + 1,
+        'Branch': String(d.branch || '').toUpperCase(),
+        'Dispatch Date': d.dispatch_date || '',
+        'DC No': d.dc_no || '',
+        'Batch': d.batch_code || '',
+        'Job No': d.job_no || '',
+        'Customer': d.customer_name || '',
+        'Project': d.project_name || '',
+        'Location': d.location_name || '',
+        'Vehicle No': d.vehicle_no || '',
+        'Driver Name': d.transporter || d.driver_name || '',
+        'Parts Count': d.parts_count || 0,
+        'Batch Qty': Number(d.total_qty || 0),
+        'Unit': d.unit || 'SQMT',
+        'Fully Dispatched': d.is_project_completed ? 'YES' : 'NO'
+      });
+    });
     XLSX.utils.book_append_sheet(consolidatedWb, createStyledSheet(dispatchRows), 'Dispatches');
 
     const excelBuffer = XLSX.write(consolidatedWb, { type: 'buffer', bookType: 'xlsx' });
@@ -900,7 +939,7 @@ router.get('/download-fy-zip', auth, (req, res) => {
         low_stock_items: lowStockRows.length,
         scrap_entries: fyConsumption.length,
         total_scrap_kg_generated: parseFloat(totalScrapKg.toFixed(2)),
-        dispatches: fyDispatches.length
+        dispatches: dispatchRows.length
       },
       retention_rules_applied: {
         uncompleted_projects_preserved: true,
