@@ -1872,9 +1872,9 @@
       "type": "accounts",
       "entry_type": "payable_due",
       "entry_id": "WO-0105/2026-27",
-      "message": "⏰ Payment Due Today: Payment of ₹62,437.994 to nikhila engineering (Ref: WO-0105/2026-27, PO: WO-0105/2026-27) is due today (2026-12-15). Please arrange payment.",
+      "message": "🚨 Overdue Payment Alert: Payment of ₹62,437.994 to nikhila engineering (Ref: WO-0105/2026-27, PO: WO-0105/2026-27) was due on 2026-12-15 and is 1d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-12-23T10:26:36.119Z",
+      "expires_at": "2026-12-24T10:24:59.112Z",
       "is_read": 1,
       "created_at": "2026-12-16T04:13:41.101Z"
     },
@@ -1890,9 +1890,9 @@
       "type": "accounts",
       "entry_type": "payable_due",
       "entry_id": "WO-0105/2026-27",
-      "message": "⏰ Payment Due Today: Payment of ₹62,437.994 to nikhila engineering (Ref: WO-0105/2026-27, PO: WO-0105/2026-27) is due today (2026-12-15). Please arrange payment.",
+      "message": "🚨 Overdue Payment Alert: Payment of ₹62,437.994 to nikhila engineering (Ref: WO-0105/2026-27, PO: WO-0105/2026-27) was due on 2026-12-15 and is 1d overdue. Please clear this payment.",
       "validity": "1week",
-      "expires_at": "2026-12-23T10:26:36.119Z",
+      "expires_at": "2026-12-24T10:24:59.112Z",
       "is_read": 1,
       "created_at": "2026-12-16T04:13:41.101Z"
     },
@@ -1912,7 +1912,7 @@
       "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Maalur Branch has not been performed on schedule (2026-12-17). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-24T09:53:53.772Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-17T09:53:53.772Z"
     },
     {
