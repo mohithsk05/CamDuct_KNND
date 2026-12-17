@@ -10,6 +10,7 @@ const auth = require('../middleware/auth');
 const { generatePayableStatementWorkbook, writePayableWorkbookBuffer } = require('../utils/payableStatementGenerator');
 const { generateOutstandingStatementWorkbook } = require('../utils/outstandingStatementGenerator');
 const { generateTurnoverWorkbook, writeTurnoverWorkbookBuffer } = require('../utils/turnoverStatementGenerator');
+const { generateMisWorkbook, writeMisWorkbookBuffer } = require('../utils/misStatementGenerator');
 const { 
   generateCommercialStatementWorkbook,
   writeCommercialWorkbookBuffer,
@@ -3496,6 +3497,231 @@ router.get('/download-turnover', auth, (req, res) => {
   } catch (err) {
     console.error('GET /api/accounts/download-turnover error:', err);
     res.status(500).json({ error: err.message || 'Failed to download turnover report' });
+  }
+});
+
+function getMisInputsKey(branch, year) {
+  const b = String(branch || 'all').trim().toLowerCase() || 'all';
+  const y = String(year || 'all').trim().toLowerCase() || 'all';
+  return `${b}__${y}`;
+}
+
+function getMisManualInputs(branch, year) {
+  const store = db.data.mis_manual_inputs || {};
+  const exact = store[getMisInputsKey(branch, year)];
+  if (exact) return exact;
+  if (year !== 'all' && store[getMisInputsKey(branch, 'all')]) return store[getMisInputsKey(branch, 'all')];
+  return {};
+}
+
+router.get('/mis-inputs', auth, (req, res) => {
+  try {
+    const { branch = 'all', year = 'all' } = req.query;
+    res.json({
+      branch,
+      year,
+      inputs: getMisManualInputs(branch, year),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to load MIS inputs' });
+  }
+});
+
+router.post('/mis-inputs', auth, (req, res) => {
+  try {
+    const { branch = 'all', year = 'all', inputs = {} } = req.body || {};
+    if (!db.data.mis_manual_inputs || typeof db.data.mis_manual_inputs !== 'object') {
+      db.data.mis_manual_inputs = {};
+    }
+    const key = getMisInputsKey(branch, year);
+    const existing = db.data.mis_manual_inputs[key] || {};
+    db.data.mis_manual_inputs[key] = {
+      ...existing,
+      ...inputs,
+      updated_at: new Date().toISOString(),
+    };
+    db.save();
+    res.json({ ok: true, inputs: db.data.mis_manual_inputs[key] });
+  } catch (err) {
+    console.error('POST /api/accounts/mis-inputs error:', err);
+    res.status(500).json({ error: err.message || 'Failed to save MIS inputs' });
+  }
+});
+
+router.get('/mis-data', auth, (req, res) => {
+  try {
+    const { branch = 'all', year = 'all' } = req.query;
+    const normBranch = (val) => String(val || 'Maalur').trim().toLowerCase();
+    const byBranch = (rows) => (branch === 'all' ? rows : rows.filter((r) => normBranch(r.branch) === normBranch(branch)));
+
+    const billingList = byBranch(getBillingData());
+    const commercialList = byBranch(getCommercialData());
+    const poList = byBranch(db.data.purchase_po || []);
+    const woList = byBranch(db.data.purchase_wo || []);
+    const maintenanceList = byBranch(db.data.maintenance_records || []);
+    const materialsByBranch = {};
+    const allMats = db.data.purchase_materials || {};
+    if (branch === 'all') {
+      Object.assign(materialsByBranch, allMats);
+    } else {
+      const bKey = Object.keys(allMats).find((k) => normBranch(k) === normBranch(branch)) || branch;
+      if (allMats[bKey]) materialsByBranch[bKey] = allMats[bKey];
+    }
+
+    const manualInputs = getMisManualInputs(branch, year);
+    const FY_MONTHS = ['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'];
+    const SHORT_MONTHS = ['APR', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER', 'JANUARY', 'FEBRUARY', 'MARCH'];
+    const byMonth = Object.fromEntries(FY_MONTHS.map((m) => [m, { sales: 0, purchase: 0, overhead: 0 }]));
+
+    const getMonthName = (dateStr) => {
+      if (!dateStr) return null;
+      const d = new Date(dateStr);
+      if (Number.isNaN(d.getTime())) return null;
+      const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      return names[d.getMonth()];
+    };
+
+    if (commercialList.length > 0) {
+      commercialList.forEach((c) => {
+        const m = getMonthName(c.entry_date || c.date);
+        if (m && byMonth[m]) byMonth[m].sales += Number(c.basic_amount || c.total_amount || 0);
+      });
+    }
+    billingList.forEach((b) => {
+      const m = getMonthName(b.date || b.invoice_date);
+      if (m && byMonth[m]) byMonth[m].sales += Number(b.total || b.basic_amount || 0);
+    });
+    poList.forEach((p) => {
+      const m = getMonthName(p.po_date || p.date);
+      if (m && byMonth[m]) byMonth[m].purchase += Number(p.basic || p.total_amount || 0);
+    });
+    woList.forEach((w) => {
+      const m = getMonthName(w.work_date || w.wo_date || w.date);
+      if (m && byMonth[m]) byMonth[m].purchase += Number(w.basic || w.total_amount || 0);
+    });
+    maintenanceList.forEach((r) => {
+      const m = getMonthName(r.date || r.created_at);
+      if (m && byMonth[m]) byMonth[m].overhead += Number(r.amount || 0);
+    });
+
+    let runningOpen = Number(manualInputs.openingStock || 0);
+    let latestClosing = null;
+    const monthly = FY_MONTHS.map((m, i) => {
+      const s = byMonth[m].sales;
+      const p = byMonth[m].purchase;
+      const scObj = (manualInputs.staffCost || {})[m] || {};
+      const staff = Object.values(scObj).reduce((acc, v) => acc + Number(v || 0), 0);
+      const ffObj = (manualInputs.factoryFixed || {})[m] || {};
+      const ff = Object.values(ffObj).reduce((acc, v) => acc + Number(v || 0), 0);
+      const o = byMonth[m].overhead + ff;
+      const provObj = (manualInputs.provisions || {})[m] || {};
+      const prov = Object.values(provObj).reduce((acc, v) => acc + Number(v || 0), 0);
+      const csObj = (manualInputs.closingStock || {})[m] || {};
+      const closing = Object.values(csObj).reduce((acc, v) => acc + Number(v || 0), 0);
+      const hasClosing = closing > 0;
+      const gp = hasClosing ? (s + closing) - (runningOpen + p + staff + o) : null;
+      const np = gp !== null ? gp - prov : null;
+      const openForThisMonth = runningOpen;
+      if (hasClosing) {
+        runningOpen = closing;
+        latestClosing = closing;
+      }
+      return {
+        month: SHORT_MONTHS[i],
+        monthFull: m,
+        openingStock: openForThisMonth,
+        sales: s,
+        purchase: p,
+        staffCost: staff,
+        overhead: o,
+        provisions: prov,
+        closingStock: hasClosing ? closing : null,
+        grossProfit: gp,
+        netProfit: np,
+      };
+    });
+
+    const totalSales = monthly.reduce((a, b) => a + b.sales, 0);
+    const totalPurchase = monthly.reduce((a, b) => a + b.purchase, 0);
+    const totalStaffCost = monthly.reduce((a, b) => a + b.staffCost, 0);
+    const totalOverhead = monthly.reduce((a, b) => a + b.overhead, 0);
+    const totalProvisions = monthly.reduce((a, b) => a + b.provisions, 0);
+    const openingStock = Number(manualInputs.openingStock || 0);
+    const grossProfit = latestClosing !== null ? (totalSales + latestClosing) - (openingStock + totalPurchase + totalStaffCost + totalOverhead) : null;
+    const netProfit = grossProfit !== null ? grossProfit - totalProvisions : null;
+    const totalCapEx = (Array.isArray(manualInputs.capitalExpenditure) ? manualInputs.capitalExpenditure : []).reduce((a, c) => a + Number(c.amount || 0), 0);
+
+    res.json({
+      branch,
+      year,
+      kpis: {
+        totalSales,
+        totalPurchase,
+        totalStaffCost,
+        totalOverhead,
+        totalProvisions,
+        openingStock,
+        closingStock: latestClosing,
+        grossProfit,
+        netProfit,
+        totalCapEx,
+      },
+      monthly,
+      manualInputs,
+      sheets: [
+        'MIS Dashboard', 'Review Notes', 'MIS Board Summary', 'MIS Monthly Summary',
+        'Sales', 'Purchase', 'Staff Cost', 'Factory Overhead', 'Admin & Finance Cost',
+        'Stock', 'Capital Expenditure', 'Detailed', 'Sheet1', 'Capital detailed', 'Coil and Insulation',
+      ],
+    });
+  } catch (err) {
+    console.error('GET /api/accounts/mis-data error:', err);
+    res.status(500).json({ error: err.message || 'Failed to compute MIS data' });
+  }
+});
+
+router.get('/download-mis', auth, (req, res) => {
+  try {
+    const { branch = 'all', year = 'all' } = req.query;
+    const normBranch = (val) => String(val || 'Maalur').trim().toLowerCase();
+    const byBranch = (rows) => (branch === 'all' ? rows : rows.filter((r) => normBranch(r.branch) === normBranch(branch)));
+
+    const billingList = byBranch(getBillingData());
+    const commercialList = byBranch(getCommercialData());
+    const poList = byBranch(db.data.purchase_po || []);
+    const woList = byBranch(db.data.purchase_wo || []);
+    const maintenanceList = byBranch(db.data.maintenance_records || []);
+    const materialsByBranch = {};
+    const allMats = db.data.purchase_materials || {};
+    if (branch === 'all') {
+      Object.assign(materialsByBranch, allMats);
+    } else {
+      const bKey = Object.keys(allMats).find((k) => normBranch(k) === normBranch(branch)) || branch;
+      if (allMats[bKey]) materialsByBranch[bKey] = allMats[bKey];
+    }
+
+    const manualInputs = getMisManualInputs(branch, year);
+    const wb = generateMisWorkbook({
+      billingList,
+      commercialList,
+      poList,
+      woList,
+      maintenanceList,
+      materialsByBranch,
+      manualInputs,
+      branch,
+      year,
+    });
+
+    const fyLabel = year && year !== 'all' ? year : 'FY_2026-27';
+    const fileName = `MIS_Data_${branch || 'All'}_${fyLabel}.xlsx`;
+    const buffer = writeMisWorkbookBuffer(wb);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    res.send(buffer);
+  } catch (err) {
+    console.error('GET /api/accounts/download-mis error:', err);
+    res.status(500).json({ error: err.message || 'Failed to download MIS report' });
   }
 });
 

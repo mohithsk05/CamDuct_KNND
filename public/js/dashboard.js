@@ -16,6 +16,7 @@ const DEPT_LABELS = {
   maintenance: { label: 'Maintainance', icon: '🛠️', desc: 'Equipment & facilities' },
   security: { label: 'Security', icon: '🛡️', desc: 'Gate & security logs' },
   turnover: { label: 'Turnover Data', icon: '💹', desc: 'Revenue, billing & collections analytics' },
+  mis: { label: 'MIS', icon: '📊', desc: 'Management Information System (15-sheet P&L & Stock)' },
   ehs: { label: 'EH&S', icon: '🦺', desc: 'Environment, Health & Safety' },
   users: { label: 'Users', icon: '👥', desc: 'User management' },
   overview: { label: 'Overview', icon: '📊', desc: 'Reports & summary' },
@@ -1031,6 +1032,7 @@ async function renderOverviewPanel(container, role, user) {
       <button class="btn btn-sm overview-tab-btn" data-overview-dept="maintenance" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">🛠️ Maintainance</button>
       <button class="btn btn-sm overview-tab-btn" data-overview-dept="security" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">🛡️ Security</button>
       <button class="btn btn-sm overview-tab-btn" data-overview-dept="turnover" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">💹 Turnover Data</button>
+      <button class="btn btn-sm overview-tab-btn" data-overview-dept="mis" style="font-weight:600; padding:6px 14px; border-radius:6px; background:#ffffff; color:#334155; border:1px solid #cbd5e1; cursor:pointer;">📊 MIS</button>
     </div>
 
     <!-- Department Overview View Container -->
@@ -1116,6 +1118,8 @@ async function renderOverviewPanel(container, role, user) {
       renderSecurityPanel(contentDiv, 'admin', { role: 'admin', branch: overviewBranch, hasAdminPower: true });
     } else if (dept === 'turnover') {
       await renderTurnoverOverview(contentDiv, overviewBranch);
+    } else if (dept === 'mis') {
+      await renderMisOverview(contentDiv, overviewBranch);
     } else {
       renderGenericDeptOverview(contentDiv, dept, overviewBranch);
     }
@@ -4933,8 +4937,9 @@ async function renderTurnoverOverview(container, overviewBranch) {
             <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:4px; display:block;">📅 To Date</label>
             <input type="date" id="turnover-overview-to" class="form-input" style="width:auto; padding:6px 10px; font-size:0.85rem;" />
           </div>
-          <div style="display:flex; gap:8px; align-items:center;">
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <button id="btn-download-turnover-excel" class="btn btn-primary" style="font-weight:600;">⬇ Download Turnover (.xlsx)</button>
+            <button id="btn-download-mis-excel" class="btn btn-outline" style="font-weight:600;">📊 Download MIS (.xlsx)</button>
             <button id="btn-reset-turnover-filters" class="btn btn-outline" style="font-weight:600;">Reset</button>
           </div>
         </div>
@@ -5161,8 +5166,424 @@ async function renderTurnoverOverview(container, overviewBranch) {
       else alert('Failed to download turnover Excel: ' + err.message);
     }
   });
+  document.getElementById('btn-download-mis-excel')?.addEventListener('click', async () => {
+    const qs = new URLSearchParams({
+      branch: overviewBranch || 'all',
+      year: activeYear || 'all'
+    });
+    try {
+      const res = await apiFetch(`/accounts/download-mis?${qs.toString()}`);
+      if (!res.ok) throw new Error('Download failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `MIS_Data_${overviewBranch || 'all'}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      if (typeof showToast === 'function') showToast('Failed to download MIS Excel: ' + err.message, 'error');
+      else alert('Failed to download MIS Excel: ' + err.message);
+    }
+  });
 
   await loadTurnoverData();
+}
+
+async function renderMisOverview(container, overviewBranch) {
+  const br = overviewBranch || 'all';
+  const fmtINR = (v) => '₹' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const valStyle = 'font-size:clamp(1.05rem, 1.4vw, 1.35rem); line-height:1.25; overflow-wrap:anywhere;';
+  let activeYear = overviewActiveYear || 'all';
+  let currentManualInputs = {};
+  const FY_MONTHS_FULL = ['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'];
+
+  container.innerHTML = `
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h4 style="margin:0;">📊 Management MIS Dashboard — ${capitalize(br)} Branch</h4>
+          <small style="color:#64748b;">15-sheet FY Management Information System workbook (P&amp;L, Sales, Purchase, Overheads, Stock &amp; CapEx)</small>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <select id="mis-overview-year" class="form-select" style="width:auto; min-width:130px; padding:6px 10px; font-size:0.85rem;">
+            <option value="all" ${activeYear === 'all' ? 'selected' : ''}>FY 2026-27 (All)</option>
+            <option value="2026" ${activeYear === '2026' ? 'selected' : ''}>2026</option>
+            <option value="2025" ${activeYear === '2025' ? 'selected' : ''}>2025</option>
+          </select>
+          <button id="btn-mis-tab-download" class="btn btn-primary" style="font-weight:600;">⬇ Download MIS (.xlsx)</button>
+        </div>
+      </div>
+      <div class="card-body" style="padding:12px 16px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <span style="font-size:0.82rem; font-weight:700; color:#334155; margin-right:4px;">Add / Edit MIS Inputs:</span>
+        <button class="btn btn-outline btn-sm mis-input-trigger" data-mis-section="stock" style="font-weight:600;">📦 Opening &amp; Closing Stock</button>
+        <button class="btn btn-outline btn-sm mis-input-trigger" data-mis-section="staff" style="font-weight:600;">👥 Staff Cost</button>
+        <button class="btn btn-outline btn-sm mis-input-trigger" data-mis-section="provisions" style="font-weight:600;">📋 Monthly Provisions</button>
+        <button class="btn btn-outline btn-sm mis-input-trigger" data-mis-section="factory" style="font-weight:600;">🏭 Factory Fixed Bills</button>
+        <button class="btn btn-outline btn-sm mis-input-trigger" data-mis-section="capex" style="font-weight:600;">🏗️ Capital Expenditure</button>
+      </div>
+    </div>
+
+    <div id="mis-kpi-grid" class="overview-stats" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-bottom:24px;">
+      <div class="stat-card"><div class="stat-card-label">Loading MIS summary...</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h4>📅 Month-Wise MIS Performance (FY Apr – Mar)</h4></div>
+      <div class="card-body" style="padding:0; overflow-x:auto;">
+        <table class="data-table" style="width:100%; border-collapse:collapse;">
+          <thead>
+            <tr style="background:#f8fafc; border-bottom:2px solid #e2e8f0;">
+              <th style="padding:10px 12px; text-align:left;">Month</th>
+              <th style="padding:10px 12px; text-align:right;">Sales (₹)</th>
+              <th style="padding:10px 12px; text-align:right;">Purchase (₹)</th>
+              <th style="padding:10px 12px; text-align:right;">Staff Cost (₹)</th>
+              <th style="padding:10px 12px; text-align:right;">Overheads (₹)</th>
+              <th style="padding:10px 12px; text-align:right;">Closing Stock (₹)</th>
+              <th style="padding:10px 12px; text-align:right;">Gross Profit (₹)</th>
+              <th style="padding:10px 12px; text-align:right;">Provisions (₹)</th>
+              <th style="padding:10px 12px; text-align:right;">Net Profit (₹)</th>
+            </tr>
+          </thead>
+          <tbody id="mis-monthly-tbody">
+            <tr><td colspan="9" style="text-align:center; padding:24px; color:#64748b;">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h4>📑 Included Workbook Sheets (15 Sheets)</h4></div>
+      <div class="card-body" id="mis-sheets-list" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+    </div>
+
+    <div id="mis-input-modal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+      <div style="background:#fff; border-radius:12px; max-width:980px; width:100%; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(0,0,0,0.25);">
+        <div style="padding:14px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+          <h4 id="mis-modal-title" style="margin:0; font-size:1.05rem;">Edit MIS Inputs</h4>
+          <button id="mis-modal-close" class="btn btn-outline btn-sm">✕ Close</button>
+        </div>
+        <div id="mis-modal-body" style="padding:16px 20px; overflow-y:auto; flex:1;"></div>
+        <div style="padding:12px 20px; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:8px; background:#f8fafc; border-radius:0 0 12px 12px;">
+          <button id="mis-modal-cancel" class="btn btn-outline">Cancel</button>
+          <button id="mis-modal-save" class="btn btn-primary" style="font-weight:600;">💾 Save MIS Inputs</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const loadMisData = async () => {
+    try {
+      const qs = new URLSearchParams({ branch: br, year: activeYear || 'all' });
+      const res = await apiFetch(`/accounts/mis-data?${qs.toString()}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load MIS data');
+
+      currentManualInputs = data.manualInputs || {};
+      const k = data.kpis || {};
+      const kpiGrid = document.getElementById('mis-kpi-grid');
+      if (kpiGrid) {
+        kpiGrid.innerHTML = `
+          <div class="stat-card" style="border-left:4px solid #1f4e78;">
+            <div class="stat-card-label">TOTAL SALES</div>
+            <div class="stat-card-value" style="${valStyle} color:#1f4e78;">${fmtINR(k.totalSales)}</div>
+            <div class="stat-card-sub">Commercial &amp; Billing data</div>
+          </div>
+          <div class="stat-card" style="border-left:4px solid #0284c7;">
+            <div class="stat-card-label">TOTAL PURCHASE</div>
+            <div class="stat-card-value" style="${valStyle} color:#0284c7;">${fmtINR(k.totalPurchase)}</div>
+            <div class="stat-card-sub">PO + WO basic value</div>
+          </div>
+          <div class="stat-card" style="border-left:4px solid #7c3aed;">
+            <div class="stat-card-label">CLOSING STOCK (LATEST)</div>
+            <div class="stat-card-value" style="${valStyle} color:#7c3aed;">${k.closingStock !== null && k.closingStock !== undefined ? fmtINR(k.closingStock) : '—'}</div>
+            <div class="stat-card-sub">${k.closingStock ? 'Entered via Stock inputs' : 'Enter Closing Stock to unlock Profit'}</div>
+          </div>
+          <div class="stat-card" style="border-left:4px solid ${(k.grossProfit || 0) >= 0 ? '#059669' : '#dc2626'};">
+            <div class="stat-card-label">GROSS PROFIT</div>
+            <div class="stat-card-value" style="${valStyle} color:${(k.grossProfit || 0) >= 0 ? '#059669' : '#dc2626'};">${k.grossProfit !== null && k.grossProfit !== undefined ? fmtINR(k.grossProfit) : '—'}</div>
+            <div class="stat-card-sub">Requires Closing Stock</div>
+          </div>
+          <div class="stat-card" style="border-left:4px solid ${(k.netProfit || 0) >= 0 ? '#16a34a' : '#dc2626'};">
+            <div class="stat-card-label">NET PROFIT (MIS)</div>
+            <div class="stat-card-value" style="${valStyle} color:${(k.netProfit || 0) >= 0 ? '#16a34a' : '#dc2626'};">${k.netProfit !== null && k.netProfit !== undefined ? fmtINR(k.netProfit) : '—'}</div>
+            <div class="stat-card-sub">Gross Profit minus Overheads &amp; Provisions</div>
+          </div>
+        `;
+      }
+
+      const tbody = document.getElementById('mis-monthly-tbody');
+      if (tbody) {
+        const rows = data.monthly || [];
+        tbody.innerHTML = rows.map((r) => `
+          <tr style="border-bottom:1px solid #f1f5f9;">
+            <td style="padding:10px 12px; font-weight:600;">${escapeHtml(r.month)}</td>
+            <td style="padding:10px 12px; text-align:right;">${fmtINR(r.sales)}</td>
+            <td style="padding:10px 12px; text-align:right;">${fmtINR(r.purchase)}</td>
+            <td style="padding:10px 12px; text-align:right;">${fmtINR(r.staffCost)}</td>
+            <td style="padding:10px 12px; text-align:right;">${fmtINR(r.overhead)}</td>
+            <td style="padding:10px 12px; text-align:right;">${r.closingStock !== null && r.closingStock !== undefined ? fmtINR(r.closingStock) : '—'}</td>
+            <td style="padding:10px 12px; text-align:right; font-weight:600; color:${(r.grossProfit || 0) >= 0 ? '#059669' : '#dc2626'};">${r.grossProfit !== null && r.grossProfit !== undefined ? fmtINR(r.grossProfit) : '—'}</td>
+            <td style="padding:10px 12px; text-align:right;">${fmtINR(r.provisions)}</td>
+            <td style="padding:10px 12px; text-align:right; font-weight:700; color:${(r.netProfit || 0) >= 0 ? '#16a34a' : '#dc2626'};">${r.netProfit !== null && r.netProfit !== undefined ? fmtINR(r.netProfit) : '—'}</td>
+          </tr>
+        `).join('');
+      }
+
+      const sheetsDiv = document.getElementById('mis-sheets-list');
+      if (sheetsDiv) {
+        sheetsDiv.innerHTML = (data.sheets || []).map((s, i) => `
+          <span style="background:#eaf2f8; color:#17365d; border:1px solid #cbd5e1; padding:4px 10px; border-radius:999px; font-size:0.8rem; font-weight:600;">${i + 1}. ${escapeHtml(s)}</span>
+        `).join('');
+      }
+    } catch (err) {
+      const kpiGrid = document.getElementById('mis-kpi-grid');
+      if (kpiGrid) kpiGrid.innerHTML = `<div class="stat-card" style="grid-column:1/-1; color:#dc2626;">Error loading MIS data: ${escapeHtml(err.message)}</div>`;
+    }
+  };
+
+  const modalEl = document.getElementById('mis-input-modal');
+  const modalTitle = document.getElementById('mis-modal-title');
+  const modalBody = document.getElementById('mis-modal-body');
+  let activeModalSection = null;
+
+  const closeModal = () => {
+    if (modalEl) modalEl.style.display = 'none';
+    activeModalSection = null;
+  };
+  document.getElementById('mis-modal-close')?.addEventListener('click', closeModal);
+  document.getElementById('mis-modal-cancel')?.addEventListener('click', closeModal);
+
+  const renderGridModal = (title, mapKey, cols, extraHtml = '') => {
+    const store = currentManualInputs[mapKey] || {};
+    modalTitle.textContent = title;
+    modalBody.innerHTML = `
+      ${extraHtml}
+      <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
+        <button type="button" id="mis-copy-apr-btn" class="btn btn-outline btn-sm">📋 Copy April values to all months</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table" style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+          <thead>
+            <tr style="background:#f8fafc; border-bottom:2px solid #e2e8f0;">
+              <th style="padding:8px 10px; text-align:left;">Month</th>
+              ${cols.map(c => `<th style="padding:8px 10px; text-align:right;">${escapeHtml(c.label)}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${FY_MONTHS_FULL.map(m => {
+              const rowObj = store[m] || {};
+              return `
+                <tr style="border-bottom:1px solid #f1f5f9;">
+                  <td style="padding:6px 10px; font-weight:600;">${m}</td>
+                  ${cols.map(c => `
+                    <td style="padding:6px 8px;">
+                      <input type="number" step="0.01" min="0" class="form-input mis-grid-input" data-month="${m}" data-key="${c.key}" value="${Number(rowObj[c.key] || 0) || ''}" placeholder="0" style="width:120px; text-align:right; padding:4px 8px;" />
+                    </td>
+                  `).join('')}
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+    document.getElementById('mis-copy-apr-btn')?.addEventListener('click', () => {
+      cols.forEach(c => {
+        const aprEl = modalBody.querySelector(`.mis-grid-input[data-month="April"][data-key="${c.key}"]`);
+        const val = aprEl ? aprEl.value : '';
+        modalBody.querySelectorAll(`.mis-grid-input[data-key="${c.key}"]`).forEach(el => {
+          el.value = val;
+        });
+      });
+    });
+  };
+
+  const renderCapExModal = () => {
+    const items = Array.isArray(currentManualInputs.capitalExpenditure) ? [...currentManualInputs.capitalExpenditure] : [];
+    modalTitle.textContent = '🏗️ Capital Expenditure (Excluded from P&L Net Profit)';
+    const drawRows = () => {
+      const tbody = document.getElementById('mis-capex-tbody');
+      if (!tbody) return;
+      if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:16px; color:#64748b;">No capital expenditure entries yet. Click "+ Add CapEx Row" below.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = items.map((it, idx) => `
+        <tr style="border-bottom:1px solid #f1f5f9;">
+          <td style="padding:6px;"><input type="date" class="form-input mis-capex-field" data-idx="${idx}" data-f="date" value="${escapeHtml(it.date || '')}" style="padding:4px 6px;" /></td>
+          <td style="padding:6px;"><input type="text" class="form-input mis-capex-field" data-idx="${idx}" data-f="particulars" value="${escapeHtml(it.particulars || '')}" placeholder="Vendor / Party" style="padding:4px 6px;" /></td>
+          <td style="padding:6px;"><input type="text" class="form-input mis-capex-field" data-idx="${idx}" data-f="voucherType" value="${escapeHtml(it.voucherType || 'Plant & Machinery')}" style="padding:4px 6px;" /></td>
+          <td style="padding:6px;"><input type="number" step="0.01" min="0" class="form-input mis-capex-field" data-idx="${idx}" data-f="amount" value="${Number(it.amount || 0) || ''}" placeholder="0" style="width:120px; text-align:right; padding:4px 6px;" /></td>
+          <td style="padding:6px;"><input type="text" class="form-input mis-capex-field" data-idx="${idx}" data-f="narration" value="${escapeHtml(it.narration || '')}" placeholder="Description / Bill No" style="padding:4px 6px;" /></td>
+          <td style="padding:6px;"><button type="button" class="btn btn-outline btn-sm mis-capex-del" data-idx="${idx}" style="color:#dc2626;">✕</button></td>
+        </tr>
+      `).join('');
+      tbody.querySelectorAll('.mis-capex-field').forEach(el => {
+        el.addEventListener('input', (e) => {
+          const i = Number(e.target.dataset.idx);
+          const f = e.target.dataset.f;
+          items[i][f] = f === 'amount' ? Number(e.target.value || 0) : e.target.value;
+        });
+      });
+      tbody.querySelectorAll('.mis-capex-del').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          items.splice(Number(e.target.dataset.idx), 1);
+          drawRows();
+        });
+      });
+    };
+    modalBody.innerHTML = `
+      <div style="margin-bottom:10px;">
+        <button type="button" id="mis-capex-add" class="btn btn-outline btn-sm">+ Add CapEx Row</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table" style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+          <thead>
+            <tr style="background:#f8fafc; border-bottom:2px solid #e2e8f0;">
+              <th style="padding:8px;">Date</th>
+              <th style="padding:8px;">Particulars</th>
+              <th style="padding:8px;">Voucher Type</th>
+              <th style="padding:8px; text-align:right;">Basic Value (₹)</th>
+              <th style="padding:8px;">Narration</th>
+              <th style="padding:8px;"></th>
+            </tr>
+          </thead>
+          <tbody id="mis-capex-tbody"></tbody>
+        </table>
+      </div>
+    `;
+    modalBody._capexItems = items;
+    drawRows();
+    document.getElementById('mis-capex-add')?.addEventListener('click', () => {
+      items.push({ date: '', particulars: '', voucherType: 'Plant & Machinery', amount: 0, narration: '' });
+      drawRows();
+    });
+  };
+
+  container.querySelectorAll('.mis-input-trigger').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeModalSection = btn.dataset.misSection;
+      if (activeModalSection === 'stock') {
+        renderGridModal(
+          '📦 Opening Stock & Monthly Closing Stock (₹)',
+          'closingStock',
+          [
+            { key: 'coilSpares', label: 'Coil, Spares & Scrap' },
+            { key: 'insulation', label: 'Insulation' },
+            { key: 'finishedGoods', label: 'Finished Goods' },
+            { key: 'others', label: 'Others' },
+          ],
+          `
+            <div style="background:#eaf2f8; padding:12px 14px; border-radius:8px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+              <div>
+                <strong>FY Opening Stock (April 1st, ₹)</strong>
+                <div style="font-size:0.78rem; color:#475569;">Used in MIS Monthly Summary cell B3; subsequent months roll forward from previous Closing Stock.</div>
+              </div>
+              <input type="number" step="0.01" min="0" id="mis-opening-stock-input" class="form-input" value="${Number(currentManualInputs.openingStock || 0) || ''}" placeholder="0" style="width:180px; text-align:right; font-weight:700;" />
+            </div>
+          `
+        );
+      } else if (activeModalSection === 'staff') {
+        renderGridModal('👥 Monthly Staff Cost (₹)', 'staffCost', [
+          { key: 'salariesWages', label: 'Salaries & Wages' },
+          { key: 'directorsRemuneration', label: 'Directors Remun.' },
+          { key: 'directorsConveyance', label: 'Directors Conv.' },
+          { key: 'pfEsi', label: 'PF / ESI' },
+          { key: 'rentStaff', label: 'Staff Rent' },
+          { key: 'otherStaffCost', label: 'Welfare / Other' },
+        ]);
+      } else if (activeModalSection === 'provisions') {
+        renderGridModal('📋 Monthly Provisions (₹)', 'provisions', [
+          { key: 'auditFees', label: 'Audit Fees' },
+          { key: 'depreciation', label: 'Depreciation' },
+          { key: 'gratuity', label: 'Gratuity' },
+          { key: 'propertyTax', label: 'Property Tax' },
+        ]);
+      } else if (activeModalSection === 'factory') {
+        renderGridModal('🏭 Factory Fixed Monthly Bills (₹)', 'factoryFixed', [
+          { key: 'outsourceManpower', label: 'Outsource Manpower' },
+          { key: 'outsourceOt', label: 'Outsource OT' },
+          { key: 'securityCharges', label: 'Security Charges' },
+          { key: 'electricityCharges', label: 'BESCOM Electricity' },
+        ]);
+      } else if (activeModalSection === 'capex') {
+        renderCapExModal();
+      }
+      if (modalEl) modalEl.style.display = 'flex';
+    });
+  });
+
+  document.getElementById('mis-modal-save')?.addEventListener('click', async () => {
+    try {
+      const payload = { ...currentManualInputs };
+      const collectGrid = (mapKey) => {
+        const out = {};
+        modalBody.querySelectorAll('.mis-grid-input').forEach(el => {
+          const m = el.dataset.month;
+          const k = el.dataset.key;
+          if (!out[m]) out[m] = {};
+          out[m][k] = Number(el.value || 0);
+        });
+        payload[mapKey] = out;
+      };
+      if (activeModalSection === 'stock') {
+        payload.openingStock = Number(document.getElementById('mis-opening-stock-input')?.value || 0);
+        collectGrid('closingStock');
+      } else if (activeModalSection === 'staff') {
+        collectGrid('staffCost');
+      } else if (activeModalSection === 'provisions') {
+        collectGrid('provisions');
+      } else if (activeModalSection === 'factory') {
+        collectGrid('factoryFixed');
+      } else if (activeModalSection === 'capex') {
+        payload.capitalExpenditure = (modalBody._capexItems || []).filter(it => Number(it.amount) > 0 || (it.particulars && it.particulars.trim()));
+      }
+
+      const res = await apiFetch('/accounts/mis-inputs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ branch: br, year: activeYear || 'all', inputs: payload }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save MIS inputs');
+      closeModal();
+      if (typeof showToast === 'function') showToast('MIS inputs saved successfully!', 'success');
+      await loadMisData();
+    } catch (err) {
+      if (typeof showToast === 'function') showToast('Failed to save MIS inputs: ' + err.message, 'error');
+      else alert('Failed to save MIS inputs: ' + err.message);
+    }
+  });
+
+  document.getElementById('mis-overview-year')?.addEventListener('change', (e) => {
+    activeYear = e.target.value;
+    loadMisData();
+  });
+
+  document.getElementById('btn-mis-tab-download')?.addEventListener('click', async () => {
+    const qs = new URLSearchParams({ branch: br, year: activeYear || 'all' });
+    try {
+      const res = await apiFetch(`/accounts/download-mis?${qs.toString()}`);
+      if (!res.ok) throw new Error('Download failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `MIS_Data_${br}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      if (typeof showToast === 'function') showToast('Failed to download MIS Excel: ' + err.message, 'error');
+      else alert('Failed to download MIS Excel: ' + err.message);
+    }
+  });
+
+  await loadMisData();
 }
 
 async function renderAccountsOverview(container, overviewBranch) {
@@ -5207,6 +5628,7 @@ async function renderAccountsOverview(container, overviewBranch) {
             <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">Filtered for <strong>${escapeHtml(periodLabel)}</strong></div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-download-accounts-mis-excel" class="btn btn-outline btn-sm" style="font-weight:600;">📊 Download MIS (.xlsx)</button>
             <a href="/accounts.html?branch=${encodeURIComponent(br)}" class="btn btn-primary btn-sm">Open Full Accounts Workspace</a>
           </div>
         </div>
@@ -5275,6 +5697,27 @@ async function renderAccountsOverview(container, overviewBranch) {
         </div>
       </div>
     `;
+    document.getElementById('btn-download-accounts-mis-excel')?.addEventListener('click', async () => {
+      const qs = new URLSearchParams({
+        branch: overviewBranch || 'all',
+        year: y || 'all'
+      });
+      try {
+        const res = await apiFetch(`/accounts/download-mis?${qs.toString()}`);
+        if (!res.ok) throw new Error('Download failed');
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `MIS_Data_${overviewBranch || 'all'}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('Failed to download MIS Excel: ' + err.message, 'error');
+      }
+    });
   } catch (err) {
     container.innerHTML = `<div class="card"><div class="card-body" style="color:#dc2626;">Failed to load Accounts overview: ${escapeHtml(err.message)}</div></div>`;
   }
@@ -5366,6 +5809,27 @@ async function renderOperationAdminOverview(container, overviewBranch) {
         </div>
       </div>
     `;
+    document.getElementById('btn-download-accounts-mis-excel')?.addEventListener('click', async () => {
+      const qs = new URLSearchParams({
+        branch: overviewBranch || 'all',
+        year: y || 'all'
+      });
+      try {
+        const res = await apiFetch(`/accounts/download-mis?${qs.toString()}`);
+        if (!res.ok) throw new Error('Download failed');
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `MIS_Data_${overviewBranch || 'all'}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('Failed to download MIS Excel: ' + err.message, 'error');
+      }
+    });
   } catch (err) {
     container.innerHTML = `<div class="card"><div class="card-body" style="color:#dc2626;">Failed to load Operations overview: ${escapeHtml(err.message)}</div></div>`;
   }
@@ -5458,6 +5922,27 @@ async function renderMaintenanceOverview(container, overviewBranch) {
         </div>
       </div>
     `;
+    document.getElementById('btn-download-accounts-mis-excel')?.addEventListener('click', async () => {
+      const qs = new URLSearchParams({
+        branch: overviewBranch || 'all',
+        year: y || 'all'
+      });
+      try {
+        const res = await apiFetch(`/accounts/download-mis?${qs.toString()}`);
+        if (!res.ok) throw new Error('Download failed');
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `MIS_Data_${overviewBranch || 'all'}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('Failed to download MIS Excel: ' + err.message, 'error');
+      }
+    });
   } catch (err) {
     container.innerHTML = `<div class="card"><div class="card-body" style="color:#dc2626;">Failed to load Maintenance overview: ${escapeHtml(err.message)}</div></div>`;
   }
@@ -5575,6 +6060,27 @@ async function renderScrapOverview(container, overviewBranch) {
         </div>
       </div>
     `;
+    document.getElementById('btn-download-accounts-mis-excel')?.addEventListener('click', async () => {
+      const qs = new URLSearchParams({
+        branch: overviewBranch || 'all',
+        year: y || 'all'
+      });
+      try {
+        const res = await apiFetch(`/accounts/download-mis?${qs.toString()}`);
+        if (!res.ok) throw new Error('Download failed');
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `MIS_Data_${overviewBranch || 'all'}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('Failed to download MIS Excel: ' + err.message, 'error');
+      }
+    });
   } catch (err) {
     container.innerHTML = `<div class="card"><div class="card-body" style="color:#dc2626;">Failed to load Scrap overview: ${escapeHtml(err.message)}</div></div>`;
   }
