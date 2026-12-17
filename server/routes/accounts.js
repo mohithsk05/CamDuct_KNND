@@ -3571,7 +3571,7 @@ router.get('/mis-data', auth, (req, res) => {
     const manualInputs = getMisManualInputs(branch, year);
     const FY_MONTHS = ['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'];
     const SHORT_MONTHS = ['APR', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER', 'JANUARY', 'FEBRUARY', 'MARCH'];
-    const byMonth = Object.fromEntries(FY_MONTHS.map((m) => [m, { sales: 0, purchase: 0, overhead: 0 }]));
+    const byMonth = Object.fromEntries(FY_MONTHS.map((m) => [m, { sales: 0, purchase: 0, staff: 0, overhead: 0 }]));
 
     const getMonthName = (dateStr) => {
       if (!dateStr) return null;
@@ -3601,7 +3601,18 @@ router.get('/mis-data', auth, (req, res) => {
     });
     maintenanceList.forEach((r) => {
       const m = getMonthName(r.date || r.created_at);
-      if (m && byMonth[m]) byMonth[m].overhead += Number(r.amount || 0);
+      if (!m || !byMonth[m]) return;
+      const text = `${r.category || ''} ${r.title || ''}`.toLowerCase();
+      const isStaff = (
+        text.includes('director') || text.includes('remuneration') || text.includes('salary') || text.includes('salaries') ||
+        text.includes('wages') || text.includes('pf') || text.includes('esi') || text.includes('bonus') ||
+        text.includes('gratuity') || text.includes('taxi') || text.includes('petrol') || text.includes('convey') ||
+        text.includes('local travel') || text.includes('medical') || text.includes('welfare') ||
+        text.includes('boarding') || text.includes('lodging') ||
+        (text.includes('rent') && (text.includes('staff') || text.includes('anish') || text.includes('employee') || text.includes('room')))
+      );
+      if (isStaff) byMonth[m].staff += Number(r.amount || 0);
+      else byMonth[m].overhead += Number(r.amount || 0);
     });
 
     let runningOpen = Number(manualInputs.openingStock || 0);
@@ -3610,7 +3621,8 @@ router.get('/mis-data', auth, (req, res) => {
       const s = byMonth[m].sales;
       const p = byMonth[m].purchase;
       const scObj = (manualInputs.staffCost || {})[m] || {};
-      const staff = Object.values(scObj).reduce((acc, v) => acc + Number(v || 0), 0);
+      const manualStaff = Object.values(scObj).reduce((acc, v) => acc + Number(v || 0), 0);
+      const staff = byMonth[m].staff + manualStaff;
       const ffObj = (manualInputs.factoryFixed || {})[m] || {};
       const ff = Object.values(ffObj).reduce((acc, v) => acc + Number(v || 0), 0);
       const o = byMonth[m].overhead + ff;

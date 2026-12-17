@@ -267,6 +267,27 @@ function mapPurchaseVoucher(rec) {
 
 function mapMaintToMisSheet(m) {
   const text = `${m.category || ''} ${m.title || ''}`.toLowerCase();
+  // Staff Cost items from Operations & Administration
+  if (text.includes('director') && text.includes('convey')) return { sheet: 'Staff Cost', voucher: 'Directors Conveyance' };
+  if (text.includes('director') || text.includes('remuneration')) return { sheet: 'Staff Cost', voucher: 'Directors Remuneration' };
+  if (text.includes('salary') || text.includes('salaries') || text.includes('wages')) return { sheet: 'Staff Cost', voucher: 'Salaries & Wages' };
+  if (text.includes('pf') && text.includes('admin')) return { sheet: 'Staff Cost', voucher: 'PF Adminstration Charges (A/c No.2)' };
+  if (text.includes('pf') || text.includes('provident')) return { sheet: 'Staff Cost', voucher: "PF Payable-Employer's Contribution" };
+  if (text.includes('esi')) return { sheet: 'Staff Cost', voucher: "ESI Employer's Contribution" };
+  if (text.includes('bonus') || text.includes('incentive')) return { sheet: 'Staff Cost', voucher: 'Bonus /Incentive' };
+  if (text.includes('gratuity')) return { sheet: 'Staff Cost', voucher: 'Gratuity_ LIC Group Gratuity Scheme ' };
+  if (text.includes('taxi')) return { sheet: 'Staff Cost', voucher: 'Taxi Hire Charges' };
+  if (text.includes('petrol') || (text.includes('convey') && !text.includes('local'))) return { sheet: 'Staff Cost', voucher: 'Conveyance - Petrol' };
+  if (text.includes('convey') || text.includes('local travel')) return { sheet: 'Staff Cost', voucher: 'Travel Conveyance Local' };
+  if (text.includes('medical')) return { sheet: 'Staff Cost', voucher: 'Staff Medical Allowance' };
+  if (text.includes('welfare')) return { sheet: 'Staff Cost', voucher: 'Staff Welfare Expenses' };
+  if (text.includes('boarding') || text.includes('lodging')) return { sheet: 'Staff Cost', voucher: 'Staff Boarding & Loadging' };
+  if (text.includes('rent') && (text.includes('staff') || text.includes('anish') || text.includes('employee') || text.includes('room'))) {
+    return { sheet: 'Staff Cost', voucher: 'Rent (Anish)' };
+  }
+  // Factory Overhead items
+  if (text.includes('outsource') && text.includes('ot')) return { sheet: 'Factory Overhead', voucher: 'Outsource Manpower OT Charges' };
+  if (text.includes('outsource') || text.includes('manpower')) return { sheet: 'Factory Overhead', voucher: 'Outsource Manpower Charges' };
   if (text.includes('electric') || text.includes('bescom')) return { sheet: 'Factory Overhead', voucher: 'Electricity Charges' };
   if (text.includes('diesel') || text.includes('dg') || text.includes('generator')) return { sheet: 'Factory Overhead', voucher: 'Repairs & Maintenance -D G Set' };
   if (text.includes('security')) return { sheet: 'Factory Overhead', voucher: 'Security Charges' };
@@ -277,6 +298,7 @@ function mapMaintToMisSheet(m) {
   if (text.includes('vehicle')) return { sheet: 'Factory Overhead', voucher: 'Repair maintenance (Car)' };
   if (text.includes('dinner') || text.includes('food') || text.includes('water')) return { sheet: 'Factory Overhead', voucher: 'Food & Brewerage (Employees)' };
   if (text.includes('tea') || text.includes('coffee') || text.includes('snack') || text.includes('refresh')) return { sheet: 'Factory Overhead', voucher: 'Refreshment Charges' };
+  // Admin & Finance Cost items
   if (text.includes('freight') || text.includes('porter') || text.includes('transport')) return { sheet: 'Admin & Finance Cost', voucher: 'Carriage Outward' };
   if (text.includes('travel') || text.includes('auto') || text.includes('fare')) return { sheet: 'Admin & Finance Cost', voucher: 'Travel Fare' };
   if (text.includes('print') || text.includes('stationery')) return { sheet: 'Admin & Finance Cost', voucher: 'Stationery' };
@@ -805,7 +827,7 @@ function generateMisWorkbook({
     const fm = FY_MONTHS.find(x => x.num === monthNum);
     const mapped = mapMaintToMisSheet(m);
     detailedRows.push({
-      tally: mapped.sheet === 'Factory Overhead' ? 'Factory Overhead' : 'Indirect Expenses',
+      tally: mapped.sheet === 'Staff Cost' ? 'Staff Cost' : (mapped.sheet === 'Factory Overhead' ? 'Factory Overhead' : 'Indirect Expenses'),
       misSheet: mapped.sheet, date: m.date || '',
       particulars: m.payee || 'Cash / Bank',
       voucherType: mapped.voucher, basicValue: Number(m.amount || 0),
