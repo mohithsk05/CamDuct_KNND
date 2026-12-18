@@ -2,6 +2,7 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const XLSX = require('xlsx');
+const ExcelJS = require('exceljs');
 const db = require('../db');
 const authMiddleware = require('../middleware/auth');
 
@@ -634,143 +635,380 @@ router.post('/projects/:jobNo/batch', authMiddleware, requireDispatchWrite, (req
 });
 
 // GET /api/dispatch/projects/:jobNo/report/excel — Download Cumulative Dispatch Report (.xlsx) for a specific location block
-router.get('/projects/:jobNo/report/excel', authMiddleware, requireDispatchRead, (req, res) => {
-  const jobNo = decodeURIComponent(req.params.jobNo || '').trim();
-  const locationId = req.query.locationId;
-  const role = getNormalizedRole(req.user);
-  const branch = (role === 'admin' || role === 'manager' || req.user.hasAdminPower)
-    ? (req.query.branch || 'all')
-    : req.user.branch;
+router.get('/projects/:jobNo/report/excel', authMiddleware, requireDispatchRead, async (req, res) => {
+  try {
+    const jobNo = decodeURIComponent(req.params.jobNo || '').trim();
+    const locationId = req.query.locationId;
+    const role = getNormalizedRole(req.user);
+    const branch = (role === 'admin' || role === 'manager' || req.user.hasAdminPower)
+      ? (req.query.branch || 'all')
+      : req.user.branch;
 
-  const projects = buildProjectDispatchPayload(branch);
-  const project = projects.find(p => String(p.job_no || '').trim().toUpperCase() === jobNo.toUpperCase());
-  if (!project) {
-    return res.status(404).json({ error: 'Project not found.' });
-  }
+    const projects = buildProjectDispatchPayload(branch);
+    const project = projects.find(p => String(p.job_no || '').trim().toUpperCase() === jobNo.toUpperCase());
+    if (!project) {
+      return res.status(404).json({ error: 'Project not found.' });
+    }
 
-  const targetLoc = locationId
-    ? project.locations.find(l => String(l.id) === String(locationId))
-    : project.locations[0];
+    const targetLoc = locationId
+      ? project.locations.find(l => String(l.id) === String(locationId))
+      : project.locations[0];
 
-  if (!targetLoc) {
-    return res.status(404).json({ error: 'Location block not found.' });
-  }
+    if (!targetLoc) {
+      return res.status(404).json({ error: 'Location block not found.' });
+    }
 
-  const wb = XLSX.utils.book_new();
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'CamDuct KNND ERP';
+    wb.created = new Date();
 
-  const summaryRows = [
-    ['FINAL CUMULATIVE DISPATCH REPORT'],
-    ['Job No:', project.job_no, 'Project Name:', project.project_name, 'Customer:', project.customer_name],
-    ['Location / Block:', targetLoc.location, 'Branch:', String(project.branch || '').toUpperCase(), 'Place:', project.place],
-    ['Completion Status:', targetLoc.is_fully_dispatched ? '100% DISPATCHED' : `${targetLoc.dispatched_parts}/${targetLoc.total_parts} PARTS DISPATCHED`, 'Total Parts:', targetLoc.total_parts, 'Pending Parts:', targetLoc.remaining_parts],
-    ['Total Qty:', `${targetLoc.total_qty} ${targetLoc.unit}`, 'Cumulative Dispatched Qty:', `${targetLoc.dispatched_qty} ${targetLoc.unit}`, 'Pending Qty:', `${targetLoc.remaining_qty} ${targetLoc.unit}`],
-    [],
-    ['DISPATCH BATCH LEDGER (A, B, C...)'],
-    ['Status', 'Dispatch Date', 'DC No', 'Vehicle No', 'Driver / Transporter', 'Parts Count', 'Batch Qty', 'Cumulative Qty', 'Unit']
-  ];
+    const thinBorder = {
+      top: { style: 'thin', color: { argb: 'FF000000' } },
+      left: { style: 'thin', color: { argb: 'FF000000' } },
+      bottom: { style: 'thin', color: { argb: 'FF000000' } },
+      right: { style: 'thin', color: { argb: 'FF000000' } },
+    };
 
-  (targetLoc.batches || []).forEach(b => {
-    summaryRows.push([
-      b.batch_code,
-      b.dispatch_date,
-      b.dc_no,
-      b.vehicle_no,
-      b.driver_name || '-',
-      b.parts_count,
-      b.batch_qty,
-      b.cumulative_qty,
-      b.unit
-    ]);
-  });
+    // ─── Sheet 1: Cumulative Report (Styled) ───────────────────────────────
+    const wsSummary = wb.addWorksheet('Cumulative Report');
+    const summaryRows = [
+      ['FINAL CUMULATIVE DISPATCH REPORT'],
+      ['Job No:', project.job_no, 'Project Name:', project.project_name, 'Customer:', project.customer_name],
+      ['Location / Block:', targetLoc.location, 'Branch:', String(project.branch || '').toUpperCase(), 'Place:', project.place],
+      ['Completion Status:', targetLoc.is_fully_dispatched ? '100% DISPATCHED' : `${targetLoc.dispatched_parts}/${targetLoc.total_parts} PARTS DISPATCHED`, 'Total Parts:', targetLoc.total_parts, 'Pending Parts:', targetLoc.remaining_parts],
+      ['Total Qty:', `${targetLoc.total_qty} ${targetLoc.unit}`, 'Cumulative Dispatched Qty:', `${targetLoc.dispatched_qty} ${targetLoc.unit}`, 'Pending Qty:', `${targetLoc.remaining_qty} ${targetLoc.unit}`],
+      [],
+      ['DISPATCH BATCH LEDGER (A, B, C...)'],
+      ['Status', 'Dispatch Date', 'DC No', 'Vehicle No', 'Driver / Transporter', 'Parts Count', 'Batch Qty', 'Cumulative Qty', 'Unit'],
+    ];
 
-  summaryRows.push([]);
-  summaryRows.push(['2. BATCH-WISE ITEM DIFFERENTIATION & CONSOLIDATED SUMMARY (PER STATUS)']);
-  summaryRows.push(['Status', 'Dispatched Item / Gauge Specification', 'Dispatched Parts', 'Consolidated Qty', 'Unit', 'DC No', 'Dispatch Date', 'Vehicle No']);
-  (targetLoc.batches || []).forEach(b => {
-    const items = (b.items_summary && b.items_summary.length > 0) ? b.items_summary : [];
-    items.forEach(it => {
+    (targetLoc.batches || []).forEach(b => {
       summaryRows.push([
-        `Status ${b.batch_code}`,
-        it.item_label,
-        it.parts_count,
-        it.qty,
-        it.unit,
-        b.dc_no,
+        b.batch_code,
         b.dispatch_date,
-        b.vehicle_no
+        b.dc_no,
+        b.vehicle_no,
+        b.driver_name || '-',
+        b.parts_count,
+        b.batch_qty,
+        b.cumulative_qty,
+        b.unit,
       ]);
     });
-    summaryRows.push([
-      `TOTAL FOR STATUS ${b.batch_code}`,
-      `${items.length} Item Types Differentiated`,
-      b.parts_count,
-      b.batch_qty,
-      b.unit,
-      b.dc_no,
-      b.dispatch_date,
-      b.vehicle_no
-    ]);
+
     summaryRows.push([]);
-  });
+    summaryRows.push(['2. BATCH-WISE ITEM DIFFERENTIATION & CONSOLIDATED SUMMARY (PER STATUS)']);
+    summaryRows.push(['Status', 'Dispatched Item / Gauge Specification', 'Dispatched Parts', 'Consolidated Qty', 'Unit', 'DC No', 'Dispatch Date', 'Vehicle No']);
+    (targetLoc.batches || []).forEach(b => {
+      const items = (b.items_summary && b.items_summary.length > 0) ? b.items_summary : [];
+      items.forEach(it => {
+        summaryRows.push([
+          `Status ${b.batch_code}`,
+          it.item_label,
+          it.parts_count,
+          it.qty,
+          it.unit,
+          b.dc_no,
+          b.dispatch_date,
+          b.vehicle_no,
+        ]);
+      });
+      summaryRows.push([
+        `TOTAL FOR STATUS ${b.batch_code}`,
+        `${items.length} Item Types Differentiated`,
+        b.parts_count,
+        b.batch_qty,
+        b.unit,
+        b.dc_no,
+        b.dispatch_date,
+        b.vehicle_no,
+      ]);
+      summaryRows.push([]);
+    });
 
-  summaryRows.push(['3. CUMULATIVE DISPATCHED ITEM SUMMARY & GRAND TOTAL']);
-  summaryRows.push(['Item / Gauge & Specification', 'Total Parts', 'Total Dispatched Qty', 'Unit']);
-  (targetLoc.cumulative_item_summary || []).forEach(it => {
-    summaryRows.push([it.item_label, it.parts_count, it.qty, it.unit]);
-  });
-  summaryRows.push(['GRAND CUMULATIVE TOTAL', targetLoc.dispatched_parts, targetLoc.dispatched_qty, targetLoc.unit]);
+    summaryRows.push(['3. CUMULATIVE DISPATCHED ITEM SUMMARY & GRAND TOTAL']);
+    summaryRows.push(['Item / Gauge & Specification', 'Total Parts', 'Total Dispatched Qty', 'Unit']);
+    (targetLoc.cumulative_item_summary || []).forEach(it => {
+      summaryRows.push([it.item_label, it.parts_count, it.qty, it.unit]);
+    });
+    summaryRows.push(['GRAND CUMULATIVE TOTAL', targetLoc.dispatched_parts, targetLoc.dispatched_qty, targetLoc.unit]);
 
-  summaryRows.push([]);
-  summaryRows.push([`4. AREA LIST WITH CUMULATIVE STATUS — ${targetLoc.location}`]);
-  summaryRows.push(['Status', 'Duct No.', 'Size (mm)', 'Length (mm)', 'Specification', 'Qty', 'Unit', 'DC No', 'Dispatch Date', 'Vehicle No']);
+    summaryRows.push([]);
+    summaryRows.push([`4. AREA LIST WITH CUMULATIVE STATUS — ${targetLoc.location}`]);
+    summaryRows.push(['Status', 'Duct No.', 'Size (mm)', 'Length (mm)', 'Specification', 'Qty', 'Unit', 'DC No', 'Dispatch Date', 'Vehicle No']);
 
-  (targetLoc.rows || []).forEach(r => {
-    summaryRows.push([
-      r.status || 'PENDING',
-      r.duct_no,
-      r.size || '-',
-      r.length_mm || '-',
-      r.item_label,
-      r.qty,
-      r.unit,
-      r.dc_no || '-',
-      r.dispatch_date || '-',
-      r.vehicle_no || '-'
-    ]);
-  });
+    (targetLoc.rows || []).forEach(r => {
+      summaryRows.push([
+        r.status || 'PENDING',
+        r.duct_no,
+        r.size || '-',
+        r.length_mm || '-',
+        r.item_label,
+        r.qty,
+        r.unit,
+        r.dc_no || '-',
+        r.dispatch_date || '-',
+        r.vehicle_no || '-',
+      ]);
+    });
 
-  const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
-  XLSX.utils.book_append_sheet(wb, wsSummary, 'Cumulative Report');
+    summaryRows.forEach((rowArr, idx) => {
+      const r = wsSummary.addRow(rowArr);
+      const text0 = String(rowArr[0] || '');
+      const isTitle = idx === 0;
+      const isSection = /^(DISPATCH BATCH LEDGER|2\.|3\.|4\.)/.test(text0);
+      const isHeader = (
+        (text0 === 'Status' && rowArr.includes('Dispatch Date')) ||
+        (text0 === 'Status' && rowArr.includes('Dispatched Item / Gauge Specification')) ||
+        (text0 === 'Item / Gauge & Specification') ||
+        (text0 === 'Status' && rowArr.includes('Duct No.'))
+      );
+      const isTotal = text0.startsWith('TOTAL FOR STATUS') || text0 === 'GRAND CUMULATIVE TOTAL';
 
-  // Original Area Sheet copy with Status column populated for this block
-  const fullPath = resolveUploadFilePath(targetLoc.area_list_path);
-  if (fullPath) {
-    try {
-      const origWb = XLSX.readFile(fullPath);
-      const origSheetName = origWb.SheetNames[0];
-      const origWs = origWb.Sheets[origSheetName];
-      const parsed = parseAreaListFile(targetLoc.area_list_path);
-      if (parsed.exists && parsed.rows.length > 0) {
-        targetLoc.rows.forEach(r => {
-          if (r.status) {
-            const cellRef = XLSX.utils.encode_cell({ r: r.row_index, c: parsed.status_col_idx });
-            origWs[cellRef] = { t: 's', v: r.status };
+      if (isTitle) {
+        wsSummary.mergeCells(1, 1, 1, 10);
+        const c = r.getCell(1);
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF17365D' } };
+        c.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
+        c.alignment = { horizontal: 'center', vertical: 'middle' };
+        r.height = 26;
+      } else if (isSection) {
+        wsSummary.mergeCells(idx + 1, 1, idx + 1, 10);
+        const c = r.getCell(1);
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEAF2F8' } };
+        c.font = { bold: true, size: 11, color: { argb: 'FF17365D' } };
+        r.height = 22;
+      } else if (isHeader) {
+        r.eachCell((cell) => {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
+          cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.border = thinBorder;
+          cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        });
+        r.height = 22;
+      } else if (rowArr.length > 0) {
+        r.eachCell((cell) => {
+          cell.border = thinBorder;
+          if (isTotal) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+            cell.font = { bold: true };
+          }
+          if (typeof cell.value === 'number' && !Number.isInteger(cell.value)) {
+            cell.numFmt = '0.00';
           }
         });
       }
-      const safeName = `Area_${String(targetLoc.location || 'Block').replace(/[\\/*?:[\]]/g, '').slice(0, 25)}`;
-      XLSX.utils.book_append_sheet(wb, origWs, safeName);
-    } catch (e) {
-      // Ignore workbook copy failure
-    }
-  }
+    });
+    wsSummary.columns = [
+      { width: 14 }, { width: 32 }, { width: 16 }, { width: 16 }, { width: 22 },
+      { width: 14 }, { width: 14 }, { width: 16 }, { width: 14 }, { width: 16 },
+    ];
 
-  const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-  const safeJob = String(project.job_no || 'project').replace(/[^a-zA-Z0-9_-]/g, '_');
-  const safeLoc = String(targetLoc.location || 'loc').replace(/[^a-zA-Z0-9_-]/g, '_');
-  res.setHeader('Content-Disposition', `attachment; filename=Cumulative_Dispatch_${safeJob}_${safeLoc}.xlsx`);
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-  res.send(buffer);
+    // ─── Sheet 2: Formatted Original Area Sheet with Logo & Borders ────────
+    const fullPath = resolveUploadFilePath(targetLoc.area_list_path);
+    if (fullPath) {
+      try {
+        const origWb = XLSX.readFile(fullPath);
+        const origSheetName = origWb.SheetNames[0];
+        const origWs = origWb.Sheets[origSheetName];
+        const parsed = parseAreaListFile(targetLoc.area_list_path);
+
+        // Apply Status values into parsed SheetJS copy first so we know all populated rows
+        if (parsed.exists && parsed.rows.length > 0) {
+          targetLoc.rows.forEach(r => {
+            if (r.status) {
+              const cellRef = XLSX.utils.encode_cell({ r: r.row_index, c: parsed.status_col_idx });
+              origWs[cellRef] = { t: 's', v: r.status };
+            }
+          });
+        }
+
+        const safeName = `Area_${String(targetLoc.location || 'Block').replace(/[\\/*?:[\]]/g, '').slice(0, 25)}`;
+        const areaWs = wb.addWorksheet(safeName, { views: [{ showGridLines: true }] });
+
+        const range = XLSX.utils.decode_range(origWs['!ref'] || 'A1:Z50');
+        let lastNonEmptyRow = 17;
+        const maxCol = Math.min(Math.max(range.e.c, 25), 30); // At least A..Z (26 cols)
+        for (let r = 0; r <= range.e.r; r++) {
+          let hasVal = false;
+          for (let c = 0; c <= maxCol; c++) {
+            const cell = origWs[XLSX.utils.encode_cell({ r, c })];
+            if (cell && cell.v !== undefined && cell.v !== null && String(cell.v).trim() !== '') {
+              hasVal = true;
+              break;
+            }
+          }
+          if (hasVal) lastNonEmptyRow = r + 1; // 1-based
+        }
+
+        // Copy cell values & types cleanly without altering data
+        for (let r = 0; r < lastNonEmptyRow; r++) {
+          for (let c = 0; c <= maxCol; c++) {
+            const src = origWs[XLSX.utils.encode_cell({ r, c })];
+            if (!src) continue;
+            const dst = areaWs.getCell(r + 1, c + 1);
+            dst.value = src.v;
+            if (src.t === 'n' && typeof src.v === 'number') {
+              const isAreaCell = (r >= 8 && r <= 11 && c >= 9 && c <= 25) || (r >= 16 && c >= 9 && c <= 25);
+              if (isAreaCell && c !== 25) {
+                dst.numFmt = '0.00';
+              } else if (isAreaCell && c === 25 && r >= 8 && r <= 11) {
+                dst.numFmt = '0.0';
+              }
+            }
+          }
+        }
+
+        // Preserve original SheetJS merges within populated bounds
+        const seenMerges = new Set();
+        (origWs['!merges'] || []).forEach(m => {
+          if (m.e.r < lastNonEmptyRow && m.e.c <= maxCol) {
+            const key = `${m.s.r},${m.s.c}:${m.e.r},${m.e.c}`;
+            if (!seenMerges.has(key)) {
+              seenMerges.add(key);
+              try {
+                areaWs.mergeCells(m.s.r + 1, m.s.c + 1, m.e.r + 1, m.e.c + 1);
+              } catch (e) { /* ignore overlapping merge */ }
+            }
+          }
+        });
+
+        // Apply crisp borders & typography matching DUCT MEASUREMENT / PACKING LIST template
+        const maxDisplayCol = 26; // A..Z
+        for (let r = 1; r <= lastNonEmptyRow; r++) {
+          const rowObj = areaWs.getRow(r);
+          if (r <= 3) rowObj.height = 20;
+          else if (r <= 8) rowObj.height = 19;
+          else if (r <= 12) rowObj.height = 18;
+          else if (r === 13) rowObj.height = 20;
+          else if (r === 14) rowObj.height = 64;
+          else if (r <= 16) rowObj.height = 18;
+          else rowObj.height = 18;
+
+          for (let c = 1; c <= maxDisplayCol; c++) {
+            const cell = rowObj.getCell(c);
+            cell.border = { ...thinBorder };
+            cell.font = { name: 'Calibri', size: 10 };
+
+            if (r === 1 && c >= 4 && c <= 24) {
+              cell.font = { name: 'Calibri', size: 13, bold: true, underline: true };
+              cell.alignment = { horizontal: 'center', vertical: 'middle' };
+            } else if (r >= 1 && r <= 4 && c >= 25) {
+              cell.font = { name: 'Calibri', size: 9, bold: false };
+              cell.alignment = { horizontal: 'left', vertical: 'middle' };
+            } else if (r === 3 && c >= 20 && c <= 21) {
+              cell.font = { name: 'Calibri', size: 9, bold: true };
+              cell.alignment = { horizontal: 'center', vertical: 'middle' };
+            } else if (r === 4) {
+              cell.font = { name: 'Calibri', size: 10, bold: true };
+              cell.alignment = { horizontal: 'center', vertical: 'middle' };
+            } else if (r === 5) {
+              cell.font = { name: 'Calibri', size: 9, bold: true };
+              cell.alignment = { horizontal: 'center', vertical: 'middle' };
+            } else if (r >= 7 && r <= 8) {
+              cell.font = { name: 'Calibri', size: 10, bold: true };
+              cell.alignment = { horizontal: 'center', vertical: 'middle' };
+            } else if (r >= 9 && r <= 12) {
+              if (c <= 6) {
+                cell.font = { name: 'Calibri', size: 10, bold: false };
+                cell.alignment = { horizontal: 'center', vertical: 'top' };
+              } else if (c <= 9) {
+                cell.font = { name: 'Calibri', size: 9, bold: true };
+                cell.alignment = { horizontal: 'left', vertical: 'middle' };
+              } else {
+                cell.font = { name: 'Calibri', size: 10, bold: true };
+                cell.alignment = { horizontal: 'center', vertical: 'middle' };
+              }
+            } else if (r === 13 || r === 14) {
+              if (c <= 6) {
+                cell.font = { name: 'Calibri', size: 9, bold: true };
+                cell.alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
+              } else if (c <= 9) {
+                cell.font = { name: 'Calibri', size: 8, bold: true };
+                cell.alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
+              } else if (c <= 24) {
+                cell.font = { name: 'Calibri', size: r === 13 ? 10 : 8, bold: r === 13 };
+                cell.alignment = { horizontal: r === 13 ? 'center' : 'left', vertical: r === 13 ? 'middle' : 'top', wrapText: true };
+              } else {
+                cell.font = { name: 'Calibri', size: 10, bold: true };
+                cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+              }
+            } else if (r === 15 || r === 16) {
+              cell.font = { name: 'Calibri', size: 9, bold: true };
+              cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+            } else if (r >= 17) {
+              cell.font = { name: 'Calibri', size: 9 };
+              if (c <= 9) {
+                cell.alignment = { horizontal: 'center', vertical: 'middle' };
+              } else {
+                cell.alignment = { horizontal: 'right', vertical: 'middle' };
+              }
+            }
+          }
+        }
+
+        // Thicker medium borders around major header boxes matching Image 1
+        const setBoxBorder = (r1, c1, r2, c2) => {
+          const med = { style: 'medium', color: { argb: 'FF000000' } };
+          for (let r = r1; r <= r2; r++) {
+            for (let c = c1; c <= c2; c++) {
+              const b = { ...(areaWs.getCell(r, c).border || thinBorder) };
+              if (r === r1) b.top = med;
+              if (r === r2) b.bottom = med;
+              if (c === c1) b.left = med;
+              if (c === c2) b.right = med;
+              areaWs.getCell(r, c).border = b;
+            }
+          }
+        };
+        setBoxBorder(1, 1, 3, 3);     // Logo box
+        setBoxBorder(9, 7, 12, 26);   // Summary qty block
+        setBoxBorder(13, 1, 14, 6);   // Additional items
+        setBoxBorder(13, 7, 14, 9);   // Legend
+        [10, 13, 16, 19, 22].forEach(sc => setBoxBorder(13, sc, 14, sc + 2)); // 26G..18G gauge blocks
+        setBoxBorder(15, 1, 16, 9);   // Status..Length mm header
+        setBoxBorder(15, 10, 16, 24); // AREA IN SQMT header
+
+        // Column widths A..Z matching Image 1
+        const colWidths = [
+          7, 7, 5, 6, 7, 7, 7, 7, 9,
+          7.5, 8.5, 8.5, 7.5, 8.5, 8.5, 7.5, 8.5, 8.5, 7.5, 8.5, 8.5, 7.5, 8.5, 8.5,
+          12, 12,
+        ];
+        colWidths.forEach((w, i) => {
+          areaWs.getColumn(i + 1).width = w;
+        });
+
+        // Embed CamDuct CD Logo in A1:C3
+        const logoPath = path.join(__dirname, '..', '..', 'public', 'images', 'camduct_cd_logo.png');
+        if (fs.existsSync(logoPath)) {
+          const logoId = wb.addImage({
+            filename: logoPath,
+            extension: 'png',
+          });
+          areaWs.addImage(logoId, {
+            tl: { col: 0.15, row: 0.15 },
+            br: { col: 2.85, row: 2.85 },
+            editAs: 'oneCell',
+          });
+        }
+
+        areaWs.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+      } catch (e) {
+        console.error('Failed to format Area sheet in cumulative dispatch Excel:', e);
+      }
+    }
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const safeJob = String(project.job_no || 'project').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeLoc = String(targetLoc.location || 'loc').replace(/[^a-zA-Z0-9_-]/g, '_');
+    res.setHeader('Content-Disposition', `attachment; filename=Cumulative_Dispatch_${safeJob}_${safeLoc}.xlsx`);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.send(Buffer.from(buffer));
+  } catch (err) {
+    console.error('GET /api/dispatch/projects/:jobNo/report/excel error:', err);
+    res.status(500).json({ error: err.message || 'Failed to generate cumulative dispatch Excel' });
+  }
 });
 
 module.exports = router;
