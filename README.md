@@ -14,12 +14,13 @@
 6. [Departmental Modules & Workflows](#-departmental-modules--workflows)
    - [1. Planning Department](#1-planning-department)
    - [2. Purchase & Procurement Department](#2-purchase--procurement-department)
-   - [3. Consumption Department](#3-consumption-department)
-   - [4. Accounts & Finance Department](#4-accounts--finance-department)
-   - [5. Machine Maintenance Management System (NEW)](#5-machine-maintenance-management-system)
-   - [6. Operation and Administration Department](#6-operation-and-administration-department)
-   - [7. Admin & Management Portal](#7-admin--management-portal)
-   - [8. Notifications & Broadcast Alert Engine](#8-notifications--broadcast-alert-engine)
+   - [3. Consumption & Scrap Management](#3-consumption--scrap-management)
+   - [4. Dispatch Department](#4-dispatch-department)
+   - [5. Accounts, Turnover & MIS Finance Suite](#5-accounts-turnover--mis-finance-suite)
+   - [6. Machine Maintenance Management System](#6-machine-maintenance-management-system)
+   - [7. Operation and Administration Department](#7-operation-and-administration-department)
+   - [8. Admin & Management Portal, Overviews & FY Archive](#8-admin--management-portal-overviews--fy-archive)
+   - [9. Notifications & Broadcast Alert Engine](#9-notifications--broadcast-alert-engine)
 7. [Synchronized Dual-Scroller UI (Top & Bottom)](#-synchronized-dual-scroller-ui-top--bottom)
 8. [Enterprise Pagination System](#-enterprise-pagination-system)
 9. [Database Architecture, Optimization & Persistence](#-database-architecture-optimization--persistence)
@@ -76,13 +77,18 @@ graph LR
 - **Interactive Multi-Sheet Drawing & Area List Viewer**: In-browser rendering of `.xlsx`, `.pdf`, and image drawings with high-resolution scaling, sheet switching, duct number search (`🔢 Duct No.`), and zoom controls.
 - **Work Order (WO) Clamped Descriptions**: Technical descriptions in Work Orders are clamped to 2 lines with interactive **"Read More" / "Read Less"** toggles for optimal scannability.
 - **Streamlined Factory Consumption Interface**: Standardized uniform column headers and an expandable/collapsible Action & Lock column with arrow toggles (`▶ / ◀`) defaulted to collapsed.
-- **Comprehensive 6-Module Accounts & Finance Suite**:
-  - **Accounts Payable (AP)**: Multi-tab tracking (**Advance**, **Pending**, **Overdue**) enriched automatically with PO & IGR ordered/received quantities and advance amounts.
-  - **Accounts Receivable (AR)**: Customer invoices, opening balances, pending receivables, and overdue days.
-  - **Billing Data (Tally Sales Register)**: Ingestion and multi-column parsing of monthly Tally sales register sheets.
-  - **Amount Paid**: Supplier disbursement and bank debit tracking with voucher details.
-  - **Amount Received**: Client collection tracking with voucher details.
-  - **Balance Summary Statements**: Real-time side-by-side reconciliation between payables/paid and receivables/collected.
+- **Comprehensive Accounts, Turnover & 15-Sheet MIS Suite**:
+  - **Commercial Data Entry & Export**: Basic amount, transport billed/expense, CGST/SGST, round-off, grand total, and customer name with color-coded Excel download.
+  - **Accounts Payable (AP) — PO & WO**: Multi-tab tracking (**PO Advance / Pending / Overdue** + **WO Advance / Pending / Overdue**) with real-time due days, weekly payment aging, and styled Excel export with a dedicated `WO` sheet.
+  - **Accounts Receivable (AR)**: Per-invoice received status tracking (even across shared OTF or site names), opening balances, pending receivables, and overdue days.
+  - **Billing Data, Amount Paid, Amount Received & Outstanding Statement**: Color-coded Excel downloads matching company templates.
+  - **28-Sheet Turnover Data & 15-Sheet MIS Data**: Automated financial year workbooks (`MIS Dashboard`, `MIS Monthly Summary`, `Sales`, `Purchase`, `Staff Cost`, `Factory Overhead`, `Admin & Finance Cost`, `Stock`, `Capital Expenditure`, `Detailed`, `Coil and Insulation`, etc.) using dynamic `SUMIFS` formulas, Operations & Administration cost routing, and backup manual input modals inside the Admin **📊 MIS** tab.
+- **Dispatch Click-and-Drag Selection & Formatted Cumulative Report**:
+  - Interactive hold-and-drag box selection for duct parts, batch-wise dispatch tracking (`Status A, B, C...`), and **ExcelJS** Cumulative Dispatch Excel download preserving the *DUCT MEASUREMENT / PACKING LIST* layout, borders, and embedded CamDuct logo.
+- **Attendance Upload & Purchase Safeguards**:
+  - Daily Attendance `.xlsx` workbook upload across **Staff**, **SUISPL**, **ABSIPL**, and **Security**; editable **In Stock** balances; IGR deletion rollback restoring exact prior stock quantities; mandatory validation in PO/WO; and uniform BPR multi-item entry.
+- **FY Archive, Live `data.json` Snapshot & Year-End Cleanup**:
+  - One-click all-department **FY Archive ZIP** export, **Download Live `data.json`** snapshot backup, and safe **Year-End Cleanup** that removes completed projects, settled transactions, and old uploads while preserving incomplete work and master stock.
 - **Standardized Enterprise Pagination Widget**: Right-aligned pill pagination widget (`1–50 of X < >`) placed directly above table columns across all departments and subtabs.
 - **Database Size Optimization & Safeguards**: `server/data.json` optimized from 61 MB down to 0.81 MB with automated notification capping (max 300 entries) in `server/db.js`.
 
@@ -128,6 +134,7 @@ graph LR
 | **Backend** | API Framework | Express.js `^4.18.2` | REST endpoints, static asset delivery, middleware |
 | **Security** | Authentication | `jsonwebtoken ^9.0.2` & `bcryptjs ^2.4.3` | Token issuance, verification & password hashing |
 | **Uploads** | File Ingestion | `multer ^1.4.5-lts.1` | Drawing, Area List, PO, and Tally Excel ingestion |
+| **Backend** | Excel & Archive Engine | `exceljs`, `xlsx-js-style`, `xlsx`, `server/utils/zipUtil.js` | Multi-sheet formula workbooks, logo embedding & ZIP archives |
 | **Parsing** | Tally Normalizer | `server/utils/tallyParser.js` | Parsing raw Tally registers into structured JSON |
 | **Storage** | DB Engine | Custom Prepared SQL Engine (`db.js`) | Zero-configuration portable database storage |
 
@@ -194,39 +201,51 @@ The Planning Department is the origin of every manufacturing order.
 
 ### 2. 🛒 Purchase & Procurement Department
 
-The Purchase module handles the complete procurement lifecycle:
-- **Purchase Orders (PO)**: Vendor PO generation with rate, tax, delivery, and advance payment terms.
-- **Work Orders (WO)**: Contractor fabrication orders with **2-line clamped descriptions** and **"Read More" / "Read Less"** toggles.
-- **Inward Goods Receipt (IGR)**: Consignment recording, physical verification, and challan uploads.
-- **Bill Processing Register (BPR)**: 3-way invoice matching against IGR and PO.
+The Purchase module handles the complete procurement, stores, and attendance lifecycle:
+- **Purchase Orders (PO)**: Vendor PO generation with mandatory delivery date validation, rate, tax, and advance payment terms.
+- **Work Orders (WO)**: Contractor fabrication orders with mandatory project/work date, invoice date/number, site name, inline vendor creation, **2-line clamped descriptions**, and **"Read More" / "Read Less"** toggles.
+- **Inward Goods Receipt (IGR)**: Consignment recording, physical verification, challan uploads, and **automatic stock rollback** when an IGR entry is deleted.
+- **Bill Processing Register (BPR)**: 3-way invoice matching against IGR/PO with separate invoice number & date fields, inline supplier/item addition, and contractor address.
+- **Stock & Balance Management**: Editable **In Stock** balances for Purchase & Consumption users across Raw Materials, Consumables, Electric Materials, and Tools.
+- **Daily Attendance**: Upload daily Attendance Excel workbooks and track **Staff**, **SUISPL**, **ABSIPL**, and **Security** attendance records.
 - **Dual-Scroller Sync**: Synchronized top and bottom horizontal scrollers across PO, WO, IGR, and BPR.
 
 ---
 
-### 3. ⚡ Consumption Department
+### 3. ⚡ Consumption & Scrap Management
 
-The Consumption Department tracks factory-floor stock depletion:
-- **Real-Time Deductions**: Deduct raw sheet metal and consumables against specific Job Numbers and locations.
+The Consumption Department tracks factory-floor stock depletion and scrap:
+- **Material-Specific Formulas**: Accurate consumption in Kg and Sqmt based on material type/gauge, plus Scrap in Kg and net scrap balance tracking.
+- **Real-Time Deductions**: Deduct raw sheet metal and consumables against specific Job Numbers and locations, with editable **In Stock** balances.
 - **Collapsible Action & Lock Column**: Interactive toggle arrow (`▶ / ◀`), defaulted to collapsed for high workspace density.
 - **Dual-Scroller Sync**: Synchronized top and bottom scrollbars for wide ledger inspection.
 
 ---
 
-### 4. 💼 Accounts & Finance Department
+### 4. 🚚 Dispatch Department
 
-The Accounts module manages accounts payable, receivables, billing registers, payments, collections, balance reconciliation, and administrative authorization:
-1. **Accounts Payable (AP)**: Advance, Pending, and Overdue bills enriched automatically with PO & IGR ordered/received quantities.
-2. **Accounts Receivable (AR)**: Client invoices, opening amounts, pending balances, and overdue days.
-3. **Billing Data (Tally Sales Register)**: Ingests monthly sales registers with multi-column metadata parsing.
-4. **Amount Paid**: Tracks supplier disbursements and settlement vouchers.
-5. **Amount Received**: Tracks client collection receipts and payment modes.
-6. **Balance Summary Statements**: Real-time side-by-side reconciliation between payables/paid and receivables/collected.
-7. **Planning Requests Queue**: Inspects pending location edit requests with one-click `🔓 Unlock` functionality.
-8. **Dual-Scroller Sync**: Synchronized top and bottom scrollbars across all accounts tables.
+The Dispatch module manages finished duct deliveries from factory to site:
+- **Hold-and-Drag Selection**: Click, hold, and drag across duct boxes to select multiple items quickly for dispatch.
+- **Batch Dispatch Tracking**: Assigns sequential dispatch batches (`Status A, B, C...`) with DC No, Dispatch Date, Vehicle No, Driver/Transporter, and cumulative quantities.
+- **Formatted Cumulative Dispatch Report (`.xlsx`)**: Powered by **ExcelJS**, exporting both the `Cumulative Report` summary and the `Area_<location>` sheet matching the **DUCT MEASUREMENT / PACKING LIST** template with borders, wrapped headers, and embedded CamDuct logo.
 
 ---
 
-### 5. 🛠️ Machine Maintenance Management System
+### 5. 💼 Accounts, Turnover & MIS Finance Suite
+
+The Accounts module manages payables, receivables, billing, commercial entries, collections, reconciliation, Turnover, and MIS reporting:
+1. **Commercial Data Entry**: Basic amount, transport billed/expense, CGST/SGST, round-off, grand total, and customer name with color-coded Excel export.
+2. **Accounts Payable (AP) — PO & WO**: **PO Advance / Pending / Overdue** and **WO Advance / Pending / Overdue** tabs with real-time due days, weekly aging, and styled Excel download (including a `WO` sheet).
+3. **Accounts Receivable (AR)**: Per-invoice received status tracking (even under shared OTF or site names), opening amounts, pending balances, and overdue days.
+4. **Billing Data (Tally Sales Register)**: Ingests monthly sales registers with multi-column metadata parsing and color-coded Excel export.
+5. **Amount Paid & Amount Received**: Tracks supplier disbursements, client collection receipts, and settlement vouchers.
+6. **Outstanding Statement & Balance Summary**: Reconciled payable/receivable statement export matching company templates.
+7. **28-Sheet Turnover Data & 15-Sheet MIS Data**: Automated financial year Excel workbooks with dynamic `SUMIFS` formulas across `MIS Dashboard`, `MIS Monthly Summary`, `Sales`, `Purchase`, `Staff Cost`, `Factory Overhead`, `Admin & Finance Cost`, `Stock`, `Capital Expenditure`, `Detailed`, and `Coil and Insulation`.
+8. **Planning Requests Queue**: Inspects pending location edit requests with one-click `🔓 Unlock` functionality.
+
+---
+
+### 6. 🛠️ Machine Maintenance Management System
 
 A preventive and breakdown maintenance management system designed specifically for industrial duct manufacturing operations.
 
@@ -300,25 +319,27 @@ graph TD
 
 ---
 
-### 6. 🏢 Operation and Administration Department
+### 7. 🏢 Operation and Administration Department
 
 - Accessible via role `operation_admin` (`opadmin_maalur` / `opadmin@24`).
-- Oversees facility administration, operational overheads, and plant infrastructure.
-- Replaces former placeholder maintenance tab in the main department hierarchy.
+- **Petty Cash Management**: Denomination note-count & physical total calculation without opening limits.
+- **Staff & Welfare Vouchers**: 24-hour edit/delete window with automated notifications to Admin and Manager.
+- **Operations & Overheads Excel Export**: Styled multi-sheet workbook export shared with Accounts' Maintenance & Operational Overheads Summary, plus automatic routing of Staff Cost, Factory Overhead, and Admin Cost entries into the 15-sheet **MIS Data** workbook.
 
 ---
 
-### 7. 🛡️ Admin & Management Portal
+### 8. 🛡️ Admin & Management Portal, Overviews & FY Archive
 
-The executive dashboard provides operational oversight:
+The executive dashboard provides centralized operational oversight:
+- **Light-Themed Admin Sidebar & Department Overviews**: Dedicated overview dashboards for Planning, Purchase, Consumption, Accounts, Dispatch, Balance, Scrap, Operation & Administration, Maintenance, Security, **Turnover Data**, and **MIS** (with backup input modals for Opening/Closing Stock, Staff Cost, Provisions, Factory Fixed Bills, and Capital Expenditure).
 - **Project Approval Engine**: One-click approval (`✅ Approve`), revision request (`🔄 Revise`), or rejection (`❌ Reject`).
-- **Power Delegation (Admin Authority)**: Top management can delegate Admin permissions to Branch Managers during travel.
-- **Work Order Assignment Authority**: Sole role authorized to assign maintenance work orders.
+- **Power Delegation (Admin Authority)**: Top management can delegate Admin permissions to Branch Managers per branch.
+- **FY Archive, Live `data.json` Backup & Year-End Cleanup**: Downloads all department Excel reports and disk uploads as a single ZIP, exports live `server/data.json` snapshots, and safely cleans completed projects and settled transactions while protecting incomplete work and master stock.
 - **User Management**: Staff user creation, branch assignment, and password resets.
 
 ---
 
-### 8. 🔔 Notifications & Broadcast Alert Engine
+### 9. 🔔 Notifications & Broadcast Alert Engine
 
 A messaging infrastructure spanning all departments:
 - **Automated Workflow Notifications**: Dispatched on project reviews, approvals, maintenance breakdowns, and unlock requests.
@@ -446,6 +467,19 @@ The database operates through `server/db.js` backed by `server/data.json`:
 | `GET` | `/api/accounts/paid-data` | Accounts / Admin | Retrieves Amount Paid disbursement records |
 | `GET` | `/api/accounts/received-data` | Accounts / Admin | Retrieves Amount Received collection records |
 | `GET` | `/api/accounts/balance-data` | Accounts / Admin | Retrieves reconciled balance comparison data |
+| `GET` | `/api/accounts/turnover-data` | Accounts / Admin | Computes Turnover analytics for Admin Overview |
+| `GET` | `/api/accounts/download-turnover` | Accounts / Admin | Downloads 28-sheet Turnover Data `.xlsx` workbook |
+| `GET` | `/api/accounts/mis-data` | Accounts / Admin | Computes 12-month MIS summary & KPIs |
+| `GET` / `POST` | `/api/accounts/mis-inputs` | Accounts / Admin | Reads/saves manual MIS backup inputs (`Stock`, `Staff Cost`, `Provisions`, `CapEx`) |
+| `GET` | `/api/accounts/download-mis` | Accounts / Admin | Downloads 15-sheet MIS Data `.xlsx` workbook |
+
+### 🚚 Dispatch & 📦 FY Archive (`/api/dispatch`, `/api/archive`)
+| Method | Route | Access | Description |
+|---|---|---|---|
+| `GET` | `/api/dispatch/projects/:jobNo/report/excel` | Dispatch / Admin | Downloads ExcelJS-formatted Cumulative Dispatch `.xlsx` with logo & borders |
+| `GET` | `/api/archive/download-fy-zip` | Admin Only | Downloads complete Financial Year ZIP archive across all departments |
+| `GET` | `/api/archive/download-db` | Admin Only | Downloads live `server/data.json` snapshot |
+| `POST` | `/api/archive/clean-fy-data` | Admin Only | Safely cleans completed projects, settled transactions & uploads for new FY |
 
 ---
 
@@ -571,13 +605,11 @@ CamDuct_KNND/
 
 ## 🔄 Maintenance, Backup & Operational Best Practices
 
-### 1. Database Backups
-- The entire system state resides in `server/data.json` (compacted to 0.81 MB).
-- To create a backup snapshot:
-  ```powershell
-  # PowerShell Snapshot Backup
-  Copy-Item server/data.json "server/backups/data_$(Get-Date -Format 'yyyyMMdd_HHmmss').json"
-  ```
+### 1. Database Backups & Cloud Deployment
+- The entire system state resides in `server/data.json` and `server/uploads/`.
+- **Live Snapshot**: Admins can download `server/data.json` anytime from **FY Archive & Backup → 💾 Download Live `data.json`**, or download the full **FY Archive ZIP**.
+- **Demo Hosting**: Deployable on **Render (Free)** using `npm install` and `node server/app.js` (`process.env.PORT || 5001`).
+- **Production Hosting**: Recommended on a **DigitalOcean Droplet** (`2 GiB RAM / 50 GiB SSD`) with **PM2**, **Nginx**, and automated `data.json` backups so live data and uploads persist permanently.
 
 ### 2. Automated Notification Cap
 - `server/db.js` enforces an automatic limit of 300 entries on notifications during `saveData()`, preventing storage bloat and ensuring sub-second git operations.
