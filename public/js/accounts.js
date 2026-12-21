@@ -675,13 +675,6 @@ function setupAllSubtabHandlers() {
     });
   }
 
-  const downloadOutstandingBtn = document.getElementById('download-outstanding-btn');
-  if (downloadOutstandingBtn) {
-    downloadOutstandingBtn.addEventListener('click', () => {
-      downloadReportFile('outstanding', null, downloadOutstandingBtn);
-    });
-  }
-
   const downloadBalanceBtn = document.getElementById('download-balance-btn');
 
   if (downloadBalanceBtn) {
@@ -4198,7 +4191,7 @@ async function submitARReceipt() {
         try {
           const txt = await res.text();
           if (txt && !txt.includes('<!DOCTYPE') && !txt.includes('<html')) errMsg = txt;
-        } catch (__) {}
+        } catch (__) { }
       }
       throw new Error(errMsg || 'Failed to record receipt');
     }
@@ -4221,7 +4214,7 @@ async function submitARReceipt() {
   }
 }
 
-window.handleARStatusChange = async function(receivableId, newStatus, selectEl) {
+window.handleARStatusChange = async function (receivableId, newStatus, selectEl) {
   let item = null;
 
   // 1. By ID from window.arItemCache
@@ -4238,7 +4231,7 @@ window.handleARStatusChange = async function(receivableId, newStatus, selectEl) 
   if (!item && selectEl && selectEl.dataset.id) {
     const dId = String(selectEl.dataset.id);
     item = (window.arItemCache && window.arItemCache.get(dId)) ||
-           (Array.isArray(allReceivableList) && allReceivableList.find(r => r.id && String(r.id) === dId));
+      (Array.isArray(allReceivableList) && allReceivableList.find(r => r.id && String(r.id) === dId));
   }
 
   // 4. By Party and Site
