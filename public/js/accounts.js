@@ -214,7 +214,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const initialSubTab = urlParams.get('subtab') || sessionStorage.getItem('accounts_active_subtab') || localStorage.getItem('accounts_active_subtab') || 'ap';
 
   if (initialTab) {
-    switchMainTab(initialTab, { pushHistory: false });
+    switchMainTab(initialTab, { pushHistory: false, skipRefresh: initialTab === 'ledger' });
     if (initialTab === 'ledger') {
       const safeSubTab = VALID_LEDGER_SUBTABS.includes(initialSubTab) ? initialSubTab : 'ap';
       switchSubTab(safeSubTab, { pushHistory: false });
@@ -426,6 +426,9 @@ function switchMainTab(tab, options = {}) {
 
   syncFiltersWithActiveSubtab();
   syncAccountsURLState({ pushHistory: pushHistory && changed });
+  if (tab !== 'maintenance' && !options.skipRefresh) {
+    refreshActiveSubtabData();
+  }
   if (typeof window.initAllTopScrollbars === "function") setTimeout(window.initAllTopScrollbars, 50); /* maintab top scrollbar */
 }
 
@@ -1410,6 +1413,7 @@ function renderAPTable() {
       // Amount cells reflecting total, advance paid in PO / IGR, and balance to pay
       let openingAmtHtml = `<span style="font-weight:700; color:#0f172a;">${formatCurrency(r.opening_amount)}</span>`;
       if (r.is_advance && r.advance_paid > 0) {
+        const paidLabel = r.is_po_only ? 'PO Advance Paid' : (r.is_wo_linked ? 'WO Advance Paid' : 'Advance Paid');
         openingAmtHtml = `
           <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;">
             <span style="font-weight:800; color:#0f172a; font-size:0.92rem;">${formatCurrency(r.opening_amount)}</span>
