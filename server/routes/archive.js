@@ -102,6 +102,26 @@ function createStyledSheet(rows) {
   return ws;
 }
 
+// ─── 0. GET /api/archive/download-db — Download live server/data.json snapshot ───
+router.get('/download-db', auth, (req, res) => {
+  try {
+    const role = String((req.user && req.user.role) || '').toLowerCase();
+    if (role !== 'admin' && !req.user?.hasAdminPower) {
+      return res.status(403).json({ error: 'Only Admin can download live database snapshot.' });
+    }
+    const dbPath = path.join(__dirname, '..', 'data.json');
+    if (!fs.existsSync(dbPath)) {
+      return res.status(404).json({ error: 'data.json not found on server.' });
+    }
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', 'attachment; filename="data.json"');
+    res.sendFile(dbPath);
+  } catch (err) {
+    console.error('Error downloading data.json:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ─── 1. GET /api/archive/financial-years — List all available Financial Years ───
 router.get('/financial-years', auth, (req, res) => {
   try {

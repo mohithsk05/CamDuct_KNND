@@ -7439,6 +7439,9 @@ async function renderArchivePanel(container, role, user) {
               <button class="btn btn-primary btn-sm" id="btn-dl-fy-zip" style="display:inline-flex; align-items:center; gap:6px; font-weight:700; padding:8px 16px; border-radius:6px; cursor:pointer;">
                 <span>📥</span> Download All Files as ZIP
               </button>
+              <button class="btn btn-outline btn-sm" id="btn-dl-live-db" style="display:inline-flex; align-items:center; gap:6px; font-weight:700; padding:8px 14px; color:#1d4ed8; border-color:#93c5fd; background:#fff; border-radius:6px; cursor:pointer;">
+                <span>💾</span> Download Live data.json
+              </button>
               <button class="btn btn-outline btn-sm" id="btn-clean-fy-files" style="display:inline-flex; align-items:center; gap:6px; font-weight:700; padding:8px 14px; color:#dc2626; border-color:#fca5a5; background:#fff; border-radius:6px; cursor:pointer;">
                 <span>🧹</span> Clean Completed Files (${summary.projects.completed_files_size_formatted})
               </button>
@@ -7503,6 +7506,30 @@ async function renderArchivePanel(container, role, user) {
           </div>
         </div>
       `;
+
+      document.getElementById('btn-dl-live-db').onclick = async () => {
+        try {
+          showToast('Downloading live data.json...');
+          const token = (typeof getToken === 'function' ? getToken() : null) || sessionStorage.getItem('auth_token') || localStorage.getItem('auth_token') || '';
+          const r = await fetch('/api/archive/download-db', {
+            headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+          });
+          if (!r.ok) throw new Error('Failed to download data.json');
+          const blob = await r.blob();
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.style.display = 'none';
+          a.href = url;
+          a.download = 'data.json';
+          document.body.appendChild(a);
+          a.click();
+          window.URL.revokeObjectURL(url);
+          a.remove();
+          showToast('Downloaded live data.json! Replace server/data.json & git push to save demo entries.', 'success');
+        } catch (err) {
+          showToast('Error downloading data.json: ' + err.message, 'error');
+        }
+      };
 
       document.getElementById('btn-dl-fy-zip').onclick = () => {
         showToast('Preparing complete FY ZIP archive... download will begin shortly.');
