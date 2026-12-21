@@ -40,23 +40,29 @@
 graph LR
     Gate[🚪 Common Gate Access] --> Portal[🔐 Role-Based Portal]
     Portal --> Planning[📐 Planning Dept]
-    Portal --> Purchase[🛒 Purchase Dept]
-    Portal --> Consumption[⚡ Consumption Dept]
-    Portal --> Accounts[💼 Accounts Dept]
+    Portal --> Purchase[🛒 Purchase & Attendance]
+    Portal --> Consumption[⚡ Consumption & Scrap]
+    Portal --> Dispatch[🚚 Dispatch Dept]
+    Portal --> Accounts[💼 Accounts, Turnover & MIS]
     Portal --> Maint[🛠️ Machine Maintenance]
     Portal --> OpAdmin[🏢 Operation & Admin]
-    Portal --> Admin[🛡️ Admin / Management]
+    Portal --> SecEHS[🛡️ Security & 🦺 EH&S]
+    Portal --> Admin[👑 Admin / Management]
 
-    Planning -- "Job No / Drawings / PO Items" --> Admin
+    Planning -- "Job No / Area Lists / Targets" --> Admin
+    Planning -- "Approved Area Lists" --> Dispatch
     Admin -- "Approve / Revise" --> Planning
     Planning -- "Location Edit Requests" --> Accounts
     Accounts -- "Unlock 48h Window" --> Planning
-    Purchase -- "Stock Receipts (IGR/BPR)" --> Consumption
-    Consumption -- "Deduct Raw Materials" --> Stock[(📦 Branch Stock)]
-    Purchase -- "PO & Inward Data" --> Accounts
-    Accounts -- "Reconciliation & Ledgers" --> Balance[(⚖️ Balance Statements)]
-    Maint -- "Breakdowns & Repairs" --> Admin
+    Purchase -- "Stock Receipts (IGR / Rollback)" --> Stock[(📦 Branch Stock)]
+    Consumption -- "Deduct Raw Materials & Scrap" --> Stock
+    Purchase -- "PO / WO / BPR" --> Accounts
+    Dispatch -- "Cumulative Reports & DC" --> Accounts
+    OpAdmin -- "Staff Cost / Overheads" --> Accounts
+    Accounts -- "Receivable / Payable / Turnover / MIS" --> Balance[(⚖️ Financial Reports)]
+    Maint -- "Breakdowns & Spares PO" --> Admin
     Admin -- "Assign Work Orders" --> Maint
+    Admin -- "FY Archive ZIP & Cleanup" --> Archive[(🗄️ Backup & Restart)]
 ```
 
 ---
