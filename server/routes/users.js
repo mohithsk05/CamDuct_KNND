@@ -76,18 +76,24 @@ router.delete('/:id', auth, (req, res) => {
   res.json({ success: true });
 });
 
-// PATCH /api/users/:id/password — Change password (admin only)
+// PATCH /api/users/:id/password — Reset/change user password (true admin only, both branches)
 router.patch('/:id/password', auth, (req, res) => {
-  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admin only' });
-  const { password } = req.body;
-  if (!password) return res.status(400).json({ error: 'Password required' });
-  const hashed = bcrypt.hashSync(password, 10);
-  db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashed, req.params.id);
-  const u = (db.data.users || []).find(x => x.id == req.params.id);
-  if (u) {
-    u.plain_password = password;
-    db.saveData();
+  if (req.user.role !== 'admin' || req.user.hasAdminPower) {
+    return res.status(403).json({ error: 'Only System Admin can reset user passwords' });
   }
+  const { password } = req.body;
+  const cleanPwd = password !== undefined && password !== null ? String(password).trim() : '';
+  if (!cleanPwd || cleanPwd.length < 4) {
+    return res.status(400).json({ error: 'Password must be at least 4 characters' });
+  }
+  const targetUser = (db.data.users || []).find(x => String(x.id) === String(req.params.id));
+  if (!targetUser) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+  const hashed = bcrypt.hashSync(cleanPwd, 10);
+  db.prepare('UPDATE users SET password = ? WHERE id = ?').run(hashed, req.params.id);
+  targetUser.plain_password = cleanPwd;
+  db.saveData();
   res.json({ success: true });
 });
 

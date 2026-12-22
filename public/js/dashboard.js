@@ -660,6 +660,7 @@ function renderConsumptionRedirect(container, role, user) {
 // ─── Users Panel ──────────────────────────────────────────────────
 async function renderUsersPanel(container, role, user) {
   const isAdmin = role === 'admin';
+  const isTrueAdmin = role === 'admin' && !(user && user.hasAdminPower);
   // STRICT BRANCH ISOLATION: admin always sees only the currently-selected branch
   const scopedBranch = currentBranch ? currentBranch.toLowerCase() : null;
 
@@ -758,7 +759,10 @@ async function renderUsersPanel(container, role, user) {
                         </div>
                       </td>
                       ${isAdmin ? `<td>
-                        <button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id})" style="font-size:0.72rem;">Remove</button>
+                        <div style="display:inline-flex; align-items:center; gap:6px; flex-wrap:nowrap;">
+                          ${isTrueAdmin ? `<button type="button" class="btn btn-outline btn-sm btn-reset-pwd" data-user-id="${u.id}" data-username="${escapeHtml(u.username)}" data-fullname="${escapeHtml(u.full_name)}" style="font-size:0.72rem; white-space:nowrap;">🔑 Reset Password</button>` : ''}
+                          <button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id})" style="font-size:0.72rem;">Remove</button>
+                        </div>
                       </td>` : ''}
                     </tr>
                   `;
@@ -827,6 +831,16 @@ async function renderUsersPanel(container, role, user) {
           btn.innerHTML = SVG_EYE_SHOW;
           btn.title = 'Show Password';
         }
+      });
+    });
+
+    document.querySelectorAll('.btn-reset-pwd').forEach(btn => {
+      btn.addEventListener('click', () => {
+        showResetPasswordModal(
+          btn.getAttribute('data-user-id'),
+          btn.getAttribute('data-username'),
+          btn.getAttribute('data-fullname')
+        );
       });
     });
 
@@ -935,6 +949,102 @@ function showAddUserModal() {
     document.getElementById('add-user-modal').remove();
     const user = getUser();
     renderUsersPanel(document.getElementById('panel-content'), 'admin', user);
+  });
+}
+
+function showResetPasswordModal(userId, username, fullName) {
+  const existing = document.getElementById('reset-password-modal');
+  if (existing) existing.remove();
+
+  const modal = document.createElement('div');
+  modal.className = 'modal-backdrop';
+  modal.id = 'reset-password-modal';
+  modal.innerHTML = `
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h3>🔑 Reset User Password</h3>
+        <button class="modal-close" onclick="document.getElementById('reset-password-modal').remove()">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; font-size:0.84rem;">
+          <div style="font-weight:700; color:#0f172a;">${escapeHtml(fullName || username)}</div>
+          <div style="font-family:monospace; color:#64748b; margin-top:2px;">Username: ${escapeHtml(username)}</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">New Password</label>
+          <div class="input-password-wrap" style="position:relative;">
+            <input class="form-input" type="password" id="rp-new-password" placeholder="Enter new password (min 4 chars)" autocomplete="new-password" style="padding-right:38px;">
+            <button type="button" id="rp-toggle-pw" style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; color:#64748b;" title="Show/Hide Password">👁️</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm New Password</label>
+          <input class="form-input" type="password" id="rp-confirm-password" placeholder="Re-enter new password" autocomplete="new-password">
+        </div>
+        <div id="rp-error" class="login-error hidden"><span id="rp-error-msg"></span></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="document.getElementById('reset-password-modal').remove()">Cancel</button>
+        <button class="btn btn-primary" id="rp-save-btn">Update Password</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  const pwInput = document.getElementById('rp-new-password');
+  const confirmInput = document.getElementById('rp-confirm-password');
+  const toggleBtn = document.getElementById('rp-toggle-pw');
+  if (toggleBtn && pwInput) {
+    toggleBtn.addEventListener('click', () => {
+      const nextType = pwInput.type === 'password' ? 'text' : 'password';
+      pwInput.type = nextType;
+      if (confirmInput) confirmInput.type = nextType;
+    });
+  }
+
+  document.getElementById('rp-save-btn').addEventListener('click', async () => {
+    const newPwd = (pwInput.value || '').trim();
+    const confirmPwd = (confirmInput.value || '').trim();
+    const errEl = document.getElementById('rp-error');
+    const errMsg = document.getElementById('rp-error-msg');
+
+    if (!newPwd || newPwd.length < 4) {
+      errMsg.textContent = 'Password must be at least 4 characters.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    if (newPwd !== confirmPwd) {
+      errMsg.textContent = 'Passwords do not match.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    const saveBtn = document.getElementById('rp-save-btn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Updating...';
+    try {
+      const res = await apiFetch(`/users/${encodeURIComponent(userId)}/password`, {
+        method: 'PATCH',
+        body: JSON.stringify({ password: newPwd })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res || !res.ok) {
+        errMsg.textContent = data.error || 'Failed to reset password';
+        errEl.classList.remove('hidden');
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Update Password';
+        return;
+      }
+      showToast(`Password reset for ${username}`, 'success');
+      document.getElementById('reset-password-modal').remove();
+      const currentUser = getUser();
+      renderUsersPanel(document.getElementById('panel-content'), 'admin', currentUser);
+    } catch (err) {
+      errMsg.textContent = err.message || 'Failed to reset password';
+      errEl.classList.remove('hidden');
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Update Password';
+    }
   });
 }
 
