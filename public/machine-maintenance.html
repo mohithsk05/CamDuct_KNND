@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light">
-  <title>CamDuct KNND — Maintainance Department</title>
+  <title>CamDuct — Maintainance Department</title>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/purchase.css">
@@ -673,14 +673,19 @@
 
       <!-- Spare Parts & Tools Purchase Orders (PO Status & Admin Approval) -->
       <div class="card" style="padding:20px; margin-bottom:24px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+        <div
+          style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
           <div>
-            <h4 style="margin:0; color:#0f172a;">📑 Spare Parts & Tools Purchase Orders (PO Status & Admin Approval)</h4>
+            <h4 style="margin:0; color:#0f172a;">📑 Spare Parts & Tools Purchase Orders (PO Status & Admin Approval)
+            </h4>
             <p style="margin:4px 0 0 0; font-size:0.8rem; color:#64748b;">
-              Track all spare tools and parts POs submitted to Admin for approval. Status shows Pending until Admin takes action.
+              Track all spare tools and parts POs submitted to Admin for approval. Status shows Pending until Admin
+              takes action.
             </p>
           </div>
-          <span class="badge" id="spare-po-count-badge" style="background:#e0f2fe; color:#0369a1; font-weight:700; padding:4px 10px; border-radius:6px;">0 POs</span>
+          <span class="badge" id="spare-po-count-badge"
+            style="background:#e0f2fe; color:#0369a1; font-weight:700; padding:4px 10px; border-radius:6px;">0
+            POs</span>
         </div>
         <div class="maint-table-container" style="max-height:400px; overflow-y:auto; overflow-x:auto;">
           <table class="maint-table">
@@ -739,44 +744,68 @@
     <!-- ─── TAB 8: CONSUMABLES & PART REPLACEMENTS ────────────────────────── -->
     <section class="maint-tab-content hidden" id="tab-content-consumables">
       <!-- Top Metrics Banner -->
-      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:20px;">
-        <div class="card" style="padding:16px; display:flex; align-items:center; gap:14px; border-left:4px solid #059669;">
-          <div style="font-size:2rem; background:#ecfdf5; width:48px; height:48px; border-radius:10px; display:flex; align-items:center; justify-content:center;">🛢️</div>
+      <div
+        style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:20px;">
+        <div class="card"
+          style="padding:16px; display:flex; align-items:center; gap:14px; border-left:4px solid #059669;">
+          <div
+            style="font-size:2rem; background:#ecfdf5; width:48px; height:48px; border-radius:10px; display:flex; align-items:center; justify-content:center;">
+            🛢️</div>
           <div>
-            <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Total Consumables Logged</div>
+            <div
+              style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">
+              Total Consumables Logged</div>
             <div style="font-size:1.4rem; font-weight:800; color:#0f172a;" id="cons-stat-total-entries">0</div>
           </div>
         </div>
-        <div class="card" style="padding:16px; display:flex; align-items:center; gap:14px; border-left:4px solid #0284c7;">
-          <div style="font-size:2rem; background:#f0f9ff; width:48px; height:48px; border-radius:10px; display:flex; align-items:center; justify-content:center;">🚜</div>
+        <div class="card"
+          style="padding:16px; display:flex; align-items:center; gap:14px; border-left:4px solid #0284c7;">
+          <div
+            style="font-size:2rem; background:#f0f9ff; width:48px; height:48px; border-radius:10px; display:flex; align-items:center; justify-content:center;">
+            🚜</div>
           <div>
-            <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Machines Serviced</div>
+            <div
+              style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">
+              Machines Serviced</div>
             <div style="font-size:1.4rem; font-weight:800; color:#0f172a;" id="cons-stat-machines-count">0</div>
           </div>
         </div>
-        <div class="card" style="padding:16px; display:flex; align-items:center; gap:14px; border-left:4px solid #7c3aed;">
-          <div style="font-size:2rem; background:#f5f3ff; width:48px; height:48px; border-radius:10px; display:flex; align-items:center; justify-content:center;">📦</div>
+        <div class="card"
+          style="padding:16px; display:flex; align-items:center; gap:14px; border-left:4px solid #7c3aed;">
+          <div
+            style="font-size:2rem; background:#f5f3ff; width:48px; height:48px; border-radius:10px; display:flex; align-items:center; justify-content:center;">
+            📦</div>
           <div>
-            <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Spare Parts Catalog</div>
+            <div
+              style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">
+              Spare Parts Catalog</div>
             <div style="font-size:1.4rem; font-weight:800; color:#0f172a;" id="cons-stat-spares-count">0</div>
           </div>
         </div>
-        <div class="card" style="padding:16px; display:flex; align-items:center; gap:14px; border-left:4px solid #d97706;">
-          <div style="font-size:2rem; background:#fffbeb; width:48px; height:48px; border-radius:10px; display:flex; align-items:center; justify-content:center;">💰</div>
+        <div class="card"
+          style="padding:16px; display:flex; align-items:center; gap:14px; border-left:4px solid #d97706;">
+          <div
+            style="font-size:2rem; background:#fffbeb; width:48px; height:48px; border-radius:10px; display:flex; align-items:center; justify-content:center;">
+            💰</div>
           <div>
-            <div style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">Total Consumables Value</div>
+            <div
+              style="font-size:0.78rem; font-weight:700; color:#64748b; text-transform:uppercase; letter-spacing:0.5px;">
+              Total Consumables Value</div>
             <div style="font-size:1.4rem; font-weight:800; color:#0f766e;" id="cons-stat-total-cost">₹0</div>
           </div>
         </div>
       </div>
 
       <!-- Action Toolbar -->
-      <div class="maint-action-bar" style="background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px 18px; margin-bottom:18px; box-shadow:0 1px 3px rgba(0,0,0,0.04); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div class="maint-action-bar"
+        style="background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px 18px; margin-bottom:18px; box-shadow:0 1px 3px rgba(0,0,0,0.04); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
         <div class="maint-filters-group" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-          <input type="text" id="consumables-search-input" class="form-input" placeholder="🔍 Search tag, machine, parts replaced, tech..."
+          <input type="text" id="consumables-search-input" class="form-input"
+            placeholder="🔍 Search tag, machine, parts replaced, tech..."
             style="width:280px; font-size:0.84rem; padding:7px 12px; border-radius:8px;">
 
-          <select id="consumables-filter-machine" class="form-select" style="font-size:0.84rem; padding:7px 12px; border-radius:8px; min-width:200px;">
+          <select id="consumables-filter-machine" class="form-select"
+            style="font-size:0.84rem; padding:7px 12px; border-radius:8px; min-width:200px;">
             <option value="all">All Machines</option>
           </select>
         </div>
@@ -791,12 +820,14 @@
 
       <!-- Consumables Register Table -->
       <div class="card" style="padding:0; overflow:hidden; border-radius:12px;">
-        <div style="padding:14px 20px; border-bottom:1px solid #e2e8f0; background:#f8fafc; display:flex; justify-content:space-between; align-items:center;">
+        <div
+          style="padding:14px 20px; border-bottom:1px solid #e2e8f0; background:#f8fafc; display:flex; justify-content:space-between; align-items:center;">
           <div>
             <h4 style="margin:0; font-size:1rem; color:#0f172a; display:flex; align-items:center; gap:8px;">
               <span>🛢️</span> Machinery Consumables &amp; Parts Replaced Log
             </h4>
-            <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">Complete record of components, lubricants, wear parts and seal kits replaced across machines.</div>
+            <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">Complete record of components, lubricants,
+              wear parts and seal kits replaced across machines.</div>
           </div>
           <span style="font-size:0.82rem; font-weight:700; color:#475569;" id="cons-count-label">0 entries</span>
         </div>
@@ -1544,34 +1575,42 @@
 
   <!-- Modal: View Spare PO Details -->
   <div class="maint-modal" id="modal-view-spare-po">
-    <div class="maint-modal-content" style="max-width:850px; max-height:92vh; display:flex; flex-direction:column; position:relative; overflow:hidden;">
+    <div class="maint-modal-content"
+      style="max-width:850px; max-height:92vh; display:flex; flex-direction:column; position:relative; overflow:hidden;">
       <div class="maint-modal-header" style="border-bottom:1px solid #e2e8f0; padding:14px 20px;">
         <div>
-          <h3 style="margin:0; font-size:1.15rem; color:#0f766e;" id="view-spare-po-title">📑 Purchase Order Details</h3>
-          <p style="margin:3px 0 0 0; font-size:0.8rem; color:#64748b;" id="view-spare-po-subtitle">Official Maintenance Spares PO</p>
+          <h3 style="margin:0; font-size:1.15rem; color:#0f766e;" id="view-spare-po-title">📑 Purchase Order Details
+          </h3>
+          <p style="margin:3px 0 0 0; font-size:0.8rem; color:#64748b;" id="view-spare-po-subtitle">Official Maintenance
+            Spares PO</p>
         </div>
         <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-view-spare-po')">✕</button>
       </div>
-      <div class="maint-modal-body" style="overflow-y:auto; flex:1; padding:20px; position:relative; min-height:280px;" id="view-spare-po-body">
+      <div class="maint-modal-body" style="overflow-y:auto; flex:1; padding:20px; position:relative; min-height:280px;"
+        id="view-spare-po-body">
         <!-- Dynamically populated with PO details and watermark -->
       </div>
-      <div class="maint-modal-footer" style="border-top:1px solid #e2e8f0; padding:12px 20px; display:flex; justify-content:space-between; align-items:center;">
+      <div class="maint-modal-footer"
+        style="border-top:1px solid #e2e8f0; padding:12px 20px; display:flex; justify-content:space-between; align-items:center;">
         <span id="view-spare-po-footer-status" style="font-size:0.85rem; font-weight:700;"></span>
-        <button type="button" class="btn btn-primary" onclick="closeModal('modal-view-spare-po')" style="background:#0f766e; border-color:#0f766e;">Close</button>
+        <button type="button" class="btn btn-primary" onclick="closeModal('modal-view-spare-po')"
+          style="background:#0f766e; border-color:#0f766e;">Close</button>
       </div>
     </div>
   </div>
 
   <!-- Modal: Add Consumable / Part Replacement Entry -->
   <div class="maint-modal" id="modal-add-consumable">
-    <div class="maint-modal-content wide" style="max-width:820px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden;">
+    <div class="maint-modal-content wide"
+      style="max-width:820px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden;">
       <div class="maint-modal-header" style="border-bottom:1px solid #e2e8f0; padding:14px 20px; background:#f8fafc;">
         <div>
           <h3 style="margin:0; font-size:1.15rem; color:#0f172a; display:flex; align-items:center; gap:8px;">
             <span>🛢️</span> Add Consumable / Part Replacement Entry
           </h3>
           <p style="margin:3px 0 0 0; font-size:0.8rem; color:#64748b;">
-            Log component replacements, lubricants &amp; wear items. Selecting a tag number auto-extracts machine details &amp; displays past replacement history.
+            Log component replacements, lubricants &amp; wear items. Selecting a tag number auto-extracts machine
+            details &amp; displays past replacement history.
           </p>
         </div>
         <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-add-consumable')">✕</button>
@@ -1581,9 +1620,11 @@
         <div class="maint-modal-body" style="padding:20px; overflow-y:auto; flex:1;">
 
           <!-- SECTION 1: MACHINE SELECTION (Auto-extracts Machine Name) -->
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px; margin-bottom:16px;">
+          <div
+            style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:16px; margin-bottom:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-              <span style="font-size:0.85rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:6px;">
+              <span
+                style="font-size:0.85rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:6px;">
                 <span>🚜</span> 1. Machine Identification (From Machine Register)
               </span>
               <span id="cons-machine-badge" class="status-pill operational" style="display:none;">Operational</span>
@@ -1594,33 +1635,41 @@
                 <label class="form-label" for="cons-tag-number" style="font-weight:700; color:#0f172a;">
                   Select Tag Number *
                 </label>
-                <select id="cons-tag-number" class="form-select" required style="font-family:monospace; font-weight:700;">
+                <select id="cons-tag-number" class="form-select" required
+                  style="font-family:monospace; font-weight:700;">
                   <option value="">-- Choose Machine Tag Number --</option>
                 </select>
-                <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">Searchable: type tag number or machine name</div>
+                <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">Searchable: type tag number or machine
+                  name</div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="cons-machine-name" style="font-weight:700; color:#0f172a;">
                   Machine Name (Auto-Selected) 🔒
                 </label>
-                <input type="text" id="cons-machine-name" class="form-input" readonly placeholder="Auto-populated upon tag selection..."
+                <input type="text" id="cons-machine-name" class="form-input" readonly
+                  placeholder="Auto-populated upon tag selection..."
                   style="background:#f1f5f9; font-weight:700; color:#1e293b; cursor:not-allowed;">
-                <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">Extracted automatically from master Machine Register</div>
+                <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">Extracted automatically from master
+                  Machine Register</div>
               </div>
             </div>
 
-            <div id="cons-machine-meta-bar" style="display:none; padding:8px 12px; background:#fff; border:1px dashed #cbd5e1; border-radius:6px; font-size:0.8rem; color:#475569;">
-              Make: <strong id="cons-machine-make">—</strong> • Location: <strong id="cons-machine-location">—</strong> • Dept: <strong id="cons-machine-dept">Production</strong>
+            <div id="cons-machine-meta-bar"
+              style="display:none; padding:8px 12px; background:#fff; border:1px dashed #cbd5e1; border-radius:6px; font-size:0.8rem; color:#475569;">
+              Make: <strong id="cons-machine-make">—</strong> • Location: <strong id="cons-machine-location">—</strong>
+              • Dept: <strong id="cons-machine-dept">Production</strong>
             </div>
 
             <!-- SECTION 1B: PREVIOUS PARTS REPLACED (VIEW ONLY) -->
-            <div id="cons-previous-history-box" style="margin-top:14px; padding:12px 14px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; display:none;">
+            <div id="cons-previous-history-box"
+              style="margin-top:14px; padding:12px 14px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; display:none;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                 <strong style="font-size:0.84rem; color:#14532d; display:flex; align-items:center; gap:6px;">
                   <span>📜</span> Previous Parts Replaced on this Machine (History — View Only)
                 </strong>
-                <span style="font-size:0.74rem; background:#dcfce7; color:#166534; padding:2px 8px; border-radius:12px; font-weight:700;">
+                <span
+                  style="font-size:0.74rem; background:#dcfce7; color:#166534; padding:2px 8px; border-radius:12px; font-weight:700;">
                   Not included in new entry
                 </span>
               </div>
@@ -1632,7 +1681,8 @@
 
           <!-- SECTION 2: PARTS REPLACED & TRANSACTION DETAILS -->
           <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:16px; margin-bottom:16px;">
-            <div style="font-size:0.85rem; font-weight:700; color:#0f172a; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
+            <div
+              style="font-size:0.85rem; font-weight:700; color:#0f172a; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
               <span>📦</span> 2. Part Replaced &amp; Date Specifications
             </div>
 
@@ -1644,16 +1694,17 @@
                 <select id="cons-part-name" class="form-select" required>
                   <option value="">-- Select from Spare Parts Catalog --</option>
                 </select>
-                <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">Searchable: type code or part name (e.g. Hydraulic Oil, Bearing, Seal Kit)</div>
+                <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">Searchable: type code or part name (e.g.
+                  Hydraulic Oil, Bearing, Seal Kit)</div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="cons-date" style="font-weight:700; color:#0f172a;">
                   Date * (Auto-Selected Today)
                 </label>
-                <input type="date" id="cons-date" class="form-input" required
-                  style="font-weight:700; color:#0f172a;">
-                <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">Auto-defaults to today, flexible to change</div>
+                <input type="date" id="cons-date" class="form-input" required style="font-weight:700; color:#0f172a;">
+                <div style="font-size:0.75rem; color:#64748b; margin-top:3px;">Auto-defaults to today, flexible to
+                  change</div>
               </div>
             </div>
 
@@ -1662,10 +1713,12 @@
               <label class="form-label" for="cons-custom-part-name" style="color:#0284c7; font-weight:700;">
                 Custom Part Description / Specification *
               </label>
-              <input type="text" id="cons-custom-part-name" class="form-input" placeholder="e.g. Teflon guide spacer, solenoid coil 110V...">
+              <input type="text" id="cons-custom-part-name" class="form-input"
+                placeholder="e.g. Teflon guide spacer, solenoid coil 110V...">
             </div>
 
-            <div style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px; margin-bottom:14px; align-items:end;">
+            <div
+              style="display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px; margin-bottom:14px; align-items:end;">
               <div class="form-group">
                 <label class="form-label" for="cons-qty">Quantity *</label>
                 <input type="number" id="cons-qty" class="form-input" min="0.1" step="any" value="1" required
@@ -1698,18 +1751,21 @@
             <div style="display:grid; grid-template-columns:1fr 1.5fr; gap:14px;">
               <div class="form-group">
                 <label class="form-label" for="cons-replaced-by">Replaced By / Technician *</label>
-                <input type="text" id="cons-replaced-by" class="form-input" required placeholder="e.g. S. Manjunath / Lead Tech">
+                <input type="text" id="cons-replaced-by" class="form-input" required
+                  placeholder="e.g. S. Manjunath / Lead Tech">
               </div>
               <div class="form-group">
                 <label class="form-label" for="cons-remarks">Maintenance Reason / Remarks</label>
-                <input type="text" id="cons-remarks" class="form-input" placeholder="e.g. Periodic replacement, wear and tear, scheduled oil top-up...">
+                <input type="text" id="cons-remarks" class="form-input"
+                  placeholder="e.g. Periodic replacement, wear and tear, scheduled oil top-up...">
               </div>
             </div>
           </div>
 
         </div>
 
-        <div class="maint-modal-footer" style="border-top:1px solid #e2e8f0; padding:14px 20px; background:#f8fafc; display:flex; justify-content:space-between; align-items:center;">
+        <div class="maint-modal-footer"
+          style="border-top:1px solid #e2e8f0; padding:14px 20px; background:#f8fafc; display:flex; justify-content:space-between; align-items:center;">
           <span style="font-size:0.8rem; color:#64748b;">💡 Saves directly to Consumables Register</span>
           <div style="display:flex; gap:10px;">
             <button type="button" class="btn btn-outline" onclick="closeModal('modal-add-consumable')">Cancel</button>
@@ -1725,33 +1781,41 @@
 
   <!-- Modal: Machine Consumables History View (Triggered on Tag Number click in Machine Register) -->
   <div class="maint-modal" id="modal-machine-consumables-view">
-    <div class="maint-modal-content wide" style="max-width:920px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden;">
+    <div class="maint-modal-content wide"
+      style="max-width:920px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden;">
       <div class="maint-modal-header" style="border-bottom:1px solid #e2e8f0; padding:14px 20px; background:#f8fafc;">
         <div>
           <h3 style="margin:0; font-size:1.15rem; color:#0f172a; display:flex; align-items:center; gap:8px;">
-            <span>🛢️</span> Consumables &amp; Parts Replaced Record: <span id="mch-cons-view-tag" style="font-family:monospace; color:#059669; font-weight:800;">—</span>
+            <span>🛢️</span> Consumables &amp; Parts Replaced Record: <span id="mch-cons-view-tag"
+              style="font-family:monospace; color:#059669; font-weight:800;">—</span>
           </h3>
           <p style="margin:3px 0 0 0; font-size:0.82rem; color:#64748b;">
-            <span id="mch-cons-view-name" style="font-weight:700; color:#1e293b;">—</span> • Make: <strong id="mch-cons-view-make">—</strong> • Location: <strong id="mch-cons-view-loc">—</strong>
+            <span id="mch-cons-view-name" style="font-weight:700; color:#1e293b;">—</span> • Make: <strong
+              id="mch-cons-view-make">—</strong> • Location: <strong id="mch-cons-view-loc">—</strong>
           </p>
         </div>
-        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modal-machine-consumables-view')">✕</button>
+        <button type="button" class="btn btn-outline btn-sm"
+          onclick="closeModal('modal-machine-consumables-view')">✕</button>
       </div>
 
       <div class="maint-modal-body" style="padding:20px; overflow-y:auto; flex:1;">
         <!-- Machine Summary Bar -->
         <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin-bottom:18px;">
           <div style="padding:12px 14px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px;">
-            <div style="font-size:0.75rem; font-weight:700; color:#047857; text-transform:uppercase;">Total Replacements Logged</div>
+            <div style="font-size:0.75rem; font-weight:700; color:#047857; text-transform:uppercase;">Total Replacements
+              Logged</div>
             <div style="font-size:1.3rem; font-weight:800; color:#065f46;" id="mch-cons-view-count">0</div>
           </div>
           <div style="padding:12px 14px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px;">
-            <div style="font-size:0.75rem; font-weight:700; color:#0369a1; text-transform:uppercase;">Total Consumables Value</div>
+            <div style="font-size:0.75rem; font-weight:700; color:#0369a1; text-transform:uppercase;">Total Consumables
+              Value</div>
             <div style="font-size:1.3rem; font-weight:800; color:#075985;" id="mch-cons-view-cost">₹0</div>
           </div>
-          <div style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
+          <div
+            style="padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; display:flex; justify-content:space-between; align-items:center;">
             <div>
-              <div style="font-size:0.75rem; font-weight:700; color:#64748b; text-transform:uppercase;">Machine Status</div>
+              <div style="font-size:0.75rem; font-weight:700; color:#64748b; text-transform:uppercase;">Machine Status
+              </div>
               <div id="mch-cons-view-status-wrap" style="margin-top:2px;">
                 <span class="status-pill operational" id="mch-cons-view-status">Operational</span>
               </div>
@@ -1782,16 +1846,19 @@
             </thead>
             <tbody id="mch-cons-view-tbody">
               <tr>
-                <td colspan="10" style="text-align:center; padding:24px; color:#64748b;">Loading machine consumables history...</td>
+                <td colspan="10" style="text-align:center; padding:24px; color:#64748b;">Loading machine consumables
+                  history...</td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
 
-      <div class="maint-modal-footer" style="border-top:1px solid #e2e8f0; padding:12px 20px; display:flex; justify-content:space-between; align-items:center; background:#f8fafc;">
+      <div class="maint-modal-footer"
+        style="border-top:1px solid #e2e8f0; padding:12px 20px; display:flex; justify-content:space-between; align-items:center; background:#f8fafc;">
         <span style="font-size:0.8rem; color:#64748b;">Viewing machine-specific consumables history</span>
-        <button type="button" class="btn btn-primary" onclick="closeModal('modal-machine-consumables-view')" style="background:#0f766e; border-color:#0f766e;">Close</button>
+        <button type="button" class="btn btn-primary" onclick="closeModal('modal-machine-consumables-view')"
+          style="background:#0f766e; border-color:#0f766e;">Close</button>
       </div>
     </div>
   </div>

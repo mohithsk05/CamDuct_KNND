@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light">
-  <title>CamDuct KNND — Purchase Department</title>
+  <title>CamDuct — Purchase Department</title>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/purchase.css">
@@ -269,7 +269,8 @@
             style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em; margin-right:4px;">
             ATTENDANCE SUBTABS:
           </span>
-          <button class="purchase-subtab-btn attendance-subtab-btn active" data-subtab="staff" id="att-subtab-btn-staff">
+          <button class="purchase-subtab-btn attendance-subtab-btn active" data-subtab="staff"
+            id="att-subtab-btn-staff">
             <span>👥 Staff</span>
           </button>
           <button class="purchase-subtab-btn attendance-subtab-btn" data-subtab="suispl" id="att-subtab-btn-suispl">
@@ -294,7 +295,8 @@
               <label for="att-export-to">To:</label>
               <input type="date" id="att-export-to" title="Select To Date">
             </div>
-            <button class="btn-export-excel" id="att-download-excel-btn" type="button" title="Download Attendance Excel (.xlsx)">
+            <button class="btn-export-excel" id="att-download-excel-btn" type="button"
+              title="Download Attendance Excel (.xlsx)">
               <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                 <path stroke-linecap="round" stroke-linejoin="round"
                   d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -1323,10 +1325,13 @@
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <input type="date" id="att-date-picker" class="form-input" style="width:150px; font-weight:600; font-size:0.82rem;" title="Select Attendance Date">
-            <input type="text" id="att-search-input" class="form-input" placeholder="🔍 Search name / E.Code / dept..." style="width:210px; font-size:0.82rem;">
+            <input type="date" id="att-date-picker" class="form-input"
+              style="width:150px; font-weight:600; font-size:0.82rem;" title="Select Attendance Date">
+            <input type="text" id="att-search-input" class="form-input" placeholder="🔍 Search name / E.Code / dept..."
+              style="width:210px; font-size:0.82rem;">
             <input type="file" id="att-upload-file" accept=".xlsx,.xls" class="hidden">
-            <button type="button" class="btn btn-outline btn-sm" id="att-upload-btn" style="font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+            <button type="button" class="btn btn-outline btn-sm" id="att-upload-btn"
+              style="font-weight:700; display:inline-flex; align-items:center; gap:6px;">
               <span>📤 Upload Attendance Excel</span>
             </button>
             <button type="button" class="btn btn-outline btn-sm" id="att-add-member-btn" style="font-weight:700;">
@@ -1341,7 +1346,8 @@
         <!-- KPI Summary Strip -->
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin:14px 0;">
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px;">
-            <div style="font-size:0.72rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Members</div>
+            <div style="font-size:0.72rem; font-weight:700; color:#64748b; text-transform:uppercase;">Total Members
+            </div>
             <div style="font-size:1.25rem; font-weight:800; color:#0f172a;" id="att-kpi-total">0</div>
           </div>
           <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px 14px;">
@@ -1353,7 +1359,8 @@
             <div style="font-size:1.25rem; font-weight:800; color:#dc2626;" id="att-kpi-absent">0</div>
           </div>
           <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 14px;">
-            <div style="font-size:0.72rem; font-weight:700; color:#b45309; text-transform:uppercase;">Leave / Off / Pending</div>
+            <div style="font-size:0.72rem; font-weight:700; color:#b45309; text-transform:uppercase;">Leave / Off /
+              Pending</div>
             <div style="font-size:1.25rem; font-weight:800; color:#d97706;" id="att-kpi-other">0</div>
           </div>
         </div>
@@ -1377,7 +1384,10 @@
               </tr>
             </thead>
             <tbody id="att-table-body">
-              <tr><td colspan="12" style="text-align:center; padding:30px; color:#64748b;">Select a date or upload an Attendance Excel workbook to view and record daily attendance.</td></tr>
+              <tr>
+                <td colspan="12" style="text-align:center; padding:30px; color:#64748b;">Select a date or upload an
+                  Attendance Excel workbook to view and record daily attendance.</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -1668,10 +1678,13 @@
           <div class="form-group">
             <label class="form-label">Supplier</label>
             <div class="searchable-input-wrapper" style="position:relative; width:100%;">
-              <span class="search-input-icon" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
+              <span class="search-input-icon"
+                style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.85rem; pointer-events:none; z-index:2;">🔍</span>
               <input class="form-input custom-search-input-field" type="text" id="bpr-supplier"
-                placeholder="Search or enter Supplier..." style="padding-left:32px; padding-right:26px;" autocomplete="off">
-              <span style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.7rem; pointer-events:none;">▼</span>
+                placeholder="Search or enter Supplier..." style="padding-left:32px; padding-right:26px;"
+                autocomplete="off">
+              <span
+                style="position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#94a3b8; font-size:0.7rem; pointer-events:none;">▼</span>
             </div>
           </div>
         </div>

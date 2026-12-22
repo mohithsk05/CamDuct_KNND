@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CamDuct KNND — Login</title>
-  <meta name="description" content="CamDuct KNND Inventory Management System — Secure Login">
+  <title>CamDuct — Login</title>
+  <meta name="description" content="CamDuct Inventory Management System — Secure Login">
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/login.css">
@@ -12,6 +13,7 @@
   <script src="/js/icons.js"></script>
   <script src="/js/ui-shell.js"></script>
 </head>
+
 <body>
   <div class="login-page">
     <div class="login-card">
@@ -29,37 +31,30 @@
 
         <div id="gate-error" class="login-error hidden">
           <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
           </svg>
           <span id="gate-error-msg">Invalid credentials</span>
         </div>
 
         <div class="form-group">
           <label class="form-label" for="gate-username">Username</label>
-          <input
-            class="form-input"
-            type="text"
-            id="gate-username"
-            placeholder="Enter username"
-            autocomplete="username"
-            spellcheck="false"
-          >
+          <input class="form-input" type="text" id="gate-username" placeholder="Enter username" autocomplete="username"
+            spellcheck="false">
         </div>
 
         <div class="form-group">
           <label class="form-label" for="gate-password">Password</label>
           <div class="input-password-wrap">
-            <input
-              class="form-input"
-              type="password"
-              id="gate-password"
-              placeholder="Enter password"
-              autocomplete="current-password"
-            >
+            <input class="form-input" type="password" id="gate-password" placeholder="Enter password"
+              autocomplete="current-password">
             <button type="button" class="password-toggle" id="gate-pw-toggle" title="Show/hide password">
-              <svg id="gate-eye-icon" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+              <svg id="gate-eye-icon" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
               </svg>
             </button>
           </div>
@@ -67,7 +62,8 @@
 
         <button class="btn btn-primary btn-lg login-submit" id="gate-submit" type="button">
           <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/>
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
           </svg>
           Access System
         </button>
@@ -140,4 +136,5 @@
     });
   </script>
 </body>
+
 </html>

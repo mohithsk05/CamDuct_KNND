@@ -1,259 +1,283 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light">
-  <title>CamDuct KNND — Consumption Department</title>
+  <title>CamDuct — Consumption Department</title>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/consumption.css">
   <link rel="stylesheet" href="/css/components.css">
 </head>
+
 <body>
 
-<!-- ─── Topbar ─────────────────────────────────────────────────────────── -->
-<header class="topbar">
-  <div class="topbar-logo">
-    <img src="/images/camduct_cd_logo.png" alt="CamDuct Logo" class="topbar-logo-img">
-    <div>
-      <div class="topbar-title">CamDuct KNND</div>
-      <div class="topbar-subtitle">Consumption Department</div>
-    </div>
-  </div>
-  <div class="topbar-right">
-    <div style="position:relative;">
-      <button class="notif-btn" id="notif-btn" title="Alerts &amp; Notifications">
-        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-        </svg>
-        <span class="notif-badge hidden" id="notif-badge">0</span>
-      </button>
-      <div class="notif-panel hidden" id="notif-panel">
-        <div class="notif-panel-header">
-          <h4 style="font-size:0.82rem;">🔔 Alerts &amp; Notifications</h4>
-          <div class="notif-header-actions">
-            <button class="mark-all-read-box-btn" id="mark-all-read" type="button"><span>✓</span> Mark All Read</button>
-            <button class="notif-resize-btn" id="notif-resize-btn" type="button" title="Maximize">
-              <svg class="notif-resize-icon-max" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
-              </svg>
-              <svg class="notif-resize-icon-min hidden" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>
-              </svg>
-            </button>
-            <button class="notif-close-btn" id="notif-close-btn" type="button" title="Cancel / Close">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div class="notif-list" id="notif-list">
-          <div class="empty-state" style="padding:24px 16px;">
-            <div class="empty-state-icon" style="font-size:1.5rem;">🔔</div>
-            <p>No alerts</p>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="user-chip" id="user-chip" title="CamDuct KNND">
-      <div class="user-chip-logo-box">
-        <img src="/images/camduct_cd_logo.png" alt="CamDuct Logo" class="user-chip-logo">
-      </div>
-      <div class="user-avatar" id="user-avatar" style="display:none;">C</div>
-      <span class="user-chip-name" id="user-name">Consumption</span>
-    </div>
-    <button class="btn btn-outline btn-sm" id="back-btn">Back</button>
-    <button class="btn btn-outline btn-sm" id="refresh-btn" title="Refresh Page">
-      <span class="refresh-icon" style="display:inline-block; transition:transform 0.5s ease-in-out;">🔄</span> Refresh
-    </button>
-    <button class="btn btn-outline btn-sm" id="logout-btn">Logout</button>
-  </div>
-</header>
-
-<!-- ─── Main Content ────────────────────────────────────────────────────── -->
-<main class="consumption-page">
-
-  <div class="consumption-header">
-    <div class="consumption-header-top">
+  <!-- ─── Topbar ─────────────────────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar-logo">
+      <img src="/images/camduct_cd_logo.png" alt="CamDuct Logo" class="topbar-logo-img">
       <div>
-        <div class="dept-grid-branch-pill" id="branch-pill" style="margin-bottom:8px;">
-          <svg width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="5"/></svg>
-          <span id="branch-pill-text">—</span>
-        </div>
-        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
-          <h2 style="margin:0;">🔧 Consumption Department</h2>
-          <div id="month-filter-container" style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border, #e2e8f0); border-radius:8px; padding:4px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
-            <label for="month-filter-select" style="font-size:0.82rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:4px; white-space:nowrap;">
-              <span>📅</span> Month:
-            </label>
-            <select id="month-filter-select" class="form-select" style="font-size:0.85rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid var(--border, #cbd5e1); cursor:pointer; background:#fff;">
-              <option value="all">All Months</option>
-              <option value="January">January</option>
-              <option value="February">February</option>
-              <option value="March">March</option>
-              <option value="April">April</option>
-              <option value="May">May</option>
-              <option value="June">June</option>
-              <option value="July">July</option>
-              <option value="August">August</option>
-              <option value="September">September</option>
-              <option value="October">October</option>
-              <option value="November">November</option>
-              <option value="December">December</option>
-            </select>
-          </div>
-          <div id="year-filter-container" style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border, #e2e8f0); border-radius:8px; padding:4px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
-            <label for="year-filter-select" style="font-size:0.82rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:4px; white-space:nowrap;">
-              <span>📅</span> Year:
-            </label>
-            <select id="year-filter-select" class="form-select" style="font-size:0.85rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid var(--border, #cbd5e1); cursor:pointer; background:#fff;">
-              <option value="all">All Years</option>
-              <option value="2024">2024</option>
-              <option value="2025">2025</option>
-              <option value="2026">2026</option>
-              <option value="2027">2027</option>
-              <option value="2028">2028</option>
-              <option value="2029">2029</option>
-              <option value="2030">2030</option>
-              <option value="2031">2031</option>
-              <option value="2032">2032</option>
-              <option value="2033">2033</option>
-              <option value="2034">2034</option>
-              <option value="2035">2035</option>
-              <option value="2036">2036</option>
-              <option value="2037">2037</option>
-              <option value="2038">2038</option>
-              <option value="2039">2039</option>
-              <option value="2040">2040</option>
-              <option value="2041">2041</option>
-              <option value="2042">2042</option>
-              <option value="2043">2043</option>
-              <option value="2044">2044</option>
-              <option value="2045">2045</option>
-              <option value="2046">2046</option>
-              <option value="2047">2047</option>
-              <option value="2048">2048</option>
-              <option value="2049">2049</option>
-              <option value="2050">2050</option>
-              <option value="2051">2051</option>
-              <option value="2052">2052</option>
-              <option value="2053">2053</option>
-              <option value="2054">2054</option>
-              <option value="2055">2055</option>
-              <option value="2056">2056</option>
-              <option value="2057">2057</option>
-              <option value="2058">2058</option>
-              <option value="2059">2059</option>
-              <option value="2060">2060</option>
-              <option value="2061">2061</option>
-              <option value="2062">2062</option>
-              <option value="2063">2063</option>
-              <option value="2064">2064</option>
-              <option value="2065">2065</option>
-              <option value="2066">2066</option>
-              <option value="2067">2067</option>
-              <option value="2068">2068</option>
-              <option value="2069">2069</option>
-              <option value="2070">2070</option>
-              <option value="2071">2071</option>
-              <option value="2072">2072</option>
-              <option value="2073">2073</option>
-              <option value="2074">2074</option>
-              <option value="2075">2075</option>
-            </select>
-          </div>
-        </div>
-        <p style="font-size:0.82rem; color:var(--text-muted); margin-top:6px;">
-          Manage Raw Material Consumption, Feed Quantities, Production Sheets and Scrap Tracking
-        </p>
+        <div class="topbar-title">CamDuct KNND</div>
+        <div class="topbar-subtitle">Consumption Department</div>
       </div>
-
-      <!-- Calendar-based & Job No Excel Download Group (Right-most side of header) -->
-      <div id="consumption-download-container" style="display:flex; align-items:center; margin-top:auto; margin-bottom:6px;">
-        <div class="inventory-subtabs-download-group" id="consumption-download-group" style="margin:0;">
-          <div class="export-date-field">
-            <label for="cons-export-from-date">📅 From:</label>
-            <input type="date" id="cons-export-from-date" title="Select From Date">
-          </div>
-          <div class="export-date-field">
-            <label for="cons-export-to-date">To:</label>
-            <input type="date" id="cons-export-to-date" title="Select To Date">
-          </div>
-          <div class="export-date-field" style="position:relative;">
-            <label for="cons-export-job-btn">🏢 Job No:</label>
-            <input type="hidden" id="cons-export-job-select" value="all" />
-            <div class="toolbar-searchable-container" id="toolbar-job-container">
-              <button type="button" id="cons-export-job-btn" class="toolbar-job-btn" title="Click to search and select Job Number">
-                <span id="cons-export-job-label">All Job Numbers</span>
-                <span class="toolbar-job-arrow">▼</span>
+    </div>
+    <div class="topbar-right">
+      <div style="position:relative;">
+        <button class="notif-btn" id="notif-btn" title="Alerts &amp; Notifications">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span class="notif-badge hidden" id="notif-badge">0</span>
+        </button>
+        <div class="notif-panel hidden" id="notif-panel">
+          <div class="notif-panel-header">
+            <h4 style="font-size:0.82rem;">🔔 Alerts &amp; Notifications</h4>
+            <div class="notif-header-actions">
+              <button class="mark-all-read-box-btn" id="mark-all-read" type="button"><span>✓</span> Mark All
+                Read</button>
+              <button class="notif-resize-btn" id="notif-resize-btn" type="button" title="Maximize">
+                <svg class="notif-resize-icon-max" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
+                <svg class="notif-resize-icon-min hidden" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+                </svg>
               </button>
-              <div class="toolbar-job-dropdown" id="toolbar-job-dropdown" style="display:none;">
-                <div class="toolbar-job-search-wrap">
-                  <span style="font-size:0.75rem; color:#64748b;">🔍</span>
-                  <input type="text" id="toolbar-job-search" placeholder="Search Job No..." autocomplete="off" />
-                  <button type="button" id="toolbar-job-clear" style="display:none;">✕</button>
-                </div>
-                <div class="toolbar-job-list" id="toolbar-job-list">
-                  <!-- Dynamic items -->
+              <button class="notif-close-btn" id="notif-close-btn" type="button" title="Cancel / Close">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="notif-list" id="notif-list">
+            <div class="empty-state" style="padding:24px 16px;">
+              <div class="empty-state-icon" style="font-size:1.5rem;">🔔</div>
+              <p>No alerts</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="user-chip" id="user-chip" title="CamDuct KNND">
+        <div class="user-chip-logo-box">
+          <img src="/images/camduct_cd_logo.png" alt="CamDuct Logo" class="user-chip-logo">
+        </div>
+        <div class="user-avatar" id="user-avatar" style="display:none;">C</div>
+        <span class="user-chip-name" id="user-name">Consumption</span>
+      </div>
+      <button class="btn btn-outline btn-sm" id="back-btn">Back</button>
+      <button class="btn btn-outline btn-sm" id="refresh-btn" title="Refresh Page">
+        <span class="refresh-icon" style="display:inline-block; transition:transform 0.5s ease-in-out;">🔄</span>
+        Refresh
+      </button>
+      <button class="btn btn-outline btn-sm" id="logout-btn">Logout</button>
+    </div>
+  </header>
+
+  <!-- ─── Main Content ────────────────────────────────────────────────────── -->
+  <main class="consumption-page">
+
+    <div class="consumption-header">
+      <div class="consumption-header-top">
+        <div>
+          <div class="dept-grid-branch-pill" id="branch-pill" style="margin-bottom:8px;">
+            <svg width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+              <circle cx="12" cy="12" r="5" />
+            </svg>
+            <span id="branch-pill-text">—</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+            <h2 style="margin:0;">🔧 Consumption Department</h2>
+            <div id="month-filter-container"
+              style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border, #e2e8f0); border-radius:8px; padding:4px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+              <label for="month-filter-select"
+                style="font-size:0.82rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:4px; white-space:nowrap;">
+                <span>📅</span> Month:
+              </label>
+              <select id="month-filter-select" class="form-select"
+                style="font-size:0.85rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid var(--border, #cbd5e1); cursor:pointer; background:#fff;">
+                <option value="all">All Months</option>
+                <option value="January">January</option>
+                <option value="February">February</option>
+                <option value="March">March</option>
+                <option value="April">April</option>
+                <option value="May">May</option>
+                <option value="June">June</option>
+                <option value="July">July</option>
+                <option value="August">August</option>
+                <option value="September">September</option>
+                <option value="October">October</option>
+                <option value="November">November</option>
+                <option value="December">December</option>
+              </select>
+            </div>
+            <div id="year-filter-container"
+              style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border, #e2e8f0); border-radius:8px; padding:4px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+              <label for="year-filter-select"
+                style="font-size:0.82rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:4px; white-space:nowrap;">
+                <span>📅</span> Year:
+              </label>
+              <select id="year-filter-select" class="form-select"
+                style="font-size:0.85rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid var(--border, #cbd5e1); cursor:pointer; background:#fff;">
+                <option value="all">All Years</option>
+                <option value="2024">2024</option>
+                <option value="2025">2025</option>
+                <option value="2026">2026</option>
+                <option value="2027">2027</option>
+                <option value="2028">2028</option>
+                <option value="2029">2029</option>
+                <option value="2030">2030</option>
+                <option value="2031">2031</option>
+                <option value="2032">2032</option>
+                <option value="2033">2033</option>
+                <option value="2034">2034</option>
+                <option value="2035">2035</option>
+                <option value="2036">2036</option>
+                <option value="2037">2037</option>
+                <option value="2038">2038</option>
+                <option value="2039">2039</option>
+                <option value="2040">2040</option>
+                <option value="2041">2041</option>
+                <option value="2042">2042</option>
+                <option value="2043">2043</option>
+                <option value="2044">2044</option>
+                <option value="2045">2045</option>
+                <option value="2046">2046</option>
+                <option value="2047">2047</option>
+                <option value="2048">2048</option>
+                <option value="2049">2049</option>
+                <option value="2050">2050</option>
+                <option value="2051">2051</option>
+                <option value="2052">2052</option>
+                <option value="2053">2053</option>
+                <option value="2054">2054</option>
+                <option value="2055">2055</option>
+                <option value="2056">2056</option>
+                <option value="2057">2057</option>
+                <option value="2058">2058</option>
+                <option value="2059">2059</option>
+                <option value="2060">2060</option>
+                <option value="2061">2061</option>
+                <option value="2062">2062</option>
+                <option value="2063">2063</option>
+                <option value="2064">2064</option>
+                <option value="2065">2065</option>
+                <option value="2066">2066</option>
+                <option value="2067">2067</option>
+                <option value="2068">2068</option>
+                <option value="2069">2069</option>
+                <option value="2070">2070</option>
+                <option value="2071">2071</option>
+                <option value="2072">2072</option>
+                <option value="2073">2073</option>
+                <option value="2074">2074</option>
+                <option value="2075">2075</option>
+              </select>
+            </div>
+          </div>
+          <p style="font-size:0.82rem; color:var(--text-muted); margin-top:6px;">
+            Manage Raw Material Consumption, Feed Quantities, Production Sheets and Scrap Tracking
+          </p>
+        </div>
+
+        <!-- Calendar-based & Job No Excel Download Group (Right-most side of header) -->
+        <div id="consumption-download-container"
+          style="display:flex; align-items:center; margin-top:auto; margin-bottom:6px;">
+          <div class="inventory-subtabs-download-group" id="consumption-download-group" style="margin:0;">
+            <div class="export-date-field">
+              <label for="cons-export-from-date">📅 From:</label>
+              <input type="date" id="cons-export-from-date" title="Select From Date">
+            </div>
+            <div class="export-date-field">
+              <label for="cons-export-to-date">To:</label>
+              <input type="date" id="cons-export-to-date" title="Select To Date">
+            </div>
+            <div class="export-date-field" style="position:relative;">
+              <label for="cons-export-job-btn">🏢 Job No:</label>
+              <input type="hidden" id="cons-export-job-select" value="all" />
+              <div class="toolbar-searchable-container" id="toolbar-job-container">
+                <button type="button" id="cons-export-job-btn" class="toolbar-job-btn"
+                  title="Click to search and select Job Number">
+                  <span id="cons-export-job-label">All Job Numbers</span>
+                  <span class="toolbar-job-arrow">▼</span>
+                </button>
+                <div class="toolbar-job-dropdown" id="toolbar-job-dropdown" style="display:none;">
+                  <div class="toolbar-job-search-wrap">
+                    <span style="font-size:0.75rem; color:#64748b;">🔍</span>
+                    <input type="text" id="toolbar-job-search" placeholder="Search Job No..." autocomplete="off" />
+                    <button type="button" id="toolbar-job-clear" style="display:none;">✕</button>
+                  </div>
+                  <div class="toolbar-job-list" id="toolbar-job-list">
+                    <!-- Dynamic items -->
+                  </div>
                 </div>
               </div>
             </div>
+            <button class="btn-export-excel" id="cons-export-excel-btn" type="button"
+              title="Download Excel (.xlsx) data">
+              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Download Excel (.xlsx)</span>
+            </button>
           </div>
-          <button class="btn-export-excel" id="cons-export-excel-btn" type="button" title="Download Excel (.xlsx) data">
-            <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-              <path stroke-linecap="round" stroke-linejoin="round"
-                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            <span>Download Excel (.xlsx)</span>
-          </button>
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- ─── Tab Content Panel ────────────────────────────────────────────── -->
-  <div class="consumption-content-panel" id="panel-production">
-    <div class="consumption-card">
-      <div class="consumption-card-header">
-        <div class="consumption-card-title">
-          <div class="consumption-card-icon">📋</div>
-          <div>
-            <h3>Consumption Workspace</h3>
-            <p>Log and track raw material consumption, feed quantities, and scrap</p>
+    <!-- ─── Tab Content Panel ────────────────────────────────────────────── -->
+    <div class="consumption-content-panel" id="panel-production">
+      <div class="consumption-card">
+        <div class="consumption-card-header">
+          <div class="consumption-card-title">
+            <div class="consumption-card-icon">📋</div>
+            <div>
+              <h3>Consumption Workspace</h3>
+              <p>Log and track raw material consumption, feed quantities, and scrap</p>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <div id="consumption-pagination-top" style="display:inline-flex; align-items:center;"></div>
+            <button class="btn btn-outline btn-sm" id="btn-view-scrap-hub" type="button"
+              title="View Real-Time Scrap Ledger & Sales Outflow"
+              style="display:inline-flex; align-items:center; gap:6px; font-weight:700; color:#047857; border-color:#a7f3d0; background:#ecfdf5; cursor:pointer;">
+              <span>♻️</span> Scrap Recovery &amp; Sales
+            </button>
+            <!-- New Entry button — only visible for consumption role users -->
+            <button id="btn-new-consumption" class="btn btn-primary btn-sm" style="display:none;">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              New Consumption Entry
+            </button>
           </div>
         </div>
-        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-          <div id="consumption-pagination-top" style="display:inline-flex; align-items:center;"></div>
-          <button class="btn btn-outline btn-sm" id="btn-view-scrap-hub" type="button" title="View Real-Time Scrap Ledger & Sales Outflow" style="display:inline-flex; align-items:center; gap:6px; font-weight:700; color:#047857; border-color:#a7f3d0; background:#ecfdf5; cursor:pointer;">
-            <span>♻️</span> Scrap Recovery &amp; Sales
-          </button>
-          <!-- New Entry button — only visible for consumption role users -->
-          <button id="btn-new-consumption" class="btn btn-primary btn-sm" style="display:none;">
-            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-            New Consumption Entry
-          </button>
-        </div>
-      </div>
 
-      <div id="consumption-list-container">
-        <div style="padding:40px; text-align:center; color:#64748b;">
-          <span class="spinner"></span> Loading consumption records...
+        <div id="consumption-list-container">
+          <div style="padding:40px; text-align:center; color:#64748b;">
+            <span class="spinner"></span> Loading consumption records...
+          </div>
         </div>
       </div>
     </div>
-  </div>
 
-</main>
+  </main>
 
-<div class="toast-container" id="toast-container"></div>
+  <div class="toast-container" id="toast-container"></div>
 
-<script src="/vendor/xlsx/xlsx.full.min.js"></script>
-<script src="/js/auth.js"></script>
-<script src="/js/icons.js"></script>
-<script src="/js/ui-shell.js"></script>
-<script src="/js/consumption.js"></script>
+  <script src="/vendor/xlsx/xlsx.full.min.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/icons.js"></script>
+  <script src="/js/ui-shell.js"></script>
+  <script src="/js/consumption.js"></script>
 </body>
+
 </html>

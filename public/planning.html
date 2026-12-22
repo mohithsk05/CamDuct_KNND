@@ -1,677 +1,812 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CamDuct KNND — Planning Department</title>
+  <title>CamDuct — Planning Department</title>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/planning.css">
   <link rel="stylesheet" href="/css/components.css">
 </head>
+
 <body>
 
-<!-- ─── Topbar ─────────────────────────────────────────────────────────── -->
-<header class="topbar">
-  <div class="topbar-logo">
-    <img src="/images/camduct_cd_logo.png" alt="CamDuct Logo" class="topbar-logo-img">
-    <div>
-      <div class="topbar-title">CamDuct KNND</div>
-      <div class="topbar-subtitle">Planning Department</div>
-    </div>
-  </div>
-  <div class="topbar-right">
-    <div style="position:relative;">
-      <button class="notif-btn" id="notif-btn" title="Alerts &amp; Notifications">
-        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-        </svg>
-        <span class="notif-badge hidden" id="notif-badge">0</span>
-      </button>
-      <div class="notif-panel hidden" id="notif-panel">
-        <div class="notif-panel-header">
-          <h4 style="font-size:0.82rem;">🔔 Alerts &amp; Notifications</h4>
-          <div class="notif-header-actions">
-            <button class="mark-all-read-box-btn" id="mark-all-read" type="button"><span>✓</span> Mark All Read</button>
-            <button class="notif-resize-btn" id="notif-resize-btn" type="button" title="Maximize">
-              <svg class="notif-resize-icon-max" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
-              </svg>
-              <svg class="notif-resize-icon-min hidden" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>
-              </svg>
-            </button>
-            <button class="notif-close-btn" id="notif-close-btn" type="button" title="Cancel / Close">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18"></line>
-                <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div class="notif-list" id="notif-list">
-          <div class="empty-state" style="padding:24px 16px;">
-            <div class="empty-state-icon" style="font-size:1.5rem;">🔔</div>
-            <p>No alerts</p>
-          </div>
-        </div>
+  <!-- ─── Topbar ─────────────────────────────────────────────────────────── -->
+  <header class="topbar">
+    <div class="topbar-logo">
+      <img src="/images/camduct_cd_logo.png" alt="CamDuct Logo" class="topbar-logo-img">
+      <div>
+        <div class="topbar-title">CamDuct KNND</div>
+        <div class="topbar-subtitle">Planning Department</div>
       </div>
     </div>
-    <div class="user-chip" id="user-chip" title="CamDuct KNND">
-      <div class="user-chip-logo-box">
-        <img src="/images/camduct_cd_logo.png" alt="CamDuct Logo" class="user-chip-logo">
-      </div>
-      <div class="user-avatar" id="user-avatar" style="display:none;">P</div>
-      <span class="user-chip-name" id="user-name">Planning</span>
-    </div>
-    <button class="btn btn-outline btn-sm" id="back-btn">Back</button>
-    <button class="btn btn-outline btn-sm" id="refresh-btn" title="Refresh Page">
-      <span class="refresh-icon" style="display:inline-block; transition:transform 0.5s ease-in-out;">🔄</span> Refresh
-    </button>
-    <button class="btn btn-outline btn-sm" id="logout-btn">Logout</button>
-  </div>
-</header>
-
-<!-- ─── Main Content ────────────────────────────────────────────────────── -->
-<main class="planning-page">
-
-  <div class="planning-header">
-    <div class="planning-header-top">
-      <div class="dept-grid-branch-pill" id="branch-pill" style="margin-bottom:8px;">
-        <svg width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="5"/></svg>
-        <span id="branch-pill-text">—</span>
-      </div>
-      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
-        <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
-          <h2 style="margin:0;">Planning Department</h2>
-          <div id="month-filter-container" style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border); border-radius:8px; padding:4px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
-            <label for="month-filter-select" style="font-size:0.82rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:4px; white-space:nowrap;">
-              <span>📅</span> Month:
-            </label>
-            <select id="month-filter-select" class="form-select" style="font-size:0.85rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid var(--border); cursor:pointer; background:#fff;">
-              <option value="all">All Months</option>
-              <option value="January">January</option>
-              <option value="February">February</option>
-              <option value="March">March</option>
-              <option value="April">April</option>
-              <option value="May">May</option>
-              <option value="June">June</option>
-              <option value="July">July</option>
-              <option value="August">August</option>
-              <option value="September">September</option>
-              <option value="October">October</option>
-              <option value="November">November</option>
-              <option value="December">December</option>
-            </select>
-          </div>
-          <div id="year-filter-container" style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border); border-radius:8px; padding:4px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
-            <label for="year-filter-select" style="font-size:0.82rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:4px; white-space:nowrap;">
-              <span>📅</span> Year:
-            </label>
-            <select id="year-filter-select" class="form-select" style="font-size:0.85rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid var(--border); cursor:pointer; background:#fff;">
-              <option value="all">All Years</option>
-              <option value="2024">2024</option>
-              <option value="2025">2025</option>
-              <option value="2026">2026</option>
-              <option value="2027">2027</option>
-              <option value="2028">2028</option>
-              <option value="2029">2029</option>
-              <option value="2030">2030</option>
-              <option value="2031">2031</option>
-              <option value="2032">2032</option>
-              <option value="2033">2033</option>
-              <option value="2034">2034</option>
-              <option value="2035">2035</option>
-              <option value="2036">2036</option>
-              <option value="2037">2037</option>
-              <option value="2038">2038</option>
-              <option value="2039">2039</option>
-              <option value="2040">2040</option>
-              <option value="2041">2041</option>
-              <option value="2042">2042</option>
-              <option value="2043">2043</option>
-              <option value="2044">2044</option>
-              <option value="2045">2045</option>
-              <option value="2046">2046</option>
-              <option value="2047">2047</option>
-              <option value="2048">2048</option>
-              <option value="2049">2049</option>
-              <option value="2050">2050</option>
-              <option value="2051">2051</option>
-              <option value="2052">2052</option>
-              <option value="2053">2053</option>
-              <option value="2054">2054</option>
-              <option value="2055">2055</option>
-              <option value="2056">2056</option>
-              <option value="2057">2057</option>
-              <option value="2058">2058</option>
-              <option value="2059">2059</option>
-              <option value="2060">2060</option>
-              <option value="2061">2061</option>
-              <option value="2062">2062</option>
-              <option value="2063">2063</option>
-              <option value="2064">2064</option>
-              <option value="2065">2065</option>
-              <option value="2066">2066</option>
-              <option value="2067">2067</option>
-              <option value="2068">2068</option>
-              <option value="2069">2069</option>
-              <option value="2070">2070</option>
-              <option value="2071">2071</option>
-              <option value="2072">2072</option>
-              <option value="2073">2073</option>
-              <option value="2074">2074</option>
-              <option value="2075">2075</option>
-            </select>
-          </div>
-        </div>
-        <!-- Download controls for admin/manager -->
-        <div id="admin-download-bar" class="hidden" style="display:flex; align-items:center;">
-          <div class="inventory-subtabs-download-group" id="planning-download-group" style="margin:0;">
-            <div class="export-date-field">
-              <label for="dl-from">📅 From:</label>
-              <input type="date" id="dl-from" title="Select From Date">
+    <div class="topbar-right">
+      <div style="position:relative;">
+        <button class="notif-btn" id="notif-btn" title="Alerts &amp; Notifications">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span class="notif-badge hidden" id="notif-badge">0</span>
+        </button>
+        <div class="notif-panel hidden" id="notif-panel">
+          <div class="notif-panel-header">
+            <h4 style="font-size:0.82rem;">🔔 Alerts &amp; Notifications</h4>
+            <div class="notif-header-actions">
+              <button class="mark-all-read-box-btn" id="mark-all-read" type="button"><span>✓</span> Mark All
+                Read</button>
+              <button class="notif-resize-btn" id="notif-resize-btn" type="button" title="Maximize">
+                <svg class="notif-resize-icon-max" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
+                <svg class="notif-resize-icon-min hidden" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                  stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+                </svg>
+              </button>
+              <button class="notif-close-btn" id="notif-close-btn" type="button" title="Cancel / Close">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
             </div>
-            <div class="export-date-field">
-              <label for="dl-to">To:</label>
-              <input type="date" id="dl-to" title="Select To Date">
+          </div>
+          <div class="notif-list" id="notif-list">
+            <div class="empty-state" style="padding:24px 16px;">
+              <div class="empty-state-icon" style="font-size:1.5rem;">🔔</div>
+              <p>No alerts</p>
             </div>
-            <button class="btn-export-excel" id="dl-excel-btn" type="button" title="Download Excel (.xlsx) data">
-              <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round"
-                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              <span>Download Excel (.xlsx)</span>
+          </div>
+        </div>
+      </div>
+      <div class="user-chip" id="user-chip" title="CamDuct KNND">
+        <div class="user-chip-logo-box">
+          <img src="/images/camduct_cd_logo.png" alt="CamDuct Logo" class="user-chip-logo">
+        </div>
+        <div class="user-avatar" id="user-avatar" style="display:none;">P</div>
+        <span class="user-chip-name" id="user-name">Planning</span>
+      </div>
+      <button class="btn btn-outline btn-sm" id="back-btn">Back</button>
+      <button class="btn btn-outline btn-sm" id="refresh-btn" title="Refresh Page">
+        <span class="refresh-icon" style="display:inline-block; transition:transform 0.5s ease-in-out;">🔄</span>
+        Refresh
+      </button>
+      <button class="btn btn-outline btn-sm" id="logout-btn">Logout</button>
+    </div>
+  </header>
+
+  <!-- ─── Main Content ────────────────────────────────────────────────────── -->
+  <main class="planning-page">
+
+    <div class="planning-header">
+      <div class="planning-header-top">
+        <div class="dept-grid-branch-pill" id="branch-pill" style="margin-bottom:8px;">
+          <svg width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+            <circle cx="12" cy="12" r="5" />
+          </svg>
+          <span id="branch-pill-text">—</span>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px;">
+          <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+            <h2 style="margin:0;">Planning Department</h2>
+            <div id="month-filter-container"
+              style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border); border-radius:8px; padding:4px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+              <label for="month-filter-select"
+                style="font-size:0.82rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:4px; white-space:nowrap;">
+                <span>📅</span> Month:
+              </label>
+              <select id="month-filter-select" class="form-select"
+                style="font-size:0.85rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid var(--border); cursor:pointer; background:#fff;">
+                <option value="all">All Months</option>
+                <option value="January">January</option>
+                <option value="February">February</option>
+                <option value="March">March</option>
+                <option value="April">April</option>
+                <option value="May">May</option>
+                <option value="June">June</option>
+                <option value="July">July</option>
+                <option value="August">August</option>
+                <option value="September">September</option>
+                <option value="October">October</option>
+                <option value="November">November</option>
+                <option value="December">December</option>
+              </select>
+            </div>
+            <div id="year-filter-container"
+              style="display:flex; align-items:center; gap:8px; background:var(--bg-surface, #ffffff); border:1px solid var(--border); border-radius:8px; padding:4px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
+              <label for="year-filter-select"
+                style="font-size:0.82rem; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:4px; white-space:nowrap;">
+                <span>📅</span> Year:
+              </label>
+              <select id="year-filter-select" class="form-select"
+                style="font-size:0.85rem; font-weight:600; padding:4px 10px; border-radius:6px; border:1px solid var(--border); cursor:pointer; background:#fff;">
+                <option value="all">All Years</option>
+                <option value="2024">2024</option>
+                <option value="2025">2025</option>
+                <option value="2026">2026</option>
+                <option value="2027">2027</option>
+                <option value="2028">2028</option>
+                <option value="2029">2029</option>
+                <option value="2030">2030</option>
+                <option value="2031">2031</option>
+                <option value="2032">2032</option>
+                <option value="2033">2033</option>
+                <option value="2034">2034</option>
+                <option value="2035">2035</option>
+                <option value="2036">2036</option>
+                <option value="2037">2037</option>
+                <option value="2038">2038</option>
+                <option value="2039">2039</option>
+                <option value="2040">2040</option>
+                <option value="2041">2041</option>
+                <option value="2042">2042</option>
+                <option value="2043">2043</option>
+                <option value="2044">2044</option>
+                <option value="2045">2045</option>
+                <option value="2046">2046</option>
+                <option value="2047">2047</option>
+                <option value="2048">2048</option>
+                <option value="2049">2049</option>
+                <option value="2050">2050</option>
+                <option value="2051">2051</option>
+                <option value="2052">2052</option>
+                <option value="2053">2053</option>
+                <option value="2054">2054</option>
+                <option value="2055">2055</option>
+                <option value="2056">2056</option>
+                <option value="2057">2057</option>
+                <option value="2058">2058</option>
+                <option value="2059">2059</option>
+                <option value="2060">2060</option>
+                <option value="2061">2061</option>
+                <option value="2062">2062</option>
+                <option value="2063">2063</option>
+                <option value="2064">2064</option>
+                <option value="2065">2065</option>
+                <option value="2066">2066</option>
+                <option value="2067">2067</option>
+                <option value="2068">2068</option>
+                <option value="2069">2069</option>
+                <option value="2070">2070</option>
+                <option value="2071">2071</option>
+                <option value="2072">2072</option>
+                <option value="2073">2073</option>
+                <option value="2074">2074</option>
+                <option value="2075">2075</option>
+              </select>
+            </div>
+          </div>
+          <!-- Download controls for admin/manager -->
+          <div id="admin-download-bar" class="hidden" style="display:flex; align-items:center;">
+            <div class="inventory-subtabs-download-group" id="planning-download-group" style="margin:0;">
+              <div class="export-date-field">
+                <label for="dl-from">📅 From:</label>
+                <input type="date" id="dl-from" title="Select From Date">
+              </div>
+              <div class="export-date-field">
+                <label for="dl-to">To:</label>
+                <input type="date" id="dl-to" title="Select To Date">
+              </div>
+              <button class="btn-export-excel" id="dl-excel-btn" type="button" title="Download Excel (.xlsx) data">
+                <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>Download Excel (.xlsx)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <p style="font-size:0.8rem; margin-top:6px; margin-bottom:0;">Upload drawings, assign Job Numbers, manage
+          projects</p>
+      </div>
+    </div>
+
+    <!-- ─── Upload Zone (for planning/admin) ────────────────────────────── -->
+    <div id="upload-section">
+      <div class="upload-zone" id="upload-zone">
+        <div class="upload-zone-icon">📂</div>
+        <h4>Upload Drawing</h4>
+        <p>Drag &amp; drop or click to select a file</p>
+        <div class="upload-types">
+          <span class="upload-type-badge">PNG</span>
+          <span class="upload-type-badge">JPG</span>
+          <span class="upload-type-badge">PDF</span>
+          <span class="upload-type-badge">DWG</span>
+          <span class="upload-type-badge">XLSX</span>
+          <span class="upload-type-badge">DXF</span>
+        </div>
+        <input type="file" id="file-input" accept=".png,.jpg,.jpeg,.pdf,.dwg,.dxf,.xlsx,.xls,.doc,.docx">
+      </div>
+    </div>
+
+    <!-- ─── Projects List ────────────────────────────────────────────────── -->
+    <div class="projects-container">
+      <div
+        style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:14px; gap:12px;">
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <div class="projects-section-label" style="margin-bottom:0;">Projects</div>
+          <!-- Status Tabs: All, Accepted, Rejected -->
+          <div id="project-status-tabs"
+            style="display:flex; background:#f1f5f9; border:1px solid #e2e8f0; padding:2px; border-radius:8px;">
+            <button type="button" class="status-tab-btn active" data-status="all"
+              style="padding:4px 12px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:#ffffff; color:#4f46e5; box-shadow:0 1px 3px rgba(0,0,0,0.1); transition:all 0.15s ease;">
+              📋 All Status <span id="cnt-status-all"
+                style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#e2e8f0; color:#475569; margin-left:4px;">0</span>
+            </button>
+            <button type="button" class="status-tab-btn" data-status="accepted"
+              style="padding:4px 12px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:transparent; color:#64748b; transition:all 0.15s ease;">
+              ✅ Accepted <span id="cnt-accepted"
+                style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#dcfce7; color:#15803d; margin-left:4px;">0</span>
+            </button>
+            <button type="button" class="status-tab-btn" data-status="rejected"
+              style="padding:4px 12px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:transparent; color:#64748b; transition:all 0.15s ease;">
+              ❌ Rejected <span id="cnt-rejected"
+                style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#fee2e2; color:#b91c1c; margin-left:4px;">0</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bifurcation Tabs -->
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div id="project-bifurcation-tabs"
+            style="display:flex; background:#f1f5f9; border:1px solid #e2e8f0; padding:2px; border-radius:8px;">
+            <button type="button" class="bifurcation-tab-btn active" data-bifurcation="all"
+              style="padding:4px 14px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:#ffffff; color:#4f46e5; box-shadow:0 1px 3px rgba(0,0,0,0.1); transition:all 0.15s ease;">
+              📋 All <span id="cnt-all"
+                style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#e2e8f0; color:#475569; margin-left:4px;">0</span>
+            </button>
+            <button type="button" class="bifurcation-tab-btn" data-bifurcation="knnd"
+              style="padding:4px 14px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:transparent; color:#64748b; transition:all 0.15s ease;">
+              🏢 KNND <span id="cnt-knnd"
+                style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#e2e8f0; color:#475569; margin-left:4px;">0</span>
+            </button>
+            <button type="button" class="bifurcation-tab-btn" data-bifurcation="others"
+              style="padding:4px 14px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:transparent; color:#64748b; transition:all 0.15s ease;">
+              👤 Others <span id="cnt-others"
+                style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#e2e8f0; color:#475569; margin-left:4px;">0</span>
             </button>
           </div>
         </div>
       </div>
-      <p style="font-size:0.8rem; margin-top:6px; margin-bottom:0;">Upload drawings, assign Job Numbers, manage projects</p>
-    </div>
-  </div>
 
-  <!-- ─── Upload Zone (for planning/admin) ────────────────────────────── -->
-  <div id="upload-section">
-    <div class="upload-zone" id="upload-zone">
-      <div class="upload-zone-icon">📂</div>
-      <h4>Upload Drawing</h4>
-      <p>Drag &amp; drop or click to select a file</p>
-      <div class="upload-types">
-        <span class="upload-type-badge">PNG</span>
-        <span class="upload-type-badge">JPG</span>
-        <span class="upload-type-badge">PDF</span>
-        <span class="upload-type-badge">DWG</span>
-        <span class="upload-type-badge">XLSX</span>
-        <span class="upload-type-badge">DXF</span>
-      </div>
-      <input type="file" id="file-input" accept=".png,.jpg,.jpeg,.pdf,.dwg,.dxf,.xlsx,.xls,.doc,.docx">
-    </div>
-  </div>
-
-  <!-- ─── Projects List ────────────────────────────────────────────────── -->
-  <div class="projects-container">
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:14px; gap:12px;">
-      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-        <div class="projects-section-label" style="margin-bottom:0;">Projects</div>
-        <!-- Status Tabs: All, Accepted, Rejected -->
-        <div id="project-status-tabs" style="display:flex; background:#f1f5f9; border:1px solid #e2e8f0; padding:2px; border-radius:8px;">
-          <button type="button" class="status-tab-btn active" data-status="all" style="padding:4px 12px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:#ffffff; color:#4f46e5; box-shadow:0 1px 3px rgba(0,0,0,0.1); transition:all 0.15s ease;">
-            📋 All Status <span id="cnt-status-all" style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#e2e8f0; color:#475569; margin-left:4px;">0</span>
+      <!-- Conversion Filter Tabs: All Conversion, Converted, Not Converted -->
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap;">
+        <span
+          style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em;">Conversion
+          Status:</span>
+        <div id="project-conversion-tabs"
+          style="display:flex; background:#f1f5f9; border:1px solid #e2e8f0; padding:2px; border-radius:8px;">
+          <button type="button" class="conversion-tab-btn active" data-conversion="all"
+            style="padding:4px 14px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:#ffffff; color:#4f46e5; box-shadow:0 1px 3px rgba(0,0,0,0.1); transition:all 0.15s ease;">
+            📋 All Conversion <span id="cnt-conv-all"
+              style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#e2e8f0; color:#475569; margin-left:4px;">0</span>
           </button>
-          <button type="button" class="status-tab-btn" data-status="accepted" style="padding:4px 12px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:transparent; color:#64748b; transition:all 0.15s ease;">
-            ✅ Accepted <span id="cnt-accepted" style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#dcfce7; color:#15803d; margin-left:4px;">0</span>
+          <button type="button" class="conversion-tab-btn" data-conversion="converted"
+            style="padding:4px 14px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:transparent; color:#64748b; transition:all 0.15s ease;">
+            🔄 Converted <span id="cnt-conv-converted"
+              style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#dcfce7; color:#15803d; margin-left:4px;">0</span>
           </button>
-          <button type="button" class="status-tab-btn" data-status="rejected" style="padding:4px 12px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:transparent; color:#64748b; transition:all 0.15s ease;">
-            ❌ Rejected <span id="cnt-rejected" style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#fee2e2; color:#b91c1c; margin-left:4px;">0</span>
+          <button type="button" class="conversion-tab-btn" data-conversion="not_converted"
+            style="padding:4px 14px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:transparent; color:#64748b; transition:all 0.15s ease;">
+            ⏳ Not Converted <span id="cnt-conv-not-converted"
+              style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#fee2e2; color:#b91c1c; margin-left:4px;">0</span>
           </button>
         </div>
       </div>
 
-      <!-- Bifurcation Tabs -->
-      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <div id="project-bifurcation-tabs" style="display:flex; background:#f1f5f9; border:1px solid #e2e8f0; padding:2px; border-radius:8px;">
-          <button type="button" class="bifurcation-tab-btn active" data-bifurcation="all" style="padding:4px 14px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:#ffffff; color:#4f46e5; box-shadow:0 1px 3px rgba(0,0,0,0.1); transition:all 0.15s ease;">
-            📋 All <span id="cnt-all" style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#e2e8f0; color:#475569; margin-left:4px;">0</span>
-          </button>
-          <button type="button" class="bifurcation-tab-btn" data-bifurcation="knnd" style="padding:4px 14px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:transparent; color:#64748b; transition:all 0.15s ease;">
-            🏢 KNND <span id="cnt-knnd" style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#e2e8f0; color:#475569; margin-left:4px;">0</span>
-          </button>
-          <button type="button" class="bifurcation-tab-btn" data-bifurcation="others" style="padding:4px 14px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:transparent; color:#64748b; transition:all 0.15s ease;">
-            👤 Others <span id="cnt-others" style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#e2e8f0; color:#475569; margin-left:4px;">0</span>
-          </button>
+      <!-- Search Bar & Pagination Row -->
+      <div
+        style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+        <div style="position:relative; width:100%; max-width:380px;">
+          <input type="text" id="project-search-input" placeholder="Search by S.No. (e.g. 1, 2) or Job Number..."
+            style="width:100%; padding:10px 14px 10px 38px; border:1.5px solid var(--border); border-radius:8px; font-size:0.88rem; outline:none; background:#ffffff; color:var(--text-primary); transition:all 0.2s ease-in-out; box-shadow:var(--shadow-sm);"
+            onfocus="this.style.borderColor='var(--accent)'; this.style.boxShadow='0 0 0 3px rgba(79, 70, 229, 0.15)'"
+            onblur="this.style.borderColor='var(--border)'; this.style.boxShadow='var(--shadow-sm)'">
+          <span
+            style="position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:0.9rem; pointer-events:none;">🔍</span>
         </div>
+        <div id="planning-pagination-top" style="display:inline-flex; align-items:center;"></div>
+      </div>
+
+      <div id="projects-list">
+        <div style="text-align:center; padding:32px;"><span class="spinner"></span></div>
+      </div>
+
+      <!-- Bottom Pagination Bar -->
+      <div id="planning-pagination-bottom-wrap"
+        style="display:none; justify-content:space-between; align-items:center; padding:12px 16px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; margin-top:16px; flex-wrap:wrap; gap:10px;">
+        <div style="font-size:0.82rem; color:#64748b; font-weight:500;">Showing 50 projects per page</div>
+        <div id="planning-pagination-bottom"></div>
       </div>
     </div>
 
-    <!-- Conversion Filter Tabs: All Conversion, Converted, Not Converted -->
-    <div style="display:flex; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap;">
-      <span style="font-size:0.75rem; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.05em;">Conversion Status:</span>
-      <div id="project-conversion-tabs" style="display:flex; background:#f1f5f9; border:1px solid #e2e8f0; padding:2px; border-radius:8px;">
-        <button type="button" class="conversion-tab-btn active" data-conversion="all" style="padding:4px 14px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:#ffffff; color:#4f46e5; box-shadow:0 1px 3px rgba(0,0,0,0.1); transition:all 0.15s ease;">
-          📋 All Conversion <span id="cnt-conv-all" style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#e2e8f0; color:#475569; margin-left:4px;">0</span>
-        </button>
-        <button type="button" class="conversion-tab-btn" data-conversion="converted" style="padding:4px 14px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:transparent; color:#64748b; transition:all 0.15s ease;">
-          🔄 Converted <span id="cnt-conv-converted" style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#dcfce7; color:#15803d; margin-left:4px;">0</span>
-        </button>
-        <button type="button" class="conversion-tab-btn" data-conversion="not_converted" style="padding:4px 14px; border:none; border-radius:6px; font-size:0.78rem; font-weight:600; cursor:pointer; background:transparent; color:#64748b; transition:all 0.15s ease;">
-          ⏳ Not Converted <span id="cnt-conv-not-converted" style="font-size:0.72rem; padding:1px 6px; border-radius:99px; background:#fee2e2; color:#b91c1c; margin-left:4px;">0</span>
-        </button>
+  </main>
+
+  <!-- ─── Submit Modal: Job No + PO Items ──────────────────────────────────── -->
+  <div class="modal-backdrop hidden" id="submit-modal">
+    <div class="modal" style="max-width: 680px;">
+      <div class="modal-header">
+        <h3 id="submit-modal-title">📋 New Project Details</h3>
+        <button class="modal-close" id="submit-modal-close">✕</button>
       </div>
-    </div>
-
-    <!-- Search Bar & Pagination Row -->
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
-      <div style="position:relative; width:100%; max-width:380px;">
-        <input type="text" id="project-search-input" placeholder="Search by S.No. (e.g. 1, 2) or Job Number..." style="width:100%; padding:10px 14px 10px 38px; border:1.5px solid var(--border); border-radius:8px; font-size:0.88rem; outline:none; background:#ffffff; color:var(--text-primary); transition:all 0.2s ease-in-out; box-shadow:var(--shadow-sm);" onfocus="this.style.borderColor='var(--accent)'; this.style.boxShadow='0 0 0 3px rgba(79, 70, 229, 0.15)'" onblur="this.style.borderColor='var(--border)'; this.style.boxShadow='var(--shadow-sm)'">
-        <span style="position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:0.9rem; pointer-events:none;">🔍</span>
-      </div>
-      <div id="planning-pagination-top" style="display:inline-flex; align-items:center;"></div>
-    </div>
-
-    <div id="projects-list">
-      <div style="text-align:center; padding:32px;"><span class="spinner"></span></div>
-    </div>
-
-    <!-- Bottom Pagination Bar -->
-    <div id="planning-pagination-bottom-wrap" style="display:none; justify-content:space-between; align-items:center; padding:12px 16px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; margin-top:16px; flex-wrap:wrap; gap:10px;">
-      <div style="font-size:0.82rem; color:#64748b; font-weight:500;">Showing 50 projects per page</div>
-      <div id="planning-pagination-bottom"></div>
-    </div>
-  </div>
-
-</main>
-
-<!-- ─── Submit Modal: Job No + PO Items ──────────────────────────────────── -->
-<div class="modal-backdrop hidden" id="submit-modal">
-  <div class="modal" style="max-width: 680px;">
-    <div class="modal-header">
-      <h3 id="submit-modal-title">📋 New Project Details</h3>
-      <button class="modal-close" id="submit-modal-close">✕</button>
-    </div>
-    <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; max-height:75vh; overflow-y:auto;">
-      <input type="hidden" id="s-revise-project-id" value="">
-      <div id="submit-file-preview" style="display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-sm);">
-        <span id="submit-file-icon" style="font-size:1.2rem;">📄</span>
-        <div>
-          <div id="submit-file-name" style="font-size:0.83rem; font-weight:600; color:var(--text-primary);"></div>
-          <div id="submit-file-size" style="font-size:0.72rem; color:var(--text-muted);"></div>
-        </div>
-      </div>
-      <!-- Customer Type Bifurcation selection -->
-      <div class="form-group">
-        <label class="form-label">Customer Category *</label>
-        <div style="display:flex; gap:16px; margin-top:4px;">
-          <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.85rem; font-weight:600; color:var(--text-primary);">
-            <input type="radio" name="customer_type" id="ctype-knnd" value="knnd" checked style="accent-color:var(--accent);">
-            <span>🏢 KNND (Auto-Approved)</span>
-          </label>
-          <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.85rem; font-weight:600; color:var(--text-primary);">
-            <input type="radio" name="customer_type" id="ctype-others" value="others" style="accent-color:var(--accent);">
-            <span>👤 Others (Custom Client)</span>
-          </label>
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-        <div class="form-group" id="customer-name-group">
-          <label class="form-label">Customer Name *</label>
-          <input class="form-input" id="s-customer" placeholder="KNND" value="KNND" readonly style="background:#f8fafc; font-weight:600;">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Project Name *</label>
-          <input class="form-input" id="s-project-name" placeholder="e.g. Manipal Hospital Expansion">
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Place (City/Town) *</label>
-          <input class="form-input" id="s-place" placeholder="e.g. Mysore, Bangalore">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Location (Floor/Room/Block) *</label>
-          <input class="form-input" id="s-location" placeholder="e.g. 2nd Floor, Room 204, Utility">
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">Zone *</label>
-        <div style="position:relative;">
-          <input class="form-input" id="s-zone-search" placeholder="Search or select Zone (State)..." autocomplete="off">
-          <input type="hidden" id="s-zone" value="">
-        </div>
-      </div>
-
-
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
-            <span>Job Number *</span>
-            <span id="s-job-no-status" style="font-size:0.72rem; color:#6366f1; font-weight:600;"></span>
-          </label>
-          <div style="display:flex; gap:6px;">
-            <input class="form-input" id="s-job-no" placeholder="e.g. CD-KNND-26-001" style="font-weight:700; color:#4f46e5; letter-spacing:0.5px;">
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; max-height:75vh; overflow-y:auto;">
+        <input type="hidden" id="s-revise-project-id" value="">
+        <div id="submit-file-preview"
+          style="display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-sm);">
+          <span id="submit-file-icon" style="font-size:1.2rem;">📄</span>
+          <div>
+            <div id="submit-file-name" style="font-size:0.83rem; font-weight:600; color:var(--text-primary);"></div>
+            <div id="submit-file-size" style="font-size:0.72rem; color:var(--text-muted);"></div>
           </div>
         </div>
+        <!-- Customer Type Bifurcation selection -->
         <div class="form-group">
-          <label class="form-label">OTF</label>
-          <input class="form-input" id="s-otf" placeholder="e.g. OTF-1234" style="font-weight:600;">
+          <label class="form-label">Customer Category *</label>
+          <div style="display:flex; gap:16px; margin-top:4px;">
+            <label
+              style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.85rem; font-weight:600; color:var(--text-primary);">
+              <input type="radio" name="customer_type" id="ctype-knnd" value="knnd" checked
+                style="accent-color:var(--accent);">
+              <span>🏢 KNND (Auto-Approved)</span>
+            </label>
+            <label
+              style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.85rem; font-weight:600; color:var(--text-primary);">
+              <input type="radio" name="customer_type" id="ctype-others" value="others"
+                style="accent-color:var(--accent);">
+              <span>👤 Others (Custom Client)</span>
+            </label>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+          <div class="form-group" id="customer-name-group">
+            <label class="form-label">Customer Name *</label>
+            <input class="form-input" id="s-customer" placeholder="KNND" value="KNND" readonly
+              style="background:#f8fafc; font-weight:600;">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Project Name *</label>
+            <input class="form-input" id="s-project-name" placeholder="e.g. Manipal Hospital Expansion">
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Place (City/Town) *</label>
+            <input class="form-input" id="s-place" placeholder="e.g. Mysore, Bangalore">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Location (Floor/Room/Block) *</label>
+            <input class="form-input" id="s-location" placeholder="e.g. 2nd Floor, Room 204, Utility">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Zone *</label>
+          <div style="position:relative;">
+            <input class="form-input" id="s-zone-search" placeholder="Search or select Zone (State)..."
+              autocomplete="off">
+            <input type="hidden" id="s-zone" value="">
+          </div>
+        </div>
+
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+          <div class="form-group">
+            <label class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
+              <span>Job Number *</span>
+              <span id="s-job-no-status" style="font-size:0.72rem; color:#6366f1; font-weight:600;"></span>
+            </label>
+            <div style="display:flex; gap:6px;">
+              <input class="form-input" id="s-job-no" placeholder="e.g. CD-KNND-26-001"
+                style="font-weight:700; color:#4f46e5; letter-spacing:0.5px;">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">OTF</label>
+            <input class="form-input" id="s-otf" placeholder="e.g. OTF-1234" style="font-weight:600;">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label class="form-label" style="margin:0;">PO Products &amp; Quantities (Optional)</label>
+            <button type="button" class="btn btn-outline btn-sm" id="add-po-item-btn"
+              style="font-size:0.75rem; padding:3px 8px;">+ Add Product Item</button>
+          </div>
+          <div id="po-items-container" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <div id="submit-error" class="login-error hidden">
+          <span id="submit-error-msg"></span>
         </div>
       </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="submit-modal-cancel">Cancel</button>
+        <button class="btn btn-primary" id="submit-modal-confirm">
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Submit for Approval
+        </button>
+      </div>
+    </div>
+  </div>
 
-      <div class="form-group">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <label class="form-label" style="margin:0;">PO Products &amp; Quantities (Optional)</label>
-          <button type="button" class="btn btn-outline btn-sm" id="add-po-item-btn" style="font-size:0.75rem; padding:3px 8px;">+ Add Product Item</button>
+  <!-- ─── Update PO Modal ────────────────────────────────────────────────── -->
+  <div class="modal-backdrop hidden" id="po-update-modal">
+    <div class="modal" style="max-width: 700px;">
+      <div class="modal-header">
+        <h3>🛍️ Update PO Details</h3>
+        <button class="modal-close"
+          onclick="document.getElementById('po-update-modal').classList.add('hidden')">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; max-height:75vh; overflow-y:auto;">
+        <p style="font-size:0.82rem; margin:0;">Update PO product items &amp; quantities for Job <strong
+            id="po-update-job-no"></strong></p>
+
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <label class="form-label" style="margin:0;">PO Product Items</label>
+          <button type="button" class="btn btn-outline btn-sm" id="add-po-update-item-btn"
+            style="font-size:0.75rem; padding:3px 8px;">+ Add Product</button>
         </div>
-        <div id="po-items-container" style="display:flex; flex-direction:column; gap:8px;"></div>
-      </div>
 
-      <div id="submit-error" class="login-error hidden">
-        <span id="submit-error-msg"></span>
+        <div id="po-update-items-container" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+        <div id="po-update-error" class="login-error hidden"><span id="po-update-error-msg"></span></div>
       </div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" id="submit-modal-cancel">Cancel</button>
-      <button class="btn btn-primary" id="submit-modal-confirm">
-        <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-        Submit for Approval
-      </button>
+      <div class="modal-footer">
+        <button class="btn btn-outline"
+          onclick="document.getElementById('po-update-modal').classList.add('hidden')">Cancel</button>
+        <button class="btn btn-primary" id="po-update-save-btn">
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          Save PO Details
+        </button>
+      </div>
     </div>
   </div>
-</div>
 
-<!-- ─── Update PO Modal ────────────────────────────────────────────────── -->
-<div class="modal-backdrop hidden" id="po-update-modal">
-  <div class="modal" style="max-width: 700px;">
-    <div class="modal-header">
-      <h3>🛍️ Update PO Details</h3>
-      <button class="modal-close" onclick="document.getElementById('po-update-modal').classList.add('hidden')">✕</button>
-    </div>
-    <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; max-height:75vh; overflow-y:auto;">
-      <p style="font-size:0.82rem; margin:0;">Update PO product items &amp; quantities for Job <strong id="po-update-job-no"></strong></p>
-      
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <label class="form-label" style="margin:0;">PO Product Items</label>
-        <button type="button" class="btn btn-outline btn-sm" id="add-po-update-item-btn" style="font-size:0.75rem; padding:3px 8px;">+ Add Product</button>
+  <!-- ─── Billing Quantity Modal ──────────────────────────────────────────── -->
+  <div class="modal-backdrop hidden" id="billing-modal">
+    <div class="modal" style="max-width: 700px;">
+      <div class="modal-header">
+        <h3>💼 Billing Quantity</h3>
+        <button class="modal-close"
+          onclick="document.getElementById('billing-modal').classList.add('hidden')">✕</button>
       </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; max-height:75vh; overflow-y:auto;">
+        <p style="font-size:0.82rem; margin:0;">Enter billing product items &amp; quantities for Job <strong
+            id="billing-job-no"></strong></p>
 
-      <div id="po-update-items-container" style="display:flex; flex-direction:column; gap:8px;"></div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <label class="form-label" style="margin:0;">Billing Product Items</label>
+          <button type="button" class="btn btn-outline btn-sm" id="add-billing-item-btn"
+            style="font-size:0.75rem; padding:3px 8px;">+ Add Product</button>
+        </div>
 
-      <div id="po-update-error" class="login-error hidden"><span id="po-update-error-msg"></span></div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="document.getElementById('po-update-modal').classList.add('hidden')">Cancel</button>
-      <button class="btn btn-primary" id="po-update-save-btn">
-        <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-        Save PO Details
-      </button>
+        <div id="billing-items-container" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+        <!-- File Upload Inputs (Area List and Numbering Drawing) -->
+        <div
+          style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; background:#f8fafc; padding:12px; border:1px solid var(--border); border-radius:8px; margin-top:10px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Area List (.xlsx) *</label>
+            <input type="file" id="billing-area-list" accept=".xlsx" style="display:none;"
+              onchange="document.getElementById('area-list-name').textContent = this.files[0] ? this.files[0].name : 'No file chosen'">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button type="button" class="btn btn-outline btn-md"
+                onclick="document.getElementById('billing-area-list').click()"
+                style="padding: 6px 12px; font-size: 0.85rem;">📁 Choose File</button>
+              <span id="area-list-name"
+                style="font-size: 0.8rem; color: var(--text-second); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px;">No
+                file chosen</span>
+            </div>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label" style="font-weight:700;">Numbering Drawing (.xlsx) *</label>
+            <input type="file" id="billing-numbering-drawing" accept=".xlsx" style="display:none;"
+              onchange="document.getElementById('numbering-drawing-name').textContent = this.files[0] ? this.files[0].name : 'No file chosen'">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button type="button" class="btn btn-outline btn-md"
+                onclick="document.getElementById('billing-numbering-drawing').click()"
+                style="padding: 6px 12px; font-size: 0.85rem;">📁 Choose File</button>
+              <span id="numbering-drawing-name"
+                style="font-size: 0.8rem; color: var(--text-second); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px;">No
+                file chosen</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="billing-error" class="login-error hidden"><span id="billing-error-msg"></span></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline"
+          onclick="document.getElementById('billing-modal').classList.add('hidden')">Cancel</button>
+        <button class="btn btn-primary" id="billing-save-btn">
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          Save Billing Quantities
+        </button>
+      </div>
     </div>
   </div>
-</div>
 
-<!-- ─── Billing Quantity Modal ──────────────────────────────────────────── -->
-<div class="modal-backdrop hidden" id="billing-modal">
-  <div class="modal" style="max-width: 700px;">
-    <div class="modal-header">
-      <h3>💼 Billing Quantity</h3>
-      <button class="modal-close" onclick="document.getElementById('billing-modal').classList.add('hidden')">✕</button>
-    </div>
-    <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; max-height:75vh; overflow-y:auto;">
-      <p style="font-size:0.82rem; margin:0;">Enter billing product items &amp; quantities for Job <strong id="billing-job-no"></strong></p>
-      
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <label class="form-label" style="margin:0;">Billing Product Items</label>
-        <button type="button" class="btn btn-outline btn-sm" id="add-billing-item-btn" style="font-size:0.75rem; padding:3px 8px;">+ Add Product</button>
+  <!-- ─── Project Conversion Status Modal (Project-Wide) ────────────────────── -->
+  <div class="modal-backdrop hidden" id="project-conversion-modal">
+    <div class="modal" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3 style="display:flex; align-items:center; gap:8px;">🔄 Project Conversion Status</h3>
+        <button class="modal-close"
+          onclick="document.getElementById('project-conversion-modal').classList.add('hidden')">✕</button>
       </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:16px;">
+        <p style="font-size:0.85rem; color:var(--text-second); margin:0;">
+          Update customer order conversion status for Job <strong id="proj-conv-job-no"
+            style="color:var(--accent); font-family:monospace; font-size:0.95rem;"></strong>
+        </p>
 
-      <div id="billing-items-container" style="display:flex; flex-direction:column; gap:8px;"></div>
-
-      <!-- File Upload Inputs (Area List and Numbering Drawing) -->
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; background:#f8fafc; padding:12px; border:1px solid var(--border); border-radius:8px; margin-top:10px;">
         <div class="form-group" style="margin:0;">
-          <label class="form-label" style="font-weight:700;">Area List (.xlsx) *</label>
-          <input type="file" id="billing-area-list" accept=".xlsx" style="display:none;" onchange="document.getElementById('area-list-name').textContent = this.files[0] ? this.files[0].name : 'No file chosen'">
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button type="button" class="btn btn-outline btn-md" onclick="document.getElementById('billing-area-list').click()" style="padding: 6px 12px; font-size: 0.85rem;">📁 Choose File</button>
-            <span id="area-list-name" style="font-size: 0.8rem; color: var(--text-second); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px;">No file chosen</span>
-          </div>
-        </div>
-        <div class="form-group" style="margin:0;">
-          <label class="form-label" style="font-weight:700;">Numbering Drawing (.xlsx) *</label>
-          <input type="file" id="billing-numbering-drawing" accept=".xlsx" style="display:none;" onchange="document.getElementById('numbering-drawing-name').textContent = this.files[0] ? this.files[0].name : 'No file chosen'">
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button type="button" class="btn btn-outline btn-md" onclick="document.getElementById('billing-numbering-drawing').click()" style="padding: 6px 12px; font-size: 0.85rem;">📁 Choose File</button>
-            <span id="numbering-drawing-name" style="font-size: 0.8rem; color: var(--text-second); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px;">No file chosen</span>
-          </div>
-        </div>
-      </div>
-
-      <div id="billing-error" class="login-error hidden"><span id="billing-error-msg"></span></div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="document.getElementById('billing-modal').classList.add('hidden')">Cancel</button>
-      <button class="btn btn-primary" id="billing-save-btn">
-        <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-        Save Billing Quantities
-      </button>
-    </div>
-  </div>
-</div>
-
-<!-- ─── Project Conversion Status Modal (Project-Wide) ────────────────────── -->
-<div class="modal-backdrop hidden" id="project-conversion-modal">
-  <div class="modal" style="max-width: 520px;">
-    <div class="modal-header">
-      <h3 style="display:flex; align-items:center; gap:8px;">🔄 Project Conversion Status</h3>
-      <button class="modal-close" onclick="document.getElementById('project-conversion-modal').classList.add('hidden')">✕</button>
-    </div>
-    <div class="modal-body" style="display:flex; flex-direction:column; gap:16px;">
-      <p style="font-size:0.85rem; color:var(--text-second); margin:0;">
-        Update customer order conversion status for Job <strong id="proj-conv-job-no" style="color:var(--accent); font-family:monospace; font-size:0.95rem;"></strong>
-      </p>
-
-      <div class="form-group" style="margin:0;">
-        <label class="form-label" style="font-weight:700;">Conversion Status *</label>
-        <select id="proj-conv-status" class="form-input" style="font-size:0.9rem; font-weight:600; background:#ffffff;">
-          <option value="not_converted">⏳ Not Converted</option>
-          <option value="converted">✅ Converted (PO Received)</option>
-        </select>
-      </div>
-
-      <div id="proj-conv-po-container" class="hidden" style="display:flex; flex-direction:column; gap:8px; background:#eff6ff; padding:14px; border:1px solid #bfdbfe; border-radius:8px;">
-        <label class="form-label" style="font-weight:700; color:#1e40af; margin:0;">📄 Upload Customer PO Document *</label>
-        <input type="file" id="proj-conv-po-file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xlsx,.xls" style="display:none;" onchange="document.getElementById('proj-conv-po-file-name').textContent = this.files[0] ? this.files[0].name : 'No file chosen'">
-        <div style="display:flex; align-items:center; gap:10px;">
-          <button type="button" class="btn btn-outline btn-md" onclick="document.getElementById('proj-conv-po-file').click()" style="padding: 6px 14px; font-size: 0.85rem; background:#ffffff; border-color:#93c5fd; color:#1e40af; font-weight:600;">📁 Choose PO File</button>
-          <span id="proj-conv-po-file-name" style="font-size: 0.82rem; color: #1e3a8a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; font-weight:500;">No file chosen</span>
-        </div>
-        <div id="proj-conv-existing-po" style="font-size:0.8rem; color:#1e40af; margin-top:2px; font-weight:600;"></div>
-      </div>
-
-      <div id="proj-conv-error" class="login-error hidden"><span id="proj-conv-error-msg"></span></div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="document.getElementById('project-conversion-modal').classList.add('hidden')">Cancel</button>
-      <button class="btn btn-primary" id="proj-conv-save-btn">
-        <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-        Save Conversion Status
-      </button>
-    </div>
-  </div>
-</div>
-
-<!-- ─── Insulation Quantity Modal ────────────────────────────────────────── -->
-<div class="modal-backdrop hidden" id="insulation-modal">
-  <div class="modal" style="max-width: 700px;">
-    <div class="modal-header">
-      <h3>🧱 Insulation Quantity</h3>
-      <button class="modal-close" onclick="document.getElementById('insulation-modal').classList.add('hidden')">✕</button>
-    </div>
-    <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; max-height:75vh; overflow-y:auto;">
-      <p style="font-size:0.82rem; margin:0;">Enter insulation product items &amp; quantities for Job <strong id="insulation-job-no"></strong></p>
-      
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <label class="form-label" style="margin:0;">Insulation Product Items</label>
-        <button type="button" class="btn btn-outline btn-sm" id="add-insulation-item-btn" style="font-size:0.75rem; padding:3px 8px;">+ Add Product</button>
-      </div>
-
-      <div id="insulation-items-container" style="display:flex; flex-direction:column; gap:8px;"></div>
-
-      <div id="insulation-error" class="login-error hidden"><span id="insulation-error-msg"></span></div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="document.getElementById('insulation-modal').classList.add('hidden')">Cancel</button>
-      <button class="btn btn-primary" id="insulation-save-btn">
-        <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-        Save Insulation Quantities
-      </button>
-    </div>
-  </div>
-</div>
-
-<!-- ─── Admin Review Modal ───────────────────────────────────────────────── -->
-<div class="modal-backdrop hidden" id="review-modal">
-  <div class="modal">
-    <div class="modal-header">
-      <h3 id="review-modal-title">Review Project</h3>
-      <button class="modal-close" onclick="document.getElementById('review-modal').classList.add('hidden')">✕</button>
-    </div>
-    <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
-      <p style="font-size:0.82rem;">Action for Job <strong id="review-job-no"></strong></p>
-      <div class="form-group">
-        <label class="form-label">Remark / Note (optional)</label>
-        <textarea class="form-textarea" id="review-remark" placeholder="Add a remark for the planning department..."></textarea>
-      </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn btn-success" id="review-approve-btn" style="flex:1;">
-          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-          Approve
-        </button>
-        <button class="btn btn-revise" id="review-revise-btn" style="flex:1;">
-          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-          Revise
-        </button>
-        <button class="btn btn-danger" id="review-reject-btn" style="flex:1;">
-          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-          Reject
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ─── File Viewer Modal ──────────────────────────────────────────────────── -->
-<div class="modal-backdrop hidden" id="file-viewer-modal">
-  <div class="modal" id="file-viewer-modal-container" style="width: 95vw; max-width: 1320px; height: 92vh; max-height: 92vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; border-radius: 12px; transition: all 0.2s;">
-    <div class="modal-header" style="flex-shrink: 0; padding: 12px 20px; border-bottom: 1px solid var(--border); background: #ffffff; display: flex; justify-content: space-between; align-items: center;">
-      <div style="display: flex; align-items: center; gap: 10px;">
-        <h3 id="file-viewer-title" style="word-break: break-all; margin: 0; font-size: 1.1rem; color: var(--text-primary);">📄 File Viewer</h3>
-      </div>
-      <div style="display: flex; align-items: center; gap: 10px;">
-        <button type="button" class="btn btn-outline btn-sm" id="file-viewer-fullscreen-btn" title="Toggle Fullscreen" style="font-size: 0.8rem; padding: 4px 10px;">⛶ Fullscreen</button>
-        <button class="modal-close" onclick="document.getElementById('file-viewer-modal').classList.add('hidden')">✕</button>
-      </div>
-    </div>
-    <div class="modal-body" id="file-viewer-body" style="flex: 1; min-height: 350px; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #f8fafc; overflow: auto; padding: 16px;">
-      <!-- preview inserted via JS -->
-    </div>
-    <div class="modal-footer" style="flex-shrink: 0; justify-content: space-between; align-items: center; padding: 12px 20px; border-top: 1px solid var(--border); background: #ffffff;">
-      <span id="file-viewer-info" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">Ready to view</span>
-      <button class="btn btn-primary" id="file-viewer-download-btn" style="padding: 8px 24px; font-size: 0.95rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
-        <span>⬇ Download File</span>
-      </button>
-    </div>
-  </div>
-</div>
-
-<!-- ─── Project Detail Modal ─────────────────────────────────────────────── -->
-<div class="modal-backdrop hidden" id="detail-modal">
-  <div class="modal" style="max-width:560px;">
-    <div class="modal-header">
-      <h3>📋 Project Details</h3>
-      <button class="modal-close" onclick="document.getElementById('detail-modal').classList.add('hidden')">✕</button>
-    </div>
-    <div class="modal-body" id="detail-modal-body"></div>
-    <div class="modal-footer">
-      <button class="btn btn-outline" onclick="document.getElementById('detail-modal').classList.add('hidden')">Close</button>
-      <button class="btn btn-outline" id="detail-dl-pdf">
-        <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-        Download PDF
-      </button>
-      <button class="btn btn-primary" id="detail-dl-excel">
-        <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-        Download Excel
-      </button>
-    </div>
-  </div>
-<!-- ─── Calendar Export Modal ────────────────────────────────────────── -->
-<div class="modal-backdrop hidden" id="calendar-export-modal">
-  <div class="modal" style="max-width: 480px;">
-    <div class="modal-header">
-      <h3 style="display:flex; align-items:center; gap:8px; margin:0;">
-        <span>📅</span> Download Projects Excel
-      </h3>
-      <button class="modal-close" id="calendar-export-modal-close">✕</button>
-    </div>
-    <div class="modal-body" style="display:flex; flex-direction:column; gap:16px;">
-      <p style="font-size:0.83rem; color:var(--text-second); margin:0;">
-        Select date range and filter criteria to export project details to Excel.
-      </p>
-
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">Category</label>
-          <select class="form-input" id="cal-export-category" style="font-size:0.85rem;">
-            <option value="all">📋 All Categories</option>
-            <option value="knnd">🏢 KNND</option>
-            <option value="others">👤 Others</option>
+          <label class="form-label" style="font-weight:700;">Conversion Status *</label>
+          <select id="proj-conv-status" class="form-input"
+            style="font-size:0.9rem; font-weight:600; background:#ffffff;">
+            <option value="not_converted">⏳ Not Converted</option>
+            <option value="converted">✅ Converted (PO Received)</option>
           </select>
         </div>
-        <div class="form-group">
-          <label class="form-label">Status</label>
-          <select class="form-input" id="cal-export-status" style="font-size:0.85rem;">
-            <option value="all">📋 All Statuses</option>
-            <option value="accepted">✅ Accepted (Approved)</option>
-            <option value="rejected">❌ Rejected (Not Approved)</option>
-          </select>
-        </div>
-      </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-        <div class="form-group">
-          <label class="form-label">From Date 📅</label>
-          <input type="date" class="form-input" id="cal-export-from" style="font-size:0.85rem;">
+        <div id="proj-conv-po-container" class="hidden"
+          style="display:flex; flex-direction:column; gap:8px; background:#eff6ff; padding:14px; border:1px solid #bfdbfe; border-radius:8px;">
+          <label class="form-label" style="font-weight:700; color:#1e40af; margin:0;">📄 Upload Customer PO Document
+            *</label>
+          <input type="file" id="proj-conv-po-file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xlsx,.xls"
+            style="display:none;"
+            onchange="document.getElementById('proj-conv-po-file-name').textContent = this.files[0] ? this.files[0].name : 'No file chosen'">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <button type="button" class="btn btn-outline btn-md"
+              onclick="document.getElementById('proj-conv-po-file').click()"
+              style="padding: 6px 14px; font-size: 0.85rem; background:#ffffff; border-color:#93c5fd; color:#1e40af; font-weight:600;">📁
+              Choose PO File</button>
+            <span id="proj-conv-po-file-name"
+              style="font-size: 0.82rem; color: #1e3a8a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; font-weight:500;">No
+              file chosen</span>
+          </div>
+          <div id="proj-conv-existing-po" style="font-size:0.8rem; color:#1e40af; margin-top:2px; font-weight:600;">
+          </div>
         </div>
-        <div class="form-group">
-          <label class="form-label">To Date 📅</label>
-          <input type="date" class="form-input" id="cal-export-to" style="font-size:0.85rem;">
-        </div>
-      </div>
 
-      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-        <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600; margin-right:4px;">Quick Presets:</span>
-        <button type="button" class="btn btn-outline btn-sm cal-preset-btn" data-preset="today" style="font-size:0.75rem; padding:3px 8px;">Today</button>
-        <button type="button" class="btn btn-outline btn-sm cal-preset-btn" data-preset="this-week" style="font-size:0.75rem; padding:3px 8px;">This Week</button>
-        <button type="button" class="btn btn-outline btn-sm cal-preset-btn" data-preset="this-month" style="font-size:0.75rem; padding:3px 8px;">This Month</button>
-        <button type="button" class="btn btn-outline btn-sm cal-preset-btn" data-preset="all-time" style="font-size:0.75rem; padding:3px 8px;">All Time</button>
+        <div id="proj-conv-error" class="login-error hidden"><span id="proj-conv-error-msg"></span></div>
       </div>
-    </div>
-    <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
-      <button class="btn btn-outline" id="calendar-export-modal-cancel">Cancel</button>
-      <button class="btn btn-primary" id="calendar-export-modal-confirm" style="display:inline-flex; align-items:center; gap:6px;">
-        <span>📊 Export Excel</span>
-      </button>
+      <div class="modal-footer">
+        <button class="btn btn-outline"
+          onclick="document.getElementById('project-conversion-modal').classList.add('hidden')">Cancel</button>
+        <button class="btn btn-primary" id="proj-conv-save-btn">
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          Save Conversion Status
+        </button>
+      </div>
     </div>
   </div>
-</div>
 
-<div class="toast-container" id="toast-container"></div>
+  <!-- ─── Insulation Quantity Modal ────────────────────────────────────────── -->
+  <div class="modal-backdrop hidden" id="insulation-modal">
+    <div class="modal" style="max-width: 700px;">
+      <div class="modal-header">
+        <h3>🧱 Insulation Quantity</h3>
+        <button class="modal-close"
+          onclick="document.getElementById('insulation-modal').classList.add('hidden')">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; max-height:75vh; overflow-y:auto;">
+        <p style="font-size:0.82rem; margin:0;">Enter insulation product items &amp; quantities for Job <strong
+            id="insulation-job-no"></strong></p>
 
-<script src="/js/auth.js"></script>
-<script src="/js/icons.js"></script>
-<script src="/js/ui-shell.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="/js/planning.js"></script>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <label class="form-label" style="margin:0;">Insulation Product Items</label>
+          <button type="button" class="btn btn-outline btn-sm" id="add-insulation-item-btn"
+            style="font-size:0.75rem; padding:3px 8px;">+ Add Product</button>
+        </div>
+
+        <div id="insulation-items-container" style="display:flex; flex-direction:column; gap:8px;"></div>
+
+        <div id="insulation-error" class="login-error hidden"><span id="insulation-error-msg"></span></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline"
+          onclick="document.getElementById('insulation-modal').classList.add('hidden')">Cancel</button>
+        <button class="btn btn-primary" id="insulation-save-btn">
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          Save Insulation Quantities
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Admin Review Modal ───────────────────────────────────────────────── -->
+  <div class="modal-backdrop hidden" id="review-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="review-modal-title">Review Project</h3>
+        <button class="modal-close" onclick="document.getElementById('review-modal').classList.add('hidden')">✕</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
+        <p style="font-size:0.82rem;">Action for Job <strong id="review-job-no"></strong></p>
+        <div class="form-group">
+          <label class="form-label">Remark / Note (optional)</label>
+          <textarea class="form-textarea" id="review-remark"
+            placeholder="Add a remark for the planning department..."></textarea>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-success" id="review-approve-btn" style="flex:1;">
+            <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            Approve
+          </button>
+          <button class="btn btn-revise" id="review-revise-btn" style="flex:1;">
+            <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Revise
+          </button>
+          <button class="btn btn-danger" id="review-reject-btn" style="flex:1;">
+            <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+            Reject
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── File Viewer Modal ──────────────────────────────────────────────────── -->
+  <div class="modal-backdrop hidden" id="file-viewer-modal">
+    <div class="modal" id="file-viewer-modal-container"
+      style="width: 95vw; max-width: 1320px; height: 92vh; max-height: 92vh; display: flex; flex-direction: column; padding: 0; overflow: hidden; border-radius: 12px; transition: all 0.2s;">
+      <div class="modal-header"
+        style="flex-shrink: 0; padding: 12px 20px; border-bottom: 1px solid var(--border); background: #ffffff; display: flex; justify-content: space-between; align-items: center;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <h3 id="file-viewer-title"
+            style="word-break: break-all; margin: 0; font-size: 1.1rem; color: var(--text-primary);">📄 File Viewer</h3>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <button type="button" class="btn btn-outline btn-sm" id="file-viewer-fullscreen-btn" title="Toggle Fullscreen"
+            style="font-size: 0.8rem; padding: 4px 10px;">⛶ Fullscreen</button>
+          <button class="modal-close"
+            onclick="document.getElementById('file-viewer-modal').classList.add('hidden')">✕</button>
+        </div>
+      </div>
+      <div class="modal-body" id="file-viewer-body"
+        style="flex: 1; min-height: 350px; display: flex; flex-direction: column; justify-content: center; align-items: center; background: #f8fafc; overflow: auto; padding: 16px;">
+        <!-- preview inserted via JS -->
+      </div>
+      <div class="modal-footer"
+        style="flex-shrink: 0; justify-content: space-between; align-items: center; padding: 12px 20px; border-top: 1px solid var(--border); background: #ffffff;">
+        <span id="file-viewer-info" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">Ready to
+          view</span>
+        <button class="btn btn-primary" id="file-viewer-download-btn"
+          style="padding: 8px 24px; font-size: 0.95rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+          <span>⬇ Download File</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Project Detail Modal ─────────────────────────────────────────────── -->
+  <div class="modal-backdrop hidden" id="detail-modal">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header">
+        <h3>📋 Project Details</h3>
+        <button class="modal-close" onclick="document.getElementById('detail-modal').classList.add('hidden')">✕</button>
+      </div>
+      <div class="modal-body" id="detail-modal-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-outline"
+          onclick="document.getElementById('detail-modal').classList.add('hidden')">Close</button>
+        <button class="btn btn-outline" id="detail-dl-pdf">
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Download PDF
+        </button>
+        <button class="btn btn-primary" id="detail-dl-excel">
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Download Excel
+        </button>
+      </div>
+    </div>
+    <!-- ─── Calendar Export Modal ────────────────────────────────────────── -->
+    <div class="modal-backdrop hidden" id="calendar-export-modal">
+      <div class="modal" style="max-width: 480px;">
+        <div class="modal-header">
+          <h3 style="display:flex; align-items:center; gap:8px; margin:0;">
+            <span>📅</span> Download Projects Excel
+          </h3>
+          <button class="modal-close" id="calendar-export-modal-close">✕</button>
+        </div>
+        <div class="modal-body" style="display:flex; flex-direction:column; gap:16px;">
+          <p style="font-size:0.83rem; color:var(--text-second); margin:0;">
+            Select date range and filter criteria to export project details to Excel.
+          </p>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label class="form-label">Category</label>
+              <select class="form-input" id="cal-export-category" style="font-size:0.85rem;">
+                <option value="all">📋 All Categories</option>
+                <option value="knnd">🏢 KNND</option>
+                <option value="others">👤 Others</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Status</label>
+              <select class="form-input" id="cal-export-status" style="font-size:0.85rem;">
+                <option value="all">📋 All Statuses</option>
+                <option value="accepted">✅ Accepted (Approved)</option>
+                <option value="rejected">❌ Rejected (Not Approved)</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div class="form-group">
+              <label class="form-label">From Date 📅</label>
+              <input type="date" class="form-input" id="cal-export-from" style="font-size:0.85rem;">
+            </div>
+            <div class="form-group">
+              <label class="form-label">To Date 📅</label>
+              <input type="date" class="form-input" id="cal-export-to" style="font-size:0.85rem;">
+            </div>
+          </div>
+
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <span style="font-size:0.75rem; color:var(--text-muted); font-weight:600; margin-right:4px;">Quick
+              Presets:</span>
+            <button type="button" class="btn btn-outline btn-sm cal-preset-btn" data-preset="today"
+              style="font-size:0.75rem; padding:3px 8px;">Today</button>
+            <button type="button" class="btn btn-outline btn-sm cal-preset-btn" data-preset="this-week"
+              style="font-size:0.75rem; padding:3px 8px;">This Week</button>
+            <button type="button" class="btn btn-outline btn-sm cal-preset-btn" data-preset="this-month"
+              style="font-size:0.75rem; padding:3px 8px;">This Month</button>
+            <button type="button" class="btn btn-outline btn-sm cal-preset-btn" data-preset="all-time"
+              style="font-size:0.75rem; padding:3px 8px;">All Time</button>
+          </div>
+        </div>
+        <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px;">
+          <button class="btn btn-outline" id="calendar-export-modal-cancel">Cancel</button>
+          <button class="btn btn-primary" id="calendar-export-modal-confirm"
+            style="display:inline-flex; align-items:center; gap:6px;">
+            <span>📊 Export Excel</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script src="/js/auth.js"></script>
+    <script src="/js/icons.js"></script>
+    <script src="/js/ui-shell.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="/js/planning.js"></script>
 </body>
+
 </html>
