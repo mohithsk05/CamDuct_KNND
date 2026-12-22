@@ -73,8 +73,8 @@ function initMaintenanceDB() {
     }
   }
 
-  // Seed initial realistic records from the Accounts statement if empty
-  if (db.data.maintenance_records.length === 0) {
+  // Seed initial realistic records from the Accounts statement if empty (unless explicitly cleared for fresh start)
+  if (db.data.maintenance_records.length === 0 && !db.data.maintenance_skip_demo_seed) {
     const today = new Date().toISOString().split('T')[0];
     const initialSeed = [
       // S1: Staff Welfare & Pantry
@@ -335,8 +335,8 @@ function initMaintenanceDB() {
     db.data.maintenance_records = initialSeed;
   }
 
-  // Seed default drawer state if empty
-  if (db.data.maintenance_drawer_logs.length === 0) {
+  // Seed default drawer state if empty (unless explicitly cleared for fresh start)
+  if (db.data.maintenance_drawer_logs.length === 0 && !db.data.maintenance_skip_demo_seed) {
     db.data.maintenance_drawer_logs = [
       {
         id: db.data.autoInc.maintenance_drawer_logs++,
