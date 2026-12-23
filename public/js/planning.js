@@ -1307,8 +1307,7 @@ async function fetchNextJobNo() {
       const data = await res.json();
       jobNoEl.value = data.next_job_no;
       if (statusEl) {
-        statusEl.textContent = data.is_existing ? 'Reusing Job No (Same Customer, Project & Place)' : 'Auto-generated sequence';
-        statusEl.style.color = data.is_existing ? '#059669' : '#6366f1';
+        statusEl.textContent = '';
       }
     }
   } catch (err) {
