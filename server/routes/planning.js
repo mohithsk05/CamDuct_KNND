@@ -74,9 +74,11 @@ router.get('/next-job-no', auth, (req, res) => {
         (p.place || '').trim().toLowerCase() === place.toLowerCase()
       );
       if (existing && existing.job_no) {
+        const withOtf = (db.data.projects || []).find(p => p.job_no === existing.job_no && p.otf && String(p.otf).trim());
         return res.json({
           next_job_no: existing.job_no,
-          is_existing: true
+          is_existing: true,
+          otf: withOtf ? String(withOtf.otf).trim() : (existing.otf || '')
         });
       }
     }

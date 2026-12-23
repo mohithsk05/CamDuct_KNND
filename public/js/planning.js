@@ -1264,7 +1264,10 @@ function handleFileSelected(file) {
     if (document.getElementById('s-location')) document.getElementById('s-location').value = '';
     if (document.getElementById('s-zone')) document.getElementById('s-zone').value = '';
     if (document.getElementById('s-zone-search')) document.getElementById('s-zone-search').value = '';
-    if (document.getElementById('s-otf')) document.getElementById('s-otf').value = '';
+    if (document.getElementById('s-otf')) {
+      document.getElementById('s-otf').value = '';
+      delete document.getElementById('s-otf').dataset.manualEdit;
+    }
     if (document.getElementById('po-items-container')) document.getElementById('po-items-container').innerHTML = '';
     fetchNextJobNo();
   }
@@ -1306,6 +1309,10 @@ async function fetchNextJobNo() {
     if (res && res.ok) {
       const data = await res.json();
       jobNoEl.value = data.next_job_no;
+      const otfEl = document.getElementById('s-otf');
+      if (otfEl && !otfEl.dataset.manualEdit) {
+        otfEl.value = (data.is_existing && data.otf) ? data.otf : '';
+      }
       if (statusEl) {
         statusEl.textContent = '';
       }
@@ -1355,6 +1362,12 @@ function setupSubmitModal() {
   const placeEl = document.getElementById('s-place');
   if (projNameEl) projNameEl.addEventListener('input', fetchNextJobNo);
   if (placeEl) placeEl.addEventListener('input', fetchNextJobNo);
+  const otfEl = document.getElementById('s-otf');
+  if (otfEl) {
+    otfEl.addEventListener('input', () => {
+      otfEl.dataset.manualEdit = otfEl.value.trim() ? '1' : '';
+    });
+  }
 
   // Add PO item row button
   if (addPoBtn) addPoBtn.addEventListener('click', () => addProductItemRow('po-items-container'));
