@@ -1422,8 +1422,10 @@ function setupSubmitModal() {
       confirmBtn.innerHTML = '<span class="spinner"></span> Submitting...';
 
       try {
+        const otfVal = document.getElementById('s-otf') ? document.getElementById('s-otf').value.trim() : '';
         const formData = new FormData();
         formData.append('job_no', jobNo);
+        formData.append('otf', otfVal);
         formData.append('customer_name', customer);
         formData.append('customer_type', customerType);
         formData.append('project_name', projName);
@@ -3125,8 +3127,10 @@ window.openProjectConversionModal = function(jobNo) {
       saveBtn.textContent = 'Saving...';
 
       try {
+        const otfVal = document.getElementById('s-otf') ? document.getElementById('s-otf').value.trim() : '';
         const formData = new FormData();
         formData.append('job_no', jobNo);
+        formData.append('otf', otfVal);
         formData.append('conversion_status', convStatus);
         if (poFile) formData.append('po_file', poFile);
 

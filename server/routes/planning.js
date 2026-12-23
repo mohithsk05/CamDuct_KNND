@@ -44,12 +44,12 @@ const LOCK_DURATION_MS = 10 * 60 * 60 * 1000; // 10 hours in milliseconds
 
 function isLocationLocked(project) {
   if (!project || !project.created_at) return false;
-  
+
   // Determine the reference time: either the unlock timestamp (if previously unlocked) or the created_at
   const refTime = project.location_unlocked_at
     ? new Date(project.location_unlocked_at).getTime()
     : new Date(project.created_at).getTime();
-  
+
   const elapsed = Date.now() - refTime;
   return elapsed >= LOCK_DURATION_MS;
 }
@@ -146,6 +146,11 @@ router.post('/submit', auth, upload.single('drawing'), (req, res) => {
     );
 
     const projectId = result.lastInsertRowid;
+    const insertedProj = (db.data.projects || []).find(p => p.id == projectId);
+    if (insertedProj) {
+      insertedProj.otf = otf ? String(otf).trim() : '';
+      db.saveData();
+    }
     notifyAdminAndManagers(
       projectId, branch,
       `New project submitted: Job #${job_no} by ${req.user.full_name} (${(branch || 'maalur').toUpperCase()})`
@@ -336,7 +341,7 @@ router.patch('/projects/:id/po', auth, (req, res) => {
   let items;
   try {
     items = typeof po_items === 'string' ? JSON.parse(po_items) : po_items;
-  } catch(e) {
+  } catch (e) {
     items = po_items;
   }
 
@@ -376,13 +381,13 @@ router.patch('/projects/:id/quantities', auth, upload.fields([
     if (billing_items_raw !== undefined) {
       try {
         billing_items = typeof billing_items_raw === 'string' ? JSON.parse(billing_items_raw) : billing_items_raw;
-      } catch(e) {
+      } catch (e) {
         billing_items = billing_items_raw;
       }
     } else {
       try {
         billing_items = project.billing_items ? JSON.parse(project.billing_items) : [];
-      } catch(e) { billing_items = []; }
+      } catch (e) { billing_items = []; }
     }
 
     const areaFile = req.files && req.files['area_list'] ? req.files['area_list'][0] : null;
@@ -425,7 +430,7 @@ router.patch('/projects/:id/quantities', auth, upload.fields([
     let insulation_items;
     try {
       insulation_items = typeof insulation_items_raw === 'string' ? JSON.parse(insulation_items_raw) : insulation_items_raw;
-    } catch(e) {
+    } catch (e) {
       insulation_items = insulation_items_raw;
     }
 
@@ -464,7 +469,7 @@ router.patch('/projects/conversion-by-job', auth, upload.single('po_file'), (req
         p.po_file_name = poFile.originalname;
       }
       p.updated_at = new Date().toISOString();
-      
+
       // Update SQLite table if prepare is supported
       if (db.prepare) {
         try {
@@ -475,7 +480,7 @@ router.patch('/projects/conversion-by-job', auth, upload.single('po_file'), (req
             db.prepare("UPDATE projects SET conversion_status = ?, updated_at = datetime('now') WHERE id = ?")
               .run(p.conversion_status, p.id);
           }
-        } catch(e) { }
+        } catch (e) { }
       }
     });
 
