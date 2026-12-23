@@ -87,7 +87,7 @@ function filterProjectsByMonthAndYear(projects, selectedMonth, selectedYear) {
   return filtered;
 }
 
-const LOCK_DURATION_MS = 48 * 60 * 60 * 1000; // 48 hours in milliseconds
+const LOCK_DURATION_MS = 10 * 60 * 60 * 1000; // 10 hours in milliseconds
 
 function getLocationLockInfo(p) {
   if (!p) return { isLocked: false, hoursLeft: 0, minsLeft: 0, remaining: 0 };
@@ -150,7 +150,7 @@ function populateYearFilter(projects) {
 
 function getProjectConversionStatus(p) {
   if (!p) return 'not_converted';
-  if (p.conversion_status === 'converted' && p.po_file_path) {
+  if (p.conversion_status === 'converted') {
     return 'converted';
   }
   if (p.conversion_status === 'not_converted') {
@@ -706,59 +706,23 @@ const INDIA_STATES = [
   { code: 'LD', name: 'Lakshadweep' }
 ];
 
-// Build a product item row for PO / Billing / Insulation modals
+// Build a product item row for PO / Billing / Insulation modals (with searchable Product & Material)
 function buildProductItemRow(containerId, idx, existing = {}) {
   const unitOptions = UNIT_LIST.map(u =>
     `<option value="${u}" ${existing.unit === u ? 'selected' : ''}>${u}</option>`
   ).join('');
+  const safeProd = escapeHtml(existing.product || '');
+  const safeMat = escapeHtml(existing.material || '');
 
-  if (containerId === 'billing-items-container') {
-    const matOptions = RAW_MATERIALS_LIST.map(m =>
-      `<option value="${m}" ${existing.material === m ? 'selected' : ''}>${m}</option>`
-    ).join('');
-    return `
-      <div class="product-item-row" data-row-idx="${idx}" style="display:grid; grid-template-columns: 2fr 1.5fr 1fr 1fr 32px; gap:6px; align-items:center; background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
-        <div class="pi-combobox" style="position:relative;">
-          <input class="form-input pi-product-search" type="text" placeholder="🔍 Search product..." autocomplete="off" value="${existing.product || ''}" style="font-size:0.85rem; width:100%; box-sizing:border-box;">
-          <input class="pi-product-value" type="hidden" value="${existing.product || ''}">
-        </div>
-        <select class="form-input pi-material" style="font-size:0.85rem;">
-          <option value="">Material</option>
-          ${matOptions}
-        </select>
-        <select class="form-input pi-unit" style="font-size:0.85rem;">
-          <option value="">Unit</option>
-          ${unitOptions}
-        </select>
-        <input class="form-input pi-qty" type="number" placeholder="Qty" min="0" step="0.01" value="${existing.qty || ''}" style="font-size:0.85rem;">
-        <button type="button" class="btn btn-ghost btn-sm pi-remove-btn" style="color:var(--danger); font-size:1.1rem; padding:2px 6px; min-width:28px;" title="Remove">✕</button>
-      </div>
-    `;
-  }
-
-  if (containerId === 'insulation-items-container') {
-    return `
-      <div class="product-item-row" data-row-idx="${idx}" style="display:grid; grid-template-columns: 2fr 1fr 1fr 32px; gap:6px; align-items:center; background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
-        <div class="pi-combobox" style="position:relative;">
-          <input class="form-input pi-product-search" type="text" placeholder="🔍 Search product..." autocomplete="off" value="${existing.product || ''}" style="font-size:0.85rem; width:100%; box-sizing:border-box;">
-          <input class="pi-product-value" type="hidden" value="${existing.product || ''}">
-        </div>
-        <select class="form-input pi-unit" style="font-size:0.85rem;">
-          <option value="">Unit</option>
-          ${unitOptions}
-        </select>
-        <input class="form-input pi-qty" type="number" placeholder="Qty" min="0" step="0.01" value="${existing.qty || ''}" style="font-size:0.85rem;">
-        <button type="button" class="btn btn-ghost btn-sm pi-remove-btn" style="color:var(--danger); font-size:1.1rem; padding:2px 6px; min-width:28px;" title="Remove">✕</button>
-      </div>
-    `;
-  }
-
-  // Fallback for PO (no material, make, or rate)
   return `
-    <div class="product-item-row" data-row-idx="${idx}" style="display:grid; grid-template-columns: 2fr 1fr 1fr 32px; gap:6px; align-items:center; background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
+    <div class="product-item-row" data-row-idx="${idx}" style="display:grid; grid-template-columns: 2fr 1.5fr 1fr 1fr 32px; gap:6px; align-items:center; background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
       <div class="pi-combobox" style="position:relative;">
-        <input class="form-input pi-product-search" type="text" placeholder="🔍 Search product..." autocomplete="off" value="${existing.product || ''}" style="font-size:0.85rem; width:100%; box-sizing:border-box;">
-        <input class="pi-product-value" type="hidden" value="${existing.product || ''}">
+        <input class="form-input pi-product-search" type="text" placeholder="🔍 Search product..." autocomplete="off" value="${safeProd}" style="font-size:0.85rem; width:100%; box-sizing:border-box;">
+        <input class="pi-product-value" type="hidden" value="${safeProd}">
+      </div>
+      <div class="pi-combobox" style="position:relative;">
+        <input class="form-input pi-material-search" type="text" placeholder="🔍 Search material..." autocomplete="off" value="${safeMat}" style="font-size:0.85rem; width:100%; box-sizing:border-box;">
+        <input class="pi-material-value" type="hidden" value="${safeMat}">
       </div>
       <select class="form-input pi-unit" style="font-size:0.85rem;">
         <option value="">Unit</option>
@@ -775,6 +739,7 @@ let _portalDropdown = null;
 let _portalActiveInput = null;
 let _portalHiddenInput = null;
 let _portalHighlighted = -1;
+let _portalMode = 'product'; // 'product' | 'material'
 
 function getPortalDropdown() {
   if (_portalDropdown) return _portalDropdown;
@@ -801,13 +766,19 @@ function getPortalDropdown() {
     if (item) {
       e.preventDefault();
       if (item.classList.contains('add-new-product-option')) {
-        const name = prompt('Enter new product name:');
+        const label = _portalMode === 'material' ? 'material' : 'product';
+        const name = prompt(`Enter new ${label} name:`);
         if (name && name.trim()) {
           const trimmed = name.trim();
-          const isInsulation = _portalActiveInput && _portalActiveInput.closest('#insulation-items-container');
-          const targetList = isInsulation ? INSULATION_PRODUCT_LIST : PRODUCT_LIST;
+          let targetList;
+          if (_portalMode === 'material') {
+            targetList = RAW_MATERIALS_LIST;
+          } else {
+            const isInsulation = _portalActiveInput && _portalActiveInput.closest('#insulation-items-container');
+            targetList = isInsulation ? INSULATION_PRODUCT_LIST : PRODUCT_LIST;
+          }
           if (!targetList.includes(trimmed)) {
-            targetList.unshift(trimmed); // add to top
+            targetList.unshift(trimmed);
           }
           _selectPortalProduct(trimmed);
         }
@@ -833,7 +804,9 @@ function _renderPortalDropdown(query) {
   const dd = getPortalDropdown();
   const q = (query || '').toLowerCase().trim();
   const isInsulation = _portalActiveInput && _portalActiveInput.closest('#insulation-items-container');
-  const sourceList = isInsulation ? INSULATION_PRODUCT_LIST : PRODUCT_LIST;
+  const sourceList = _portalMode === 'material'
+    ? RAW_MATERIALS_LIST
+    : (isInsulation ? INSULATION_PRODUCT_LIST : PRODUCT_LIST);
 
   const filtered = q
     ? sourceList.filter(p => p.toLowerCase().includes(q))
@@ -844,12 +817,12 @@ function _renderPortalDropdown(query) {
       style="padding:9px 14px; font-size:0.84rem; cursor:pointer; font-weight:700; color:#4f46e5; border-bottom:2px solid #e0e7ff; background:#f5f3ff;"
       onmouseenter="this.style.background='#ede9fe';"
       onmouseleave="this.style.background='#f5f3ff';">
-      ➕ Add New Product Name
+      ${_portalMode === 'material' ? '➕ Add New Material Name' : '➕ Add New Product Name'}
     </div>
   `;
 
   if (!filtered.length) {
-    dd.innerHTML = html + '<div style="padding:10px 14px; font-size:0.83rem; color:#9ca3af;">No products found</div>';
+    dd.innerHTML = html + `<div style="padding:10px 14px; font-size:0.83rem; color:#9ca3af;">No ${_portalMode === 'material' ? 'materials' : 'products'} found</div>`;
   } else {
     dd.innerHTML = html + filtered.map((p, i) => {
       const escaped = p.replace(/"/g, '&quot;');
@@ -913,18 +886,18 @@ window.addEventListener('resize', () => {
   }
 });
 
-function attachComboboxBehavior(row) {
-  const searchInput = row.querySelector('.pi-product-search');
-  const hiddenInput = row.querySelector('.pi-product-value');
+function wireSearchInput(searchInput, hiddenInput, mode) {
   if (!searchInput) return;
 
   searchInput.addEventListener('focus', () => {
+    _portalMode = mode;
     _portalActiveInput = searchInput;
     _portalHiddenInput = hiddenInput;
     _renderPortalDropdown(searchInput.value);
   });
 
   searchInput.addEventListener('input', () => {
+    _portalMode = mode;
     _portalActiveInput = searchInput;
     _portalHiddenInput = hiddenInput;
     if (hiddenInput) hiddenInput.value = searchInput.value;
@@ -969,10 +942,20 @@ function attachComboboxBehavior(row) {
       }
     });
   });
+}
 
-  // When row is removed, close dropdown if it belongs to this input
+function attachComboboxBehavior(row) {
+  const prodSearch = row.querySelector('.pi-product-search');
+  const prodHidden = row.querySelector('.pi-product-value');
+  const matSearch = row.querySelector('.pi-material-search');
+  const matHidden = row.querySelector('.pi-material-value');
+
+  wireSearchInput(prodSearch, prodHidden, 'product');
+  wireSearchInput(matSearch, matHidden, 'material');
+
+  // When row is removed, close dropdown if it belongs to this row's inputs
   row.querySelector('.pi-remove-btn').addEventListener('click', () => {
-    if (_portalActiveInput === searchInput) _closePortalDropdown();
+    if (_portalActiveInput === prodSearch || _portalActiveInput === matSearch) _closePortalDropdown();
     row.remove();
   });
 }
@@ -1002,8 +985,14 @@ function collectProductItems(containerId) {
     const unit = unitEl ? unitEl.value.trim() : '';
     const rateEl = row.querySelector('.pi-rate');
     const rate = (rateEl && rateEl.value !== '') ? parseFloat(rateEl.value) : null;
+    const matSearchEl = row.querySelector('.pi-material-search');
+    const matHiddenEl = row.querySelector('.pi-material-value');
     const materialEl = row.querySelector('.pi-material');
-    const material = materialEl ? materialEl.value.trim() : undefined;
+    const material = (
+      (matSearchEl ? matSearchEl.value : '') ||
+      (matHiddenEl ? matHiddenEl.value : '') ||
+      (materialEl ? materialEl.value : '')
+    ).trim() || undefined;
     const makeEl = row.querySelector('.pi-make');
     const make = makeEl ? makeEl.value.trim() : undefined;
 
@@ -1262,6 +1251,21 @@ function handleFileSelected(file) {
     if (titleEl) titleEl.textContent = '📋 New Project Details';
     if (confirmBtn) confirmBtn.innerHTML = `<svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg> Submit Project`;
     document.getElementById('s-job-no').readOnly = false;
+    const knndRadio = document.getElementById('ctype-knnd');
+    const custInput = document.getElementById('s-customer');
+    if (knndRadio) knndRadio.checked = true;
+    if (custInput) {
+      custInput.value = 'KNND';
+      custInput.readOnly = true;
+      custInput.style.background = '#f8fafc';
+    }
+    if (document.getElementById('s-project-name')) document.getElementById('s-project-name').value = '';
+    if (document.getElementById('s-place')) document.getElementById('s-place').value = '';
+    if (document.getElementById('s-location')) document.getElementById('s-location').value = '';
+    if (document.getElementById('s-zone')) document.getElementById('s-zone').value = '';
+    if (document.getElementById('s-zone-search')) document.getElementById('s-zone-search').value = '';
+    if (document.getElementById('s-otf')) document.getElementById('s-otf').value = '';
+    if (document.getElementById('po-items-container')) document.getElementById('po-items-container').innerHTML = '';
     fetchNextJobNo();
   }
 
@@ -1283,12 +1287,14 @@ function getFileIcon(filename) {
 async function fetchNextJobNo() {
   if (revisingProject || document.getElementById('s-revise-project-id').value) return;
 
+  const custEl = document.getElementById('s-customer');
   const projNameEl = document.getElementById('s-project-name');
   const placeEl = document.getElementById('s-place');
   const jobNoEl = document.getElementById('s-job-no');
   const statusEl = document.getElementById('s-job-no-status');
   if (!jobNoEl) return;
 
+  const custName = custEl ? custEl.value.trim() : '';
   const projName = projNameEl ? projNameEl.value.trim() : '';
   const place = placeEl ? placeEl.value.trim() : '';
   const urlBranch = new URLSearchParams(window.location.search).get('branch');
@@ -1296,12 +1302,12 @@ async function fetchNextJobNo() {
   const branch = (urlBranch || storedBranch || currentBranch || (currentUser && currentUser.branch) || 'maalur').toLowerCase();
 
   try {
-    const res = await apiFetch(`/planning/next-job-no?branch=${branch}&project_name=${encodeURIComponent(projName)}&place=${encodeURIComponent(place)}`);
+    const res = await apiFetch(`/planning/next-job-no?branch=${branch}&customer_name=${encodeURIComponent(custName)}&project_name=${encodeURIComponent(projName)}&place=${encodeURIComponent(place)}`);
     if (res && res.ok) {
       const data = await res.json();
       jobNoEl.value = data.next_job_no;
       if (statusEl) {
-        statusEl.textContent = data.is_existing ? 'Reusing Job No (Same Project & Place)' : 'Auto-generated sequence';
+        statusEl.textContent = data.is_existing ? 'Reusing Job No (Same Customer, Project & Place)' : 'Auto-generated sequence';
         statusEl.style.color = data.is_existing ? '#059669' : '#6366f1';
       }
     }
@@ -1330,6 +1336,7 @@ function setupSubmitModal() {
         customerInput.value = 'KNND';
         customerInput.readOnly = true;
         customerInput.style.background = '#f8fafc';
+        fetchNextJobNo();
       }
     });
     othersRadio.addEventListener('change', () => {
@@ -1338,8 +1345,10 @@ function setupSubmitModal() {
         customerInput.readOnly = false;
         customerInput.style.background = '#ffffff';
         customerInput.focus();
+        fetchNextJobNo();
       }
     });
+    customerInput.addEventListener('input', fetchNextJobNo);
   }
 
   // Next job no generators listeners
@@ -1371,7 +1380,9 @@ function setupSubmitModal() {
   if (confirmBtn) {
     confirmBtn.addEventListener('click', async () => {
       const jobNo = document.getElementById('s-job-no').value.trim();
-      const customer = document.getElementById('s-customer').value.trim();
+      const selectedType = (document.querySelector('input[name="customer_type"]:checked')?.value || 'knnd').toLowerCase();
+      let customer = document.getElementById('s-customer').value.trim();
+      if (selectedType === 'knnd' && !customer) customer = 'KNND';
       const projName = document.getElementById('s-project-name').value.trim();
       const place = document.getElementById('s-place').value.trim();
       const zoneSearch = document.getElementById('s-zone-search');
@@ -1442,7 +1453,10 @@ function setupSubmitModal() {
         document.getElementById('file-input').value = '';
         document.getElementById('s-job-no').value = '';
         document.getElementById('s-job-no').readOnly = false;
-        document.getElementById('s-customer').value = '';
+        if (document.getElementById('ctype-knnd')) document.getElementById('ctype-knnd').checked = true;
+        document.getElementById('s-customer').value = 'KNND';
+        document.getElementById('s-customer').readOnly = true;
+        document.getElementById('s-customer').style.background = '#f8fafc';
         document.getElementById('s-project-name').value = '';
         document.getElementById('s-place').value = '';
         document.getElementById('s-zone').value = '';
@@ -2090,7 +2104,7 @@ function renderProjectCardGroup(group, serialNo) {
 
     if (!isJobRejected) {
       if (!isLocked) {
-        lockBadge = `<span style="font-size:0.75rem; font-weight:600; padding:3px 8px; border-radius:4px; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; display:inline-flex; align-items:center; gap:4px;" title="48-hour editable window from creation/unlock">✏️ Editable (${lockInfo.hoursLeft}h ${lockInfo.minsLeft}m left)</span>`;
+        lockBadge = `<span style="font-size:0.75rem; font-weight:600; padding:3px 8px; border-radius:4px; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; display:inline-flex; align-items:center; gap:4px;" title="10-hour editable window from creation/unlock">✏️ Editable (${lockInfo.hoursLeft}h ${lockInfo.minsLeft}m left)</span>`;
       } else {
         lockBadge = `<span style="font-size:0.75rem; font-weight:600; padding:3px 8px; border-radius:4px; background:#fef2f2; color:#991b1b; border:1px solid #fecaca; display:inline-flex; align-items:center; gap:4px;">🔒 Locked</span>`;
         
@@ -2131,6 +2145,26 @@ function renderProjectCardGroup(group, serialNo) {
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             ${lockBadge}
             ${lockActionBtn}
+            ${(() => {
+              const isTrueAdmin = currentUser.role === 'admin' && !currentUser.hasAdminPower;
+              const delUnlocked = p.delete_unlocked_at && (Date.now() - new Date(p.delete_unlocked_at).getTime()) < LOCK_DURATION_MS;
+              if (isTrueAdmin) {
+                const reqApproveBtn = p.delete_requested
+                  ? `<button type="button" class="btn btn-outline btn-sm" data-id="${p.id}" data-action="approve-floor-delete" style="font-size:0.74rem; padding:3px 10px; color:#047857; border-color:#6ee7b7; background:#ecfdf5; font-weight:700; cursor:pointer; white-space:nowrap;">🔓 Approve Delete</button>`
+                  : '';
+                return `${reqApproveBtn}<button type="button" class="btn btn-danger btn-sm" data-id="${p.id}" data-location="${escapeHtml(p.location || 'Floor')}" data-action="delete-floor" style="font-size:0.74rem; padding:3px 10px; white-space:nowrap;">🗑️ Delete</button>`;
+              }
+              if (currentUser.role === 'planning') {
+                if (!isLocked || delUnlocked) {
+                  return `<button type="button" class="btn btn-danger btn-sm" data-id="${p.id}" data-location="${escapeHtml(p.location || 'Floor')}" data-action="delete-floor" style="font-size:0.74rem; padding:3px 10px; white-space:nowrap;">🗑️ Delete</button>`;
+                }
+                if (p.delete_requested) {
+                  return `<span style="font-size:0.74rem; padding:3px 10px; color:#b45309; border:1px solid #fde68a; border-radius:6px; background:#fffbeb; white-space:nowrap; font-weight:600;">⏳ Delete Requested</span>`;
+                }
+                return `<button type="button" class="btn btn-outline btn-sm" data-id="${p.id}" data-location="${escapeHtml(p.location || 'Floor')}" data-action="request-floor-delete" style="font-size:0.74rem; padding:3px 10px; color:#b91c1c; border-color:#fca5a5; background:#fff; font-weight:600; cursor:pointer; white-space:nowrap;">🔒 Request Delete</button>`;
+              }
+              return '';
+            })()}
             <span class="floor-toggle-indicator" style="font-size: 0.8rem; color: var(--text-second); transition: transform 0.2s; padding: 2px 4px; display: inline-block;" title="Toggle Floor Details">▼</span>
           </div>
         </div>
@@ -2160,8 +2194,8 @@ function renderProjectCardGroup(group, serialNo) {
     `;
   }).join('');
 
-  const isProjectConverted = group.uploads.some(u => u.conversion_status === 'converted' && u.po_file_path);
-  const latestWithPo = group.uploads.find(u => u.conversion_status === 'converted' && u.po_file_path) || group.uploads[0];
+  const isProjectConverted = group.uploads.some(u => u.conversion_status === 'converted');
+  const latestWithPo = group.uploads.find(u => u.conversion_status === 'converted' && u.po_file_path) || group.uploads.find(u => u.conversion_status === 'converted') || group.uploads[0];
 
   const conversionWidget = isProjectConverted
     ? `<span class="badge project-conv-badge" style="display:inline-flex; align-items:center; gap:6px; background:#ecfdf5; border:1.5px solid #a7f3d0; color:#047857; font-size:0.75rem; font-weight:700; padding:2px 8px; border-radius:6px; user-select:none; cursor:pointer;" onclick="event.stopPropagation(); openProjectConversionModal('${escapeHtml(group.job_no)}');" title="Click to view/change Conversion Status">
@@ -2675,7 +2709,7 @@ function attachProjectCardEvents() {
       if (currentUser.role === 'planning' && p) {
         const lockInfo = getLocationLockInfo(p);
         if (lockInfo.isLocked) {
-          showToast('🔒 Location is locked (48-hour edit window expired). Please request unlock.', 'error');
+          showToast('🔒 Location is locked (10-hour edit window expired). Please request unlock.', 'error');
           return;
         }
       }
@@ -2703,7 +2737,7 @@ function attachProjectCardEvents() {
       if (currentUser.role === 'planning' && p) {
         const lockInfo = getLocationLockInfo(p);
         if (lockInfo.isLocked) {
-          showToast('🔒 Location is locked (48-hour edit window expired). Please request unlock.', 'error');
+          showToast('🔒 Location is locked (10-hour edit window expired). Please request unlock.', 'error');
           return;
         }
       }
@@ -2787,13 +2821,68 @@ function attachProjectCardEvents() {
   document.querySelectorAll('[data-action="unlock-location"]').forEach(btn => {
     btn.addEventListener('click', async (e) => {
       const id = e.currentTarget.getAttribute('data-id');
-      if (!confirm('Unlock this location for a 48-hour editing window?')) return;
+      if (!confirm('Unlock this location for a 10-hour editing window?')) return;
       const res = await apiFetch(`/planning/projects/${id}/unlock-location`, {
         method: 'POST',
       });
       if (res && res.ok) {
-        showToast('🔓 Location unlocked for 48 hours', 'success');
+        showToast('🔓 Location unlocked for 10 hours', 'success');
         await loadProjects();
+      }
+    });
+  });
+
+  // Delete floor/project (within 10h or Admin/approved)
+  document.querySelectorAll('[data-action="delete-floor"]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const id = e.currentTarget.getAttribute('data-id');
+      const loc = e.currentTarget.getAttribute('data-location') || 'this floor';
+      if (!confirm(`Delete "${loc}"? This action cannot be undone.`)) return;
+      const res = await apiFetch(`/planning/projects/${id}`, { method: 'DELETE' });
+      const data = res ? await res.json().catch(() => ({})) : {};
+      if (res && res.ok) {
+        showToast(data.message || 'Deleted successfully', 'success');
+        await loadProjects();
+      } else {
+        showToast(data.error || 'Failed to delete', 'error');
+      }
+    });
+  });
+
+  // Planning requests Admin approval to delete a locked floor/project
+  document.querySelectorAll('[data-action="request-floor-delete"]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const el = e.currentTarget;
+      if (el.disabled) return;
+      const id = el.getAttribute('data-id');
+      const res = await apiFetch(`/planning/projects/${id}/request-delete`, { method: 'POST' });
+      if (res && res.ok) {
+        el.disabled = true;
+        el.textContent = '⏳ Delete Requested';
+        el.style.cssText = 'font-size:0.74rem; padding:3px 10px; color:#b45309; border:1px solid #fde68a; border-radius:6px; background:#fffbeb; white-space:nowrap; font-weight:600; cursor:default;';
+        showToast('Delete request sent to Admin ✉️', 'info');
+      } else {
+        const data = res ? await res.json().catch(() => ({})) : {};
+        showToast(data.error || 'Failed to send delete request', 'error');
+      }
+    });
+  });
+
+  // Admin approves delete request (unlocks delete for 10h)
+  document.querySelectorAll('[data-action="approve-floor-delete"]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const id = e.currentTarget.getAttribute('data-id');
+      if (!confirm('Approve delete permission for this floor (10-hour window)?')) return;
+      const res = await apiFetch(`/planning/projects/${id}/approve-delete`, { method: 'POST' });
+      if (res && res.ok) {
+        showToast('🔓 Delete approved for 10 hours', 'success');
+        await loadProjects();
+      } else {
+        const data = res ? await res.json().catch(() => ({})) : {};
+        showToast(data.error || 'Failed to approve delete', 'error');
       }
     });
   });
@@ -2871,7 +2960,7 @@ function openBillingModalForProject(p) {
   if (currentUser && currentUser.role === 'planning') {
     const lockInfo = getLocationLockInfo(p);
     if (lockInfo.isLocked) {
-      showToast('🔒 Location is locked (48-hour edit window expired). Please request unlock.', 'error');
+      showToast('🔒 Location is locked (10-hour edit window expired). Please request unlock.', 'error');
       return;
     }
   }
@@ -2978,7 +3067,7 @@ window.openProjectConversionModal = function(jobNo) {
   const projectGroup = currentBranchProjects.filter(p => p.job_no === jobNo);
   if (!projectGroup.length) return;
 
-  const project = projectGroup.find(p => p.conversion_status === 'converted' && p.po_file_path) || projectGroup[0];
+  const project = projectGroup.find(p => p.conversion_status === 'converted' && p.po_file_path) || projectGroup.find(p => p.conversion_status === 'converted') || projectGroup[0];
   const modal = document.getElementById('project-conversion-modal');
   if (!modal) return;
 
@@ -2994,7 +3083,7 @@ window.openProjectConversionModal = function(jobNo) {
   if (poFileInput) poFileInput.value = '';
   if (poFileName) poFileName.textContent = 'No file chosen';
 
-  const isConv = project.conversion_status === 'converted' && project.po_file_path;
+  const isConv = project.conversion_status === 'converted';
   if (statusSelect) {
     statusSelect.value = isConv ? 'converted' : 'not_converted';
   }
@@ -3018,13 +3107,6 @@ window.openProjectConversionModal = function(jobNo) {
     saveBtn.onclick = async () => {
       const convStatus = statusSelect.value;
       const poFile = poFileInput && poFileInput.files ? poFileInput.files[0] : null;
-      const hasExistingPo = project && project.po_file_path;
-
-      if (convStatus === 'converted' && !poFile && !hasExistingPo) {
-        document.getElementById('proj-conv-error-msg').textContent = 'Uploading a customer PO file is mandatory when marking status as Converted.';
-        errEl.classList.remove('hidden');
-        return;
-      }
 
       errEl.classList.add('hidden');
       saveBtn.disabled = true;

@@ -40,7 +40,7 @@ function notifyAdminAndManagers(projectId, branch, message) {
 }
 
 // ─── Location Lock Helper ─────────────────────────────────────────────────
-const LOCK_DURATION_MS = 48 * 60 * 60 * 1000; // 48 hours in milliseconds
+const LOCK_DURATION_MS = 10 * 60 * 60 * 1000; // 10 hours in milliseconds
 
 function isLocationLocked(project) {
   if (!project || !project.created_at) return false;
@@ -61,14 +61,23 @@ router.get('/next-job-no', auth, (req, res) => {
   try {
     const branchParam = req.query.branch || req.headers['x-branch'];
     const branch = (branchParam || req.user.branch || 'maalur').toLowerCase();
+    const customer_name = (req.query.customer_name || '').trim();
     const project_name = (req.query.project_name || '').trim();
     const place = (req.query.place || '').trim();
 
-    // If there's an existing project with same name and place in this branch, reuse its job number
+    // If there's an existing project with same customer, project name, and place in this branch, reuse its job number
     if (project_name && place) {
-      const existing = db.prepare('SELECT job_no FROM projects WHERE LOWER(branch) = LOWER(?) AND LOWER(project_name) = LOWER(?) AND LOWER(place) = LOWER(?)').get(branch, project_name, place);
+      const existing = (db.data.projects || []).find(p =>
+        (p.branch || '').toLowerCase() === branch.toLowerCase() &&
+        (!customer_name || (p.customer_name || '').trim().toLowerCase() === customer_name.toLowerCase()) &&
+        (p.project_name || '').trim().toLowerCase() === project_name.toLowerCase() &&
+        (p.place || '').trim().toLowerCase() === place.toLowerCase()
+      );
       if (existing && existing.job_no) {
-        return res.json({ next_job_no: existing.job_no, is_existing: true });
+        return res.json({
+          next_job_no: existing.job_no,
+          is_existing: true
+        });
       }
     }
 
@@ -316,7 +325,7 @@ router.patch('/projects/:id/po', auth, (req, res) => {
 
   // Location lock enforcement (planning only — admin/manager bypass)
   if (isLocationLocked(project) && req.user.role === 'planning') {
-    return res.status(403).json({ error: 'Location is locked (48-hour edit window expired). Request unlock to edit.' });
+    return res.status(403).json({ error: 'Location is locked (10-hour edit window expired). Request unlock to edit.' });
   }
 
   const { po_items } = req.body;
@@ -353,7 +362,7 @@ router.patch('/projects/:id/quantities', auth, upload.fields([
 
   // Location-level lock enforcement (planning only — admin/manager bypass)
   if (isLocationLocked(project) && req.user.role === 'planning') {
-    return res.status(403).json({ error: 'Location is locked (48-hour edit window expired). Request unlock to edit.' });
+    return res.status(403).json({ error: 'Location is locked (10-hour edit window expired). Request unlock to edit.' });
   }
 
   const billing_items_raw = req.body.billing_items;
@@ -439,12 +448,7 @@ router.patch('/projects/conversion-by-job', auth, upload.single('po_file'), (req
     if (!job_no) return res.status(400).json({ error: 'job_no is required' });
 
     const poFile = req.file;
-    if (conversion_status === 'converted' && !poFile) {
-      const existing = db.data.projects.find(p => p.job_no === job_no && p.po_file_path);
-      if (!existing) {
-        return res.status(400).json({ error: 'Customer PO Document file is mandatory when marking status as Converted.' });
-      }
-    }
+    // PO Document is optional when updating conversion status
 
     const projectsToUpdate = db.data.projects.filter(p => p.job_no === job_no);
     if (!projectsToUpdate.length) return res.status(404).json({ error: 'Projects not found for job_no: ' + job_no });
@@ -516,7 +520,7 @@ router.post('/projects/:id/request-location-edit', auth, (req, res) => {
   res.json({ success: true, message: 'Location edit request sent to Admin, Manager & Accounts' });
 });
 
-// POST /api/planning/projects/:id/unlock-location — Admin/Manager/Accounts unlocks location edit (grants 48h)
+// POST /api/planning/projects/:id/unlock-location — Admin/Manager/Accounts unlocks location edit (grants 10h)
 router.post('/projects/:id/unlock-location', auth, (req, res) => {
   if (!['admin', 'manager', 'accounts'].includes(req.user.role)) {
     return res.status(403).json({ error: 'Only Admin, Manager, or Accounts can unlock location edit' });
@@ -529,7 +533,7 @@ router.post('/projects/:id/unlock-location', auth, (req, res) => {
 
   const roleName = req.user.full_name || req.user.role;
   db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('planning', ?, 'review', ?, ?)`).run(
-    project.branch, `🔓 Location "${project.location || 'Location'}" for Job #${project.job_no} has been unlocked for 48h by ${roleName}`, project.id
+    project.branch, `🔓 Location "${project.location || 'Location'}" for Job #${project.job_no} has been unlocked for 10h by ${roleName}`, project.id
   );
   db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('admin', NULL, 'planning', ?, ?)`).run(
     `🔓 Location "${project.location || 'Location'}" for Job #${project.job_no} unlocked by ${roleName}`, project.id
@@ -538,7 +542,63 @@ router.post('/projects/:id/unlock-location', auth, (req, res) => {
     project.branch, `🔓 Location "${project.location || 'Location'}" for Job #${project.job_no} unlocked by ${roleName}`, project.id
   );
 
-  res.json({ success: true, message: 'Location unlocked for 48 hours' });
+  res.json({ success: true, message: 'Location unlocked for 10 hours' });
+});
+
+// POST /api/planning/projects/:id/request-delete — Planning requests Admin approval to delete a locked floor/project
+router.post('/projects/:id/request-delete', auth, (req, res) => {
+  const project = (db.data.projects || []).find(p => String(p.id) === String(req.params.id));
+  if (!project) return res.status(404).json({ error: 'Project/floor not found' });
+
+  project.delete_requested = true;
+  project.delete_requested_at = new Date().toISOString();
+  project.delete_requested_by = req.user.full_name || req.user.username;
+  db.saveData();
+
+  const msg = `🗑️ Delete Request: Planning requested Admin approval to delete "${project.location || 'Floor'}" for Job #${project.job_no} (${(project.branch || '').toUpperCase()})`;
+  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('admin', NULL, 'planning', ?, ?)`).run(msg, project.id);
+
+  res.json({ success: true, message: 'Delete request sent to Admin' });
+});
+
+// POST /api/planning/projects/:id/approve-delete — True Admin unlocks delete permission for 10h
+router.post('/projects/:id/approve-delete', auth, (req, res) => {
+  if (req.user.role !== 'admin' || req.user.hasAdminPower) {
+    return res.status(403).json({ error: 'Only Admin can approve floor/project deletion' });
+  }
+  const project = (db.data.projects || []).find(p => String(p.id) === String(req.params.id));
+  if (!project) return res.status(404).json({ error: 'Project/floor not found' });
+
+  project.delete_requested = false;
+  project.delete_unlocked_at = new Date().toISOString();
+  db.saveData();
+
+  const roleName = req.user.full_name || 'Admin';
+  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('planning', ?, 'review', ?, ?)`).run(
+    project.branch, `🔓 Delete approved for "${project.location || 'Floor'}" (Job #${project.job_no}) for 10h by ${roleName}`, project.id
+  );
+
+  res.json({ success: true, message: 'Delete approved for 10 hours' });
+});
+
+// DELETE /api/planning/projects/:id — Delete a floor/project (within 10h of upload, or Admin/approved)
+router.delete('/projects/:id', auth, (req, res) => {
+  const idx = (db.data.projects || []).findIndex(p => String(p.id) === String(req.params.id));
+  if (idx === -1) return res.status(404).json({ error: 'Project/floor not found' });
+
+  const project = db.data.projects[idx];
+  const isTrueAdmin = req.user.role === 'admin' && !req.user.hasAdminPower;
+  const delUnlocked = project.delete_unlocked_at && (Date.now() - new Date(project.delete_unlocked_at).getTime()) < LOCK_DURATION_MS;
+  const withinUploadWindow = project.created_at && (Date.now() - new Date(project.created_at).getTime()) < LOCK_DURATION_MS;
+
+  if (!isTrueAdmin && !withinUploadWindow && !delUnlocked) {
+    return res.status(403).json({ error: 'Delete window (10 hours) expired. Please request Admin approval to delete.' });
+  }
+
+  db.data.projects.splice(idx, 1);
+  db.saveData();
+
+  res.json({ success: true, message: `Deleted "${project.location || 'Floor'}" from Job #${project.job_no}` });
 });
 
 // GET /api/planning/location-edit-requests — Get pending location edit requests (for Accounts)
@@ -695,7 +755,7 @@ router.get('/export', auth, (req, res) => {
 
   function getProjectConversionStatus(p) {
     if (!p) return 'not_converted';
-    if (p.conversion_status === 'converted' && p.po_file_path) {
+    if (p.conversion_status === 'converted') {
       return 'converted';
     }
     return 'not_converted';
