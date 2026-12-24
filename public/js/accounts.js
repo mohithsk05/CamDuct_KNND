@@ -2619,7 +2619,53 @@ async function loadUploadedTallySheets(category) {
     if (emptyState) emptyState.classList.add('hidden');
 
     if (tbody) {
-      tbody.innerHTML = sheets.map((s, idx) => `
+      const TALLY_DELETE_WINDOW_MS = 10 * 60 * 60 * 1000;
+      const isTrueAdmin = currentUser && currentUser.role === 'admin' && !currentUser.hasAdminPower;
+
+      tbody.innerHTML = sheets.map((s, idx) => {
+        const uploadedTime = s.uploaded_at ? new Date(s.uploaded_at).getTime() : 0;
+        const unlockedTime = s.delete_unlocked_at ? new Date(s.delete_unlocked_at).getTime() : 0;
+        const refTime = Math.max(uploadedTime, unlockedTime);
+        const remainingMs = refTime ? (TALLY_DELETE_WINDOW_MS - (Date.now() - refTime)) : 0;
+        const canDelete = isTrueAdmin || remainingMs > 0;
+        const hrsLeft = remainingMs > 0 ? Math.floor(remainingMs / (1000 * 60 * 60)) : 0;
+        const minsLeft = remainingMs > 0 ? Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60)) : 0;
+
+        let deleteActionHtml = '';
+        if (isTrueAdmin) {
+          const approveBtn = s.delete_requested
+            ? `<button type="button" class="btn btn-outline btn-sm btn-approve-tally-delete" data-id="${s.id}" data-name="${escapeHtml(s.original_filename)}"
+                style="font-size:0.78rem; font-weight:700; padding:4px 10px; border-radius:6px; border-color:#6ee7b7; color:#047857; background:#ecfdf5; cursor:pointer;">
+                🔓 Approve Delete
+              </button>`
+            : '';
+          deleteActionHtml = `${approveBtn}
+            <button type="button" class="btn btn-outline btn-sm btn-delete-tally-sheet" data-id="${s.id}" data-name="${escapeHtml(s.original_filename)}"
+              style="font-size:0.78rem; font-weight:700; padding:4px 10px; border-radius:6px; border-color:#fca5a5; color:#dc2626; background:#fef2f2; cursor:pointer;">
+              🗑️ Delete
+            </button>`;
+        } else if (canDelete) {
+          deleteActionHtml = `
+            <button type="button" class="btn btn-outline btn-sm btn-delete-tally-sheet" data-id="${s.id}" data-name="${escapeHtml(s.original_filename)}"
+              title="Editable/Deletable (${hrsLeft}h ${minsLeft}m left)"
+              style="font-size:0.78rem; font-weight:700; padding:4px 10px; border-radius:6px; border-color:#fca5a5; color:#dc2626; background:#fef2f2; cursor:pointer;">
+              🗑️ Delete (${hrsLeft}h ${minsLeft}m)
+            </button>`;
+        } else if (s.delete_requested) {
+          deleteActionHtml = `
+            <span style="font-size:0.76rem; font-weight:700; padding:4px 10px; border-radius:6px; border:1px solid #fde68a; color:#b45309; background:#fffbeb; white-space:nowrap;">
+              ⏳ Delete Requested
+            </span>`;
+        } else {
+          deleteActionHtml = `
+            <button type="button" class="btn btn-outline btn-sm btn-request-tally-delete" data-id="${s.id}" data-name="${escapeHtml(s.original_filename)}"
+              title="10-hour delete window expired. Request Admin approval to delete."
+              style="font-size:0.78rem; font-weight:700; padding:4px 10px; border-radius:6px; border-color:#fca5a5; color:#b91c1c; background:#ffffff; cursor:pointer;">
+              🔒 Request Delete
+            </button>`;
+        }
+
+        return `
         <tr style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
           <td style="padding: 12px 16px; font-weight: 700; color: #475569;">${idx + 1}</td>
           <td style="padding: 12px 16px; color: #334155; font-weight: 600; white-space:nowrap;">
@@ -2631,7 +2677,7 @@ async function loadUploadedTallySheets(category) {
                 style="background:none; border:none; color:#1d4ed8; font-weight:700; font-size:0.88rem; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:6px; text-align:left;">
                 <span>📊 ${escapeHtml(s.original_filename)}</span>
               </button>
-              <div style="display:inline-flex; align-items:center; gap:8px;">
+              <div style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="btn btn-outline btn-sm btn-open-sheet-viewer" data-id="${s.id}"
                   style="font-size:0.78rem; font-weight:700; padding:4px 10px; border-radius:6px; border-color:#2563eb; color:#1d4ed8; background:#eff6ff; cursor:pointer;">
                   👁️ View Sheet
@@ -2640,16 +2686,64 @@ async function loadUploadedTallySheets(category) {
                   style="font-size:0.78rem; font-weight:700; padding:4px 10px; border-radius:6px; border-color:#16a34a; color:#15803d; background:#f0fdf4; text-decoration:none; display:inline-flex; align-items:center; gap:4px;">
                   ⬇️ Download
                 </a>
+                ${deleteActionHtml}
               </div>
             </div>
           </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
 
       tbody.querySelectorAll('.btn-open-sheet-viewer').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.getAttribute('data-id');
           viewTallySheetRaw(id);
+        });
+      });
+
+      tbody.querySelectorAll('.btn-delete-tally-sheet').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-id');
+          const name = btn.getAttribute('data-name') || 'this Tally sheet';
+          if (!confirm(`Delete "${name}"? All data imported from this sheet will be removed and reverted to the original data before upload.`)) return;
+          const res = await apiFetch(`/accounts/uploaded-tally-sheets/${id}`, { method: 'DELETE' });
+          const data = res ? await res.json().catch(() => ({})) : {};
+          if (res && res.ok) {
+            showToast(data.message || 'Tally sheet deleted and original data restored', 'success');
+            await loadUploadedTallySheets(currentModalCategory);
+            refreshActiveSubtabData();
+          } else {
+            showToast(data.error || 'Failed to delete Tally sheet', 'error');
+          }
+        });
+      });
+
+      tbody.querySelectorAll('.btn-request-tally-delete').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-id');
+          const res = await apiFetch(`/accounts/uploaded-tally-sheets/${id}/request-delete`, { method: 'POST' });
+          const data = res ? await res.json().catch(() => ({})) : {};
+          if (res && res.ok) {
+            showToast('Delete request sent to Admin ✉️', 'info');
+            await loadUploadedTallySheets(currentModalCategory);
+          } else {
+            showToast(data.error || 'Failed to send delete request', 'error');
+          }
+        });
+      });
+
+      tbody.querySelectorAll('.btn-approve-tally-delete').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-id');
+          if (!confirm('Approve delete permission for this Tally sheet (10-hour window)?')) return;
+          const res = await apiFetch(`/accounts/uploaded-tally-sheets/${id}/approve-delete`, { method: 'POST' });
+          const data = res ? await res.json().catch(() => ({})) : {};
+          if (res && res.ok) {
+            showToast('🔓 Delete approved for 10 hours', 'success');
+            await loadUploadedTallySheets(currentModalCategory);
+          } else {
+            showToast(data.error || 'Failed to approve delete', 'error');
+          }
         });
       });
     }

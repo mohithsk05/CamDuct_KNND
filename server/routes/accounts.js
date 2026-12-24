@@ -898,7 +898,7 @@ function getCommercialData() {
   return merged;
 }
 
-function saveTallySheetRecord({ file, category, month, year, branch, user, totalItems, totalAmount }) {
+function saveTallySheetRecord({ file, category, month, year, branch, user, totalItems, totalAmount, previousRows }) {
   if (!db.data.uploaded_tally_sheets) db.data.uploaded_tally_sheets = [];
   if (!db.data.autoInc) db.data.autoInc = {};
   if (!db.data.autoInc.uploaded_tally_sheets) db.data.autoInc.uploaded_tally_sheets = 1;
@@ -919,7 +919,8 @@ function saveTallySheetRecord({ file, category, month, year, branch, user, total
     branch: branch,
     uploaded_by: user ? (user.full_name || user.username || 'Accounts') : 'Accounts',
     total_items: totalItems,
-    total_revenue: totalAmount || 0
+    total_revenue: totalAmount || 0,
+    previous_rows: Array.isArray(previousRows) ? previousRows : []
   };
 
   db.data.uploaded_tally_sheets.unshift(record);
@@ -1465,15 +1466,12 @@ router.post('/upload-tally-sheet', auth, upload.single('tally_file'), (req, res)
       if (match) sheetYear = match[1];
     }
 
-    db.data.accounts_billing = db.data.accounts_billing.filter(
-      item => !(item.month === month && String(item.date || item.year || '').includes(sheetYear) && (item.branch || 'maalur').toLowerCase() === branch)
-    );
-    db.data.accounts_billing.push(...formattedRows);
-    db.saveData();
-    syncCommercialWorkbookFile();
+    const isSamePeriod = item => item.month === month && String(item.date || item.year || '').includes(sheetYear) && (item.branch || 'maalur').toLowerCase() === branch;
+    const previousRows = db.data.accounts_billing.filter(isSamePeriod);
+    db.data.accounts_billing = db.data.accounts_billing.filter(item => !isSamePeriod(item));
 
     const totalRev = formattedRows.reduce((sum, r) => sum + r.total, 0);
-    saveTallySheetRecord({
+    const sheetRec = saveTallySheetRecord({
       file: req.file,
       category: 'billing',
       month: month,
@@ -1481,8 +1479,13 @@ router.post('/upload-tally-sheet', auth, upload.single('tally_file'), (req, res)
       branch: branch,
       user: req.user,
       totalItems: formattedRows.length,
-      totalAmount: totalRev
+      totalAmount: totalRev,
+      previousRows
     });
+    formattedRows.forEach(r => { r.tally_sheet_id = sheetRec.id; });
+    db.data.accounts_billing.push(...formattedRows);
+    db.saveData();
+    syncCommercialWorkbookFile();
 
     const msg = `📥 Tally Sales Sheet uploaded for ${month} (${formattedRows.length} items, Total: ₹${totalRev.toLocaleString('en-IN')})`;
     db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('admin', NULL, 'accounts', ?, NULL)`).run(msg);
@@ -1834,14 +1837,12 @@ router.post('/upload-payable', auth, upload.single('tally_file'), (req, res) => 
     const month = formattedRows[0].month;
     const sheetYear = formattedRows[0].year || String(new Date().getFullYear());
 
-    db.data.accounts_payable = db.data.accounts_payable.filter(
-      item => !(item.month === month && String(item.date || item.year || '').includes(sheetYear) && (item.branch || 'maalur').toLowerCase() === branch)
-    );
-    db.data.accounts_payable.push(...formattedRows);
-    db.saveData();
+    const isSamePeriod = item => item.month === month && String(item.date || item.year || '').includes(sheetYear) && (item.branch || 'maalur').toLowerCase() === branch;
+    const previousRows = db.data.accounts_payable.filter(isSamePeriod);
+    db.data.accounts_payable = db.data.accounts_payable.filter(item => !isSamePeriod(item));
 
     const totalAmt = formattedRows.reduce((sum, r) => sum + (r.pending_amount || r.opening_amount || 0), 0);
-    saveTallySheetRecord({
+    const sheetRec = saveTallySheetRecord({
       file: req.file,
       category: 'ap',
       month: month,
@@ -1849,8 +1850,12 @@ router.post('/upload-payable', auth, upload.single('tally_file'), (req, res) => 
       branch: branch,
       user: req.user,
       totalItems: formattedRows.length,
-      totalAmount: totalAmt
+      totalAmount: totalAmt,
+      previousRows
     });
+    formattedRows.forEach(r => { r.tally_sheet_id = sheetRec.id; });
+    db.data.accounts_payable.push(...formattedRows);
+    db.saveData();
 
     res.json({
       success: true,
@@ -1922,14 +1927,12 @@ router.post('/upload-receivable', auth, upload.single('tally_file'), (req, res) 
     const month = formattedRows[0].month;
     const sheetYear = formattedRows[0].year || String(new Date().getFullYear());
 
-    db.data.accounts_receivable = db.data.accounts_receivable.filter(
-      item => !(item.month === month && String(item.date || item.year || '').includes(sheetYear) && (item.branch || 'maalur').toLowerCase() === branch)
-    );
-    db.data.accounts_receivable.push(...formattedRows);
-    db.saveData();
+    const isSamePeriod = item => item.month === month && String(item.date || item.year || '').includes(sheetYear) && (item.branch || 'maalur').toLowerCase() === branch;
+    const previousRows = db.data.accounts_receivable.filter(isSamePeriod);
+    db.data.accounts_receivable = db.data.accounts_receivable.filter(item => !isSamePeriod(item));
 
     const totalAmt = formattedRows.reduce((sum, r) => sum + (r.pending_amount || r.opening_amount || 0), 0);
-    saveTallySheetRecord({
+    const sheetRec = saveTallySheetRecord({
       file: req.file,
       category: 'ar',
       month: month,
@@ -1937,8 +1940,12 @@ router.post('/upload-receivable', auth, upload.single('tally_file'), (req, res) 
       branch: branch,
       user: req.user,
       totalItems: formattedRows.length,
-      totalAmount: totalAmt
+      totalAmount: totalAmt,
+      previousRows
     });
+    formattedRows.forEach(r => { r.tally_sheet_id = sheetRec.id; });
+    db.data.accounts_receivable.push(...formattedRows);
+    db.saveData();
 
     res.json({
       success: true,
@@ -2189,14 +2196,12 @@ router.post('/upload-paid', auth, upload.single('tally_file'), (req, res) => {
     const month = formattedRows[0].month;
     const sheetYear = formattedRows[0].year || String(new Date().getFullYear());
 
-    db.data.accounts_paid = db.data.accounts_paid.filter(
-      item => !(item.month === month && String(item.date || item.year || '').includes(sheetYear) && (item.branch || 'maalur').toLowerCase() === branch)
-    );
-    db.data.accounts_paid.push(...formattedRows);
-    db.saveData();
+    const isSamePeriod = item => item.month === month && String(item.date || item.year || '').includes(sheetYear) && (item.branch || 'maalur').toLowerCase() === branch;
+    const previousRows = db.data.accounts_paid.filter(isSamePeriod);
+    db.data.accounts_paid = db.data.accounts_paid.filter(item => !isSamePeriod(item));
 
     const totalAmt = formattedRows.reduce((sum, r) => sum + (r.amount || 0), 0);
-    saveTallySheetRecord({
+    const sheetRec = saveTallySheetRecord({
       file: req.file,
       category: 'paid',
       month: month,
@@ -2204,8 +2209,12 @@ router.post('/upload-paid', auth, upload.single('tally_file'), (req, res) => {
       branch: branch,
       user: req.user,
       totalItems: formattedRows.length,
-      totalAmount: totalAmt
+      totalAmount: totalAmt,
+      previousRows
     });
+    formattedRows.forEach(r => { r.tally_sheet_id = sheetRec.id; });
+    db.data.accounts_paid.push(...formattedRows);
+    db.saveData();
 
     res.json({
       success: true,
@@ -2276,14 +2285,12 @@ router.post('/upload-received', auth, upload.single('tally_file'), (req, res) =>
     const month = formattedRows[0].month;
     const sheetYear = formattedRows[0].year || String(new Date().getFullYear());
 
-    db.data.accounts_received = db.data.accounts_received.filter(
-      item => !(item.month === month && String(item.date || item.year || '').includes(sheetYear) && (item.branch || 'maalur').toLowerCase() === branch)
-    );
-    db.data.accounts_received.push(...formattedRows);
-    db.saveData();
+    const isSamePeriod = item => item.month === month && String(item.date || item.year || '').includes(sheetYear) && (item.branch || 'maalur').toLowerCase() === branch;
+    const previousRows = db.data.accounts_received.filter(isSamePeriod);
+    db.data.accounts_received = db.data.accounts_received.filter(item => !isSamePeriod(item));
 
     const totalAmt = formattedRows.reduce((sum, r) => sum + (r.amount || 0), 0);
-    saveTallySheetRecord({
+    const sheetRec = saveTallySheetRecord({
       file: req.file,
       category: 'received',
       month: month,
@@ -2291,8 +2298,12 @@ router.post('/upload-received', auth, upload.single('tally_file'), (req, res) =>
       branch: branch,
       user: req.user,
       totalItems: formattedRows.length,
-      totalAmount: totalAmt
+      totalAmount: totalAmt,
+      previousRows
     });
+    formattedRows.forEach(r => { r.tally_sheet_id = sheetRec.id; });
+    db.data.accounts_received.push(...formattedRows);
+    db.saveData();
 
     res.json({
       success: true,
@@ -2542,6 +2553,115 @@ router.get('/uploaded-tally-sheets/:id/download', (req, res) => {
     res.download(targetPath, record.original_filename);
   } catch (err) {
     console.error('Error downloading tally sheet:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+const TALLY_DELETE_WINDOW_MS = 10 * 60 * 60 * 1000; // 10 hours
+
+// POST /api/accounts/uploaded-tally-sheets/:id/request-delete — Request Admin approval after 10h lock
+router.post('/uploaded-tally-sheets/:id/request-delete', auth, (req, res) => {
+  try {
+    const sheets = getUploadedTallySheets();
+    const sheet = sheets.find(x => String(x.id) === String(req.params.id));
+    if (!sheet) return res.status(404).json({ error: 'Uploaded Tally sheet not found' });
+
+    sheet.delete_requested = true;
+    sheet.delete_requested_at = new Date().toISOString();
+    sheet.delete_requested_by = req.user.full_name || req.user.username || 'Accounts';
+    db.saveData();
+
+    const msg = `🗑️ Tally Sheet Delete Request: Accounts requested Admin approval to delete "${sheet.original_filename}" (${(sheet.category || '').toUpperCase()}, ${sheet.month} ${sheet.year}, ${(sheet.branch || '').toUpperCase()})`;
+    db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('admin', NULL, 'accounts', ?, NULL)`).run(msg);
+
+    res.json({ success: true, message: 'Delete request sent to Admin' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/accounts/uploaded-tally-sheets/:id/approve-delete — True Admin unlocks delete for 10h
+router.post('/uploaded-tally-sheets/:id/approve-delete', auth, (req, res) => {
+  try {
+    if (req.user.role !== 'admin' || req.user.hasAdminPower) {
+      return res.status(403).json({ error: 'Only Admin can approve Tally sheet deletion' });
+    }
+    const sheets = getUploadedTallySheets();
+    const sheet = sheets.find(x => String(x.id) === String(req.params.id));
+    if (!sheet) return res.status(404).json({ error: 'Uploaded Tally sheet not found' });
+
+    sheet.delete_requested = false;
+    sheet.delete_unlocked_at = new Date().toISOString();
+    db.saveData();
+
+    const roleName = req.user.full_name || 'Admin';
+    const msg = `🔓 Tally Sheet Delete Approved: "${sheet.original_filename}" unlocked for 10h by ${roleName}`;
+    db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('accounts', ?, 'accounts', ?, NULL)`).run(sheet.branch || 'maalur', msg);
+
+    res.json({ success: true, message: 'Delete approved for 10 hours' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/accounts/uploaded-tally-sheets/:id — Delete sheet, remove its parsed rows, and restore pre-upload data
+router.delete('/uploaded-tally-sheets/:id', auth, (req, res) => {
+  try {
+    const sheets = getUploadedTallySheets();
+    const idx = sheets.findIndex(x => String(x.id) === String(req.params.id));
+    if (idx === -1) return res.status(404).json({ error: 'Uploaded Tally sheet not found' });
+
+    const sheet = sheets[idx];
+    const isTrueAdmin = req.user.role === 'admin' && !req.user.hasAdminPower;
+    const uploadedTime = sheet.uploaded_at ? new Date(sheet.uploaded_at).getTime() : 0;
+    const unlockedTime = sheet.delete_unlocked_at ? new Date(sheet.delete_unlocked_at).getTime() : 0;
+    const withinUploadWindow = uploadedTime && (Date.now() - uploadedTime) < TALLY_DELETE_WINDOW_MS;
+    const withinUnlockWindow = unlockedTime && (Date.now() - unlockedTime) < TALLY_DELETE_WINDOW_MS;
+
+    if (!isTrueAdmin && !withinUploadWindow && !withinUnlockWindow) {
+      return res.status(403).json({ error: 'Delete window (10 hours) expired. Please request Admin approval to delete.' });
+    }
+
+    const catMap = {
+      billing: 'accounts_billing',
+      ap: 'accounts_payable',
+      ar: 'accounts_receivable',
+      paid: 'accounts_paid',
+      received: 'accounts_received'
+    };
+    const collectionKey = catMap[(sheet.category || '').toLowerCase()];
+
+    if (collectionKey && Array.isArray(db.data[collectionKey])) {
+      const hasTaggedRows = db.data[collectionKey].some(r => r && String(r.tally_sheet_id) === String(sheet.id));
+      if (hasTaggedRows) {
+        db.data[collectionKey] = db.data[collectionKey].filter(r => !r || String(r.tally_sheet_id) !== String(sheet.id));
+      } else {
+        // Fallback for older sheets uploaded before tally_sheet_id tagging
+        const sBranch = (sheet.branch || 'maalur').toLowerCase();
+        db.data[collectionKey] = db.data[collectionKey].filter(
+          item => !(item && item.month === sheet.month && String(item.date || item.year || '').includes(String(sheet.year || '')) && (item.branch || 'maalur').toLowerCase() === sBranch)
+        );
+      }
+
+      // Restore original data from before upload
+      if (Array.isArray(sheet.previous_rows) && sheet.previous_rows.length > 0) {
+        db.data[collectionKey].push(...sheet.previous_rows);
+      }
+    }
+
+    if ((sheet.category || '').toLowerCase() === 'billing') {
+      syncCommercialWorkbookFile();
+    }
+
+    if (sheet.file_path && fs.existsSync(sheet.file_path)) {
+      try { fs.unlinkSync(sheet.file_path); } catch (e) { }
+    }
+
+    sheets.splice(idx, 1);
+    db.saveData();
+
+    res.json({ success: true, message: `Deleted "${sheet.original_filename}" and restored pre-upload data` });
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
