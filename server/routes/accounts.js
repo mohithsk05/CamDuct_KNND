@@ -2653,8 +2653,17 @@ router.delete('/uploaded-tally-sheets/:id', auth, (req, res) => {
       syncCommercialWorkbookFile();
     }
 
-    if (sheet.file_path && fs.existsSync(sheet.file_path)) {
-      try { fs.unlinkSync(sheet.file_path); } catch (e) { }
+    const candidatePaths = new Set();
+    if (sheet.file_path) candidatePaths.add(sheet.file_path);
+    const fname = sheet.filename || (sheet.file_path ? path.basename(String(sheet.file_path).replace(/\\/g, '/')) : '');
+    if (fname) {
+      candidatePaths.add(path.join(uploadsDir, fname));
+      candidatePaths.add(path.join(__dirname, '..', '..', 'uploads', fname));
+    }
+    for (const p of candidatePaths) {
+      try {
+        if (p && fs.existsSync(p)) fs.unlinkSync(p);
+      } catch (e) { }
     }
 
     sheets.splice(idx, 1);

@@ -1106,7 +1106,17 @@ router.get('/bpr', auth, (req, res) => {
       }
     }
 
-    list.sort((a, b) => new Date(a.date || a.created_at) - new Date(b.date || b.created_at));
+    list.sort((a, b) => {
+      const aNo = (a.bpr_no || '').trim();
+      const bNo = (b.bpr_no || '').trim();
+      if (aNo && !bNo) return -1;
+      if (!aNo && bNo) return 1;
+      if (aNo && bNo) {
+        const cmp = aNo.localeCompare(bNo, undefined, { numeric: true, sensitivity: 'base' });
+        if (cmp !== 0) return cmp;
+      }
+      return new Date(a.date || a.created_at) - new Date(b.date || b.created_at);
+    });
     
     const formatted = list.map((item, idx) => ({
       ...item,
@@ -1148,6 +1158,7 @@ router.post('/bpr', auth, (req, res) => {
       igst,
       cgst,
       sgst,
+      round_off,
       invoice_value,
       remarks,
       branch
@@ -1193,6 +1204,7 @@ router.post('/bpr', auth, (req, res) => {
       igst: parsedItems.length > 0 ? parsedItems.reduce((s, x) => s + x.igst, 0) : (parseFloat(igst) || 0),
       cgst: parsedItems.length > 0 ? parsedItems.reduce((s, x) => s + x.cgst, 0) : (parseFloat(cgst) || 0),
       sgst: parsedItems.length > 0 ? parsedItems.reduce((s, x) => s + x.sgst, 0) : (parseFloat(sgst) || 0),
+      round_off: parseFloat(round_off) || 0,
       invoice_value: parseFloat(invoice_value) || 0,
       remarks: remarks ? String(remarks).trim() : '',
       branch: targetBranch,
@@ -1287,6 +1299,7 @@ router.put('/bpr/:id', auth, (req, res) => {
       igst,
       cgst,
       sgst,
+      round_off,
       invoice_value,
       remarks
     } = req.body;
@@ -1335,6 +1348,7 @@ router.put('/bpr/:id', auth, (req, res) => {
       if (sgst !== undefined) entry.sgst = parseFloat(sgst) || 0;
     }
     if (taxable_rate !== undefined) entry.taxable_rate = parseFloat(taxable_rate) || 0;
+    if (round_off !== undefined) entry.round_off = parseFloat(round_off) || 0;
     if (invoice_value !== undefined) entry.invoice_value = parseFloat(invoice_value) || 0;
     if (remarks !== undefined) entry.remarks = String(remarks).trim();
 

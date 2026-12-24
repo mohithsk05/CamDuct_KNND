@@ -2993,6 +2993,10 @@ function setupModalsAndCalculations() {
   }
 
   const addBprItemBtn = document.getElementById('bpr-add-item-btn');
+  const bprRoundOffInput = document.getElementById('bpr-round-off');
+  if (bprRoundOffInput) {
+    bprRoundOffInput.addEventListener('input', calculateBPRTotalOnly);
+  }
   if (addBprItemBtn) {
     addBprItemBtn.addEventListener('click', () => addBPRItemRow());
   }
@@ -3612,9 +3616,9 @@ function resetBPRForm(initialItems) {
   setElValue('bpr-contractor-name', '');
   setElValue('bpr-contractor-address', '');
   setElValue('bpr-job-work', '');
-  setElValue('bpr-supplier', '');
   setElValue('bpr-invoice-no', '');
   setElValue('bpr-invoice-date', '');
+  setElValue('bpr-round-off', '');
   setElValue('bpr-invoice-value', '');
   setElValue('bpr-remarks', '');
 
@@ -3751,6 +3755,8 @@ function calculateBPRTotalOnly() {
     const sgst = parseFloat(card.querySelector('.bpr-item-sgst')?.value) || 0;
     total += taxable + igst + cgst + sgst;
   });
+  const roundOff = parseFloat(document.getElementById('bpr-round-off')?.value) || 0;
+  total += roundOff;
   setElValue('bpr-invoice-value', total > 0 ? total.toFixed(2) : '');
 }
 
@@ -5858,7 +5864,7 @@ async function loadIGREntries(silent = false) {
     });
 
     if (!displayData || displayData.length === 0) {
-      const colSpan = showActions ? 18 : 17;
+      const colSpan = showActions ? 17 : 16;
       const monthText = selectedMonth === 'all' ? '' : ` for <strong>${escapeHtml(selectedMonth)}</strong>`;
       const suppText = selectedSupplier === 'all' ? '' : ` for supplier <strong>"${escapeHtml(selectedSupplier)}"</strong>`;
       const msg = isPurchaseUser
@@ -5911,7 +5917,7 @@ function openEditIGRModal(id) {
   if (!item) return;
 
   editingIGRId = id;
-  const modal = document.getElementById('igr-modal');
+  const modal = document.getElementById('modal-add-igr');
   const title = document.getElementById('igr-modal-title');
   const saveBtn = document.getElementById('save-igr-btn');
   if (title) title.textContent = 'Edit IGR Entry (Inward Goods Receipt)';
@@ -6184,7 +6190,7 @@ async function loadBPREntries(silent = false) {
     });
 
     if (!displayData || displayData.length === 0) {
-      const colSpan = showActions ? 18 : 17;
+      const colSpan = showActions ? 17 : 16;
       const monthText = selectedMonth === 'all' ? '' : ` for <strong>${escapeHtml(selectedMonth)}</strong>`;
       const suppText = selectedSupplier === 'all' ? '' : ` for supplier <strong>"${escapeHtml(selectedSupplier)}"</strong>`;
       const msg = isPurchaseUser
@@ -6212,7 +6218,6 @@ async function loadBPREntries(silent = false) {
         <td style="font-weight:600; color:var(--accent);">${escapeHtml(item.bpr_no || '—')}</td>
         <td><strong>${escapeHtml(item.contractor_name || '—')}</strong></td>
         <td>${escapeHtml(item.job_work || '—')}</td>
-        <td>${escapeHtml(item.supplier || '—')}</td>
         <td>${escapeHtml(item.invoice_no_date || '—')}</td>
         <td>${escapeHtml(item.particulars || '—')}</td>
         <td>${escapeHtml(item.description || '—')}</td>
@@ -6254,7 +6259,8 @@ function openEditBPRModal(id) {
   const bprAddrEl = document.getElementById('bpr-contractor-address');
   if (bprAddrEl) bprAddrEl.value = item.contractor_address || '';
   document.getElementById('bpr-job-work').value = item.job_work || '';
-  document.getElementById('bpr-supplier').value = item.supplier || '';
+  const bprSupEl = document.getElementById('bpr-supplier');
+  if (bprSupEl) bprSupEl.value = item.supplier || '';
   const bprInvNoEl = document.getElementById('bpr-invoice-no');
   if (bprInvNoEl) bprInvNoEl.value = item.invoice_no || item.invoice_no_date || '';
   const bprInvDateEl = document.getElementById('bpr-invoice-date');
@@ -6277,6 +6283,8 @@ function openEditBPRModal(id) {
     }
   }
 
+  const bprRoundOffEl = document.getElementById('bpr-round-off');
+  if (bprRoundOffEl) bprRoundOffEl.value = (item.round_off && Number(item.round_off) !== 0) ? item.round_off : '';
   document.getElementById('bpr-invoice-value').value = item.invoice_value || '';
   document.getElementById('bpr-remarks').value = item.remarks || '';
 
@@ -6330,7 +6338,8 @@ async function submitBPREntry() {
     ? (invoiceNo ? `${invoiceNo} (${invoiceDate})` : invoiceDate)
     : invoiceNo;
 
-  const computedInvoiceVal = parseFloat(document.getElementById('bpr-invoice-value').value) || (sumTaxable + sumIgst + sumCgst + sumSgst);
+  const roundOffVal = parseFloat(document.getElementById('bpr-round-off')?.value) || 0;
+  const computedInvoiceVal = parseFloat(document.getElementById('bpr-invoice-value').value) || (sumTaxable + sumIgst + sumCgst + sumSgst + roundOffVal);
 
   const payload = {
     date,
@@ -6338,7 +6347,7 @@ async function submitBPREntry() {
     contractor_name: document.getElementById('bpr-contractor-name').value.trim(),
     contractor_address: document.getElementById('bpr-contractor-address')?.value.trim() || '',
     job_work: document.getElementById('bpr-job-work').value.trim(),
-    supplier: document.getElementById('bpr-supplier').value.trim(),
+    supplier: document.getElementById('bpr-supplier')?.value.trim() || '',
     invoice_no: invoiceNo,
     invoice_date: invoiceDate,
     invoice_no_date: invoiceNoDateCombined,
@@ -6350,6 +6359,7 @@ async function submitBPREntry() {
     igst: parseFloat(sumIgst.toFixed(2)),
     cgst: parseFloat(sumCgst.toFixed(2)),
     sgst: parseFloat(sumSgst.toFixed(2)),
+    round_off: roundOffVal,
     invoice_value: parseFloat(computedInvoiceVal.toFixed(2)),
     remarks: document.getElementById('bpr-remarks').value.trim(),
     branch: currentBranch

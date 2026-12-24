@@ -1622,66 +1622,6 @@
       "created_at": "2026-12-23T06:07:11.762Z"
     },
     {
-      "id": 73,
-      "role": "admin",
-      "branch": null,
-      "type": "planning",
-      "message": "New project submitted: Job #CD-KNND-26-001 by Planning - Maalur (MAALUR)",
-      "project_id": 1,
-      "is_read": 0,
-      "created_at": "2026-12-23T07:37:10.761Z"
-    },
-    {
-      "id": 74,
-      "role": "manager",
-      "branch": "maalur",
-      "type": "planning",
-      "message": "New project submitted: Job #CD-KNND-26-001 by Planning - Maalur (MAALUR)",
-      "project_id": 1,
-      "is_read": 0,
-      "created_at": "2026-12-23T07:37:10.776Z"
-    },
-    {
-      "id": 75,
-      "role": "admin",
-      "branch": null,
-      "type": "planning",
-      "message": "New project submitted: Job #CD-KNND-26-001 by Planning - Maalur (MAALUR)",
-      "project_id": 2,
-      "is_read": 0,
-      "created_at": "2026-12-23T07:40:31.343Z"
-    },
-    {
-      "id": 76,
-      "role": "manager",
-      "branch": "maalur",
-      "type": "planning",
-      "message": "New project submitted: Job #CD-KNND-26-001 by Planning - Maalur (MAALUR)",
-      "project_id": 2,
-      "is_read": 0,
-      "created_at": "2026-12-23T07:40:31.359Z"
-    },
-    {
-      "id": 77,
-      "role": "admin",
-      "branch": null,
-      "type": "planning",
-      "message": "Conversion status updated: Job #CD-KNND-26-001 marked as Converted (MAALUR)",
-      "project_id": 2,
-      "is_read": 0,
-      "created_at": "2026-12-23T07:41:19.787Z"
-    },
-    {
-      "id": 78,
-      "role": "manager",
-      "branch": "maalur",
-      "type": "planning",
-      "message": "Conversion status updated: Job #CD-KNND-26-001 marked as Converted (MAALUR)",
-      "project_id": 2,
-      "is_read": 0,
-      "created_at": "2026-12-23T07:41:19.797Z"
-    },
-    {
       "id": 79,
       "sender_id": 0,
       "sender_name": "EH&S Schedule Monitor",
