@@ -269,7 +269,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"1. Grinding Machine Inspection (F06)\" (F06, Version 0) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.743Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.743Z"
     },
     {
@@ -288,7 +288,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"1. Grinding Machine Inspection (F06)\" (F06, Version 0) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.743Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -307,7 +307,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"1. Grinding Machine Inspection (F06)\" (F06, Version 0) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -326,7 +326,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"2. Drilling Machine Inspection (F07)\" (F07, Version 0) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -345,7 +345,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"2. Drilling Machine Inspection (F07)\" (F07, Version 0) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -364,7 +364,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"2. Drilling Machine Inspection (F07)\" (F07, Version 0) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -383,7 +383,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"3. Cutting Machine Inspection (F08)\" (F08, Version 0) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -402,7 +402,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"3. Cutting Machine Inspection (F08)\" (F08, Version 0) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -421,7 +421,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"3. Cutting Machine Inspection (F08)\" (F08, Version 0) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -497,7 +497,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Maalur Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -516,7 +516,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Maalur Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -535,7 +535,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Maalur Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -554,7 +554,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"6. Fire Extinguisher Inspection Checklist\" (Standard Plant Checklist) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -573,7 +573,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"6. Fire Extinguisher Inspection Checklist\" (Standard Plant Checklist) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -592,7 +592,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"6. Fire Extinguisher Inspection Checklist\" (Standard Plant Checklist) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -611,7 +611,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"7. Full Body Harness Inspection Checklist\" (FBH Standard) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -630,7 +630,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"7. Full Body Harness Inspection Checklist\" (FBH Standard) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -649,7 +649,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"7. Full Body Harness Inspection Checklist\" (FBH Standard) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -668,7 +668,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"8. Gas Cutting Equipment Set Checklist\" (Standard Plant Checklist) for Maalur Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -687,7 +687,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"8. Gas Cutting Equipment Set Checklist\" (Standard Plant Checklist) for Maalur Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -706,7 +706,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"8. Gas Cutting Equipment Set Checklist\" (Standard Plant Checklist) for Maalur Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -725,7 +725,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"9. Ladder Inspection Checklist\" (Standard Plant Checklist) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -744,7 +744,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"9. Ladder Inspection Checklist\" (Standard Plant Checklist) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -763,7 +763,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"9. Ladder Inspection Checklist\" (Standard Plant Checklist) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -782,7 +782,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Maalur Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -801,7 +801,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Maalur Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -820,7 +820,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Maalur Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -839,7 +839,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"11. Chemical Storage Inspection Checklist\" (Chemical Storage Standard) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -858,7 +858,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"11. Chemical Storage Inspection Checklist\" (Chemical Storage Standard) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -877,7 +877,7 @@
       "message": "⏰ Overdue HSE Checklist (Monthly): \"11. Chemical Storage Inspection Checklist\" (Chemical Storage Standard) for Maalur Branch has not been performed on schedule (2026-12). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -1124,7 +1124,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Haryana Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -1143,7 +1143,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Haryana Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -1162,7 +1162,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Haryana Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -1295,7 +1295,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"8. Gas Cutting Equipment Set Checklist\" (Standard Plant Checklist) for Haryana Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -1314,7 +1314,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"8. Gas Cutting Equipment Set Checklist\" (Standard Plant Checklist) for Haryana Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -1333,7 +1333,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"8. Gas Cutting Equipment Set Checklist\" (Standard Plant Checklist) for Haryana Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -1409,7 +1409,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Haryana Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -1428,7 +1428,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Haryana Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -1447,7 +1447,7 @@
       "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Haryana Branch has not been performed on schedule (2026-W52). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-29T08:46:33.744Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-22T08:46:33.744Z"
     },
     {
@@ -1637,7 +1637,7 @@
       "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Maalur Branch has not been performed on schedule (2026-12-24). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-31T07:10:22.251Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-24T07:10:22.251Z"
     },
     {
@@ -1656,7 +1656,7 @@
       "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Maalur Branch has not been performed on schedule (2026-12-24). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-31T07:10:22.251Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-24T07:10:22.251Z"
     },
     {
@@ -1675,7 +1675,7 @@
       "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Maalur Branch has not been performed on schedule (2026-12-24). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-31T07:10:22.251Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-24T07:10:22.251Z"
     },
     {
@@ -1694,7 +1694,7 @@
       "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Haryana Branch has not been performed on schedule (2026-12-24). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-31T07:10:22.258Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-24T07:10:22.258Z"
     },
     {
@@ -1713,7 +1713,7 @@
       "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Haryana Branch has not been performed on schedule (2026-12-24). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-31T07:10:22.258Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-24T07:10:22.258Z"
     },
     {
@@ -1732,26 +1732,464 @@
       "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Haryana Branch has not been performed on schedule (2026-12-24). No audit logged yet. (Advisory notification — please schedule inspection.)",
       "validity": "7day",
       "expires_at": "2026-12-31T07:10:22.258Z",
-      "is_read": 0,
+      "is_read": 1,
       "created_at": "2026-12-24T07:10:22.258Z"
     },
     {
-      "id": 85,
+      "id": 87,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Admin",
       "role": "admin",
-      "branch": null,
-      "type": "planning",
-      "message": "📥 Tally Sales Sheet uploaded for September (31 items, Total: ₹37,79,933.5)",
-      "is_read": 0,
-      "created_at": "2026-12-24T07:12:01.051Z"
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "maalur",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "maalur:hse_gss:2026-12-28",
+      "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Maalur Branch has not been performed on schedule (2026-12-28). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.014Z",
+      "is_read": 1,
+      "created_at": "2026-12-28T05:07:31.014Z"
     },
     {
-      "id": 86,
-      "role": "accounts",
+      "id": 88,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Manager",
+      "role": "manager",
+      "strict_role": true,
+      "dept": "ehs",
       "branch": "maalur",
-      "type": "planning",
-      "message": "📥 Tally Sales Sheet uploaded for September (31 items, Total: ₹37,79,933.5)",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "maalur:hse_gss:2026-12-28",
+      "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Maalur Branch has not been performed on schedule (2026-12-28). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.014Z",
+      "is_read": 1,
+      "created_at": "2026-12-28T05:07:31.014Z"
+    },
+    {
+      "id": 89,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "EH&S Dept",
+      "role": "ehs",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "maalur",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "maalur:hse_gss:2026-12-28",
+      "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Maalur Branch has not been performed on schedule (2026-12-28). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.014Z",
+      "is_read": 1,
+      "created_at": "2026-12-28T05:07:31.014Z"
+    },
+    {
+      "id": 90,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Admin",
+      "role": "admin",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "maalur",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "maalur:hse_toolbox:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Maalur Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 1,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 91,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Manager",
+      "role": "manager",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "maalur",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "maalur:hse_toolbox:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Maalur Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 1,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 92,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "EH&S Dept",
+      "role": "ehs",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "maalur",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "maalur:hse_toolbox:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Maalur Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 1,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 93,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Admin",
+      "role": "admin",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "maalur",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "maalur:hse_gas_cutting:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"8. Gas Cutting Equipment Set Checklist\" (Standard Plant Checklist) for Maalur Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 1,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 94,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Manager",
+      "role": "manager",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "maalur",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "maalur:hse_gas_cutting:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"8. Gas Cutting Equipment Set Checklist\" (Standard Plant Checklist) for Maalur Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 1,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 95,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "EH&S Dept",
+      "role": "ehs",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "maalur",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "maalur:hse_gas_cutting:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"8. Gas Cutting Equipment Set Checklist\" (Standard Plant Checklist) for Maalur Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 1,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 96,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Admin",
+      "role": "admin",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "maalur",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "maalur:hse_db:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Maalur Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 1,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 97,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Manager",
+      "role": "manager",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "maalur",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "maalur:hse_db:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Maalur Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 1,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 98,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "EH&S Dept",
+      "role": "ehs",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "maalur",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "maalur:hse_db:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Maalur Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 1,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 99,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Admin",
+      "role": "admin",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "haryana",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "haryana:hse_gss:2026-12-28",
+      "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Haryana Branch has not been performed on schedule (2026-12-28). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
       "is_read": 0,
-      "created_at": "2026-12-24T07:12:01.057Z"
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 100,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Manager",
+      "role": "manager",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "haryana",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "haryana:hse_gss:2026-12-28",
+      "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Haryana Branch has not been performed on schedule (2026-12-28). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 0,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 101,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "EH&S Dept",
+      "role": "ehs",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "haryana",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "haryana:hse_gss:2026-12-28",
+      "message": "⏰ Overdue HSE Checklist (Daily (Weekly Sheet)): \"4. Gas Suppression System Pre-start (F13)\" (F13, Version 0) for Haryana Branch has not been performed on schedule (2026-12-28). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 0,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 102,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Admin",
+      "role": "admin",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "haryana",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "haryana:hse_toolbox:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Haryana Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 0,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 103,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Manager",
+      "role": "manager",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "haryana",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "haryana:hse_toolbox:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Haryana Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 0,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 104,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "EH&S Dept",
+      "role": "ehs",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "haryana",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "haryana:hse_toolbox:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"5. Toolbox Talk Form (F27)\" (F27, Version 0) for Haryana Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 0,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 105,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Admin",
+      "role": "admin",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "haryana",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "haryana:hse_gas_cutting:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"8. Gas Cutting Equipment Set Checklist\" (Standard Plant Checklist) for Haryana Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 0,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 106,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Manager",
+      "role": "manager",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "haryana",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "haryana:hse_gas_cutting:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"8. Gas Cutting Equipment Set Checklist\" (Standard Plant Checklist) for Haryana Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 0,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 107,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "EH&S Dept",
+      "role": "ehs",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "haryana",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "haryana:hse_gas_cutting:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"8. Gas Cutting Equipment Set Checklist\" (Standard Plant Checklist) for Haryana Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 0,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 108,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Admin",
+      "role": "admin",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "haryana",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "haryana:hse_db:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Haryana Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 0,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 109,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "Manager",
+      "role": "manager",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "haryana",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "haryana:hse_db:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Haryana Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 0,
+      "created_at": "2026-12-28T05:07:31.015Z"
+    },
+    {
+      "id": 110,
+      "sender_id": 0,
+      "sender_name": "EH&S Schedule Monitor",
+      "target_user_id": null,
+      "target_user_name": "EH&S Dept",
+      "role": "ehs",
+      "strict_role": true,
+      "dept": "ehs",
+      "branch": "haryana",
+      "type": "ehs",
+      "entry_type": "hse_periodicity_overdue",
+      "entry_id": "haryana:hse_db:2026-W53",
+      "message": "⏰ Overdue HSE Checklist (Weekly): \"10. Distribution Box (DB) Inspection Checklist\" (PW-HS-FLT-02) for Haryana Branch has not been performed on schedule (2026-W53). No audit logged yet. (Advisory notification — please schedule inspection.)",
+      "validity": "7day",
+      "expires_at": "2027-01-04T05:07:31.015Z",
+      "is_read": 0,
+      "created_at": "2026-12-28T05:07:31.015Z"
     }
   ],
   "power_grants": [],
@@ -11763,7 +12201,7 @@
   "autoInc": {
     "users": 43,
     "projects": 3,
-    "notifications": 87,
+    "notifications": 111,
     "power_grants": 1,
     "purchase_po": 1,
     "purchase_igr": 1,
