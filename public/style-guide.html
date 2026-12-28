@@ -108,6 +108,184 @@
       grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
       gap: var(--space-4);
     }
+
+    /* ─── Guide Book View Styles (Token-Driven Light/Dark) ─── */
+    .gb-container {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+    }
+    .gb-hero {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      border-left: 4px solid var(--brand-primary);
+      border-radius: var(--radius-lg);
+      padding: var(--space-5) var(--space-6);
+      box-shadow: var(--shadow-xs);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+    }
+    .gb-hero-left {
+      flex: 1 1 420px;
+      min-width: 0;
+    }
+    .gb-badges-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+      margin-bottom: var(--space-2);
+    }
+    .gb-hero h2 {
+      margin: 0 0 4px;
+      font-size: var(--text-xl);
+      color: var(--text-primary);
+    }
+    .gb-subtitle {
+      margin: 0;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+      max-width: 720px;
+    }
+    .gb-hero-right {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      flex-shrink: 0;
+    }
+    .gb-switcher {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 240px;
+    }
+    .gb-switcher-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: var(--text-2xs);
+      font-weight: var(--weight-bold);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .gb-switcher-select {
+      height: var(--control-height);
+      padding: 0 var(--space-3);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-medium);
+      cursor: pointer;
+    }
+    .gb-toc {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+    .gb-toc-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-full);
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      color: var(--text-secondary);
+      font-size: var(--text-xs);
+      font-weight: var(--weight-medium);
+      text-decoration: none;
+      transition: all var(--duration-fast) var(--ease-standard);
+    }
+    .gb-toc-pill:hover {
+      border-color: var(--brand-primary);
+      color: var(--brand-primary-text);
+      background: var(--brand-primary-soft);
+    }
+    .gb-sections-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+    .gb-section-card {
+      background: var(--surface-card);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      padding: var(--space-5) var(--space-6);
+      box-shadow: var(--shadow-xs);
+    }
+    .gb-section-head {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-3);
+      padding-bottom: var(--space-3);
+      margin-bottom: var(--space-4);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .gb-section-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      background: var(--brand-primary-soft);
+      color: var(--brand-primary-text);
+      border: 1px solid var(--brand-primary-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .gb-section-head h3 {
+      margin: 0 0 2px;
+      font-size: var(--text-base);
+      color: var(--text-primary);
+    }
+    .gb-section-head p {
+      margin: 0;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .gb-steps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: var(--space-3);
+    }
+    .gb-step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-md);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-default);
+    }
+    .gb-step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: var(--radius-full);
+      background: var(--brand-primary);
+      color: var(--text-inverse);
+      font-size: var(--text-xs);
+      font-weight: var(--weight-bold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .gb-step-title {
+      font-size: var(--text-sm);
+      font-weight: var(--weight-semibold);
+      color: var(--text-primary);
+      margin-bottom: 3px;
+    }
+    .gb-step-text {
+      margin: 0;
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+      line-height: var(--leading-normal);
+    }
   </style>
 </head>
 
@@ -117,12 +295,13 @@
       <div class="erp-breadcrumbs">
         <a class="erp-breadcrumb-item" href="/portal.html">CamDuct KNND</a>
         <span>/</span>
-        <span class="erp-breadcrumb-current">Design System &amp; Style Guide</span>
+        <span class="erp-breadcrumb-current" id="sg-page-crumb">Design System &amp; Style Guide</span>
       </div>
       <span class="erp-tier-badge" id="sg-active-tier-badge">Admin Tier</span>
     </div>
     <div class="topbar-right">
-      <div class="sg-row" role="group" aria-label="Role Tier Preview Switcher">
+      <div class="sg-row" role="group" aria-label="Guide Book and Role Tier Preview">
+        <button type="button" class="btn btn-sm btn-outline" id="sg-guide-book-btn">Guide Book</button>
         <button type="button" class="btn btn-sm btn-primary" data-preview-tier="admin">Tier 1: Admin</button>
         <button type="button" class="btn btn-sm btn-outline" data-preview-tier="manager">Tier 2: Manager</button>
         <button type="button" class="btn btn-sm btn-outline" data-preview-tier="department">Tier 3: Department</button>
@@ -133,6 +312,8 @@
   </header>
 
   <main class="sg-wrap">
+    <div id="sg-guide-book-view" class="hidden"></div>
+    <div id="sg-design-system-view" style="display:flex; flex-direction:column; gap:var(--space-6);">
     <section class="sg-section">
       <div class="sg-section-head">
         <div>
@@ -162,7 +343,7 @@
             <tr>
               <td><strong>Tier 1 — Admin</strong></td>
               <td>Deep Indigo (<code>#3730a3</code>)</td>
-              <td>High-contrast dark slate (<code>#0f172a</code>), full module tree</td>
+              <td>Light surface (<code>#ffffff</code>) / Dark (<code>#111827</code>), full module tree</td>
               <td>Bold (<code>700</code>), prominent system &amp; power controls</td>
               <td>Solid elevated primary CTAs</td>
               <td>Executive compact (<code>8px 12px</code>)</td>
@@ -170,7 +351,7 @@
             <tr>
               <td><strong>Tier 2 — Manager</strong></td>
               <td>Crisp Slate Blue (<code>#2563eb</code>)</td>
-              <td>Medium slate (<code>#1e293b</code>), approvals &amp; reports focus</td>
+              <td>Light surface (<code>#ffffff</code>) / Dark (<code>#111827</code>), approvals &amp; reports focus</td>
               <td>Semibold (<code>600</code>), softer contrast</td>
               <td>Balanced primary + subtle secondary</td>
               <td>Standard balanced (<code>10px 12px</code>)</td>
@@ -386,9 +567,11 @@
       </div>
       <div class="sg-icon-grid" id="sg-icon-grid"></div>
     </section>
+    </div>
   </main>
 
   <script src="/js/icons.js"></script>
+  <script src="/js/guide-book.js"></script>
   <script>
     (function () {
       const html = document.documentElement;
@@ -396,26 +579,99 @@
       const themeBtn = document.getElementById('sg-theme-toggle');
       const emptyIcon = document.getElementById('sg-empty-icon');
       const iconGrid = document.getElementById('sg-icon-grid');
+      const guideBookBtn = document.getElementById('sg-guide-book-btn');
+      const guideView = document.getElementById('sg-guide-book-view');
+      const designView = document.getElementById('sg-design-system-view');
+      const pageCrumb = document.getElementById('sg-page-crumb');
 
-      function syncThemeBtn() {
-        const isDark = html.getAttribute('data-theme') === 'dark';
-        themeBtn.innerHTML = isDark ? ErpIcons.svg('sun', 16) : ErpIcons.svg('moon', 16);
+      function readStoredUser() {
+        try {
+          const raw = sessionStorage.getItem('auth_user') || localStorage.getItem('auth_user');
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+      }
+
+      const loggedUser = readStoredUser();
+      const userPortalKey = window.ErpGuideBook
+        ? ErpGuideBook.resolveUserPortalKey(loggedUser)
+        : 'admin';
+      const activeBranch = (
+        new URLSearchParams(window.location.search).get('branch') ||
+        sessionStorage.getItem('active_branch') ||
+        localStorage.getItem('active_branch') ||
+        (loggedUser && loggedUser.branch) ||
+        'maalur'
+      ).toLowerCase();
+
+      function applyTierState(tier) {
+        html.setAttribute('data-role-tier', tier);
+        tierBadge.textContent = tier === 'admin' ? 'Admin Tier' : tier === 'manager' ? 'Manager Tier' : 'Department Portal';
+        document.querySelectorAll('[data-preview-tier]').forEach(b => {
+          b.className = (!isGuideMode && b.dataset.previewTier === tier) ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
+        });
+      }
+
+      function applySavedTheme(themeVal) {
+        const clean = themeVal === 'dark' ? 'dark' : 'light';
+        html.setAttribute('data-theme', clean);
+        html.style.colorScheme = clean;
+        try { localStorage.setItem('erp_theme', clean); } catch (e) {}
+        themeBtn.innerHTML = clean === 'dark' ? ErpIcons.svg('sun', 16) : ErpIcons.svg('moon', 16);
+      }
+
+      let isGuideMode = false;
+      let currentGuideKey = userPortalKey;
+
+      function renderGuideBook(targetKey) {
+        if (!window.ErpGuideBook || !guideView) return;
+        currentGuideKey = targetKey || userPortalKey;
+        guideView.innerHTML = ErpGuideBook.renderGuideBookHTML(currentGuideKey, userPortalKey, activeBranch);
+        const selectEl = document.getElementById('gb-other-select');
+        if (selectEl) {
+          selectEl.addEventListener('change', () => {
+            renderGuideBook(selectEl.value);
+          });
+        }
+      }
+
+      function setGuideMode(show) {
+        isGuideMode = !!show;
+        if (guideView) guideView.classList.toggle('hidden', !isGuideMode);
+        if (designView) designView.style.display = isGuideMode ? 'none' : 'flex';
+        if (guideBookBtn) {
+          guideBookBtn.className = isGuideMode ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
+          guideBookBtn.innerHTML = `${ErpIcons.svg('bookOpen', 14)}<span>Guide Book</span>`;
+        }
+        if (pageCrumb) {
+          pageCrumb.textContent = isGuideMode ? 'Guide Book' : 'Design System & Style Guide';
+        }
+        if (isGuideMode) {
+          document.querySelectorAll('[data-preview-tier]').forEach(b => { b.className = 'btn btn-sm btn-outline'; });
+          renderGuideBook(userPortalKey);
+        } else {
+          applyTierState(html.getAttribute('data-role-tier') || 'admin');
+        }
+      }
+
+      // Initialize from logged-in user's role & theme
+      const initialTier = userPortalKey === 'admin' ? 'admin' : userPortalKey === 'manager' ? 'manager' : 'department';
+      const savedTheme = (() => { try { return localStorage.getItem('erp_theme') || 'light'; } catch (e) { return 'light'; } })();
+      applySavedTheme(savedTheme);
+      applyTierState(initialTier);
+      if (guideBookBtn) {
+        guideBookBtn.innerHTML = `${ErpIcons.svg('bookOpen', 14)}<span>Guide Book</span>`;
+        guideBookBtn.addEventListener('click', () => setGuideMode(!isGuideMode));
       }
 
       themeBtn.addEventListener('click', () => {
         const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-        html.setAttribute('data-theme', next);
-        syncThemeBtn();
+        applySavedTheme(next);
       });
 
       document.querySelectorAll('[data-preview-tier]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const t = btn.dataset.previewTier;
-          html.setAttribute('data-role-tier', t);
-          tierBadge.textContent = t === 'admin' ? 'Admin Tier' : t === 'manager' ? 'Manager Tier' : 'Department Portal';
-          document.querySelectorAll('[data-preview-tier]').forEach(b => {
-            b.className = b === btn ? 'btn btn-sm btn-primary' : 'btn btn-sm btn-outline';
-          });
+          if (isGuideMode) setGuideMode(false);
+          applyTierState(btn.dataset.previewTier);
         });
       });
 
@@ -438,7 +694,6 @@
           <div class="sg-icon-tile">${ErpIcons.svg(name, 20)}<span>${name}</span></div>
         `).join('');
       }
-      syncThemeBtn();
     })();
   </script>
 </body>

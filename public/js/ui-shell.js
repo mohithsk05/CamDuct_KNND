@@ -403,7 +403,7 @@
         ${navHtml}
       </nav>
       <div class="erp-sidebar-footer">
-        <a class="erp-sidebar-item" href="/style-guide.html" title="Design System &amp; Style Guide">
+        <a class="erp-sidebar-item" href="/style-guide.html?branch=${encodeURIComponent(getActiveBranch(user))}" title="Design System &amp; Style Guide">
           ${icons ? icons.svg('palette', 16) : ''}
           <span class="erp-sidebar-item-label">Design System Guide</span>
         </a>
