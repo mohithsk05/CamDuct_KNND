@@ -255,7 +255,7 @@
         searchWrap.id = 'erp-global-search';
         searchWrap.innerHTML = `
           <span class="erp-global-search-icon">${icons.svg('search', 14)}</span>
-          <input type="text" class="erp-global-search-input" id="erp-global-search-input" placeholder="Quick jump to module..." aria-label="Quick jump to module" autocomplete="off" />
+          <input type="text" class="erp-global-search-input" id="erp-global-search-input" placeholder="Quick jump..." aria-label="Quick jump to module" autocomplete="off" />
           <span class="erp-global-search-kbd">Ctrl K</span>
           <div class="erp-global-search-results hidden" id="erp-global-search-results" role="listbox"></div>
         `;
