@@ -146,7 +146,7 @@ router.get('/recipients', auth, (req, res) => {
 
 // POST /api/users/send-notification — Send a custom notification to multiple recipients
 router.post('/send-notification', auth, (req, res) => {
-  let { recipient, recipients, message, validity, branch } = req.body;
+  let { recipient, recipients, message, validity, branch, reply_to } = req.body;
 
   // Normalize recipients array
   if (!recipients) {
@@ -177,13 +177,25 @@ router.post('/send-notification', auth, (req, res) => {
 
   const targetBranch = branch ? branch.toLowerCase() : (req.user.branch ? req.user.branch.toLowerCase() : null);
 
+  // Normalize optional quoted reply context
+  let replyToId = null;
+  let replyToMessage = null;
+  let replyToSender = null;
+  let replyToTime = null;
+  if (reply_to && typeof reply_to === 'object' && reply_to.message) {
+    replyToId = reply_to.id !== undefined && reply_to.id !== null ? reply_to.id : null;
+    replyToMessage = String(reply_to.message).trim().slice(0, 1000);
+    replyToSender = reply_to.sender_name ? String(reply_to.sender_name).trim().slice(0, 160) : 'Notification';
+    replyToTime = reply_to.created_at ? String(reply_to.created_at).trim().slice(0, 80) : null;
+  }
+
   let insertedCount = 0;
 
   // Check if broadcast to ALL is selected
   if (recipients.includes('all')) {
     db.prepare(`
-      INSERT INTO notifications (sender_id, sender_name, target_user_id, target_user_name, role, branch, type, message, validity, expires_at)
-      VALUES (?, ?, 'all', NULL, 'all', ?, ?, ?, ?, ?)
+      INSERT INTO notifications (sender_id, sender_name, target_user_id, target_user_name, role, branch, type, message, validity, expires_at, reply_to_id, reply_to_message, reply_to_sender, reply_to_time)
+      VALUES (?, ?, 'all', NULL, 'all', ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       req.user.id,
       req.user.full_name,
@@ -191,7 +203,11 @@ router.post('/send-notification', auth, (req, res) => {
       'custom',
       message,
       validity,
-      expires_at
+      expires_at,
+      replyToId,
+      replyToMessage,
+      replyToSender,
+      replyToTime
     );
     insertedCount++;
   } else {
@@ -203,8 +219,8 @@ router.post('/send-notification', auth, (req, res) => {
       if (!targetUser) continue;
 
       db.prepare(`
-        INSERT INTO notifications (sender_id, sender_name, target_user_id, target_user_name, role, branch, type, message, validity, expires_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO notifications (sender_id, sender_name, target_user_id, target_user_name, role, branch, type, message, validity, expires_at, reply_to_id, reply_to_message, reply_to_sender, reply_to_time)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         req.user.id,
         req.user.full_name,
@@ -215,7 +231,11 @@ router.post('/send-notification', auth, (req, res) => {
         'custom',
         message,
         validity,
-        expires_at
+        expires_at,
+        replyToId,
+        replyToMessage,
+        replyToSender,
+        replyToTime
       );
       insertedCount++;
     }

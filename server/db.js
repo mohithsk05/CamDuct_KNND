@@ -924,8 +924,12 @@ function executeMutation(sql, args) {
     const id = data.autoInc.notifications++;
     let n;
     if (sql.includes('sender_id') || args.length >= 8) {
-      const [sender_id, sender_name, target_user_id, target_user_name, role, branch, type, message, validity, expires_at] = args;
+      const [sender_id, sender_name, target_user_id, target_user_name, role, branch, type, message, validity, expires_at, reply_to_id, reply_to_message, reply_to_sender, reply_to_time] = args;
       n = { id, sender_id, sender_name, target_user_id, target_user_name, role, branch, type: type || 'custom', message, validity, expires_at, is_read: 0, created_at: now };
+      if (reply_to_id !== undefined && reply_to_id !== null && reply_to_id !== '') n.reply_to_id = reply_to_id;
+      if (reply_to_message) n.reply_to_message = reply_to_message;
+      if (reply_to_sender) n.reply_to_sender = reply_to_sender;
+      if (reply_to_time) n.reply_to_time = reply_to_time;
     } else if (sql.includes("VALUES ('admin'")) {
       const [message, project_id] = args;
       n = { id, role: 'admin', branch: null, type: 'planning', message, project_id, is_read: 0, created_at: now };

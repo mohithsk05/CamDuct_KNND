@@ -998,6 +998,190 @@ body:has(#branch-selector:not(.hidden)) .erp-main-wrapper {
   border-top: 1px solid var(--border-subtle) !important;
 }
 
+/* Notification Metadata Row & Reply Button */
+.notif-item-time {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 6px 10px !important;
+  margin-top: 6px !important;
+}
+
+.notif-item-meta-left {
+  font-size: 0.75rem;
+  color: var(--text-tertiary, var(--text-secondary));
+  line-height: 1.35;
+}
+
+.notif-item-meta-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.notif-reply-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--border-default);
+  background: var(--surface-subtle);
+  color: var(--brand-primary-text, var(--brand-primary));
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  line-height: 1;
+}
+
+.notif-reply-btn:hover {
+  background: var(--brand-primary) !important;
+  color: var(--text-inverse) !important;
+  border-color: var(--brand-primary) !important;
+}
+
+.notif-reply-btn svg {
+  flex-shrink: 0;
+}
+
+/* WhatsApp-style Quoted Message Block (in Notification List & Detail Modal) */
+.notif-quote-block {
+  border-left: 3px solid var(--brand-primary);
+  background: var(--surface-subtle);
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.notif-quote-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  line-height: 1.25;
+}
+
+.notif-quote-sender {
+  font-weight: 700;
+  color: var(--brand-primary-text, var(--brand-primary));
+}
+
+.notif-quote-time {
+  color: var(--text-tertiary, var(--text-secondary));
+  font-weight: 500;
+}
+
+.notif-quote-text {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+#notif-detail-quote .notif-quote-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  white-space: pre-wrap;
+}
+
+/* Pinned Quoted Reply Preview inside Send Notification Modal */
+.notif-reply-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  border-left: 4px solid var(--brand-primary);
+  background: var(--brand-primary-soft);
+  border-radius: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.notif-reply-banner.hidden {
+  display: none !important;
+}
+
+.notif-reply-banner-content {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.notif-reply-banner-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.76rem;
+}
+
+.notif-reply-banner-label {
+  font-weight: 700;
+  color: var(--brand-primary-text, var(--brand-primary));
+}
+
+.notif-reply-banner-time {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+
+.notif-reply-banner-msg {
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  line-height: 1.4;
+  max-height: 72px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.notif-reply-banner-close {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--border-default);
+  background: var(--surface-card);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.notif-reply-banner-close:hover {
+  background: var(--status-danger);
+  color: var(--text-inverse);
+  border-color: var(--status-danger);
+}
+
+.notif-user-picker-box .notif-user-picker-item {
+  color: var(--text-primary);
+}
+
+.notif-user-picker-box .notif-user-picker-item:hover {
+  background: var(--surface-hover);
+}
+
 /* ─── 6. Unified Tabs (1 Primary Style + 1 Visually Lighter Sub-Tab Style) ── */
 
 /* Primary Tab Containers */

@@ -353,36 +353,184 @@ function getNotifValidity(n) {
 }
 
 /** Inject Send Notification modal dynamically into body if missing */
+function getNotifIconSvg(name, size) {
+  if (typeof window !== 'undefined' && window.ErpIcons && typeof window.ErpIcons.svg === 'function') {
+    return window.ErpIcons.svg(name, size || 14);
+  }
+  return '';
+}
+
+let activeReplyContext = null;
+
+function setSendNotifReplyContext(notif) {
+  if (!notif) {
+    clearSendNotifReplyContext();
+    return;
+  }
+  const msgText = getNotifMessage(notif);
+  const senderLabel = notif.sender_name || (notif.role ? notif.role.toUpperCase() : 'System Notification');
+  activeReplyContext = {
+    id: notif.id || null,
+    sender_id: notif.sender_id,
+    sender_name: senderLabel,
+    role: notif.role || null,
+    branch: notif.branch || null,
+    target_user_id: notif.target_user_id || null,
+    target_user_name: notif.target_user_name || null,
+    message: msgText,
+    created_at: notif.created_at || null
+  };
+
+  const banner = document.getElementById('send-notif-reply-banner');
+  const senderEl = document.getElementById('send-notif-reply-sender');
+  const timeEl = document.getElementById('send-notif-reply-time');
+  const msgEl = document.getElementById('send-notif-reply-msg');
+  const titleEl = document.getElementById('send-notif-modal-title');
+
+  if (senderEl) senderEl.textContent = `Replying to ${senderLabel}`;
+  if (timeEl) timeEl.textContent = notif.created_at ? formatDateTime(notif.created_at) : '';
+  if (msgEl) msgEl.textContent = msgText;
+  if (banner) banner.classList.remove('hidden');
+  if (titleEl) {
+    titleEl.innerHTML = `${getNotifIconSvg('reply', 16) || '↩'} <span>Reply to Notification</span>`;
+  }
+}
+
+function clearSendNotifReplyContext() {
+  activeReplyContext = null;
+  const banner = document.getElementById('send-notif-reply-banner');
+  const titleEl = document.getElementById('send-notif-modal-title');
+  if (banner) banner.classList.add('hidden');
+  if (titleEl) {
+    titleEl.innerHTML = `${getNotifIconSvg('send', 16) || '📤'} <span>Send Notification</span>`;
+  }
+}
+
+function formatNotifQuoteHtml(n) {
+  if (!n || !n.reply_to_message) return '';
+  const qSender = n.reply_to_sender || 'Notification';
+  const qTime = n.reply_to_time ? ` • ${formatDateTime(n.reply_to_time)}` : '';
+  return `
+    <div class="notif-quote-block">
+      <div class="notif-quote-header">
+        ${getNotifIconSvg('reply', 11)}
+        <span class="notif-quote-sender">${escapeHtml(qSender)}</span>
+        <span class="notif-quote-time">${escapeHtml(qTime)}</span>
+      </div>
+      <div class="notif-quote-text">${escapeHtml(n.reply_to_message)}</div>
+    </div>
+  `;
+}
+
+async function openReplyNotifModal(notif) {
+  if (!notif) return;
+  injectSendNotifModal();
+
+  const panel = document.getElementById('notif-panel');
+  if (panel) panel.classList.add('hidden');
+  const detailModal = document.getElementById('notif-detail-modal');
+  if (detailModal) detailModal.classList.add('hidden');
+
+  const modal = document.getElementById('send-notif-modal');
+  const form = document.getElementById('send-notif-form');
+  const userPickerEl = document.getElementById('send-notif-user-picker');
+  if (!modal) return;
+
+  if (form) form.reset();
+  setSendNotifReplyContext(notif);
+
+  await populateRecipientUserPicker(userPickerEl);
+
+  // Auto-select appropriate recipient user(s) when possible
+  if (userPickerEl) {
+    const me = getUser();
+    const cbs = Array.from(userPickerEl.querySelectorAll('.notif-user-cb'));
+    const selectAllCb = userPickerEl.querySelector('#notif-select-all');
+    let matched = false;
+
+    const isSelfSent = currentNotifTab === 'sent' || (me && notif.sender_id && String(notif.sender_id) === String(me.id));
+    if (isSelfSent) {
+      if (notif.target_user_id === 'all' && selectAllCb) {
+        selectAllCb.checked = true;
+        selectAllCb.dispatchEvent(new Event('change'));
+        matched = true;
+      } else if (notif.target_user_id) {
+        const targetCb = cbs.find(cb => String(cb.value) === String(notif.target_user_id));
+        if (targetCb) {
+          targetCb.checked = true;
+          targetCb.dispatchEvent(new Event('change'));
+          matched = true;
+        }
+      }
+    } else if (notif.sender_id && String(notif.sender_id) !== '0' && (!me || String(notif.sender_id) !== String(me.id))) {
+      const senderCb = cbs.find(cb => String(cb.value) === String(notif.sender_id));
+      if (senderCb) {
+        senderCb.checked = true;
+        senderCb.dispatchEvent(new Event('change'));
+        matched = true;
+      }
+    }
+
+    // Fallback matching for system/department names when sender_id isn't a direct user ID
+    if (!matched && notif.sender_name) {
+      const sName = notif.sender_name.toLowerCase();
+      const targetCb = cbs.find(cb => {
+        const label = (cb.closest('label')?.textContent || '').toLowerCase();
+        if (sName.includes('admin / owner') || sName === 'admin') return label.includes('admin');
+        return label.includes(sName);
+      });
+      if (targetCb) {
+        targetCb.checked = true;
+        targetCb.dispatchEvent(new Event('change'));
+      }
+    }
+  }
+
+  modal.classList.remove('hidden');
+  const msgInput = document.getElementById('send-notif-message');
+  if (msgInput) setTimeout(() => msgInput.focus(), 50);
+}
+
 function injectSendNotifModal() {
   if (document.getElementById('send-notif-modal')) return;
 
   const modalHtml = `
     <div class="modal-backdrop hidden" id="send-notif-modal" style="z-index: 1000;">
-      <div class="modal" style="max-width: 480px; width: 90%;">
+      <div class="modal" style="max-width: 500px; width: 92%;">
         <div class="modal-header">
-          <h3 style="font-size:1rem; font-weight:600; display:flex; align-items:center; gap:8px; margin:0;">
-            <span>📤</span> Send Notification
+          <h3 id="send-notif-modal-title" style="font-size:1rem; font-weight:600; display:flex; align-items:center; gap:8px; margin:0;">
+            ${getNotifIconSvg('send', 16) || '📤'} <span>Send Notification</span>
           </h3>
           <button class="modal-close" id="send-notif-close">✕</button>
         </div>
         <form id="send-notif-form">
           <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; padding:16px 20px;">
+            <div id="send-notif-reply-banner" class="notif-reply-banner hidden">
+              <div class="notif-reply-banner-content">
+                <div class="notif-reply-banner-header">
+                  <span class="notif-reply-banner-label" id="send-notif-reply-sender"></span>
+                  <span class="notif-reply-banner-time" id="send-notif-reply-time"></span>
+                </div>
+                <div class="notif-reply-banner-msg" id="send-notif-reply-msg"></div>
+              </div>
+              <button type="button" class="notif-reply-banner-close" id="send-notif-reply-clear" title="Clear quoted message">✕</button>
+            </div>
             <div class="form-group">
               <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
                 <label class="form-label" style="font-weight:600; font-size:0.82rem; color:var(--text-primary); margin:0;">Recipients (Select One or Multiple)</label>
-                <span id="send-notif-selected-count" style="font-size:0.75rem; color:#6366f1; font-weight:600;">(0 Selected)</span>
+                <span id="send-notif-selected-count" style="font-size:0.75rem; color:var(--brand-primary-text, #6366f1); font-weight:600;">(0 Selected)</span>
               </div>
-              <div id="send-notif-user-picker" style="max-height: 170px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: #ffffff; display: flex; flex-direction: column; gap: 4px;">
+              <div id="send-notif-user-picker" class="notif-user-picker-box" style="max-height: 170px; overflow-y: auto; border: 1px solid var(--border-default, var(--border)); border-radius: 8px; padding: 6px 10px; background: var(--surface-card, #ffffff); display: flex; flex-direction: column; gap: 4px;">
                 <div style="font-size:0.8rem; color:var(--text-second); padding:4px;">Loading users…</div>
               </div>
             </div>
             <div class="form-group">
               <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:6px; display:block; color:var(--text-primary);">Notification Message</label>
-              <textarea id="send-notif-message" class="form-control" rows="3" style="width:100%; padding:8px 12px; border-radius:6px; border:1px solid var(--border); font-size:0.85rem; resize:vertical;" placeholder="Enter message to send..." required></textarea>
+              <textarea id="send-notif-message" class="form-control" rows="3" style="width:100%; padding:8px 12px; border-radius:6px; border:1px solid var(--border-default, var(--border)); font-size:0.85rem; resize:vertical;" placeholder="Enter message to send..." required></textarea>
             </div>
             <div class="form-group">
               <label class="form-label" style="font-weight:600; font-size:0.82rem; margin-bottom:6px; display:block; color:var(--text-primary);">Notification Validity</label>
-              <select id="send-notif-validity" class="form-control" style="width:100%; padding:8px 12px; border-radius:6px; border:1px solid var(--border); font-size:0.85rem;" required>
+              <select id="send-notif-validity" class="form-control" style="width:100%; padding:8px 12px; border-radius:6px; border:1px solid var(--border-default, var(--border)); font-size:0.85rem;" required>
                 <option value="1day">1 Day (24 Hours)</option>
                 <option value="3day">3 Days</option>
                 <option value="5day">5 Days</option>
@@ -392,7 +540,7 @@ function injectSendNotifModal() {
               </select>
             </div>
           </div>
-          <div class="modal-footer" style="padding:12px 20px; border-top:1px solid var(--border-light); display:flex; justify-content:flex-end; gap:8px; background:var(--bg-surface,#f9fafb);">
+          <div class="modal-footer" style="padding:12px 20px; border-top:1px solid var(--border-subtle, var(--border-light)); display:flex; justify-content:flex-end; gap:8px; background:var(--surface-subtle, var(--bg-surface,#f9fafb));">
             <button type="button" class="btn btn-outline btn-sm" id="send-notif-cancel">Cancel</button>
             <button type="submit" class="btn btn-primary btn-sm" id="send-notif-submit">Send Notification</button>
           </div>
@@ -402,6 +550,14 @@ function injectSendNotifModal() {
   `;
 
   document.body.insertAdjacentHTML('beforeend', modalHtml);
+
+  const clearReplyBtn = document.getElementById('send-notif-reply-clear');
+  if (clearReplyBtn) {
+    clearReplyBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      clearSendNotifReplyContext();
+    });
+  }
 }
 
 let currentNotifTab = 'received';
@@ -647,8 +803,9 @@ async function loadNotifications() {
       }
 
       const validityText = getNotifValidity(n);
-      const validityBadge = validityText ? `<span class="notif-validity-tag">⏱️ ${validityText}</span>` : '';
+      const validityBadge = validityText ? `<span class="notif-validity-tag">${getNotifIconSvg('clock', 11) || '⏱️'} ${validityText}</span>` : '';
       const msgText = getNotifMessage(n);
+      const quoteHtml = formatNotifQuoteHtml(n);
       const unreadClass = (!isSent && isNotifUnread(n)) ? 'unread' : '';
 
       return `
@@ -657,19 +814,43 @@ async function loadNotifications() {
             ${icon}
           </div>
           <div class="notif-item-body">
+            ${quoteHtml}
             <div class="notif-item-msg">${escapeHtml(msgText)}</div>
             <div class="notif-item-time">
-              <span>${partyText ? partyText + ' • ' : ''}${formatDateTime(n.created_at)}</span>
-              ${validityBadge}
+              <span class="notif-item-meta-left">${partyText ? partyText + ' • ' : ''}${formatDateTime(n.created_at)}</span>
+              <span class="notif-item-meta-actions">
+                ${validityBadge}
+                <button type="button" class="notif-reply-btn" data-id="${n.id}" title="Reply to this notification">
+                  ${getNotifIconSvg('reply', 12)}
+                  <span>Reply</span>
+                </button>
+              </span>
             </div>
           </div>
         </div>
       `;
     }).join('');
 
-    // Attach click handlers to mark individual notifications as read and open detail modal
+    // Attach click handlers for Reply buttons & notification detail modal
     listEl.querySelectorAll('.notif-item').forEach(item => {
+      const replyBtn = item.querySelector('.notif-reply-btn');
+      if (replyBtn) {
+        replyBtn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          const id = item.dataset.id;
+          const n = notifs.find(x => x.id == id);
+          if (!n) return;
+          if (currentNotifTab === 'received' && isNotifUnread(n)) {
+            item.classList.remove('unread');
+            apiFetch(`/users/notifications/${id}/read`, { method: 'PATCH' }).then(() => updateNotifBadge()).catch(() => {});
+          }
+          await openReplyNotifModal(n);
+        });
+      }
+
       item.addEventListener('click', async (e) => {
+        if (e.target.closest('.notif-reply-btn')) return;
         e.stopPropagation();
         const id = item.dataset.id;
         if (!id) return;
@@ -695,14 +876,16 @@ async function loadNotifications() {
   }
 }
 
+let currentDetailNotif = null;
+
 /** Inject Notification Detail Modal into body */
 function injectNotifDetailModal() {
   if (document.getElementById('notif-detail-modal')) return;
 
   const modalHtml = `
     <div class="modal-backdrop hidden" id="notif-detail-modal" style="z-index: 1100;">
-      <div class="modal" style="max-width: 460px; width: 90%;">
-        <div class="modal-header" style="background: var(--bg-surface, #f8fafc); border-bottom: 1px solid var(--border); padding: 14px 20px;">
+      <div class="modal" style="max-width: 480px; width: 92%;">
+        <div class="modal-header" style="background: var(--surface-subtle, #f8fafc); border-bottom: 1px solid var(--border-default, var(--border)); padding: 14px 20px;">
           <h3 id="notif-detail-title" style="font-size:0.95rem; font-weight:600; display:flex; align-items:center; gap:8px; margin:0; color:var(--text-primary);">
             <span>📩</span> Notification Details
           </h3>
@@ -710,14 +893,18 @@ function injectNotifDetailModal() {
         </div>
         <div class="modal-body" style="padding: 20px; display: flex; flex-direction: column; gap: 12px;">
           <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; color: var(--text-second);">
-            <span id="notif-detail-sender" style="font-weight: 600; color: var(--accent);"></span>
+            <span id="notif-detail-sender" style="font-weight: 600; color: var(--brand-primary-text, var(--accent));"></span>
             <span id="notif-detail-time" style="color: var(--text-second);"></span>
           </div>
-          <div id="notif-detail-validity" style="font-size: 0.78rem; font-weight:600; color: #4338ca;"></div>
-          <div style="margin-top: 4px; padding: 14px 16px; background: var(--bg-surface, #f8fafc); border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; line-height: 1.5; color: var(--text-primary); max-height: 260px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;" id="notif-detail-message">
+          <div id="notif-detail-validity" style="font-size: 0.78rem; font-weight:600; color: var(--brand-primary-text, #4338ca);"></div>
+          <div id="notif-detail-quote" class="hidden"></div>
+          <div style="margin-top: 4px; padding: 14px 16px; background: var(--surface-subtle, #f8fafc); border: 1px solid var(--border-default, var(--border)); border-radius: 8px; font-size: 0.9rem; line-height: 1.5; color: var(--text-primary); max-height: 260px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;" id="notif-detail-message">
           </div>
         </div>
-        <div class="modal-footer" style="padding: 12px 20px; border-top: 1px solid var(--border-light); display: flex; justify-content: flex-end; background: var(--bg-surface, #f9fafb);">
+        <div class="modal-footer" style="padding: 12px 20px; border-top: 1px solid var(--border-subtle, var(--border-light)); display: flex; justify-content: flex-end; gap: 8px; background: var(--surface-subtle, #f9fafb);">
+          <button type="button" class="btn btn-outline btn-sm" id="notif-detail-reply" style="display:inline-flex; align-items:center; gap:6px;">
+            ${getNotifIconSvg('reply', 14)} <span>Reply</span>
+          </button>
           <button type="button" class="btn btn-primary btn-sm" id="notif-detail-ok">Close</button>
         </div>
       </div>
@@ -729,12 +916,20 @@ function injectNotifDetailModal() {
   const modal = document.getElementById('notif-detail-modal');
   const closeBtn = document.getElementById('notif-detail-close');
   const okBtn = document.getElementById('notif-detail-ok');
+  const replyBtn = document.getElementById('notif-detail-reply');
   const closeModal = () => {
     if (modal) modal.classList.add('hidden');
   };
 
   if (closeBtn) closeBtn.addEventListener('click', closeModal);
   if (okBtn) okBtn.addEventListener('click', closeModal);
+  if (replyBtn) {
+    replyBtn.addEventListener('click', async () => {
+      if (currentDetailNotif) {
+        await openReplyNotifModal(currentDetailNotif);
+      }
+    });
+  }
   if (modal) {
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeModal();
@@ -745,11 +940,13 @@ function injectNotifDetailModal() {
 /** Show Notification Details Modal */
 function showNotifDetailModal(n) {
   injectNotifDetailModal();
+  currentDetailNotif = n;
   const modal = document.getElementById('notif-detail-modal');
   const titleEl = document.getElementById('notif-detail-title');
   const senderEl = document.getElementById('notif-detail-sender');
   const timeEl = document.getElementById('notif-detail-time');
   const validityEl = document.getElementById('notif-detail-validity');
+  const quoteEl = document.getElementById('notif-detail-quote');
   const messageEl = document.getElementById('notif-detail-message');
 
   if (!modal) return;
@@ -760,23 +957,35 @@ function showNotifDetailModal(n) {
   const valText = getNotifValidity(n);
 
   if (titleEl) {
-    titleEl.innerHTML = isSent ? `<span>📤</span> Sent Notification Details` : `<span>📩</span> Notification Details`;
+    titleEl.innerHTML = isSent
+      ? `${getNotifIconSvg('send', 16) || '📤'} <span>Sent Notification Details</span>`
+      : `${getNotifIconSvg('bell', 16) || '📩'} <span>Notification Details</span>`;
   }
 
   if (senderEl) {
     if (isSent) {
-      const target = n.target_user_name || (n.role === 'all' ? '🌐 ALL USERS (Broadcast)' : (n.role ? n.role.toUpperCase() : 'All Recipients'));
+      const target = n.target_user_name || (n.role === 'all' ? 'ALL USERS (Broadcast)' : (n.role ? n.role.toUpperCase() : 'All Recipients'));
       senderEl.textContent = `To: ${target}`;
-      senderEl.style.color = '#6366f1';
+      senderEl.style.color = 'var(--brand-primary-text, #6366f1)';
     } else {
       senderEl.textContent = n.sender_name ? `From: ${n.sender_name}` : 'System Notification';
-      senderEl.style.color = 'var(--accent)';
+      senderEl.style.color = 'var(--brand-primary-text, var(--accent))';
     }
   }
 
   if (timeEl) timeEl.textContent = formatDateTime(n.created_at);
   if (validityEl) {
-    validityEl.textContent = valText ? `⏱️ Validity: ${valText}` : '';
+    validityEl.textContent = valText ? `Validity: ${valText}` : '';
+  }
+  if (quoteEl) {
+    const qHtml = formatNotifQuoteHtml(n);
+    if (qHtml) {
+      quoteEl.innerHTML = qHtml;
+      quoteEl.classList.remove('hidden');
+    } else {
+      quoteEl.innerHTML = '';
+      quoteEl.classList.add('hidden');
+    }
   }
   if (messageEl) messageEl.textContent = msgText;
 
@@ -852,9 +1061,9 @@ async function populateRecipientUserPicker(pickerEl) {
     });
 
     let html = `
-      <label class="notif-user-picker-item" style="display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:#f8fafc; font-weight:700; color:#4338ca; border-bottom:1px solid #e2e8f0; margin-bottom:4px;">
+      <label class="notif-user-picker-item notif-user-picker-all" style="display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; background:var(--surface-subtle, #f8fafc); font-weight:700; color:var(--brand-primary-text, #4338ca); border-bottom:1px solid var(--border-subtle, #e2e8f0); margin-bottom:4px;">
         <input type="checkbox" id="notif-select-all" value="all" style="width:16px; height:16px; cursor:pointer;" />
-        <span>🌐 ALL USERS (Broadcast)</span>
+        <span>ALL USERS (Broadcast)</span>
       </label>
     `;
 
@@ -1006,6 +1215,7 @@ function setupNotifications() {
     openSendBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
       panel.classList.add('hidden'); // hide notification dropdown
+      clearSendNotifReplyContext();
       await populateRecipientUserPicker(userPickerEl);
       modal.classList.remove('hidden');
     });
@@ -1013,6 +1223,7 @@ function setupNotifications() {
     const closeModal = () => {
       modal.classList.add('hidden');
       if (form) form.reset();
+      clearSendNotifReplyContext();
       const submitBtn = document.getElementById('send-notif-submit');
       if (submitBtn) {
         submitBtn.disabled = false;
@@ -1058,9 +1269,19 @@ function setupNotifications() {
         submitBtn.textContent = 'Sending...';
 
         try {
+          const payload = { recipients: selectedRecipients, message, validity, branch: activeBranch };
+          if (activeReplyContext && activeReplyContext.message) {
+            payload.reply_to = {
+              id: activeReplyContext.id || null,
+              sender_name: activeReplyContext.sender_name || 'Notification',
+              message: activeReplyContext.message,
+              created_at: activeReplyContext.created_at || null
+            };
+          }
+
           const res = await apiFetch('/users/send-notification', {
             method: 'POST',
-            body: JSON.stringify({ recipients: selectedRecipients, message, validity, branch: activeBranch })
+            body: JSON.stringify(payload)
           });
 
           if (res && res.ok) {
