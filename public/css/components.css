@@ -511,7 +511,7 @@ body:has(#branch-selector:not(.hidden)) .erp-main-wrapper {
 .erp-global-search-input {
   width: 170px;
   height: 34px;
-  padding: 0 34px 0 30px;
+  padding: 0 12px 0 30px;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   background: var(--surface-subtle);
@@ -526,22 +526,8 @@ body:has(#branch-selector:not(.hidden)) .erp-main-wrapper {
   border-color: var(--brand-primary);
 }
 
-.erp-global-search-kbd {
-  position: absolute;
-  right: 8px;
-  font-size: 10px;
-  font-family: var(--font-mono);
-  color: var(--text-muted);
-  background: var(--surface-card);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-xs);
-  padding: 1px 5px;
-  pointer-events: none;
-}
-
 @media (max-width: 1280px) {
-  .erp-global-search-kbd { display: none; }
-  .erp-global-search-input { width: 145px; padding-right: 10px; }
+  .erp-global-search-input { width: 145px; }
 }
 
 .erp-global-search-results {

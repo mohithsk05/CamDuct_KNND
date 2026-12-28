@@ -256,7 +256,6 @@
         searchWrap.innerHTML = `
           <span class="erp-global-search-icon">${icons.svg('search', 14)}</span>
           <input type="text" class="erp-global-search-input" id="erp-global-search-input" placeholder="Quick jump..." aria-label="Quick jump to module" autocomplete="off" />
-          <span class="erp-global-search-kbd">Ctrl K</span>
           <div class="erp-global-search-results hidden" id="erp-global-search-results" role="listbox"></div>
         `;
         rightSlot.prepend(searchWrap);
@@ -532,13 +531,6 @@
     document.addEventListener('click', (e) => {
       if (!e.target.closest('#erp-global-search')) {
         results.classList.add('hidden');
-      }
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        input.focus();
       }
     });
   }
