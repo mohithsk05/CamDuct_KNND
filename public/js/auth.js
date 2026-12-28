@@ -361,8 +361,122 @@ function getNotifIconSvg(name, size) {
 }
 
 let activeReplyContext = null;
+let activeReplyRecipients = null;
 
-function setSendNotifReplyContext(notif) {
+function inferNotifSourceRole(notif) {
+  if (!notif) return '';
+  const sName = (notif.sender_name || '').toLowerCase();
+  const d = (notif.dept || '').toLowerCase();
+  const t = (notif.type || '').toLowerCase();
+  const combined = `${d} ${t} ${sName}`;
+  if (sName.includes('admin / owner') || sName === 'admin') return 'admin';
+  if (combined.includes('ehs') || combined.includes('eh&s') || combined.includes('safety')) return 'ehs';
+  if (combined.includes('maintainance') || combined.includes('maintenance') || combined.includes('maint')) return 'maintainance';
+  if (combined.includes('account')) return 'accounts';
+  if (combined.includes('planning') || t === 'review') return 'planning';
+  if (combined.includes('purchase')) return 'purchase';
+  if (combined.includes('consumption')) return 'consumption';
+  if (combined.includes('dispatch')) return 'dispatch';
+  if (combined.includes('security')) return 'security';
+  if (combined.includes('operation')) return 'operation_admin';
+  if (combined.includes('manager')) return 'manager';
+  return '';
+}
+
+function resolveReplyRecipients(notif, allUsers) {
+  const users = Array.isArray(allUsers) ? allUsers : [];
+  const me = getUser();
+  const myId = me && me.id !== undefined ? String(me.id) : '';
+  const myRole = ((me && me.role) || '').toLowerCase();
+  const nBranch = (notif.branch || window.currentBranch || (me && me.branch) || '').toLowerCase();
+  const formatUserLabel = (u) => {
+    if (!u) return '';
+    return u.full_name || (u.branch ? `${(u.role || u.username || '').toUpperCase()} - ${u.branch.toUpperCase()}` : (u.username || 'User'));
+  };
+
+  const out = [];
+  const addUnique = (u) => {
+    if (!u || !u.id) return;
+    if (String(u.id) === myId) return;
+    if (!out.some(x => String(x.id) === String(u.id))) {
+      out.push({ id: String(u.id), label: formatUserLabel(u) });
+    }
+  };
+
+  const isSelfSent = currentNotifTab === 'sent' || (myId && notif.sender_id && String(notif.sender_id) === myId);
+  if (isSelfSent) {
+    if (notif.target_user_id === 'all' || notif.role === 'all') {
+      return { ids: ['all'], labels: ['ALL USERS (Broadcast)'] };
+    }
+    if (notif.target_user_id) {
+      const target = users.find(u => String(u.id) === String(notif.target_user_id));
+      if (target) addUnique(target);
+      else if (notif.target_user_name) {
+        return { ids: [String(notif.target_user_id)], labels: [notif.target_user_name] };
+      }
+    }
+    if (out.length === 0 && notif.role) {
+      users.filter(u => (u.role || '').toLowerCase() === notif.role.toLowerCase() && (u.role === 'admin' || !nBranch || (u.branch || '').toLowerCase() === nBranch)).forEach(addUnique);
+    }
+  } else {
+    // 1. Direct sender ID from a real user
+    if (notif.sender_id && String(notif.sender_id) !== '0') {
+      const senderUser = users.find(u => String(u.id) === String(notif.sender_id));
+      if (senderUser) addUnique(senderUser);
+    }
+
+    // 2. Department / System-generated alerts (sender_id === 0 or missing)
+    if (out.length === 0) {
+      const sourceRole = inferNotifSourceRole(notif);
+      if (sourceRole === 'admin') {
+        users.filter(u => (u.role || '').toLowerCase() === 'admin').forEach(addUnique);
+      } else if (sourceRole && myRole !== sourceRole) {
+        // Admin, Manager, or another department replying to a department/monitor alert -> target that branch's department user
+        users.filter(u => {
+          const r = (u.role || '').toLowerCase();
+          const b = (u.branch || '').toLowerCase();
+          return r === sourceRole && (!nBranch || b === nBranch);
+        }).forEach(addUnique);
+        if (out.length === 0) {
+          users.filter(u => (u.role || '').toLowerCase() === sourceRole).forEach(addUnique);
+        }
+      } else if (sourceRole && myRole === sourceRole) {
+        // Same department replying to its own module alert -> escalate reply to branch Manager + Admin
+        users.filter(u => (u.role || '').toLowerCase() === 'manager' && (!nBranch || (u.branch || '').toLowerCase() === nBranch)).forEach(addUnique);
+        users.filter(u => (u.role || '').toLowerCase() === 'admin').forEach(addUnique);
+      }
+
+      // 3. Name fallback
+      if (out.length === 0 && notif.sender_name) {
+        const sName = notif.sender_name.toLowerCase();
+        users.filter(u => {
+          const fn = (u.full_name || '').toLowerCase();
+          const un = (u.username || '').toLowerCase();
+          return (fn && (fn.includes(sName) || sName.includes(fn))) || (un && sName.includes(un));
+        }).forEach(addUnique);
+      }
+
+      // 4. Final fallback: Manager / Admin depending on logged-in user role
+      if (out.length === 0) {
+        if (myRole === 'admin' && nBranch) {
+          users.filter(u => (u.role || '').toLowerCase() === 'manager' && (u.branch || '').toLowerCase() === nBranch).forEach(addUnique);
+        } else {
+          users.filter(u => (u.role || '').toLowerCase() === 'admin').forEach(addUnique);
+          if (myRole !== 'manager' && nBranch) {
+            users.filter(u => (u.role || '').toLowerCase() === 'manager' && (u.branch || '').toLowerCase() === nBranch).forEach(addUnique);
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    ids: out.map(x => x.id),
+    labels: out.map(x => x.label)
+  };
+}
+
+function setSendNotifReplyContext(notif, resolvedRecipients) {
   if (!notif) {
     clearSendNotifReplyContext();
     return;
@@ -386,6 +500,10 @@ function setSendNotifReplyContext(notif) {
   const timeEl = document.getElementById('send-notif-reply-time');
   const msgEl = document.getElementById('send-notif-reply-msg');
   const titleEl = document.getElementById('send-notif-modal-title');
+  const recipientsGroup = document.getElementById('send-notif-recipients-group');
+  const autoRow = document.getElementById('send-notif-auto-recipient-row');
+  const autoPills = document.getElementById('send-notif-auto-recipient-pills');
+  const submitBtn = document.getElementById('send-notif-submit');
 
   if (senderEl) senderEl.textContent = `Replying to ${senderLabel}`;
   if (timeEl) timeEl.textContent = notif.created_at ? formatDateTime(notif.created_at) : '';
@@ -394,16 +512,43 @@ function setSendNotifReplyContext(notif) {
   if (titleEl) {
     titleEl.innerHTML = `${getNotifIconSvg('reply', 16) || '↩'} <span>Reply to Notification</span>`;
   }
+
+  if (resolvedRecipients && Array.isArray(resolvedRecipients.ids) && resolvedRecipients.ids.length > 0) {
+    activeReplyRecipients = resolvedRecipients;
+    if (recipientsGroup) recipientsGroup.classList.add('hidden');
+    if (autoPills) {
+      autoPills.innerHTML = resolvedRecipients.labels
+        .map(lbl => `<span class="notif-auto-recipient-pill">${escapeHtml(lbl)}</span>`)
+        .join('');
+    }
+    if (autoRow) autoRow.classList.remove('hidden');
+  } else {
+    activeReplyRecipients = null;
+    if (recipientsGroup) recipientsGroup.classList.remove('hidden');
+    if (autoRow) autoRow.classList.add('hidden');
+  }
+
+  if (submitBtn) submitBtn.textContent = 'Send Reply';
 }
 
 function clearSendNotifReplyContext() {
   activeReplyContext = null;
+  activeReplyRecipients = null;
   const banner = document.getElementById('send-notif-reply-banner');
   const titleEl = document.getElementById('send-notif-modal-title');
+  const recipientsGroup = document.getElementById('send-notif-recipients-group');
+  const autoRow = document.getElementById('send-notif-auto-recipient-row');
+  const autoPills = document.getElementById('send-notif-auto-recipient-pills');
+  const submitBtn = document.getElementById('send-notif-submit');
+
   if (banner) banner.classList.add('hidden');
+  if (recipientsGroup) recipientsGroup.classList.remove('hidden');
+  if (autoRow) autoRow.classList.add('hidden');
+  if (autoPills) autoPills.innerHTML = '';
   if (titleEl) {
     titleEl.innerHTML = `${getNotifIconSvg('send', 16) || '📤'} <span>Send Notification</span>`;
   }
+  if (submitBtn) submitBtn.textContent = 'Send Notification';
 }
 
 function formatNotifQuoteHtml(n) {
@@ -437,52 +582,26 @@ async function openReplyNotifModal(notif) {
   if (!modal) return;
 
   if (form) form.reset();
-  setSendNotifReplyContext(notif);
 
-  await populateRecipientUserPicker(userPickerEl);
+  const allUsers = await populateRecipientUserPicker(userPickerEl);
+  const resolved = resolveReplyRecipients(notif, allUsers || []);
+  setSendNotifReplyContext(notif, resolved);
 
-  // Auto-select appropriate recipient user(s) when possible
-  if (userPickerEl) {
-    const me = getUser();
+  // Sync checkboxes in background in case user toggles out of reply mode
+  if (userPickerEl && resolved.ids.length > 0) {
     const cbs = Array.from(userPickerEl.querySelectorAll('.notif-user-cb'));
     const selectAllCb = userPickerEl.querySelector('#notif-select-all');
-    let matched = false;
-
-    const isSelfSent = currentNotifTab === 'sent' || (me && notif.sender_id && String(notif.sender_id) === String(me.id));
-    if (isSelfSent) {
-      if (notif.target_user_id === 'all' && selectAllCb) {
-        selectAllCb.checked = true;
-        selectAllCb.dispatchEvent(new Event('change'));
-        matched = true;
-      } else if (notif.target_user_id) {
-        const targetCb = cbs.find(cb => String(cb.value) === String(notif.target_user_id));
-        if (targetCb) {
-          targetCb.checked = true;
-          targetCb.dispatchEvent(new Event('change'));
-          matched = true;
+    if (resolved.ids.includes('all') && selectAllCb) {
+      selectAllCb.checked = true;
+      selectAllCb.dispatchEvent(new Event('change'));
+    } else {
+      resolved.ids.forEach(rid => {
+        const matchCb = cbs.find(cb => String(cb.value) === String(rid));
+        if (matchCb) {
+          matchCb.checked = true;
+          matchCb.dispatchEvent(new Event('change'));
         }
-      }
-    } else if (notif.sender_id && String(notif.sender_id) !== '0' && (!me || String(notif.sender_id) !== String(me.id))) {
-      const senderCb = cbs.find(cb => String(cb.value) === String(notif.sender_id));
-      if (senderCb) {
-        senderCb.checked = true;
-        senderCb.dispatchEvent(new Event('change'));
-        matched = true;
-      }
-    }
-
-    // Fallback matching for system/department names when sender_id isn't a direct user ID
-    if (!matched && notif.sender_name) {
-      const sName = notif.sender_name.toLowerCase();
-      const targetCb = cbs.find(cb => {
-        const label = (cb.closest('label')?.textContent || '').toLowerCase();
-        if (sName.includes('admin / owner') || sName === 'admin') return label.includes('admin');
-        return label.includes(sName);
       });
-      if (targetCb) {
-        targetCb.checked = true;
-        targetCb.dispatchEvent(new Event('change'));
-      }
     }
   }
 
@@ -515,7 +634,11 @@ function injectSendNotifModal() {
               </div>
               <button type="button" class="notif-reply-banner-close" id="send-notif-reply-clear" title="Clear quoted message">✕</button>
             </div>
-            <div class="form-group">
+            <div id="send-notif-auto-recipient-row" class="notif-auto-recipient-row hidden">
+              <span class="notif-auto-recipient-prefix">To:</span>
+              <div id="send-notif-auto-recipient-pills" class="notif-auto-recipient-pills"></div>
+            </div>
+            <div class="form-group" id="send-notif-recipients-group">
               <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
                 <label class="form-label" style="font-weight:600; font-size:0.82rem; color:var(--text-primary); margin:0;">Recipients (Select One or Multiple)</label>
                 <span id="send-notif-selected-count" style="font-size:0.75rem; color:var(--brand-primary-text, #6366f1); font-weight:600;">(0 Selected)</span>
@@ -1110,11 +1233,13 @@ async function populateRecipientUserPicker(pickerEl) {
     });
 
     updateSelectedCount();
+    return users;
   } catch (err) {
     console.error('Error loading recipient options:', err);
     if (pickerEl) {
       pickerEl.innerHTML = `<div style="padding:8px 12px; font-size:0.82rem; color:var(--danger); text-align:center;">Failed to load users list. Please try again.</div>`;
     }
+    return [];
   }
 }
 
@@ -1243,7 +1368,9 @@ function setupNotifications() {
         const selectAllCb = pickerEl ? pickerEl.querySelector('#notif-select-all') : null;
         let selectedRecipients = [];
 
-        if (selectAllCb && selectAllCb.checked) {
+        if (activeReplyRecipients && Array.isArray(activeReplyRecipients.ids) && activeReplyRecipients.ids.length > 0) {
+          selectedRecipients = activeReplyRecipients.ids;
+        } else if (selectAllCb && selectAllCb.checked) {
           selectedRecipients = ['all'];
         } else if (pickerEl) {
           selectedRecipients = Array.from(pickerEl.querySelectorAll('.notif-user-cb:checked')).map(cb => cb.value);
@@ -1296,7 +1423,7 @@ function setupNotifications() {
           showToast('Error sending notification', 'error');
         } finally {
           submitBtn.disabled = false;
-          submitBtn.textContent = 'Send Notification';
+          submitBtn.textContent = activeReplyContext ? 'Send Reply' : 'Send Notification';
         }
       });
     }

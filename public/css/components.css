@@ -1182,6 +1182,47 @@ body:has(#branch-selector:not(.hidden)) .erp-main-wrapper {
   background: var(--surface-hover);
 }
 
+/* Auto-resolved Recipient Bar in Reply Mode */
+.notif-auto-recipient-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-default);
+}
+
+.notif-auto-recipient-row.hidden {
+  display: none !important;
+}
+
+.notif-auto-recipient-prefix {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.notif-auto-recipient-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.notif-auto-recipient-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary-text, var(--brand-primary));
+  border: 1px solid var(--border-subtle);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
 /* ─── 6. Unified Tabs (1 Primary Style + 1 Visually Lighter Sub-Tab Style) ── */
 
 /* Primary Tab Containers */
