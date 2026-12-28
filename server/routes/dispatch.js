@@ -571,42 +571,48 @@ router.post('/projects/:jobNo/batch', authMiddleware, requireDispatchWrite, (req
   }
 
   if (!Array.isArray(db.data.notifications)) db.data.notifications = [];
-  const nextNotifId = db.data.notifications.reduce((m, n) => Math.max(m, n.id || 0), 0) + 1;
+  if (!db.data.autoInc) db.data.autoInc = {};
+  if (!db.data.autoInc.notifications) {
+    db.data.autoInc.notifications = db.data.notifications.reduce((m, n) => Math.max(m, n.id || 0), 0) + 1;
+  }
+  const cleanProjBranch = (project.branch || 'maalur').toLowerCase();
+  const actorUser = req.user || (db.data.users || []).find(u => (u.role || '').toLowerCase() === 'dispatch' && (u.branch || '').toLowerCase() === cleanProjBranch);
+  const senderId = actorUser && actorUser.id ? actorUser.id : 0;
+  const senderName = actorUser ? (actorUser.full_name || actorUser.username || 'Dispatch Dept') : 'Dispatch Dept';
+  const targetLabelMap = { admin: 'Admin', manager: 'Manager', planning: 'Planning Dept', dispatch: 'Dispatch Dept' };
+
+  const pushDispatchNotif = (tRole, message) => {
+    db.data.notifications.push({
+      id: db.data.autoInc.notifications++,
+      sender_id: senderId,
+      sender_name: senderName,
+      target_user_id: null,
+      target_user_name: targetLabelMap[tRole] || tRole.toUpperCase(),
+      role: tRole,
+      target_role: tRole,
+      dept: 'dispatch',
+      type: 'dispatch',
+      branch: cleanProjBranch,
+      message,
+      is_read: 0,
+      created_at: nowIso
+    });
+  };
+
   if (isProjectFullyCompleted) {
-    const targetRoles = ['admin', 'manager', 'planning', 'dispatch'];
-    targetRoles.forEach((tRole, i) => {
-      db.data.notifications.push({
-        id: nextNotifId + i,
-        target_role: tRole,
-        branch: project.branch,
-        message: `🎉 ALL LOCATIONS COMPLETED: Job #${project.job_no} (${project.project_name}) is 100% Dispatched across all locations (${allLocations.length} locations) via DC ${dc_no}. Project is officially COMPLETE!`,
-        is_read: false,
-        created_at: nowIso
-      });
+    const targetRoles = ['admin', 'manager', 'planning'];
+    targetRoles.forEach(tRole => {
+      pushDispatchNotif(tRole, `🎉 ALL LOCATIONS COMPLETED: Job #${project.job_no} (${project.project_name}) is 100% Dispatched across all locations (${allLocations.length} locations) via DC ${dc_no}. Project is officially COMPLETE!`);
     });
   } else if (isLocComplete) {
     const targetRoles = ['admin', 'manager', 'planning'];
-    targetRoles.forEach((tRole, i) => {
-      db.data.notifications.push({
-        id: nextNotifId + i,
-        target_role: tRole,
-        branch: project.branch,
-        message: `✅ Location "${targetLoc.location}" for #${project.job_no} (${project.project_name}) is 100% Dispatched (Batch ${batchCode}, DC ${dc_no}). Overall Project remains IN-PROGRESS pending remaining locations.`,
-        is_read: false,
-        created_at: nowIso
-      });
+    targetRoles.forEach(tRole => {
+      pushDispatchNotif(tRole, `✅ Location "${targetLoc.location}" for #${project.job_no} (${project.project_name}) is 100% Dispatched (Batch ${batchCode}, DC ${dc_no}). Overall Project remains IN-PROGRESS pending remaining locations.`);
     });
   } else {
     const targetRoles = ['admin', 'manager'];
-    targetRoles.forEach((tRole, i) => {
-      db.data.notifications.push({
-        id: nextNotifId + i,
-        target_role: tRole,
-        branch: project.branch,
-        message: `🚚 Dispatch Batch ${batchCode} saved for #${project.job_no} — Block "${targetLoc.location}": ${selectedRows.length} parts (${batchQty} ${batchEntry.unit}) via DC ${dc_no}.`,
-        is_read: false,
-        created_at: nowIso
-      });
+    targetRoles.forEach(tRole => {
+      pushDispatchNotif(tRole, `🚚 Dispatch Batch ${batchCode} saved for #${project.job_no} — Block "${targetLoc.location}": ${selectedRows.length} parts (${batchQty} ${batchEntry.unit}) via DC ${dc_no}.`);
     });
   }
 

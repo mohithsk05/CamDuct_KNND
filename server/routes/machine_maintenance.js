@@ -254,32 +254,52 @@ function initMachineMaintenanceDB() {
 initMachineMaintenanceDB();
 
 // ─── Helper Notifications ────────────────────────────────────────────────
-function createMaintenanceAlert(branch, type, message, meta = {}) {
+function createMaintenanceAlert(branch, type, message, meta = {}, actorUser = null) {
   try {
     if (!db.data.notifications) db.data.notifications = [];
-    const notifId = (db.data.autoInc.notifications = (db.data.autoInc.notifications || 1) + 1);
+    if (!db.data.autoInc) db.data.autoInc = {};
+    if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
+
+    const cleanBranch = (branch || 'maalur').toLowerCase();
+    const maintUser = actorUser || (db.data.users || []).find(u =>
+      ['maintainance', 'maintenance'].includes((u.role || '').toLowerCase()) &&
+      (u.branch || '').toLowerCase() === cleanBranch
+    );
+    const senderId = maintUser && maintUser.id ? maintUser.id : 0;
+    const senderName = maintUser ? (maintUser.full_name || maintUser.username || 'Maintainance Dept') : 'Maintainance Dept';
+    const nowIso = new Date().toISOString();
 
     // Notify Manager of that branch
     db.data.notifications.push({
-      id: notifId,
+      id: db.data.autoInc.notifications++,
+      sender_id: senderId,
+      sender_name: senderName,
+      target_user_id: null,
+      target_user_name: 'Manager',
       role: 'manager',
-      branch: (branch || 'maalur').toLowerCase(),
+      dept: 'maintainance',
+      branch: cleanBranch,
       type: 'maintainance',
       message: message,
-      is_read: false,
-      created_at: new Date().toISOString(),
+      is_read: 0,
+      created_at: nowIso,
       meta: meta
     });
 
     // Notify Admin
     db.data.notifications.push({
-      id: notifId + 1,
+      id: db.data.autoInc.notifications++,
+      sender_id: senderId,
+      sender_name: senderName,
+      target_user_id: null,
+      target_user_name: 'Admin',
       role: 'admin',
-      branch: null,
+      dept: 'maintainance',
+      branch: cleanBranch,
       type: 'maintainance',
-      message: `[${(branch || 'maalur').toUpperCase()}] ${message}`,
-      is_read: false,
-      created_at: new Date().toISOString(),
+      message: `[${cleanBranch.toUpperCase()}] ${message}`,
+      is_read: 0,
+      created_at: nowIso,
       meta: meta
     });
     db.saveData();

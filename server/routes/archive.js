@@ -1410,7 +1410,11 @@ router.post('/clean-fy-data', auth, (req, res) => {
     const notifId = (db.data.autoInc && db.data.autoInc.notifications++) || Date.now();
     db.data.notifications.push({
       id: notifId,
+      sender_id: req.user ? req.user.id : 0,
+      sender_name: req.user ? (req.user.full_name || 'Admin') : 'Archive System',
+      target_user_name: 'Admin',
       role: 'admin',
+      dept: 'archive',
       type: 'archive',
       message: msg,
       is_read: 0,

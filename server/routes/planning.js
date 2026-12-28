@@ -32,11 +32,46 @@ const fileFilter = (req, file, cb) => {
 const upload = multer({ storage, fileFilter, limits: { fileSize: 50 * 1024 * 1024 } });
 
 // ─── Helper ───────────────────────────────────────────────────────────────
-function notifyAdminAndManagers(projectId, branch, message) {
-  // Notify admin
-  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('admin', NULL, 'planning', ?, ?)`).run(message, projectId);
-  // Notify branch manager
-  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('manager', ?, 'planning', ?, ?)`).run(branch, message, projectId);
+function pushPlanningNotification({ role, branch, type, message, project_id, actorUser, target_user_name, defaultSenderRole = 'planning' }) {
+  if (!db.data.notifications) db.data.notifications = [];
+  if (!db.data.autoInc) db.data.autoInc = {};
+  if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
+  const cleanBranch = branch ? branch.toLowerCase() : null;
+  let senderId = actorUser && actorUser.id ? actorUser.id : 0;
+  let senderName = actorUser ? (actorUser.full_name || actorUser.username || 'Planning Dept') : 'Planning Dept';
+  if (!senderId && cleanBranch) {
+    const fallbackUser = (db.data.users || []).find(u => (u.role || '').toLowerCase() === defaultSenderRole && (u.branch || '').toLowerCase() === cleanBranch);
+    if (fallbackUser) {
+      senderId = fallbackUser.id;
+      senderName = fallbackUser.full_name || senderName;
+    }
+  }
+  db.data.notifications.push({
+    id: db.data.autoInc.notifications++,
+    sender_id: senderId,
+    sender_name: senderName,
+    target_user_id: null,
+    target_user_name: target_user_name || (role ? role.toUpperCase() : 'Admin'),
+    role,
+    dept: 'planning',
+    branch: cleanBranch,
+    type: type || 'planning',
+    project_id: project_id || null,
+    is_read: 0,
+    message,
+    created_at: new Date().toISOString()
+  });
+}
+
+function notifyAdminAndManagers(projectId, branch, message, actorUser = null) {
+  const cleanBranch = (branch || 'maalur').toLowerCase();
+  if (!actorUser || (actorUser.role || '').toLowerCase() !== 'admin') {
+    pushPlanningNotification({ role: 'admin', branch: cleanBranch, type: 'planning', message, project_id: projectId, actorUser, target_user_name: 'Admin' });
+  }
+  if (!actorUser || (actorUser.role || '').toLowerCase() !== 'manager') {
+    pushPlanningNotification({ role: 'manager', branch: cleanBranch, type: 'planning', message, project_id: projectId, actorUser, target_user_name: 'Manager' });
+  }
+  db.saveData();
 }
 
 // ─── Location Lock Helper ─────────────────────────────────────────────────
@@ -153,7 +188,8 @@ router.post('/submit', auth, upload.single('drawing'), (req, res) => {
     }
     notifyAdminAndManagers(
       projectId, branch,
-      `New project submitted: Job #${job_no} by ${req.user.full_name} (${(branch || 'maalur').toUpperCase()})`
+      `New project submitted: Job #${job_no} by ${req.user.full_name} (${(branch || 'maalur').toUpperCase()})`,
+      req.user
     );
 
     const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId);
@@ -318,8 +354,11 @@ router.patch('/projects/:id/review', auth, (req, res) => {
       ? `❌ Job #${project.job_no} has been REJECTED.${remark ? ' Remark: ' + remark : ''}`
       : `🔄 Job #${project.job_no} requires REVISION.${remark ? ' Remark: ' + remark : ''}`;
 
-  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('planning', ?, 'review', ?, ?)`).run(project.branch, msg, project.id);
-  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('manager', ?, 'planning', ?, ?)`).run(project.branch, msg, project.id);
+  pushPlanningNotification({ role: 'planning', branch: project.branch, type: 'review', message: msg, project_id: project.id, actorUser: req.user, target_user_name: 'Planning Dept', defaultSenderRole: 'admin' });
+  if ((req.user.role || '').toLowerCase() !== 'manager') {
+    pushPlanningNotification({ role: 'manager', branch: project.branch, type: 'planning', message: msg, project_id: project.id, actorUser: req.user, target_user_name: 'Manager', defaultSenderRole: 'admin' });
+  }
+  db.saveData();
 
   const updated = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id);
   res.json({ success: true, project: updated });
@@ -443,7 +482,8 @@ router.patch('/projects/:id/quantities', auth, upload.fields([
   const updated = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id);
   notifyAdminAndManagers(
     req.params.id, updated.branch,
-    `Quantities updated: Billing/Insulation details saved for Job #${updated.job_no} (${(updated.branch || '').toUpperCase()})`
+    `Quantities updated: Billing/Insulation details saved for Job #${updated.job_no} (${(updated.branch || '').toUpperCase()})`,
+    req.user
   );
   res.json({ success: true, project: updated });
 });
@@ -490,7 +530,8 @@ router.patch('/projects/conversion-by-job', auth, upload.single('po_file'), (req
     const statusLabel = conversion_status === 'converted' ? 'Converted' : 'Not Converted';
     notifyAdminAndManagers(
       projectsToUpdate[0].id, targetBranch,
-      `Conversion status updated: Job #${job_no} marked as ${statusLabel} (${targetBranch.toUpperCase()})`
+      `Conversion status updated: Job #${job_no} marked as ${statusLabel} (${targetBranch.toUpperCase()})`,
+      req.user
     );
 
     res.json({
@@ -515,12 +556,10 @@ router.post('/projects/:id/request-location-edit', auth, (req, res) => {
   }
 
   const msg = `⚠️ Location Edit Request: Planning requested permission to edit location "${project.location || 'Location'}" for Job #${project.job_no} (${(project.branch || '').toUpperCase()})`;
-  // Notify Admin
-  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('admin', NULL, 'planning', ?, ?)`).run(msg, project.id);
-  // Notify branch Manager
-  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('manager', ?, 'planning', ?, ?)`).run(project.branch, msg, project.id);
-  // Notify branch Accounts
-  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('accounts', ?, 'planning', ?, ?)`).run(project.branch, msg, project.id);
+  pushPlanningNotification({ role: 'admin', branch: project.branch, type: 'planning', message: msg, project_id: project.id, actorUser: req.user, target_user_name: 'Admin' });
+  pushPlanningNotification({ role: 'manager', branch: project.branch, type: 'planning', message: msg, project_id: project.id, actorUser: req.user, target_user_name: 'Manager' });
+  pushPlanningNotification({ role: 'accounts', branch: project.branch, type: 'planning', message: msg, project_id: project.id, actorUser: req.user, target_user_name: 'Accounts Dept' });
+  db.saveData();
 
   db.prepare(`UPDATE projects SET location_edit_requested = 1 WHERE id = ?`).run(project.id);
 
@@ -539,15 +578,14 @@ router.post('/projects/:id/unlock-location', auth, (req, res) => {
   db.prepare(`UPDATE projects SET location_edit_requested = 0, location_unlocked_at = ? WHERE id = ?`).run(now, project.id);
 
   const roleName = req.user.full_name || req.user.role;
-  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('planning', ?, 'review', ?, ?)`).run(
-    project.branch, `🔓 Location "${project.location || 'Location'}" for Job #${project.job_no} has been unlocked for 10h by ${roleName}`, project.id
-  );
-  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('admin', NULL, 'planning', ?, ?)`).run(
-    `🔓 Location "${project.location || 'Location'}" for Job #${project.job_no} unlocked by ${roleName}`, project.id
-  );
-  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('manager', ?, 'planning', ?, ?)`).run(
-    project.branch, `🔓 Location "${project.location || 'Location'}" for Job #${project.job_no} unlocked by ${roleName}`, project.id
-  );
+  pushPlanningNotification({ role: 'planning', branch: project.branch, type: 'review', message: `🔓 Location "${project.location || 'Location'}" for Job #${project.job_no} has been unlocked for 10h by ${roleName}`, project_id: project.id, actorUser: req.user, target_user_name: 'Planning Dept', defaultSenderRole: 'admin' });
+  if ((req.user.role || '').toLowerCase() !== 'admin') {
+    pushPlanningNotification({ role: 'admin', branch: project.branch, type: 'planning', message: `🔓 Location "${project.location || 'Location'}" for Job #${project.job_no} unlocked by ${roleName}`, project_id: project.id, actorUser: req.user, target_user_name: 'Admin', defaultSenderRole: 'manager' });
+  }
+  if ((req.user.role || '').toLowerCase() !== 'manager') {
+    pushPlanningNotification({ role: 'manager', branch: project.branch, type: 'planning', message: `🔓 Location "${project.location || 'Location'}" for Job #${project.job_no} unlocked by ${roleName}`, project_id: project.id, actorUser: req.user, target_user_name: 'Manager', defaultSenderRole: 'admin' });
+  }
+  db.saveData();
 
   res.json({ success: true, message: 'Location unlocked for 10 hours' });
 });
@@ -563,7 +601,8 @@ router.post('/projects/:id/request-delete', auth, (req, res) => {
   db.saveData();
 
   const msg = `🗑️ Delete Request: Planning requested Admin approval to delete "${project.location || 'Floor'}" for Job #${project.job_no} (${(project.branch || '').toUpperCase()})`;
-  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('admin', NULL, 'planning', ?, ?)`).run(msg, project.id);
+  pushPlanningNotification({ role: 'admin', branch: project.branch, type: 'planning', message: msg, project_id: project.id, actorUser: req.user, target_user_name: 'Admin' });
+  db.saveData();
 
   res.json({ success: true, message: 'Delete request sent to Admin' });
 });
@@ -581,9 +620,8 @@ router.post('/projects/:id/approve-delete', auth, (req, res) => {
   db.saveData();
 
   const roleName = req.user.full_name || 'Admin';
-  db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('planning', ?, 'review', ?, ?)`).run(
-    project.branch, `🔓 Delete approved for "${project.location || 'Floor'}" (Job #${project.job_no}) for 10h by ${roleName}`, project.id
-  );
+  pushPlanningNotification({ role: 'planning', branch: project.branch, type: 'review', message: `🔓 Delete approved for "${project.location || 'Floor'}" (Job #${project.job_no}) for 10h by ${roleName}`, project_id: project.id, actorUser: req.user, target_user_name: 'Planning Dept', defaultSenderRole: 'admin' });
+  db.saveData();
 
   res.json({ success: true, message: 'Delete approved for 10 hours' });
 });
@@ -969,7 +1007,8 @@ const handleProjectRevision = (req, res) => {
 
   notifyAdminAndManagers(
     req.params.id, project.branch,
-    `🔄 Revised project resubmitted for approval: Job #${job_no} (REVISED) by ${req.user.full_name} (${(project.branch || '').toUpperCase()})`
+    `🔄 Revised project resubmitted for approval: Job #${job_no} (REVISED) by ${req.user.full_name} (${(project.branch || '').toUpperCase()})`,
+    req.user
   );
 
   const updated = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id);

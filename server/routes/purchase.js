@@ -3240,14 +3240,16 @@ router.put('/materials/:category/:id', auth, (req, res) => {
     if (!db.data.autoInc) db.data.autoInc = {};
     if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
 
-    const senderId = req.user ? (req.user.id || req.user.username || 1) : 1;
+    const senderId = req.user ? (req.user.id || 0) : 0;
 
     // 1. Notify Admin
     db.data.notifications.push({
       id: db.data.autoInc.notifications++,
       role: 'admin',
-      branch: null,
+      dept: 'purchase',
+      branch: branch,
       type: 'materials_update',
+      target_user_name: 'Admin',
       message: notifMsg,
       sender_id: senderId,
       sender_name: item.updated_by,
@@ -3259,8 +3261,10 @@ router.put('/materials/:category/:id', auth, (req, res) => {
     db.data.notifications.push({
       id: db.data.autoInc.notifications++,
       role: 'manager',
+      dept: 'purchase',
       branch: branch,
       type: 'materials_update',
+      target_user_name: 'Manager',
       message: notifMsg,
       sender_id: senderId,
       sender_name: item.updated_by,
@@ -3401,14 +3405,16 @@ router.post('/materials/:category', auth, (req, res) => {
     if (!db.data.autoInc) db.data.autoInc = {};
     if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
 
-    const senderId = req.user ? (req.user.id || req.user.username || 1) : 1;
+    const senderId = req.user ? (req.user.id || 0) : 0;
 
     // 1. Notify Admin
     db.data.notifications.push({
       id: db.data.autoInc.notifications++,
       role: 'admin',
-      branch: null,
+      dept: 'purchase',
+      branch: branch,
       type: 'materials_update',
+      target_user_name: 'Admin',
       message: notifMsg,
       sender_id: senderId,
       sender_name: userName,
@@ -3420,8 +3426,10 @@ router.post('/materials/:category', auth, (req, res) => {
     db.data.notifications.push({
       id: db.data.autoInc.notifications++,
       role: 'manager',
+      dept: 'purchase',
       branch: branch,
       type: 'materials_update',
+      target_user_name: 'Manager',
       message: notifMsg,
       sender_id: senderId,
       sender_name: userName,

@@ -582,6 +582,8 @@ function checkAndGeneratePayableDueNotifications() {
       }
 
       const now = new Date().toISOString();
+      const accountsUser = (db.data.users || []).find(u => (u.role || '').toLowerCase() === 'accounts' && (u.branch || '').toLowerCase() === branch);
+      const accountsSenderId = accountsUser ? accountsUser.id : 0;
 
       // Find existing notification for admin
       const existingAdminNotif = db.data.notifications.find(n =>
@@ -594,10 +596,13 @@ function checkAndGeneratePayableDueNotifications() {
       if (existingAdminNotif) {
         existingAdminNotif.message = msg;
         existingAdminNotif.expires_at = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+        if (accountsSenderId && (!existingAdminNotif.sender_id || existingAdminNotif.sender_id === 0)) {
+          existingAdminNotif.sender_id = accountsSenderId;
+        }
       } else {
         db.data.notifications.push({
           id: db.data.autoInc.notifications++,
-          sender_id: 0,
+          sender_id: accountsSenderId,
           sender_name: 'Accounts Dept',
           target_user_id: null,
           target_user_name: 'Admin',
@@ -627,10 +632,13 @@ function checkAndGeneratePayableDueNotifications() {
       if (existingManagerNotif) {
         existingManagerNotif.message = msg;
         existingManagerNotif.expires_at = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+        if (accountsSenderId && (!existingManagerNotif.sender_id || existingManagerNotif.sender_id === 0)) {
+          existingManagerNotif.sender_id = accountsSenderId;
+        }
       } else {
         db.data.notifications.push({
           id: db.data.autoInc.notifications++,
-          sender_id: 0,
+          sender_id: accountsSenderId,
           sender_name: 'Accounts Dept',
           target_user_id: null,
           target_user_name: 'Manager',
@@ -1488,8 +1496,62 @@ router.post('/upload-tally-sheet', auth, upload.single('tally_file'), (req, res)
     syncCommercialWorkbookFile();
 
     const msg = `📥 Tally Sales Sheet uploaded for ${month} (${formattedRows.length} items, Total: ₹${totalRev.toLocaleString('en-IN')})`;
-    db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('admin', NULL, 'accounts', ?, NULL)`).run(msg);
-    db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('accounts', ?, 'accounts', ?, NULL)`).run(branch, msg);
+    const nowNotif = new Date().toISOString();
+    const uploaderRole = (req.user && req.user.role || '').toLowerCase();
+    const uploaderId = req.user ? req.user.id : 0;
+    const uploaderName = req.user ? (req.user.full_name || req.user.username || 'Accounts Dept') : 'Accounts Dept';
+    if (!db.data.notifications) db.data.notifications = [];
+    if (!db.data.autoInc) db.data.autoInc = {};
+    if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
+    if (uploaderRole !== 'admin') {
+      db.data.notifications.push({
+        id: db.data.autoInc.notifications++,
+        sender_id: uploaderId,
+        sender_name: uploaderName,
+        target_user_id: null,
+        target_user_name: 'Admin',
+        role: 'admin',
+        dept: 'accounts',
+        branch: (branch || 'maalur').toLowerCase(),
+        type: 'accounts',
+        message: msg,
+        is_read: 0,
+        created_at: nowNotif
+      });
+    }
+    if (uploaderRole !== 'manager') {
+      db.data.notifications.push({
+        id: db.data.autoInc.notifications++,
+        sender_id: uploaderId,
+        sender_name: uploaderName,
+        target_user_id: null,
+        target_user_name: 'Manager',
+        role: 'manager',
+        dept: 'accounts',
+        branch: (branch || 'maalur').toLowerCase(),
+        type: 'accounts',
+        message: msg,
+        is_read: 0,
+        created_at: nowNotif
+      });
+    }
+    if (uploaderRole !== 'accounts') {
+      db.data.notifications.push({
+        id: db.data.autoInc.notifications++,
+        sender_id: uploaderId,
+        sender_name: uploaderName,
+        target_user_id: null,
+        target_user_name: 'Accounts Dept',
+        role: 'accounts',
+        dept: 'accounts',
+        branch: (branch || 'maalur').toLowerCase(),
+        type: 'accounts',
+        message: msg,
+        is_read: 0,
+        created_at: nowNotif
+      });
+    }
+    db.saveData();
 
     res.json({
       success: true,
@@ -2572,7 +2634,24 @@ router.post('/uploaded-tally-sheets/:id/request-delete', auth, (req, res) => {
     db.saveData();
 
     const msg = `🗑️ Tally Sheet Delete Request: Accounts requested Admin approval to delete "${sheet.original_filename}" (${(sheet.category || '').toUpperCase()}, ${sheet.month} ${sheet.year}, ${(sheet.branch || '').toUpperCase()})`;
-    db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('admin', NULL, 'accounts', ?, NULL)`).run(msg);
+    if (!db.data.notifications) db.data.notifications = [];
+    if (!db.data.autoInc) db.data.autoInc = {};
+    if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
+    db.data.notifications.push({
+      id: db.data.autoInc.notifications++,
+      sender_id: req.user ? req.user.id : 0,
+      sender_name: req.user ? (req.user.full_name || req.user.username || 'Accounts Dept') : 'Accounts Dept',
+      target_user_id: null,
+      target_user_name: 'Admin',
+      role: 'admin',
+      dept: 'accounts',
+      branch: (sheet.branch || 'maalur').toLowerCase(),
+      type: 'accounts',
+      message: msg,
+      is_read: 0,
+      created_at: new Date().toISOString()
+    });
+    db.saveData();
 
     res.json({ success: true, message: 'Delete request sent to Admin' });
   } catch (err) {
@@ -2596,7 +2675,24 @@ router.post('/uploaded-tally-sheets/:id/approve-delete', auth, (req, res) => {
 
     const roleName = req.user.full_name || 'Admin';
     const msg = `🔓 Tally Sheet Delete Approved: "${sheet.original_filename}" unlocked for 10h by ${roleName}`;
-    db.prepare(`INSERT INTO notifications (role, branch, type, message, project_id) VALUES ('accounts', ?, 'accounts', ?, NULL)`).run(sheet.branch || 'maalur', msg);
+    if (!db.data.notifications) db.data.notifications = [];
+    if (!db.data.autoInc) db.data.autoInc = {};
+    if (!db.data.autoInc.notifications) db.data.autoInc.notifications = 1;
+    db.data.notifications.push({
+      id: db.data.autoInc.notifications++,
+      sender_id: req.user.id,
+      sender_name: roleName,
+      target_user_id: null,
+      target_user_name: 'Accounts Dept',
+      role: 'accounts',
+      dept: 'accounts',
+      branch: (sheet.branch || 'maalur').toLowerCase(),
+      type: 'accounts',
+      message: msg,
+      is_read: 0,
+      created_at: new Date().toISOString()
+    });
+    db.saveData();
 
     res.json({ success: true, message: 'Delete approved for 10 hours' });
   } catch (err) {

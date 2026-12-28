@@ -95,14 +95,22 @@ router.post('/entry', auth, (req, res) => {
     }
 
     // 4. Send Notification to Admin/Manager
-    db.data.notifications.unshift({
-      id: db.data.autoInc.notifications++,
-      type: 'CONSUMPTION_ENTRY',
-      title: 'New Consumption Entry',
-      message: `A new consumption entry was added for ${data.raw_material} by ${user.username}.`,
-      branch: branch,
-      is_read: 0,
-      created_at: now
+    ['admin', 'manager'].forEach(targetRole => {
+      db.data.notifications.unshift({
+        id: db.data.autoInc.notifications++,
+        sender_id: user.id,
+        sender_name: user.full_name || user.username || 'Consumption Dept',
+        target_user_id: null,
+        target_user_name: targetRole === 'admin' ? 'Admin' : 'Manager',
+        role: targetRole,
+        dept: 'consumption',
+        type: 'CONSUMPTION_ENTRY',
+        title: 'New Consumption Entry',
+        message: `A new consumption entry was added for ${data.raw_material} by ${user.username}.`,
+        branch: branch,
+        is_read: 0,
+        created_at: now
+      });
     });
 
     db.saveData();

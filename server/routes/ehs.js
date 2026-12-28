@@ -1288,6 +1288,15 @@ function evaluateChecklistPeriodicity(records, def, now = new Date()) {
   };
 }
 
+function getBranchEhsSender(branch) {
+  const cleanBranch = (branch || 'maalur').toLowerCase();
+  const u = (db.data.users || []).find(usr =>
+    (usr.role || '').toLowerCase() === 'ehs' &&
+    (usr.branch || '').toLowerCase() === cleanBranch
+  );
+  return u ? u.id : 0;
+}
+
 function upsertStrictRoleHseNotification({ role, branch, entry_type, entry_id, sender_id = 0, sender_name = 'EH&S Compliance Monitor', target_user_name, message, expiresDays = 7 }) {
   if (!db.data.notifications) db.data.notifications = [];
   if (!db.data.autoInc) db.data.autoInc = {};
@@ -1304,6 +1313,14 @@ function upsertStrictRoleHseNotification({ role, branch, entry_type, entry_id, s
 
   if (existing) {
     let changed = false;
+    if (sender_id && existing.sender_id !== sender_id) {
+      existing.sender_id = sender_id;
+      changed = true;
+    }
+    if (sender_name && existing.sender_name !== sender_name) {
+      existing.sender_name = sender_name;
+      changed = true;
+    }
     if (existing.message !== message) {
       existing.message = message;
       changed = true;
@@ -1344,7 +1361,7 @@ function upsertStrictRoleHseNotification({ role, branch, entry_type, entry_id, s
 /**
  * Advisory Periodicity Monitor for HSE Checklists:
  * Tracks exact anchor due dates (e.g. Nov 11 -> Dec 11 for monthly, +7 days for weekly, +1 year for yearly).
- * Notifies Admin, Manager, and EH&S Dept when due/overdue (non-compulsory; resolved by logging next period OR marking "Will Not Perform" = NP).
+ * Alerts Admin and Manager under EH&S sender identity (so they appear in EH&S Sent tab and Admin/Manager Received tab).
  */
 function checkAndGenerateHsePeriodicityNotifications() {
   try {
@@ -1354,8 +1371,16 @@ function checkAndGenerateHsePeriodicityNotifications() {
     const allChecklists = db.data.ehs_hse_checklists || [];
     let dirty = false;
 
+    // Clean up legacy self-targeted role='ehs' periodicity overdue alerts so EH&S never receives its own outgoing alerts
+    if (Array.isArray(db.data.notifications)) {
+      const beforeLen = db.data.notifications.length;
+      db.data.notifications = db.data.notifications.filter(n => !(n.entry_type === 'hse_periodicity_overdue' && n.role === 'ehs'));
+      if (db.data.notifications.length !== beforeLen) dirty = true;
+    }
+
     for (const branch of branches) {
       const branchTitle = branch.charAt(0).toUpperCase() + branch.slice(1);
+      const ehsSenderId = getBranchEhsSender(branch);
       for (const def of HSE_CHECKLIST_CATALOG) {
         const subset = allChecklists.filter(c =>
           (c.branch || 'maalur').toLowerCase() === branch &&
@@ -1373,15 +1398,14 @@ function checkAndGenerateHsePeriodicityNotifications() {
 
             for (const target of [
               { role: 'admin', label: 'Admin' },
-              { role: 'manager', label: 'Manager' },
-              { role: 'ehs', label: 'EH&S Dept' }
+              { role: 'manager', label: 'Manager' }
             ]) {
               if (upsertStrictRoleHseNotification({
                 role: target.role,
                 branch,
                 entry_type: 'hse_periodicity_overdue',
                 entry_id: refId,
-                sender_id: 0,
+                sender_id: ehsSenderId,
                 sender_name: 'EH&S Schedule Monitor',
                 target_user_name: target.label,
                 message: msg,
@@ -1398,15 +1422,14 @@ function checkAndGenerateHsePeriodicityNotifications() {
 
           for (const target of [
             { role: 'admin', label: 'Admin' },
-            { role: 'manager', label: 'Manager' },
-            { role: 'ehs', label: 'EH&S Dept' }
+            { role: 'manager', label: 'Manager' }
           ]) {
             if (upsertStrictRoleHseNotification({
               role: target.role,
               branch,
               entry_type: 'hse_periodicity_overdue',
               entry_id: refId,
-              sender_id: 0,
+              sender_id: ehsSenderId,
               sender_name: 'EH&S Schedule Monitor',
               target_user_name: target.label,
               message: msg,
