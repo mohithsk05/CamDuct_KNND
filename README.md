@@ -20,7 +20,8 @@
    - [6. Machine Maintenance Management System](#6-machine-maintenance-management-system)
    - [7. Operation and Administration Department](#7-operation-and-administration-department)
    - [8. Admin & Management Portal, Overviews & FY Archive](#8-admin--management-portal-overviews--fy-archive)
-   - [9. Notifications & Broadcast Alert Engine](#9-notifications--broadcast-alert-engine)
+   - [9. Notifications, Reply Threading & Broadcast Alert Engine](#9-notifications-reply-threading--broadcast-alert-engine)
+   - [10. Unified Enterprise UI, Role Tiers & Interactive Guide Book](#-unified-enterprise-ui-role-tiers--interactive-guide-book)
 7. [Synchronized Dual-Scroller UI (Top & Bottom)](#-synchronized-dual-scroller-ui-top--bottom)
 8. [Enterprise Pagination System](#-enterprise-pagination-system)
 9. [Database Architecture, Optimization & Persistence](#-database-architecture-optimization--persistence)
@@ -77,7 +78,10 @@ graph LR
   - Dynamic searchable dropdowns for all makes and machines.
   - Granular role separation: **Admin** exclusively assigns work orders; **Maintenance Department** logs breakdowns, conducts inspections, and records repairs; **Manager** monitors view-only.
 - **Synchronized Dual-Scroller UI (Top & Bottom)**: High-fidelity Windows/WebKit horizontal scrollbars with interactive stepper buttons (`◀` and `▶`), light track, and dark rounded pill thumb across Purchase (PO, WO, IGR, BPR), Consumption, Accounts, and Maintenance tables.
-- **Uniform Department Grid Dashboards**: Harmonized tile layouts across Admin (5 rows), Manager (4 rows), and Department logins (4 rows) with zero stray floating text.
+- **Uniform Department Grid Home Screens**: Harmonized tile layouts across Admin (`Admin Home`), Manager (`Manager Home`), and Department logins (`Home`) with a single unified Design System (`tokens.css`, `icons.js`, `components.css`, `ui-shell.js`), Light/Dark theme support, role-based visual tiers, and zero stray floating text.
+- **Role-Specific Interactive Guide Book**: Built into the Design System header (`Guide Book`), defaulting to the logged-in portal's step-by-step instructions (with a switcher dropdown on Admin/Manager to view Manager and branch Department guide books).
+- **EH&S Statutory Records & Periodicity Compliance**: 6 Safety Record formats, 11 periodic HSE Checklists (Daily, Weekly, Monthly, Yearly), real-time `Pending` yellow-item sync tab, and sheet view/download.
+- **WhatsApp-Style Notification Replies & Sent/Received Separation**: Clicking **Reply** on any notification pins/quotes the original message inside the Send Notification modal, automatically resolves and locks the target recipient(s), and cleanly routes department-generated alerts into that department's **Sent** tab rather than **Received**.
 - **Location-Level 48-Hour Auto-Lock**: Project locations created by Planning feature an independent 48-hour editing window. After 48 hours, locations auto-lock and require explicit authorization from Admin, Manager, or Accounts to unlock.
 - **Independent Floor / Location Accordion Controls**: Floor-level arrow toggles (`▶ / ▼`) allow expanding and collapsing each floor's details independently within project records.
 - **Interactive Multi-Sheet Drawing & Area List Viewer**: In-browser rendering of `.xlsx`, `.pdf`, and image drawings with high-resolution scaling, sheet switching, duct number search (`🔢 Duct No.`), and zoom controls.
@@ -157,14 +161,14 @@ sequenceDiagram
     participant Gate as 🚪 Gate Login (index.html)
     participant Portal as 🔐 Portal (portal.html)
     participant Server as ⚙️ Express Backend
-    participant Dept as 🏢 Target Dashboard
+    participant Dept as 🏢 Target Home
 
     User->>Gate: Submit Gate Credentials (camduct / camduct@2024)
     Server-->>Gate: Validated -> Returns Gate JWT Token (12h)
     Gate->>Portal: Redirects to Entry Portal
     User->>Portal: Submit Role Credentials (e.g. maintainance_maalur / maint@24)
     Server-->>Portal: Validated -> Returns Role JWT Token (12h)
-    Portal->>Dept: Redirects to Planning / Purchase / Maintenance / Dashboard
+    Portal->>Dept: Redirects to Planning / Purchase / Maintenance / Home
 ```
 
 1. **Tier 1 — Gate Security**: Protects the entire company boundary against unauthorized external network access.
@@ -258,7 +262,7 @@ A preventive and breakdown maintenance management system designed specifically f
 ```mermaid
 graph TD
     subgraph MachineMaintenanceSuite [🛠️ Machine Maintenance Module]
-        DASH[1. Maintenance Dashboard & KPIs]
+        DASH[1. Maintenance Home & KPIs]
         REG[2. Machine Register - 65 Machines]
         INSP[3. Technical Inspection Checklists]
         CONF[4. Checklist Configuration Engine]
@@ -336,21 +340,33 @@ graph TD
 
 ### 8. 🛡️ Admin & Management Portal, Overviews & FY Archive
 
-The executive dashboard provides centralized operational oversight:
-- **Light-Themed Admin Sidebar & Department Overviews**: Dedicated overview dashboards for Planning, Purchase, Consumption, Accounts, Dispatch, Balance, Scrap, Operation & Administration, Maintenance, Security, **Turnover Data**, and **MIS** (with backup input modals for Opening/Closing Stock, Staff Cost, Provisions, Factory Fixed Bills, and Capital Expenditure).
+The executive Home provides centralized operational oversight:
+- **Unified Sidebar & Department Overviews**: Dedicated overview panels for Planning, Purchase, Consumption, Accounts, Dispatch, Balance, Scrap, Operation & Administration, Maintainance, Security, EH&S, **Turnover Data**, and **MIS** (with backup input modals for Opening/Closing Stock, Staff Cost, Provisions, Factory Fixed Bills, and Capital Expenditure).
 - **Project Approval Engine**: One-click approval (`✅ Approve`), revision request (`🔄 Revise`), or rejection (`❌ Reject`).
-- **Power Delegation (Admin Authority)**: Top management can delegate Admin permissions to Branch Managers per branch.
+- **Power Delegation (Admin Authority)**: Top management can delegate Admin permissions to Branch Managers per branch (`REVERT POWER` in top bar).
 - **FY Archive, Live `data.json` Backup & Year-End Cleanup**: Downloads all department Excel reports and disk uploads as a single ZIP, exports live `server/data.json` snapshots, and safely cleans completed projects and settled transactions while protecting incomplete work and master stock.
 - **User Management**: Staff user creation, branch assignment, and password resets.
 
 ---
 
-### 9. 🔔 Notifications & Broadcast Alert Engine
+### 9. 🔔 Notifications, Reply Threading & Broadcast Alert Engine
 
-A messaging infrastructure spanning all departments:
-- **Automated Workflow Notifications**: Dispatched on project reviews, approvals, maintenance breakdowns, and unlock requests.
-- **Custom Broadcast Messages**: Targeted alerts by user, role, or company-wide.
-- **Configurable Validity**: Auto-expiration periods (`1day` to `1year`).
+A real-time messaging and alert infrastructure spanning Admin, Manager, and every department:
+- **Clean Sent vs. Received Isolation**: Notifications and automated schedule/due alerts generated by a department (such as EH&S Schedule Monitor, Accounts Payable due alerts, Planning, Purchase, Consumption, Dispatch, and Maintainance alerts) are attributed to that department's sender identity so they appear under the department's **Sent** tab (and never clutter its **Received** tab), while Admin and Manager receive them normally.
+- **WhatsApp-Style Reply & Pinned Quote Preview**: Every notification row displays a **Reply** action beside its sender/timestamp metadata. Clicking **Reply** opens the Send Notification modal with the original message pinned/quoted, automatically resolves and locks the right recipient(s) (sender user or branch department), and preserves quoted context in both Received/Sent lists and the Notification Details modal.
+- **Custom Broadcast Messages & Configurable Validity**: Targeted alerts by user, multi-select recipients, or company-wide broadcast with configurable expiration periods (`1day` to `1year`).
+
+---
+
+## 🎨 Unified Enterprise UI, Role Tiers & Interactive Guide Book
+
+All portals share a token-driven UI layer (`tokens.css`, `icons.js`, `components.css`, `ui-shell.js`) with **Light / Dark** mode switching:
+- **Unified Sidebar, Breadcrumbs & Global Quick Jump**: Left navigation labeled **Home**, Overview, and permitted modules; breadcrumbs (`CamDuct KNND > Branch > Home`); and Quick Jump module search.
+- **Role-Based Visual Tiers**:
+  - **Tier 1 — Admin**: Deep Indigo accent, high-contrast executive sidebar, solid CTAs, power delegation controls.
+  - **Tier 2 — Manager**: Crisp Slate Blue accent, view-only oversight focus.
+  - **Tier 3 — Departments**: Clean Teal accent shared uniformly across all department portals.
+- **Interactive Guide Book (`public/js/guide-book.js`)**: Accessible from `style-guide.html` (via the **Guide Book** button), showing step-by-step plain-language walkthroughs for **Admin** (with dropdown to inspect **Manager** and all branch departments), **Manager** (with dropdown for branch departments), and each individual **Department**.
 
 ---
 
@@ -499,47 +515,63 @@ CamDuct_KNND/
 ├── public/                          # Frontend UI assets & application pages
 │   ├── index.html                   # Tier-1 Gate Authentication interface
 │   ├── portal.html                  # Tier-2 Role-based login interface
-│   ├── admin-dashboard.html         # Executive Admin Management Portal (5 rows)
-│   ├── manager-dashboard.html       # Branch Manager Operations Portal (4 rows)
-│   ├── dept-dashboard.html          # Department Access Hub (4 rows)
+│   ├── admin-dashboard.html         # Executive Admin Home portal
+│   ├── manager-dashboard.html       # Branch Manager Home portal
+│   ├── dept-dashboard.html          # Department Home hub
 │   ├── planning.html                # Planning Department application page
 │   ├── purchase.html                # Purchase & Procurement application page
 │   ├── consumption.html             # Factory Store & Consumption page
 │   ├── accounts.html                # Accounts Department & Finance Suite
 │   ├── machine-maintenance.html     # Preventive & Breakdown Maintenance Suite
+│   ├── maintenance.html             # Operation & Administration expenses page
+│   ├── style-guide.html             # Design System & Interactive Guide Book page
 │   │
 │   ├── css/                         # Design system stylesheets
-│   │   ├── base.css                 # Core CSS variables, typography & dual-scrollers
-│   │   ├── dashboard.css            # Department tile grid styling & power modals
+│   │   ├── tokens.css               # Design tokens, color palettes & Light/Dark variables
+│   │   ├── base.css                 # Core resets, typography & dual-scrollers
+│   │   ├── components.css           # Unified buttons, modals, tabs, tables & notification styles
+│   │   ├── dashboard.css            # Home tile grid styling & power modals
+│   │   ├── login.css                # Gate & Portal authentication styles
 │   │   ├── planning.css             # Planning card styles, drawing pills & badges
 │   │   ├── purchase.css             # Purchase forms, registers & WO clamp styles
 │   │   ├── consumption.css          # Consumption layout & collapsible columns
 │   │   ├── accounts.css             # Ledgers, tab system & pagination styling
+│   │   ├── maintenance.css          # Operation & Administration styling
 │   │   └── machine-maintenance.css  # Checklists, domain cards, badges & searchable dropdowns
 │   │
 │   └── js/                          # Client-side business logic
-│       ├── auth.js                  # Token management, navigation & notifications
-│       ├── planning.js              # Planning lifecycle, Excel viewer & 48h locks
+│       ├── icons.js                 # Unified stroke SVG icon library (`ErpIcons`)
+│       ├── ui-shell.js              # Collapsible sidebar, breadcrumbs, Quick Jump & role tiers
+│       ├── guide-book.js            # Role-specific interactive ERP Guide Book content
+│       ├── auth.js                  # Token management, navigation, notifications & Reply modal
+│       ├── planning.js              # Planning lifecycle, Excel viewer & 10h locks
 │       ├── purchase.js              # PO/WO/IGR/BPR logic & stock synchronization
 │       ├── consumption.js           # Material consumption logs & stock deduction
 │       ├── accounts.js              # Ledgers, Tally uploads & Planning Requests
-│       ├── machine-maintenance.js   # 65-machine registry, checklists, work orders & schedules
-│       └── dashboard.js             # Admin & Manager analytics, routing & delegation
+│       ├── scrap.js                 # Scrap ledger & sales tracking
+│       ├── maintenance.js           # Operation & Administration expense workflows
+│       ├── machine-maintenance.js   # Machine registry, checklists, work orders & consumables
+│       └── dashboard.js             # Home tile routing, power grants, Dispatch, Balance & EH&S
 │
 └── server/                          # Backend Node.js Express application
     ├── app.js                       # Server entry point, port management & middleware
     ├── db.js                        # Database mock layer, SQL parsing & bounded notifications
-    ├── data.json                    # Atomic JSON storage database (0.81 MB optimized)
+    ├── data.json                    # Atomic JSON storage database
     ├── middleware/
     │   └── auth.js                  # JWT token validation & role-guard middleware
     └── routes/
         ├── auth.js                  # Gate & role authentication endpoints
-        ├── planning.js              # Planning endpoints, file uploads & 48h lock
+        ├── planning.js              # Planning endpoints, file uploads & location locks
         ├── purchase.js              # Procurement & material endpoints
         ├── consumption.js           # Consumption tracking endpoints
-        ├── accounts.js              # Financial ledgers & Tally endpoints
+        ├── dispatch.js              # Section-wise dispatch & Cumulative Excel export
+        ├── scrap.js                 # Scrap generation & sales endpoints
+        ├── accounts.js              # Financial ledgers, Tally, Turnover & MIS endpoints
+        ├── maintenance.js           # Operation & Administration endpoints
         ├── machine_maintenance.js   # Preventive & Breakdown Maintenance controller
-        └── users.js                 # Staff profiles, passwords & notifications
+        ├── ehs.js                   # EH&S Safety Records & HSE Compliance periodicity routes
+        ├── archive.js               # FY Archive ZIP & Year-End cleanup routes
+        └── users.js                 # Staff profiles, passwords, authority & notifications
 ```
 
 ---
@@ -600,12 +632,16 @@ CamDuct_KNND/
 | **Consumption** | Factory Storekeeping | `consume_haryana` | `consume@24h` | Haryana Branch |
 | **Accounts** | Finance & Accounts | `accounts_maalur` | `accounts@24` | Maalur Branch |
 | **Accounts** | Finance & Accounts | `accounts_haryana` | `accounts@24h` | Haryana Branch |
-| **Maintainance** | Factory Machine Maintenance | `maintainance_maalur` | `maint@24` | Maalur Branch |
+| **Maintainance** | Factory Machine Maintenance | `maintainance_maalur` | `maintainance@24` | Maalur Branch |
 | **Maintainance** | Factory Machine Maintenance | `maintainance_haryana` | `maintainance@24h` | Haryana Branch |
+| **Dispatch** | Finished Goods Dispatch | `dispatch_maalur` | `dispatch@24` | Maalur Branch |
+| **Dispatch** | Finished Goods Dispatch | `dispatch_haryana` | `dispatch@24h` | Haryana Branch |
 | **Operation & Admin** | Operation & Administration | `opadmin_maalur` | `opadmin@24` | Maalur Branch |
 | **Operation & Admin** | Operation & Administration | `opadmin_haryana` | `opadmin@24h` | Haryana Branch |
 | **Security** | Gate / Logistics | `security_maalur` | `security@24` | Maalur Branch |
 | **Security** | Gate / Logistics | `security_haryana` | `security@24h` | Haryana Branch |
+| **EH&S** | Environment, Health & Safety | `ehs_maalur` | `EHS@24` | Maalur Branch |
+| **EH&S** | Environment, Health & Safety | `ehs_haryana` | `EHS@24h` | Haryana Branch |
 
 ---
 

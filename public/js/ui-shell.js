@@ -62,7 +62,7 @@
 
   // ── 2. Module Registry (Matches dashboard.js RBAC & routes identically) ─
   const MODULES = [
-    { id: 'home', label: 'Dashboard', icon: 'layoutGrid', type: 'home', group: 'Workspace' },
+    { id: 'home', label: 'Home', icon: 'home', type: 'home', group: 'Workspace' },
     { id: 'overview', label: 'Overview', icon: 'barChart3', type: 'panel', group: 'Workspace' },
     { id: 'planning', label: 'Planning', icon: 'clipboardList', type: 'page', path: '/planning.html', group: 'Operations' },
     { id: 'purchase', label: 'Purchase', icon: 'shoppingCart', type: 'page', path: '/purchase.html', group: 'Operations' },

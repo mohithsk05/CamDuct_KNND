@@ -226,7 +226,7 @@ function setupUserChipNavigation(user) {
 
   chips.forEach(chip => {
     chip.style.cursor = 'pointer';
-    chip.setAttribute('title', 'Return to Dashboard');
+    chip.setAttribute('title', 'Return to Home');
 
     if (chip.__dashNavAttached) return;
     chip.__dashNavAttached = true;

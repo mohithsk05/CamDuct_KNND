@@ -206,7 +206,7 @@ async function initDashboard(role) {
       if (pill) pill.textContent = capitalize(user.branch) + ' (Authority)';
 
       const dashTitle = mainDash ? mainDash.querySelector('h2') : null;
-      if (dashTitle) dashTitle.textContent = 'Branch Admin Dashboard';
+      if (dashTitle) dashTitle.textContent = 'Branch Admin Home';
       const dashDesc = mainDash ? mainDash.querySelector('p') : null;
       if (dashDesc) dashDesc.textContent = 'Admin authority active - ' + capitalize(user.branch) + ' branch only';
 
@@ -5314,7 +5314,7 @@ async function renderMisOverview(container, overviewBranch) {
     <div class="card" style="margin-bottom:16px;">
       <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div>
-          <h4 style="margin:0;">📊 Management MIS Dashboard — ${capitalize(br)} Branch</h4>
+          <h4 style="margin:0;">📊 Management MIS Home — ${capitalize(br)} Branch</h4>
           <small style="color:#64748b;">15-sheet FY Management Information System workbook (P&amp;L, Sales, Purchase, Overheads, Stock &amp; CapEx)</small>
         </div>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">

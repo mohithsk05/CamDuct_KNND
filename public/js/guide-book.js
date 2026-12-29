@@ -34,7 +34,7 @@
           steps: [
             { title: 'Company Gate Screen', text: 'Open the website, enter the company gate username and password, then click Access System.' },
             { title: 'Admin Entry Portal', text: 'Enter your Admin username and password, then click Sign In. You can click the eye icon to check your password.' },
-            { title: 'Choose Your Branch', text: 'After login, select either Maalur or Haryana branch card to open its dedicated dashboard.' }
+            { title: 'Choose Your Branch', text: 'After login, select either Maalur or Haryana branch card to open its dedicated Home screen.' }
           ]
         },
         {
@@ -42,7 +42,7 @@
           icon: 'zap',
           summary: 'Control branches and temporarily hand over Admin power when away.',
           steps: [
-            { title: 'Switch Branch Anytime', text: 'Click Switch Branch at the top-right of the Admin Dashboard (or Back in the top bar) to switch between Maalur and Haryana.' },
+            { title: 'Switch Branch Anytime', text: 'Click Switch Branch at the top-right of Admin Home (or Back in the top bar) to switch between Maalur and Haryana.' },
             { title: 'Transfer Admin Power', text: 'On the Branch Selection card, click Transfer Admin Power to temporarily elevate that branch Manager while Admin is away. Click again to revoke it.' },
             { title: 'Tile Power Settings', text: 'On each department tile, click the Power button to tick which other departments that role can access (or click Revert to remove access).' }
           ]
@@ -74,7 +74,7 @@
           icon: 'bell',
           summary: 'Quick tools available on every screen.',
           steps: [
-            { title: 'Notifications Bell', text: 'View Received and Sent alerts, click Mark all read, resize the panel, or click Send Notification to message any user or broadcast to all.' },
+            { title: 'Notifications Bell & Reply', text: 'View Received alerts and Sent messages separately. Click Reply on any notification to quote it cleanly (like WhatsApp) with the sender auto-selected, click Mark all read, resize the panel, or click Send Notification to message anyone.' },
             { title: 'Left Sidebar & Quick Jump', text: 'Collapse/expand the left menu, filter modules by name, or use the top Quick Jump box to move between departments fast.' },
             { title: 'Light/Dark Mode, Refresh & Logout', text: 'Use the Sun/Moon icon to switch Light or Dark mode, Refresh to reload live data, and Logout when finished.' }
           ]
@@ -103,7 +103,7 @@
           icon: 'layoutGrid',
           summary: 'Track all branch operations safely without accidental edits.',
           steps: [
-            { title: 'Department Grid & Left Sidebar', text: 'Click any tile on the Manager Dashboard or use the left sidebar to inspect departments in your branch.' },
+            { title: 'Department Grid & Left Sidebar', text: 'Click any tile on Manager Home or use the left sidebar to inspect departments in your branch.' },
             { title: 'View-Only Safety', text: 'By default, Manager mode lets you inspect records, ledgers, machine histories, dispatch lists, and checklists without altering department entries.' },
             { title: 'Users List', text: 'Open the Users tile to view accounts active in your branch (when enabled by Admin).' }
           ]
@@ -132,7 +132,7 @@
           icon: 'bell',
           summary: 'Same clean controls on every screen.',
           steps: [
-            { title: 'Notifications Bell', text: 'Click the bell to read alerts from departments/Admin, mark them as read, or click Send Notification to message team members.' },
+            { title: 'Notifications Bell & Reply', text: 'Click the bell to check Received alerts or Sent messages, click Reply on any alert to send a quoted response straight to the right sender/department, mark alerts read, or click Send Notification.' },
             { title: 'Theme, Back, Refresh & Logout', text: 'Switch Light/Dark theme with the Sun/Moon button, use Back to return to the tile grid, Refresh for fresh data, and Logout when done.' }
           ]
         }
@@ -452,7 +452,7 @@
       subtitle: 'Complete guide for machine registration, daily/monthly checklists, breakdown work orders, spare parts, and consumables.',
       sections: [
         {
-          heading: '1. Dashboard & Live Machine Status',
+          heading: '1. Home & Live Machine Status',
           icon: 'barChart3',
           summary: 'See the health of all plant machinery in real time.',
           steps: [
@@ -503,7 +503,7 @@
           icon: 'bell',
           summary: 'Stay connected with Admin, Manager, and other departments.',
           steps: [
-            { title: 'Bell Alerts', text: 'Click the Notification Bell to check incoming gate/dispatch instructions or send updates to Admin/Manager.' },
+            { title: 'Bell Alerts & Reply', text: 'Click the Notification Bell to check Received instructions or Sent messages, click Reply on any alert to quote and answer the sender directly, or use Send Notification to update Admin/Manager.' },
             { title: 'Theme, Refresh & Logout', text: 'Use the Sun/Moon toggle for Light/Dark mode, Refresh to update, and Logout when ending your shift.' }
           ]
         }
@@ -533,7 +533,8 @@
           summary: 'Keep daily, weekly, and monthly logs up to date.',
           steps: [
             { title: 'Add Checklist / Record Entry', text: 'Click Add Entry, complete the daily/weekly/monthly check fields (for Gas Suppression daily sheets, missing a day flags that day automatically), and save.' },
-            { title: 'View & Download', text: 'Click View on any record to inspect the formatted sheet, and click Download to save a copy. Filter by Month/Year anytime in the top bar.' }
+            { title: 'View & Download', text: 'Click View on any record to inspect the formatted sheet, and click Download to save a copy. Filter by Month/Year anytime in the top bar.' },
+            { title: 'EH&S Alerts, Sent Tab & Replies', text: 'Overdue schedule alerts generated by EH&S appear in your Sent tab (not Received). Incoming instructions or Admin approvals appear in Received — click Reply on any alert to send a quoted response directly.' }
           ]
         }
       ]
